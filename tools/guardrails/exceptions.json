@@ -453,15 +453,6 @@
     },
     {
       "rule": "test-duration",
-      "where": "packages/core/test/canon.test.ts:358#utf8Encode matches TextEncoder across all scalar values and boundaries",
-      "reason": "Why it remains slow: the proof checks utf8Encode against TextEncoder for every Unicode scalar and boundary, currently allocating a one-code-point string and comparing bytes for each scalar. Observed 1688 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5142.",
-      "budget": 2600,
-      "resolution": {
-        "enhancement": "#5142"
-      }
-    },
-    {
-      "rule": "test-duration",
       "where": "packages/core/test/battle-data-editor-provider.test.ts:48#the stock Special list shows a move exactly when the editor left its stored battle byte at 0",
       "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 6174 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
       "budget": 9300,

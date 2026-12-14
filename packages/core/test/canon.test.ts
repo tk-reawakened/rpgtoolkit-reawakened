@@ -363,15 +363,46 @@ test("utf8Encode matches TextEncoder across all scalar values and boundaries", (
     deepEqual(utf8Encode(str), encoder.encode(str), `boundary 0x${cp.toString(16)}`);
   }
 
+  const codePoints: number[] = [];
+  const batchSize = 0x1000;
+  let batchStart = 0;
   for (let cp = 0; cp <= 0x10ffff; cp++) {
     if (cp >= 0xd800 && cp <= 0xdfff) continue;
-    const str = String.fromCodePoint(cp);
-    const actual = utf8Encode(str);
+    if (codePoints.length === 0) batchStart = cp;
+    codePoints.push(cp);
+    if (codePoints.length < batchSize && cp !== 0x10ffff) continue;
+
+    const str = String.fromCodePoint(...codePoints);
     const expected = encoder.encode(str);
-    equal(actual.length, expected.length);
-    for (let j = 0; j < actual.length; j++) {
-      equal(actual[j], expected[j]);
+    const label = `scalar batch 0x${batchStart.toString(16)}-0x${cp.toString(16)}`;
+    deepEqual(utf8Encode(str), expected, label);
+
+    let byteOffset = 0;
+    for (const scalar of codePoints) {
+      const scalarBytes = utf8Encode(String.fromCodePoint(scalar));
+      const scalarByteLength =
+        scalar <= 0x7f ? 1 : scalar <= 0x7ff ? 2 : scalar <= 0xffff ? 3 : 4;
+      if (scalarBytes.length !== scalarByteLength) {
+        equal(
+          scalarBytes.length,
+          scalarByteLength,
+          `standalone scalar 0x${scalar.toString(16)} byte length`,
+        );
+      }
+      for (let byteIndex = 0; byteIndex < scalarByteLength; byteIndex++) {
+        const expectedByte = expected[byteOffset + byteIndex];
+        if (scalarBytes[byteIndex] !== expectedByte) {
+          equal(
+            scalarBytes[byteIndex],
+            expectedByte,
+            `standalone scalar 0x${scalar.toString(16)} byte ${byteIndex}`,
+          );
+        }
+      }
+      byteOffset += scalarByteLength;
     }
+    equal(byteOffset, expected.length, `${label} byte accounting`);
+    codePoints.length = 0;
   }
 });
 
