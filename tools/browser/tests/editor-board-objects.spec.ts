@@ -281,8 +281,13 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
   await expect(onlySplit.locator(".tkr-board-mode-current")).toHaveAttribute("data-board-mode-current", "sprites");
   await page.getByRole("tab", { name: OBJECTS_ITEM, exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "Board inspector", exact: true }).getByRole("status")).toHaveText("Focus a board to inspect it.");
+  await expect(inspector()).toBeHidden();
+  await expect(page.locator(".tkr-dock-right")).toBeVisible();
+  await focusView(onlySplit, "sprites");
+  await expect(inspector()).toBeVisible();
+  await expect(page.locator(".tkr-dock-right")).toHaveCount(0);
   await onlySplit.locator('[data-command="board.showSettings"]').click();
+  await expect(inspector().locator(".tkr-board-properties")).toHaveAttribute("open", "");
   const music = inspector().getByLabel("Background music", { exact: true });
   await music.fill("split-only.mid");
   await inspector().locator(".tkr-board-properties").getByRole("button", { name: "Apply", exact: true }).click();

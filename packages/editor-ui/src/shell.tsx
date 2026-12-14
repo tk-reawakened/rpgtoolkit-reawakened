@@ -232,18 +232,17 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
   const browserHeader = nativeMenu === undefined && menuIconUrl !== undefined;
-  // The primary document owns the generic Tileset shelf; any visible board pane owns the browser Board Inspector.
-  const primaryOwnsInspector = primary !== null && /\.(brd|tbm|tan|tkrart)$/i.test(primary);
-  const splitDocumentPath = splitAvailable ? splitPane?.documentPath ?? null : null;
-  const hasVisibleBoard = (primary !== null && /\.brd$/i.test(primary)) || (splitDocumentPath !== null && /\.brd$/i.test(splitDocumentPath));
+  // The focused document owns the right shelf: boards use their inspector, other documents use the generic Tileset shelf.
+  const activeOwnsInspector = active !== null && /\.(brd|tbm|tan|tkrart)$/i.test(active);
+  const activeBoard = active !== null && /\.brd$/i.test(active);
   const [boardInspectorId] = useState(() => `tkr-browser-board-inspector-${crypto.randomUUID()}`);
   const [boardInspectorVisible, setBoardInspectorVisible] = useState(false);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
-  const browserForPrimary = browser === undefined ? undefined : {
+  const browserForActive = browser === undefined ? undefined : {
     ...browser,
-    layout: projectLayoutForPath?.(primary) ?? projectLayout,
-    ...(browserCurationPortForPath === undefined ? {} : { curationPort: browserCurationPortForPath(primary) }),
+    layout: projectLayoutForPath?.(active) ?? projectLayout,
+    ...(browserCurationPortForPath === undefined ? {} : { curationPort: browserCurationPortForPath(active) }),
   };
   const runLayout = activeMain === null ? projectLayout : activeLayout;
   const runMain = activeMain ?? main ?? null;
@@ -288,7 +287,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     <Workbench
       layout={layout}
       showPanelTogglesInHeader={browserHeader}
-      {...(browserHeader && hasVisibleBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
+      {...(browserHeader && activeBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
         ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: boardInspectorId } }
         : {})}
       tabs={
@@ -345,7 +344,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onUseAsGameSoundFont === undefined ? {} : { onUseAsGameSoundFont })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
-        ...(browserForPrimary === undefined ? {} : { tileset: primaryOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
+        ...(browserForActive === undefined ? {} : { tileset: activeOwnsInspector ? null : <TilesetBrowser context={browserForActive} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
         ...(outputLog === undefined ? {} : { output: <CommandScope commands={outputCommands} as="section" class="tkr-output-panel"><OutputView log={outputLog} /><CommandButton command="view.clearOutput">Clear output</CommandButton></CommandScope> }),

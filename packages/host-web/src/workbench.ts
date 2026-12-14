@@ -557,7 +557,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       ? { viewKey: splitEntry.viewKey, document: splitEntry.document }
       : { viewKey: views.get(tabs.getSnapshot().active ?? "")?.viewKey ?? `browser-tab:${tabs.getSnapshot().active ?? "none"}`, document: primary };
     activeBoardViewKey = active.document?.kind === "board" ? active.viewKey : null;
-    const boardVisible = primary?.kind === "board" || splitEntry?.document.kind === "board";
+    const boardVisible = activeBoardViewKey !== null;
     boardInspectorDock?.setTarget(
       activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null,
       boardVisible,
@@ -1680,7 +1680,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     },
     onInspectorElement: (editorElement) => {
       boardInspectorDock?.dispose();
-      boardInspectorDock = editorElement === null ? null : mountBoardInspectorDock(editorElement);
+      boardInspectorDock = editorElement === null ? null : mountBoardInspectorDock(editorElement, {
+        showHideButton: options.menuIconUrl === undefined,
+      });
       if (editorElement !== null) publishActiveView();
       options.onInspectorElement?.(editorElement);
     },

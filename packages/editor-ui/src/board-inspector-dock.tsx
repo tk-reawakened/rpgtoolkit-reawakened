@@ -1,15 +1,16 @@
 import { BOARD_INSPECTOR_DOCK_COMMANDS } from "@tk-reawakened/editor-model";
 import { render } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 interface DockProps {
   readonly target: HTMLElement | null;
   readonly hide: () => void;
   readonly notice: string | null;
+  readonly showHideButton: boolean;
 }
 
-function Dock({ target, hide, notice }: DockProps) {
+function Dock({ target, hide, notice, showHideButton }: DockProps) {
   const outlet = useRef<HTMLDivElement>(null);
   const commands = useEditorCommands(BOARD_INSPECTOR_DOCK_COMMANDS, { hide });
   useLayoutEffect(() => {
@@ -19,6 +20,9 @@ function Dock({ target, hide, notice }: DockProps) {
     return () => { if (target.parentNode === slot) target.remove(); };
   }, [target]);
   return <CommandScope commands={commands} class="tkr-board-inspector-dock">
+    {showHideButton ? <div class="tkr-board-inspector-dock-bar">
+      <CommandButton command="board.hideInspector" display="icon" />
+    </div> : null}
     {notice === null ? null : <p class="tkr-board-inspector-hint" role="alert">{notice}</p>}
     <div ref={outlet} />
     {target === null ? <p class="tkr-board-inspector-hint" role="status">Focus a board to inspect it.</p> : null}
@@ -34,7 +38,7 @@ export interface BoardInspectorDock {
   dispose(): void;
 }
 
-export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDock {
+export function mountBoardInspectorDock(element: HTMLElement, { showHideButton = true }: { readonly showHideButton?: boolean } = {}): BoardInspectorDock {
   let target: HTMLElement | null = null;
   let boardVisible = false;
   let previousFocus: HTMLElement | null = null;
@@ -43,7 +47,7 @@ export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDoc
   let hasShown = false;
   const display = (): void => {
     element.hidden = !opened || !boardVisible;
-    render(<Dock target={target} hide={hide} notice={notice} />, element);
+    render(<Dock target={target} hide={hide} notice={notice} showHideButton={showHideButton} />, element);
   };
   const hide = (): void => {
     const workbench = element.closest(".tkr-browser-authoring") ?? element.ownerDocument;
