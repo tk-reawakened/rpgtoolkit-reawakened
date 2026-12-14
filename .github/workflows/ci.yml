@@ -1,6 +1,8 @@
 name: CI
 on:
   pull_request:
+  # The merge queue's commit (ADR 0016, merge queue amendment). `gate` must report on it to land.
+  merge_group:
   push:
     branches: [main]
 permissions:
@@ -23,6 +25,10 @@ jobs:
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # `actions: read` lets a merge-queue or main run look up the run that already proved its tree.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       full: ${{ steps.classify.outputs.full }}
       reason: ${{ steps.classify.outputs.reason }}
@@ -41,6 +47,9 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
+          QUEUE_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          QUEUE_HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          GITHUB_TOKEN: ${{ github.token }}
           GIT_NO_REPLACE_OBJECTS: "1"
         run: |
           set -u
@@ -62,8 +71,34 @@ jobs:
             echo "::error title=CI classifier failure::$1; selecting a full run and failing the changes job"
             exit 1
           }
+          if [ "$EVENT_NAME" = merge_group ] || [ "$EVENT_NAME" = push ]; then
+            # Merge queue amendment (ADR 0016): defer only for a tree a successful run already proved; otherwise run in
+            # full. The lookup script is the queue base's copy (merge_group) or main's own (push), never the checkout's,
+            # and every way it can go wrong is a stated full run, so an API problem cannot block a merge.
+            case "$HEAD_SHA" in ""|*[!0-9a-fA-F]*) verdict_full "invalid head commit SHA" ;; esac
+            if [ "$EVENT_NAME" = merge_group ]; then script_sha="${QUEUE_BASE_SHA:-}"; else script_sha="$HEAD_SHA"; fi
+            case "$script_sha" in ""|*[!0-9a-fA-F]*) verdict_full "invalid commit for the proof script" ;; esac
+            prover="$work/ci-proof.mjs"
+            [ "$(git --no-replace-objects cat-file -t "${script_sha}:tools/ci/ci-proof.mjs" 2>/dev/null || true)" = blob ] \
+              || verdict_full "commit ${script_sha} has no tools/ci/ci-proof.mjs yet"
+            git --no-replace-objects show --no-textconv "${script_sha}:tools/ci/ci-proof.mjs" > "$prover" \
+              || verdict_full "cannot read the proof script"
+            tree="$(git --no-replace-objects rev-parse "${HEAD_SHA}^{tree}")" || verdict_full "cannot read the head tree"
+            (
+              cd "$work" &&
+                GITHUB_OUTPUT="$out" TREE="$tree" HEAD_REF="${QUEUE_HEAD_REF:-}" node "$prover"
+            ) || verdict_full "the proof lookup did not finish"
+            [ "$(wc -l < "$out")" -eq 2 ] || verdict_full "the proof lookup output was incomplete"
+            case "$(sed -n 1p "$out")|$(sed -n 2p "$out")" in
+              "full=true|reason=full: "* | "full=false|reason=proven: "*) ;;
+              *) verdict_full "the proof lookup output was inconsistent" ;;
+            esac
+            echo "verdict: $(sed -n 2p "$out")"
+            cat "$out" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$EVENT_NAME" != pull_request ]; then
-            # Not a pull request (a push to main): never execute anything from the checkout; always run in full.
+            # Any other event: never execute anything from the checkout; always run in full.
             case "$EVENT_NAME" in
               *[!A-Za-z0-9_.-]*|"") verdict_full "event is not pull_request" ;;
               *) verdict_full "event \"$EVENT_NAME\" is not pull_request" ;;
@@ -98,7 +133,7 @@ jobs:
       # If this step fails, `changes` fails, downstream jobs ignore any `defer` verdict, and `gate` fails.
       - name: Test the classifier
         if: ${{ !cancelled() }}
-        run: node --test tools/ci/test/classify-changes.test.mjs
+        run: node --test tools/ci/test/classify-changes.test.mjs tools/ci/test/ci-proof.test.mjs
   checks:
     needs: [changes]
     if: ${{ !cancelled() }}
@@ -1090,6 +1125,10 @@ jobs:
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # `actions: read` lets `gate` repeat a proven-tree lookup before it accepts that defer.
+    permissions:
+      contents: read
+      actions: read
     steps:
       # Full history, so `gate` can recompute the diff for its own cross-check below.
       - uses: actions/checkout@v7
@@ -1117,16 +1156,19 @@ jobs:
                 *) echo "gate failed: classifier ran without a full reason: $REASON"; exit 1 ;;
               esac ;;
             false)
-              [ "$EVENT" = pull_request ] || { echo "gate failed: classifier deferred outside a pull request"; exit 1; }
-              case "$REASON" in
-                "inert: "*) ;;
-                *) echo "gate failed: classifier deferred without an inert-paths reason: $REASON"; exit 1 ;;
+              # A pull request defers only with inert-paths evidence; the merge queue and main only with a proven tree.
+              case "$EVENT|$REASON" in
+                "pull_request|inert: "*) ;;
+                "merge_group|proven: "* | "push|proven: "*) ;;
+                pull_request\|*) echo "gate failed: classifier deferred without an inert-paths reason: $REASON"; exit 1 ;;
+                merge_group\|* | push\|*) echo "gate failed: deferred without a proven-tree reason: $REASON"; exit 1 ;;
+                *) echo "gate failed: classifier deferred outside a pull request, the merge queue or main"; exit 1 ;;
               esac ;;
             *) echo "gate failed: classifier returned no verdict (full='$FULL')"; exit 1 ;;
           esac
           # Belt-and-braces, not a guarantee (ADR 0016): a workflow or classifier change must never be "inert".
           # This catches a stale classifier or an honest mistake; `gate`'s own steps are as head-controlled as any.
-          if [ "$FULL" = false ]; then
+          if [ "$FULL" = false ] && [ "$EVENT" = pull_request ]; then
             case "$BASE_SHA" in ""|*[!0-9a-fA-F]*) echo "gate failed: cannot verify the diff (base='$BASE_SHA')"; exit 1 ;; esac
             case "$HEAD_SHA" in ""|*[!0-9a-fA-F]*) echo "gate failed: cannot verify the diff (head='$HEAD_SHA')"; exit 1 ;; esac
             if ! git --no-replace-objects diff --no-renames --name-only -z "$BASE_SHA" "$HEAD_SHA" -- > "$RUNNER_TEMP/gate-paths"; then
@@ -1142,6 +1184,27 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24.21.0
+      # The tree this run checked out: what a proven-tree defer must name, and what this run proves if it passes.
+      - name: Proof tree
+        id: proof-tree
+        run: echo "tree=$(git --no-replace-objects rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      # Belt-and-braces (ADR 0016, merge queue amendment): repeat the lookup and require the same tree.
+      - name: Proven-tree cross-check
+        if: needs.changes.outputs.full == 'false' && github.event_name != 'pull_request'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REASON: ${{ needs.changes.outputs.reason }}
+          TREE: ${{ steps.proof-tree.outputs.tree }}
+          HEAD_SHA: ${{ github.sha }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GIT_NO_REPLACE_OBJECTS: "1"
+        run: |
+          case "$REASON" in
+            "proven: tree $TREE passed in CI run "*) ;;
+            *) echo "gate failed: the proof names another tree than $TREE: $REASON"; exit 1 ;;
+          esac
+          node tools/ci/ci-proof.mjs --verify || { echo "gate failed: no proof found for tree $TREE"; exit 1; }
       - name: Coverage merge (skipped for inert changes)
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
         run: echo "merging shard LCOV reports"
@@ -1159,3 +1222,20 @@ jobs:
           name: node-test-coverage
           path: coverage/lcov.info
           if-no-files-found: ignore
+      # Last, and only when every step above succeeded: this run proves its tree (ADR 0016, merge queue amendment).
+      - name: Record the proven tree
+        env:
+          TREE: ${{ steps.proof-tree.outputs.tree }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          FULL: ${{ needs.changes.outputs.full }}
+        run: |
+          jq -n --arg tree "$TREE" --arg commit "$HEAD_SHA" --arg event "$EVENT_NAME" --arg full "$FULL" \
+            --argjson run "$GITHUB_RUN_ID" '{tree: $tree, commit: $commit, event: $event, full: $full, run: $run}' \
+            > "$RUNNER_TEMP/ci-proof.json"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ci-proof-${{ steps.proof-tree.outputs.tree }}
+          path: ${{ runner.temp }}/ci-proof.json
+          retention-days: 30
+          if-no-files-found: error
