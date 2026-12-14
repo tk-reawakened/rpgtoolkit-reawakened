@@ -396,6 +396,21 @@ test("save then close keeps edits accepted during the write open and dirty (D3.3
   equal(reopened.document, doc);
 });
 
+test("workspace tracks a clean source while Save As is still writing its copy", HELD, async () => {
+  const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
+  equal(doc.getSnapshot().dirty, false);
+  equal(workspace.hasPendingSaveAs(doc), false);
+  host.answerSavePaths("Main/copy.gam");
+  const saving = workspace.saveAs(doc);
+  await writing;
+  equal(doc.getSnapshot().dirty, false);
+  equal(workspace.hasPendingSaveAs(doc), true, "the active copy write is unsaved work even though its source is clean");
+  release();
+  const result = await saving;
+  ok(result.ok);
+  equal(workspace.hasPendingSaveAs(doc), false);
+});
+
 test("Save As retains the source when its write misses a later edit (D3.4)", HELD, async () => {
   const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
   ok(doc.apply({ type: "set-game-title", title: "Copied revision" }).ok);

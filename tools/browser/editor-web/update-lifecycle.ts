@@ -69,7 +69,7 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
     refreshButton();
   }
 
-  function messageWorker(worker: ServiceWorker, type: string): Promise<WorkerReply> {
+  function messageWorker(worker: ServiceWorker, type: string, onSent?: () => void): Promise<WorkerReply> {
     let resolveReply!: (reply: WorkerReply) => void;
     let rejectReply!: (reason?: unknown) => void;
     const promise = new Promise<WorkerReply>((resolve, reject) => {
@@ -93,6 +93,7 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
     };
     try {
       worker.postMessage({ type }, [channel.port2]);
+      onSent?.();
     } catch (error) {
       window.clearTimeout(timeout);
       channel.port1.close();
@@ -158,6 +159,18 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
     document.documentElement.removeAttribute("aria-busy");
   }
 
+  function abandonActivation(worker: ServiceWorker): void {
+    if (activationTarget !== worker) return;
+    activationTarget = null;
+    activationReloadRequested = false;
+    reloadStarted = false;
+    releaseUpdateLock();
+    const replacement = registration?.waiting ?? null;
+    waitingWorker = replacement;
+    if (replacement === null) setPhase(null, "");
+    else setPhase("waiting", "An editor update is available. Your current work stays open until you choose to apply it.");
+  }
+
   function reloadAfterActivation(worker: ServiceWorker): void {
     if (!activationReloadRequested || reloadStarted || worker !== activationTarget
       || worker.state !== "activated" || registration?.active !== worker) return;
@@ -204,6 +217,7 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
     refreshButton();
     activationReloadRequested = true;
     reloadStarted = false;
+    let activationRequestSent = false;
     try {
       await hooks.waitForPendingWrites();
       if (hooks.hasUnsavedWork()) {
@@ -222,7 +236,7 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
       }
 
       setPhase("activating", "Installing the update and reloading this tab.");
-      const response = await messageWorker(worker, "ACTIVATE_EDITOR_UPDATE");
+      const response = await messageWorker(worker, "ACTIVATE_EDITOR_UPDATE", () => { activationRequestSent = true; });
       if (response.type === "EDITOR_UPDATE_BLOCKED") {
         activationReloadRequested = false;
         releaseUpdateLock();
@@ -243,8 +257,10 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
     } catch (error) {
       if (worker.state === "activated" && registration.active === worker) {
         reloadAfterActivation(worker);
-      } else if (worker.state === "activating") {
+      } else if (activationRequestSent && worker.state !== "redundant") {
         setPhase("activating", "Update activation is still finishing. This tab will reload as soon as it is ready.");
+      } else if (worker.state === "redundant") {
+        abandonActivation(worker);
       } else {
         activationReloadRequested = false;
         releaseUpdateLock();
@@ -260,11 +276,18 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
   function setWaitingWorker(worker: ServiceWorker): void {
     if (waitingWorker === worker) return;
     waitingWorker = worker;
-    activationTarget = null;
-    setPhase("waiting", "An editor update is available. Your current work stays open until you choose to apply it.");
+    const activationIsPending = activationReloadRequested
+      && activationTarget !== null
+      && activationTarget.state !== "redundant";
+    if (!activationIsPending) {
+      activationTarget = null;
+      setPhase("waiting", "An editor update is available. Your current work stays open until you choose to apply it.");
+    }
     worker.addEventListener("statechange", () => {
       if (worker === activationTarget && worker.state === "activated" && registration?.active === worker) {
         reloadAfterActivation(worker);
+      } else if (worker === activationTarget && worker.state === "redundant") {
+        abandonActivation(worker);
       } else if (worker === waitingWorker && worker.state === "redundant") {
         const replacement = registration?.waiting ?? null;
         waitingWorker = null;

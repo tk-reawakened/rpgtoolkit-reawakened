@@ -137,6 +137,77 @@ async function askActiveWorker(page: Page, type: string): Promise<{ readonly typ
   }), type);
 }
 
+function instrumentWorkerWithLifecycleGates(worker: string): string {
+  const shellAnchor = "var shell = new Set(urls);";
+  const cleanupAnchor = "    await deleteOlderShellCaches();";
+  const fetchAnchor = "      return saved ?? fetch(event.request);";
+  const messageAnchor = "    const respond = (response) => port?.postMessage(response);";
+  let instrumented = worker.replace(shellAnchor, `${shellAnchor}
+  let tkrTestHoldCacheCleanup = false;
+  let tkrTestReleaseCacheCleanup = null;
+  let tkrTestHoldCacheMiss = false;
+  let tkrTestReleaseCacheMiss = null;`);
+  instrumented = instrumented.replace(cleanupAnchor, `    if (tkrTestHoldCacheCleanup) {
+      for (const client of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
+        client.postMessage({ type: "TST_CACHE_CLEANUP_PAUSED" });
+      }
+      await new Promise((resolve) => { tkrTestReleaseCacheCleanup = resolve; });
+      tkrTestHoldCacheCleanup = false;
+      tkrTestReleaseCacheCleanup = null;
+    }
+${cleanupAnchor}`);
+  instrumented = instrumented.replace(fetchAnchor, `      if (saved !== undefined) return saved;
+      if (tkrTestHoldCacheMiss) {
+        const client = await self.clients.get(event.clientId);
+        client?.postMessage({ type: "TST_CACHE_MISS_FETCH_PAUSED" });
+        await new Promise((resolve) => { tkrTestReleaseCacheMiss = resolve; });
+        tkrTestHoldCacheMiss = false;
+        tkrTestReleaseCacheMiss = null;
+      }
+      return fetch(event.request);`);
+  instrumented = instrumented.replace(messageAnchor, `${messageAnchor}
+    if (type === "TST_HOLD_CACHE_CLEANUP") {
+      tkrTestHoldCacheCleanup = true;
+      respond({ type: "TST_CACHE_CLEANUP_HELD" });
+      return;
+    }
+    if (type === "TST_RELEASE_CACHE_CLEANUP") {
+      tkrTestReleaseCacheCleanup?.();
+      respond({ type: "TST_CACHE_CLEANUP_RELEASED" });
+      return;
+    }
+    if (type === "TST_HOLD_CACHE_MISS") {
+      tkrTestHoldCacheMiss = true;
+      respond({ type: "TST_CACHE_MISS_HELD" });
+      return;
+    }
+    if (type === "TST_RELEASE_CACHE_MISS") {
+      tkrTestReleaseCacheMiss?.();
+      respond({ type: "TST_CACHE_MISS_RELEASED" });
+      return;
+    }`);
+  if (!instrumented.includes("TST_CACHE_MISS_FETCH_PAUSED")
+    || !instrumented.includes("TST_CACHE_CLEANUP_PAUSED")) {
+    throw new Error("The built editor worker did not match the lifecycle-test injection anchors.");
+  }
+  return instrumented;
+}
+
+async function waitForServiceWorkerMessage(page: Page, type: string): Promise<void> {
+  await page.evaluate((expectedType) => new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      navigator.serviceWorker.removeEventListener("message", receive);
+      reject(new Error(`The service worker did not send ${expectedType}.`));
+    }, 5_000);
+    const receive = (event: MessageEvent<{ readonly type?: string }>): void => {
+      if (event.data.type !== expectedType) return;
+      window.clearTimeout(timeout);
+      navigator.serviceWorker.removeEventListener("message", receive);
+      resolve();
+    };
+    navigator.serviceWorker.addEventListener("message", receive);
+  }), type);
+}
 
 async function installEditorProject(page: Page): Promise<void> {
   const folderName = `TkrUpdate-${randomUUID()}`;
@@ -297,6 +368,128 @@ test("an asynchronous save blocks reload until the write settles", async ({ page
     await expect(page.locator(".tkr-program-state")).toHaveText("All changes saved");
   } finally {
     await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.()).catch(() => undefined);
+    writeFileSync(workerPath, originalWorker);
+  }
+});
+
+test("a clean source Save As blocks an editor update until its copy is written", async ({ page }) => {
+  const originalWorker = readFileSync(workerPath, "utf8");
+  let loadCount = 0;
+  page.on("load", () => { loadCount += 1; });
+  try {
+    await installEditorProject(page);
+    await page.addInitScript(() => {
+      const originalClose = FileSystemWritableFileStream.prototype.close;
+      FileSystemWritableFileStream.prototype.close = function () {
+        const testWindow = window as UpdateTestWindow;
+        if (!testWindow.__tkrBlockNextWrite) return originalClose.call(this);
+        testWindow.__tkrBlockNextWrite = false;
+        testWindow.__tkrWriteStarted = true;
+        return new Promise<void>((resolve, reject) => {
+          testWindow.__tkrReleaseWrite = () => { void originalClose.call(this).then(resolve, reject); };
+        });
+      };
+    });
+    await openControlledEditor(page);
+    await openProgram(page);
+    const { oldCache } = await stageUpdate(page, originalWorker);
+    await page.getByRole("button", { name: "Prepare editor update" }).click();
+    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
+    await page.evaluate(() => { (window as UpdateTestWindow).__tkrBlockNextWrite = true; });
+    await page.getByRole("button", { name: "Application menu" }).click();
+    await page.getByRole("menuitem", { name: /Save Active Document As/i }).click();
+    const saveDialog = page.getByRole("dialog", { name: `Save ${programPath} as` });
+    await saveDialog.getByLabel(`Save ${programPath} as`).fill("Prg/copy.prg");
+    await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForFunction(() => (window as UpdateTestWindow).__tkrWriteStarted === true);
+    const loadsBeforeReload = loadCount;
+
+    await page.getByRole("button", { name: "Reload editor" }).click();
+    await expect(page.getByText("Save, finish, or discard pending editor changes before updating.")).toBeVisible();
+    expect(loadCount).toBe(loadsBeforeReload);
+    expect(await getWorkerCacheVersion(page, "active")).toBe(oldCache);
+
+    await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.());
+    await expect(page.getByRole("tab", { name: "Prg/copy.prg", exact: true })).toBeVisible();
+  } finally {
+    await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.()).catch(() => undefined);
+    writeFileSync(workerPath, originalWorker);
+  }
+});
+
+test("an installing worker cannot have its cache deleted by an older worker's cleanup", async ({ page }) => {
+  const originalWorker = readFileSync(workerPath, "utf8");
+  const instrumentedWorker = instrumentWorkerWithLifecycleGates(originalWorker);
+  try {
+    writeFileSync(workerPath, instrumentedWorker);
+    await openControlledEditor(page);
+    expect((await askActiveWorker(page, "TST_HOLD_CACHE_CLEANUP")).type).toBe("TST_CACHE_CLEANUP_HELD");
+
+    const cleanupPaused = waitForServiceWorkerMessage(page, "TST_CACHE_CLEANUP_PAUSED");
+    const cleanup = askActiveWorker(page, "CLEANUP_EDITOR_CACHES");
+    await cleanupPaused;
+
+    const update = await writeUpdatedWorker(page, instrumentedWorker);
+    const installing = page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      if (registration === undefined) throw new Error("The editor service-worker registration is missing.");
+      await registration.update();
+    });
+    await page.waitForFunction(() => navigator.serviceWorker.getRegistration()
+      .then((registration) => registration?.installing !== null));
+    expect(await page.evaluate((name) => caches.keys().then((keys) => keys.includes(name)), update.newCache)).toBe(false);
+
+    expect((await askActiveWorker(page, "TST_RELEASE_CACHE_CLEANUP")).type).toBe("TST_CACHE_CLEANUP_RELEASED");
+    expect((await cleanup).type).toBe("EDITOR_CACHE_CLEANUP_COMPLETE");
+    await installing;
+    await waitForWaitingWorker(page, update.newCache);
+    expect(await page.evaluate((name) => caches.keys().then((keys) => keys.includes(name)), update.newCache)).toBe(true);
+  } finally {
+    await askActiveWorker(page, "TST_RELEASE_CACHE_CLEANUP").catch(() => undefined);
+    writeFileSync(workerPath, originalWorker);
+  }
+});
+
+test("an ambiguous activation timeout keeps the editor locked until the old worker finishes its fetch", async ({ page }) => {
+  const originalWorker = readFileSync(workerPath, "utf8");
+  const instrumentedWorker = instrumentWorkerWithLifecycleGates(originalWorker);
+  let loadCount = 0;
+  page.on("load", () => { loadCount += 1; });
+  let pendingFetch: Promise<number> | null = null;
+  let fetchReleased = false;
+  try {
+    writeFileSync(workerPath, instrumentedWorker);
+    await page.clock.install();
+    await openControlledEditor(page);
+    const oldVersion = await getWorkerCacheVersion(page, "active");
+    await page.evaluate(async (cacheName) => {
+      const cache = await caches.open(cacheName);
+      await cache.delete(location.href);
+    }, oldVersion);
+    expect((await askActiveWorker(page, "TST_HOLD_CACHE_MISS")).type).toBe("TST_CACHE_MISS_HELD");
+    const fetchStarted = waitForServiceWorkerMessage(page, "TST_CACHE_MISS_FETCH_PAUSED");
+    pendingFetch = page.evaluate(async () => (await fetch(location.href, { cache: "reload" })).status);
+    await fetchStarted;
+
+    const { newCache } = await stageUpdate(page, originalWorker);
+    await page.getByRole("button", { name: "Prepare editor update" }).click();
+    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
+    const loadsBeforeReload = loadCount;
+    await page.getByRole("button", { name: "Reload editor" }).click();
+    await page.clock.fastForward(10_001);
+
+    expect(await page.locator("html").getAttribute("aria-busy")).toBe("true");
+    expect(await page.evaluate(() => document.documentElement.inert)).toBe(true);
+    expect(loadCount).toBe(loadsBeforeReload);
+    await expect(page.getByText("Update activation is still finishing. This tab will reload as soon as it is ready.")).toBeVisible();
+
+    expect((await askActiveWorker(page, "TST_RELEASE_CACHE_MISS")).type).toBe("TST_CACHE_MISS_RELEASED");
+    fetchReleased = true;
+    await expect.poll(() => loadCount).toBe(loadsBeforeReload + 1);
+    await expect.poll(() => getWorkerCacheVersion(page, "active")).toBe(newCache);
+  } finally {
+    if (!fetchReleased) await askActiveWorker(page, "TST_RELEASE_CACHE_MISS").catch(() => undefined);
+    if (pendingFetch !== null) await pendingFetch.catch(() => undefined);
     writeFileSync(workerPath, originalWorker);
   }
 });

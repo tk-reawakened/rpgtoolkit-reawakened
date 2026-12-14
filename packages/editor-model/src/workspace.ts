@@ -149,6 +149,8 @@ export interface DocumentWorkspace {
    * work here; Save All, close, revert and Save As wait for those requests before acting on the whole document.
    */
   pendingEdits(document: AnyDocument): PendingEdits;
+  /** Whether a Save As workflow for this source document is still in progress, including its destination write. */
+  hasPendingSaveAs(document: AnyDocument): boolean;
   /** Undo the latest edit this host heard of that is still in force, by its `editId`. */
   undo(document: AnyDocument): HistoryResult;
   /** Redo the latest undone edit, by its `editId`. */
@@ -395,6 +397,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const histories = new Map<string, HostHistory>();
   const views = new Map<AnyDocument, Set<DocumentViewLease>>();
   const pendingByDocument = new Map<AnyDocument, PendingEdits>();
+  const pendingSaveAsByDocument = new Map<AnyDocument, number>();
   let watch: Promise<Disposable | null> | null = null;
   let disposed = false;
 
@@ -1029,6 +1032,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     },
     documents: () => [...documents.values()],
     pendingEdits: pendingEditsOf,
+    hasPendingSaveAs(document) { return (pendingSaveAsByDocument.get(document) ?? 0) > 0; },
     curationPending(path) {
       return pendingCuration.get(createDocumentIdentity(projectId, path).key)?.state ?? null;
     },
@@ -1171,7 +1175,9 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     },
     saveCopy,
     async saveAs(document) {
-      const refused = copyRefusal(document);
+      pendingSaveAsByDocument.set(document, (pendingSaveAsByDocument.get(document) ?? 0) + 1);
+      try {
+        const refused = copyRefusal(document);
       if (refused !== null) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: refused } };
       const settled = await pendingEditsOf(document).settle("explicit");
       if (!settled.ok) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: settled.message } };
@@ -1254,7 +1260,12 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           finishCopy();
         }
       };
-      return kindForPath(target)?.id === "tileset" ? withTilesetProjectWriteLock(projectId, copy) : copy();
+        return await (kindForPath(target)?.id === "tileset" ? withTilesetProjectWriteLock(projectId, copy) : copy());
+      } finally {
+        const pending = pendingSaveAsByDocument.get(document) ?? 0;
+        if (pending <= 1) pendingSaveAsByDocument.delete(document);
+        else pendingSaveAsByDocument.set(document, pending - 1);
+      }
     },
     dispose() {
       disposed = true;

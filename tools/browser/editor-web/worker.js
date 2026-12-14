@@ -1,11 +1,16 @@
 // The build injects a content-derived version and the exact editor shell URLs.
 // Project files never pass through this allowlist. The player owns different caches.
 const cacheName = `tkr-editor-shell-${__EDITOR_VERSION__}`;
+const cacheLifecycleLockName = "tkr-editor-shell-cache-lifecycle";
+const cacheLocks = self.navigator?.locks;
 const urls = __EDITOR_SHELL__.map((path) => new URL(path, self.location.href).href);
 const shell = new Set(urls);
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(urls)));
+  const installShell = () => caches.open(cacheName).then((cache) => cache.addAll(urls));
+  event.waitUntil(cacheLocks === undefined
+    ? installShell()
+    : cacheLocks.request(cacheLifecycleLockName, installShell));
 });
 
 async function deleteOlderShellCaches() {
@@ -37,12 +42,16 @@ async function isOnlyEditorClient(source) {
 }
 
 async function cleanupOlderShellCachesIfUnused(sourceId) {
-  // An active vA worker must not retire a vB shell while vB is installing or waiting.
-  if (self.registration.installing !== null || self.registration.waiting !== null) return false;
-  const windows = await editorWindows();
-  if (sourceId === null ? windows.length !== 0 : windows.length !== 1 || windows[0]?.id !== sourceId) return false;
-  await deleteOlderShellCaches();
-  return true;
+  // Without a cross-worker lock, an install can create its cache after the registration check and before deletion.
+  if (cacheLocks === undefined) return false;
+  return cacheLocks.request(cacheLifecycleLockName, async () => {
+    // Installation takes the same lock before creating its cache, so this check and deletion are atomic with respect to installs.
+    if (self.registration.installing !== null || self.registration.waiting !== null) return false;
+    const windows = await editorWindows();
+    if (sourceId === null ? windows.length !== 0 : windows.length !== 1 || windows[0]?.id !== sourceId) return false;
+    await deleteOlderShellCaches();
+    return true;
+  });
 }
 
 self.addEventListener("activate", (event) => {
