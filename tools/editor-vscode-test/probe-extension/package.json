@@ -30,12 +30,12 @@
     "onCommand:tkr.editorWebProof.stopDebug",
     "onCommand:tkr.editorWebProof.closeRunningGameTab",
     "onCommand:tkr.editorWebProof.openJournalOnlyWorkspace",
-    "onCommand:tkr.editorWebProof.captureVisualEditorState"
+    "onCommand:tkr.editorWebProof.startVisualEditorStateCapture"
   ],
   "contributes": {
     "commands": [
       { "command": "tkr.editorWebProof.openProjectFile", "title": "Test: Open Proof Project File" },
-      { "command": "tkr.editorWebProof.captureVisualEditorState", "title": "Test: Capture Visual Events Editor State" },
+      { "command": "tkr.editorWebProof.startVisualEditorStateCapture", "title": "Test: Start Visual Events Native State Probe" },
       { "command": "tkr.editorWebProof.notifySceneImageChanged", "title": "Test: Notify Scene Image Changed" },
       { "command": "tkr.editorWebProof.openScriptMultiRoot", "title": "Test: Open Script Proof Multi-root Workspace" },
       { "command": "tkr.editorWebProof.openJournalOnlyWorkspace", "title": "Test: Open Journal-only Recovery Workspace" },

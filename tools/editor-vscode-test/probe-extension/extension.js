@@ -13,24 +13,70 @@ function activate(context) {
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
   context.subscriptions.push(status);
   const report = (text) => { status.text = text; status.show(); };
+  const visualEditorProofPath = "/Game/Example/Prg/start.prg";
+  const visualEditorStatePath = "__tkr-visual-events-editor-state.json";
+  const isVisualEditorProofDocument = (document) =>
+    document.uri.scheme === "tkr-testfs" && document.uri.path.toLowerCase() === visualEditorProofPath.toLowerCase();
   let visualEditorStateCapture = 0;
-  context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.captureVisualEditorState", async () => {
+  let visualEditorStateCaptureEnabled = false;
+  let pendingVisualEditorState;
+  let writingVisualEditorState = false;
+  const captureVisualEditorState = (activeEditor) => {
+    if (!visualEditorStateCaptureEnabled) return;
     const workspace = vscode.workspace.workspaceFolders?.[0];
-    if (workspace === undefined) throw new Error("The proof workspace is not open");
-    const editor = vscode.window.activeTextEditor;
-    const document = editor?.document;
-    const state = {
-      capture: ++visualEditorStateCapture,
-      uri: document?.uri.toString() ?? null,
-      line: editor === undefined ? null : editor.selection.active.line + 1,
-      column: editor === undefined ? null : editor.selection.active.character + 1,
-      version: document?.version ?? null,
-      dirty: document?.isDirty ?? null,
+    if (workspace === undefined) return;
+    const visibleEditor = vscode.window.visibleTextEditors.find((editor) => isVisualEditorProofDocument(editor.document));
+    const nativeEditor = activeEditor !== undefined && isVisualEditorProofDocument(activeEditor.document) ? activeEditor : undefined;
+    if (nativeEditor === undefined && visibleEditor === undefined) return;
+    const stateFor = (editor) => editor === undefined ? null : {
+      uri: editor.document.uri.toString(),
+      line: editor.selection.active.line + 1,
+      column: editor.selection.active.character + 1,
+      version: editor.document.version,
+      dirty: editor.document.isDirty,
+      lineCount: editor.document.lineCount,
     };
-    await vscode.workspace.fs.writeFile(
-      vscode.Uri.joinPath(workspace.uri, "__tkr-visual-events-editor-state.json"),
-      new TextEncoder().encode(JSON.stringify(state)),
-    );
+    const activeState = stateFor(nativeEditor);
+    pendingVisualEditorState = {
+      capture: ++visualEditorStateCapture,
+      uri: activeState?.uri ?? null,
+      line: activeState?.line ?? null,
+      column: activeState?.column ?? null,
+      version: activeState?.version ?? null,
+      dirty: activeState?.dirty ?? null,
+      lineCount: activeState?.lineCount ?? null,
+      visible: stateFor(visibleEditor),
+    };
+    void writeVisualEditorState();
+  };
+  const writeVisualEditorState = async () => {
+    if (writingVisualEditorState) return;
+    writingVisualEditorState = true;
+    try {
+      while (pendingVisualEditorState !== undefined) {
+        const state = pendingVisualEditorState;
+        pendingVisualEditorState = undefined;
+        const workspace = vscode.workspace.workspaceFolders?.[0];
+        if (workspace === undefined) return;
+        await vscode.workspace.fs.writeFile(
+          vscode.Uri.joinPath(workspace.uri, visualEditorStatePath),
+          new TextEncoder().encode(JSON.stringify(state)),
+        );
+      }
+    } catch (error) {
+      console.error("[vscode-web-proof-probe] native editor state capture failed", error);
+    } finally {
+      writingVisualEditorState = false;
+      if (pendingVisualEditorState !== undefined) void writeVisualEditorState();
+    }
+  };
+  context.subscriptions.push(vscode.window.onDidChangeActiveTextEditor((editor) => captureVisualEditorState(editor)));
+  context.subscriptions.push(vscode.window.onDidChangeTextEditorSelection(() => captureVisualEditorState(vscode.window.activeTextEditor)));
+  context.subscriptions.push(vscode.workspace.onDidChangeTextDocument((event) => {
+    if (isVisualEditorProofDocument(event.document)) captureVisualEditorState(vscode.window.activeTextEditor);
+  }));
+  context.subscriptions.push(vscode.commands.registerCommand("tkr.editorWebProof.startVisualEditorStateCapture", () => {
+    visualEditorStateCaptureEnabled = true;
   }));
   const startupThemeName = vscode.workspace.getConfiguration("workbench").get("colorTheme");
   const startupThemeKind = ["unknown", "light", "dark", "high-contrast-dark", "high-contrast-light"][vscode.window.activeColorTheme.kind] ?? "unknown";

@@ -897,7 +897,7 @@ for (const choice of curationProof || firstBoardTutorialProof || nativeClipProof
       await runVscodeFirstBoardTutorialProof(page, expect, workbenchUrl);
       console.log("vscode.dev native Help commands, tutorial resume and user tip preference proof passed");
     } else if (visualEventsProof) {
-      await runVscodeVisualEventsProof(page, expect, workbenchUrl, readBacking);
+      await runVscodeVisualEventsProof(page, expect, workbenchUrl, readBacking, persistentFs.writeOperationEvents);
       console.log("VS Code native Visual events edit, one-URI undo/navigation, close/reopen reconstruction, clean diagnostics, CRLF save and player dismissal proof passed");
     } else if (visualFixturesProof) {
       await runVscodeVisualFixturesProof(page, expect, workbenchUrl, { readBacking, writeBacking });

@@ -10,6 +10,7 @@ export async function runVscodeVisualEventsProof(
   expect: Expect,
   workbenchUrl: string,
   readBacking: (path: string) => Promise<Uint8Array>,
+  writeOperationEvents: () => readonly { readonly kind: string; readonly path: string }[],
 ): Promise<void> {
   await page.goto(workbenchUrl, { waitUntil: "domcontentloaded" });
   await expect(page.locator(".monaco-workbench")).toBeVisible({ timeout: 60_000 });
@@ -30,13 +31,59 @@ export async function runVscodeVisualEventsProof(
     readonly column: number | null;
     readonly version: number | null;
     readonly dirty: boolean | null;
+    readonly lineCount: number | null;
+    readonly visible: {
+      readonly uri: string;
+      readonly line: number;
+      readonly column: number;
+      readonly version: number;
+      readonly dirty: boolean;
+      readonly lineCount: number;
+    } | null;
   };
-  let expectedCapture = 1;
-  const captureEditorState = async (): Promise<NativeEditorState> => {
-    await command("Test: Capture Visual Events Editor State");
-    const state = JSON.parse(new TextDecoder().decode(await readBacking(editorStatePath))) as NativeEditorState;
-    expect(state.capture).toBe(expectedCapture++);
-    return state;
+  let lastCapture = 0;
+  const readNativeEditorState = async (): Promise<NativeEditorState | null> => {
+    try {
+      return JSON.parse(new TextDecoder().decode(await readBacking(editorStatePath))) as NativeEditorState;
+    } catch {
+      return null;
+    }
+  };
+  const domFocusDiagnostic = async (): Promise<string> => JSON.stringify(await page.evaluate(() => ({
+    activeElement: {
+      tag: document.activeElement?.tagName ?? null,
+      id: document.activeElement?.id ?? null,
+      className: typeof document.activeElement?.className === "string" ? document.activeElement.className : null,
+    },
+    selectedTab: document.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() ?? null,
+    status: [...document.querySelectorAll(".statusbar-item")].map((item) => item.textContent?.trim()).filter((text) => text?.includes("Ln ")),
+  })));
+  const matchesExpectedState = (state: NativeEditorState, expected: Partial<NativeEditorState>) =>
+    Object.entries(expected).every(([key, value]) => state[key as keyof NativeEditorState] === value);
+  const captureEditorState = async (
+    expected: Partial<NativeEditorState> = {},
+    accepts: (state: NativeEditorState) => boolean = () => true,
+  ): Promise<NativeEditorState> => {
+    let state: NativeEditorState | null = null;
+    try {
+      await expect.poll(async () => {
+        state = await readNativeEditorState();
+        return state !== null && state.capture > lastCapture && matchesExpectedState(state, expected) && accepts(state)
+          ? state : null;
+      }, { timeout: 5_000, intervals: [50, 100, 200, 400] }).not.toBeNull();
+    } catch (error) {
+      throw new Error(`Timed out waiting for native state ${JSON.stringify(expected)}; last snapshot=${JSON.stringify(await readNativeEditorState())}; DOM focus/status=${await domFocusDiagnostic()}; ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const matchedState = state as NativeEditorState | null;
+    if (matchedState === null || matchedState.capture <= lastCapture) {
+      throw new Error(`Native editor snapshot is stale; last snapshot=${JSON.stringify(matchedState)}; DOM focus/status=${await domFocusDiagnostic()}`);
+    }
+    lastCapture = matchedState.capture;
+    return matchedState;
+  };
+  const sourceWriteEvents = () => writeOperationEvents().filter((event) => event.path === `/${VISUAL_EVENTS_PROOF_PATH}`);
+  const expectNoSourceWritesSince = (baseline: readonly { readonly kind: string; readonly path: string }[]) => {
+    expect(sourceWriteEvents().slice(baseline.length)).toEqual([]);
   };
   const cursorAt = (line: number, column: number) => page.locator(".statusbar-item").filter({ hasText: new RegExp(`Ln ${line},\\s*Col ${column}(?!\\d)`) });
   await openNativeQuickOpenFile(page, expect, VISUAL_EVENTS_PROOF_PATH);
@@ -44,19 +91,39 @@ export async function runVscodeVisualEventsProof(
   await expect(sourceTab).toBeVisible();
   const programEditor = page.locator(".monaco-workbench .monaco-editor:visible").last();
   const text = programEditor.locator(".view-lines");
+  const expectVisibleNavigation = async (state: NativeEditorState, line: number) => {
+    try {
+      await expect(sourceTab).toHaveAttribute("aria-selected", "true");
+      await expect(cursorAt(line, 1)).toBeVisible();
+      await expect.poll(() => programEditor.evaluate((node) => node.contains(node.ownerDocument.activeElement))).toBe(true);
+    } catch (error) {
+      throw new Error(`Visible navigation to line ${line} failed; captured native=${JSON.stringify(state)}; latest raw native=${JSON.stringify(await readNativeEditorState())}; DOM focus/status=${await domFocusDiagnostic()}; ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
   await expect(text).toContainText("handwritten opaque line");
   const initialBacking = await readBacking(VISUAL_EVENTS_PROOF_PATH);
   const top = process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home";
   const bottom = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
+  const undoShortcut = process.platform === "darwin" ? "Meta+z" : "Control+z";
+  const redoShortcut = process.platform === "darwin" ? "Meta+Shift+z" : "Control+Shift+z";
+  await command("Test: Start Visual Events Native State Probe");
   await text.click();
+  const initialNative = await captureEditorState({ dirty: false }, (state) => state.uri?.endsWith(`/${VISUAL_EVENTS_PROOF_PATH}`) === true);
+  expect(initialNative.uri).toMatch(/\/Game\/Example\/Prg\/start\.prg$/);
   await page.keyboard.press(top);
   await page.keyboard.insertText("tkr-redo-probe");
   await expect(text).toContainText("tkr-redo-probe");
   await command("Undo");
   await expect(text).not.toContainText("tkr-redo-probe");
   await expect.poll(() => readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
-  const cleanBeforeOpen = await captureEditorState();
-  expect(cleanBeforeOpen.uri).toMatch(/\/Game\/Example\/Prg\/start\.prg$/);
+  await text.click();
+  await page.keyboard.press(bottom);
+  const cleanBeforeOpen = await captureEditorState(
+    { uri: initialNative.uri, dirty: false },
+    (state) => state.version !== initialNative.version && state.line === state.lineCount && state.column === 1,
+  );
+  expect(cleanBeforeOpen.line).toBe(cleanBeforeOpen.lineCount);
+  expect(cleanBeforeOpen.column).toBe(1);
   const cleanDocumentUri = cleanBeforeOpen.uri;
   expect(cleanBeforeOpen.version).not.toBeNull();
   expect(cleanBeforeOpen.dirty).toBe(false);
@@ -68,21 +135,39 @@ export async function runVscodeVisualEventsProof(
   // A clean document with Redo available must reopen the same native editor at the selected opaque block.
   const initialOpaque = pane.locator("fieldset").filter({ hasText: "handwritten opaque line" });
   await expect(initialOpaque).toHaveCount(1);
+  await text.click();
+  await page.keyboard.press(bottom);
+  const cleanNavigationStart = await captureEditorState(
+    {
+      uri: cleanBeforeOpen.uri,
+      dirty: false,
+      version: cleanBeforeOpen.version,
+    },
+    (state) => state.line === state.lineCount && state.column === 1,
+  );
+  expect(cleanNavigationStart.line).toBe(cleanNavigationStart.lineCount);
+  expect(cleanNavigationStart.column).toBe(1);
+  const cleanWritesBeforeOpen = sourceWriteEvents();
   await initialOpaque.getByRole("button", { name: "Open in editor", exact: true }).click();
-  await expect(sourceTab).toHaveAttribute("aria-selected", "true");
-  await expect(cursorAt(1, 1)).toBeVisible();
-  const cleanAfterOpen = await captureEditorState();
+  const cleanAfterOpen = await captureEditorState({
+    uri: cleanBeforeOpen.uri,
+    line: 1,
+    column: 1,
+    version: cleanBeforeOpen.version,
+    dirty: false,
+  });
+  expectNoSourceWritesSince(cleanWritesBeforeOpen);
+  await expectVisibleNavigation(cleanAfterOpen, 1);
   expect(cleanAfterOpen.uri).toBe(cleanBeforeOpen.uri);
   expect(cleanAfterOpen.version).toBe(cleanBeforeOpen.version);
   expect(cleanAfterOpen.dirty).toBe(false);
   expect(cleanAfterOpen.line).toBe(1);
   expect(cleanAfterOpen.column).toBe(1);
-  await expect.poll(() => programEditor.evaluate((node) => node.contains(node.ownerDocument.activeElement))).toBe(true);
   await expect(page.getByRole("tab").filter({ hasText: "start.prg" })).toHaveCount(1);
   await expect.poll(() => readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
   await command("Redo");
   await expect(text).toContainText("tkr-redo-probe");
-  const redone = await captureEditorState();
+  const redone = await captureEditorState({ uri: cleanDocumentUri, dirty: true });
   expect(redone.uri).toBe(cleanDocumentUri);
   expect(redone.dirty).toBe(true);
   await command("Undo");
@@ -96,24 +181,71 @@ export async function runVscodeVisualEventsProof(
   await message.press("Enter");
   await expect(pane.getByRole("textbox", { name: "Message" })).toHaveValue("Native tracer event");
 
+
   // The opaque block's command must focus the native text editor for this exact URI, not a copy or new document.
-  const dirtyBeforeOpen = await captureEditorState();
+  await text.click();
+  await page.keyboard.press(bottom);
+  const dirtyBeforeOpen = await captureEditorState(
+    { uri: cleanDocumentUri, dirty: true },
+    (state) => state.line === state.lineCount && state.column === 1,
+  );
   expect(dirtyBeforeOpen.uri).toBe(cleanDocumentUri);
+  expect(dirtyBeforeOpen.line).toBe(dirtyBeforeOpen.lineCount);
+  expect(dirtyBeforeOpen.column).toBe(1);
   expect(dirtyBeforeOpen.version).not.toBe(cleanBeforeOpen.version);
   expect(dirtyBeforeOpen.dirty).toBe(true);
   expect(await readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
+  const dirtyWritesBeforeOpen = sourceWriteEvents();
   await pane.locator("fieldset").filter({ hasText: "native visual event proof // handwritten" })
     .getByRole("button", { name: "Open in editor", exact: true }).click();
-  await expect(sourceTab).toHaveAttribute("aria-selected", "true");
+  const dirtyAfterOpen = await captureEditorState({
+    uri: dirtyBeforeOpen.uri,
+    line: 1,
+    column: 1,
+    version: dirtyBeforeOpen.version,
+    dirty: true,
+  });
+  expectNoSourceWritesSince(dirtyWritesBeforeOpen);
+  await expectVisibleNavigation(dirtyAfterOpen, 1);
   await expect(text).toContainText("handwritten opaque line");
   await expect(text).toContainText("Native tracer event");
-  await expect.poll(() => programEditor.evaluate((node) => node.contains(node.ownerDocument.activeElement))).toBe(true);
-  const dirtyAfterOpen = await captureEditorState();
+
   expect(dirtyAfterOpen.uri).toBe(dirtyBeforeOpen.uri);
   expect(dirtyAfterOpen.version).toBe(dirtyBeforeOpen.version);
   expect(dirtyAfterOpen.dirty).toBe(true);
   expect(dirtyAfterOpen.line).toBe(1);
   expect(dirtyAfterOpen.column).toBe(1);
+  await text.click();
+  await page.keyboard.press(bottom);
+  await page.keyboard.insertText("// dirty redo probe\n");
+  await expect(text).toContainText("dirty redo probe");
+  const dirtyRedoCreated = await captureEditorState(
+    { uri: cleanDocumentUri, dirty: true },
+    (state) => state.line === state.lineCount && state.column === 1,
+  );
+  await page.keyboard.press(undoShortcut);
+  await expect(text).not.toContainText("dirty redo probe");
+  const dirtyRedoBaseline = await captureEditorState(
+    { uri: cleanDocumentUri, dirty: true },
+    (state) => state.line === state.lineCount && state.column === 1,
+  );
+  expect(dirtyRedoBaseline.version).not.toBe(dirtyRedoCreated.version);
+  const redoProbeWrites = sourceWriteEvents();
+  await pane.locator("fieldset").filter({ hasText: "native visual event proof // handwritten" })
+    .getByRole("button", { name: "Open in editor", exact: true }).click();
+  const dirtyAfterRedoProbeOpen = await captureEditorState({
+    uri: cleanDocumentUri,
+    line: 1,
+    column: 1,
+    version: dirtyRedoBaseline.version,
+    dirty: true,
+  });
+  expectNoSourceWritesSince(redoProbeWrites);
+  await expectVisibleNavigation(dirtyAfterRedoProbeOpen, 1);
+  await page.keyboard.press(redoShortcut);
+  await expect(text).toContainText("dirty redo probe");
+  await page.keyboard.press(undoShortcut);
+  await expect(text).not.toContainText("dirty redo probe");
   await expect.poll(() => readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
   await command("Undo");
   await expect(message).toHaveValue("Welcome to the village.");
@@ -154,29 +286,71 @@ export async function runVscodeVisualEventsProof(
   const openButtons = pane.getByRole("button", { name: "Open in editor", exact: true });
   await expect(openButtons).toHaveCount(2);
   await expect(cursorAt(7, 1)).toBeVisible();
-  const dirtyBeforeRepeatedOpen = await captureEditorState();
+  const dirtyBeforeRepeatedOpen = await captureEditorState({
+    uri: cleanDocumentUri,
+    line: 7,
+    column: 1,
+    dirty: true,
+  });
   expect(dirtyBeforeRepeatedOpen.uri).toBe(cleanDocumentUri);
   expect(dirtyBeforeRepeatedOpen.dirty).toBe(true);
   expect(dirtyBeforeRepeatedOpen.version).not.toBeNull();
   const dirtyVersion = dirtyBeforeRepeatedOpen.version;
+  const repeatedOpenWrites = sourceWriteEvents();
   await openButtons.first().click();
-  await expect(cursorAt(1, 1)).toBeVisible();
-  await expect.poll(() => programEditor.evaluate((node) => node.contains(node.ownerDocument.activeElement))).toBe(true);
-  const dirtyAfterRepeatedOpen = await captureEditorState();
+  const dirtyAfterRepeatedOpen = await captureEditorState({
+    uri: dirtyBeforeRepeatedOpen.uri,
+    line: 1,
+    column: 1,
+    version: dirtyVersion,
+    dirty: true,
+  });
+  expectNoSourceWritesSince(repeatedOpenWrites);
+  await expectVisibleNavigation(dirtyAfterRepeatedOpen, 1);
   expect(dirtyAfterRepeatedOpen.uri).toBe(dirtyBeforeRepeatedOpen.uri);
   expect(dirtyAfterRepeatedOpen.version).toBe(dirtyVersion);
   expect(dirtyAfterRepeatedOpen.dirty).toBe(true);
   expect(dirtyAfterRepeatedOpen.line).toBe(1);
   expect(dirtyAfterRepeatedOpen.column).toBe(1);
-  await openButtons.last().click();
-  await expect(cursorAt(6, 1)).toBeVisible();
-  await expect.poll(() => programEditor.evaluate((node) => node.contains(node.ownerDocument.activeElement))).toBe(true);
-  const dirtyAfterTailOpen = await captureEditorState();
+
+  // Tail navigation must preserve Redo on this already-dirty document too.
+  await sourceTab.click();
+  await text.click();
+  await page.keyboard.press(bottom);
+  await page.keyboard.insertText("// tail redo probe\n");
+  await expect(text).toContainText("tail redo probe");
+  const tailRedoCreated = await captureEditorState(
+    { uri: cleanDocumentUri, dirty: true },
+    (state) => state.line === state.lineCount && state.column === 1,
+  );
+  await page.keyboard.press(undoShortcut);
+  await expect(text).not.toContainText("tail redo probe");
+  const tailRedoBaseline = await captureEditorState(
+    { uri: cleanDocumentUri, dirty: true },
+    (state) => state.line === state.lineCount && state.column === 1,
+  );
+  expect(tailRedoBaseline.version).not.toBe(tailRedoCreated.version);
+  const tailOpenWrites = sourceWriteEvents();
+  const tailOpaque = pane.locator("fieldset").filter({ hasText: "tail opaque block" });
+  await tailOpaque.getByRole("button", { name: "Open in editor", exact: true }).click();
+  const dirtyAfterTailOpen = await captureEditorState({
+    uri: cleanDocumentUri,
+    line: 6,
+    column: 1,
+    version: tailRedoBaseline.version,
+    dirty: true,
+  });
+  expectNoSourceWritesSince(tailOpenWrites);
+  await expectVisibleNavigation(dirtyAfterTailOpen, 6);
   expect(dirtyAfterTailOpen.uri).toBe(cleanDocumentUri);
-  expect(dirtyAfterTailOpen.version).toBe(dirtyVersion);
+  expect(dirtyAfterTailOpen.version).toBe(tailRedoBaseline.version);
   expect(dirtyAfterTailOpen.dirty).toBe(true);
   expect(dirtyAfterTailOpen.line).toBe(6);
   expect(dirtyAfterTailOpen.column).toBe(1);
+  await page.keyboard.press(redoShortcut);
+  await expect(text).toContainText("tail redo probe");
+  await page.keyboard.press(undoShortcut);
+  await expect(text).not.toContainText("tail redo probe");
   await expect.poll(() => readBacking(VISUAL_EVENTS_PROOF_PATH)).toEqual(initialBacking);
   await expect(text).toContainText('mwin("Native tracer event via text")');
   await expect(page.getByRole("tab").filter({ hasText: "start.prg" })).toHaveCount(1);
