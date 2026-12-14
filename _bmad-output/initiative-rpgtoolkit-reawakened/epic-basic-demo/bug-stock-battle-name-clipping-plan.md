@@ -3,14 +3,14 @@ title: "Stock battle panel shows long-name marker"
 type: bugfix
 ticket: bug-stock-battle-name-clipping
 created: 2026-12-14
-status: in-progress
+status: built
 baseline_revision: a99d9c608cd37c3509a94773e591c5a4648ab1bd
 route: oneshot
 route_source: pinned
 risk: low
 review: quick
 review_source: pinned
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - "{project-root}/docs/guardrails.md"
@@ -36,4 +36,5 @@ This is a narrow fix to the stock battle UI, not a renderer or battle-layout red
 **Commands (after merging `origin/main` at `f9817e35195d62a7159bcae190b13d0cf5d39282`):**
 - `node --test --test-name-pattern='party status name field uses all six character slots|long party names display a visible truncation marker without covering the HP bar|renaming a duplicate target removes the other target|long duplicate target labels keep their suffix after the visible marker' packages/core/test/battle-ui-refresh.test.ts` — PASS, 4/4; boundary 987 ms, party/enemy 500 ms, existing duplicate-rename 1,224 ms, long-duplicate 763 ms (3,899 ms total).
 - `node --test --test-name-pattern='a seeded battle opens the command box for the first charged player' packages/core/test/battle-ui-screen.test.ts` — PASS, 1/1 in 1,719 ms; existing short-name golden frames stayed unchanged.
+- `pnpm script:dogfood:record` — PASS; regenerated `packages/script-cli/baselines/index.json` and `packages/script-cli/baselines/stock-battle-test.json` for source line shifts. `pnpm script:dogfood` — PASS.
 - Perturbations: removing the marker made the party/enemy test fail at “the rendered long name ends in a visible ellipsis” (pixel hash differed from explicit `Sho...`). Appending a fourth dot to every overlong label failed at “the marker does not spill into the HP-side name row or bar”; the expanded crop includes x=276–279, y=370–371. Reducing the party-status cap from six to five failed the boundary test at “the sixth 16-pixel party-name slot is rendered.” Changing the fit predicate from `len(name) > available` to `>=` failed at “six characters render white ink in the sixth cell above ellipsis dots,” proving the oracle rejects an inclusive cutoff that would display `123...` instead of `123456`. Restored production code and reran all four focused tests; all passed.
