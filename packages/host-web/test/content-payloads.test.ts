@@ -45,7 +45,7 @@ test("the combined Demo+title starter verifies and contributes through the web p
   const contribution = demo.contribute();
   const video = contribution.files.find((file) => file.path === "Media/movies/basic-demo-classic.mp4");
   ok(video !== undefined, "the MP4 is part of the contribution");
-  equal(video?.bytes.byteLength, 43961967);
+  equal(video?.bytes.byteLength, 14169457);
   equal(contribution.main.startupPrg, "title.prg");
 });
 

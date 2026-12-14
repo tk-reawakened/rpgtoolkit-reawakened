@@ -1,7 +1,7 @@
 // BASIC DEMO! title screen: the start-up program (docs/design/basic-demo/title-contract.md).
 //
-// Fit the intact video to the whole viewport; overlay the controls inside the rainbow just below the scrolling words.
-// The lower buttons pictured in the source video are outside the crop.
+// Fit the whole video to the viewport; overlay the controls inside the rainbow just below the scrolling words.
+// The video is already trimmed to the rainbow, so it needs no crop.
 //
 // New Game ends this program and the engine starts the game's first board. Continue offers the saved games through the
 // stock picker and loads the chosen one through the ordinary Load. Quit asks the host to close the game.
@@ -21,7 +21,6 @@ local(quitButton) = { x: 475, y: 431, w: 148, h: 19 }
 backdropVideo("movies/basic-demo-classic.mp4", {
     loop: 1,
     rect: { x: 0, y: 0, w: 640, h: 480 },
-    crop: { x: 13, y: 83, w: 1228, h: 832 },
     retry: { x: 404, y: 431, w: 66, h: 19 },
     poster: "movies/basic-demo-poster.png"
 })

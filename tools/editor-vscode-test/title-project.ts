@@ -22,7 +22,7 @@ export interface TitleProject {
 /**
  * Compose the real starter exactly as a host does: copy the release's deferred payload with the same copier the browser
  * and VS Code builds use, read it through `readDeferred`, and let `startersWithTitle` join the title to the Demo. This is
- * the integration proof for the deferred path, so it reads the real 44 MB MP4 once; the unit tests cover the refusal paths
+ * the integration proof for the deferred path, so it reads the real MP4 once; the unit tests cover the refusal paths
  * with small fixtures.
  */
 export async function createTitleProject(): Promise<TitleProject> {

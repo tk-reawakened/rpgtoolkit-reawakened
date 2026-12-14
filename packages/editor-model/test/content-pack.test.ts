@@ -519,12 +519,12 @@ test("the editor ships exactly the committed content: every embedded file is its
   }
   const catalog = JSON.parse(readFileSync(join(repoRoot, "content", "catalog.json"), "utf8")) as { packs: { id: string; version: string }[] };
   deepEqual(catalog.packs.map((entry) => entry.id), BUNDLED_CATALOG.packs.map((pack) => pack.manifest.id));
-  equal(BUNDLED_CATALOG.release, "basic-demo-0.5.0");
+  equal(BUNDLED_CATALOG.release, "basic-demo-0.6.0");
   ok(utf8Decode(OPENING.read(`Notices/${OPENING.manifest.id}.md`) ?? new Uint8Array()).includes("Permission is hereby granted"), "the notice carries the full MIT text");
   deepEqual(Buffer.from(decodeBase64("aGVsbG8gd29ybGQ=")), Buffer.from("hello world"));
   deepEqual(Buffer.from(decodeBase64("")), Buffer.from(""));
 
-  // The title's 44 MB MP4 is released but not embedded: the module carries its index entry, not its bytes.
+  // The title's MP4 is released but not embedded: the module carries its index entry, not its bytes.
   const title = BUNDLED_CATALOG.packs.find((pack) => pack.manifest.id === "basic-demo-title");
   ok(title !== undefined, "the title pack is in the release catalog");
   if (title === undefined) return;

@@ -160,7 +160,7 @@ test("the wizard boots immediately usable stationary controls and the original n
   const backdrop = session.videoBackdrop();
   equal(backdrop?.asset, "media/movies/basic-demo-classic.mp4");
   deepEqual(backdrop?.rect, { x: 0, y: 0, w: 640, h: 480 });
-  deepEqual(backdrop?.crop, { x: 13, y: 83, w: 1228, h: 832 });
+  equal(backdrop?.crop ?? null, null, "the shipped video is already trimmed to the rainbow");
   deepEqual(backdrop?.retry, { x: 404, y: 431, w: 66, h: 19 }, "the retry cannot intercept Settings");
   equal(backdrop?.audio, true);
   equal(backdrop?.loop, true);
@@ -407,7 +407,7 @@ test("a standard gamepad confirms New Game while the backdrop is active", async 
   equal(session.videoBackdrop(), null);
 });
 
-test("the exported archive plays the title from its own bytes, carrying the unchanged MP4, MIDI and notice", async () => {
+test("the exported archive plays the title from its own bytes, carrying the approved MP4, the unchanged MIDI and the notice", async () => {
   const exportedProject = await exportTitleProject(await createDemoWithTitle());
   const archive = loadPackage({ kind: "tpk", name: exportedProject.package.fileName, bytes: exportedProject.package.bytes });
   ok(archive.ok, archive.ok ? "" : archive.error.message);
@@ -416,7 +416,7 @@ test("the exported archive plays the title from its own bytes, carrying the unch
   ok(distribution.ok, distribution.ok ? "" : distribution.error.message);
   if (!distribution.ok) return;
   const exported = new Map(archive.value.files.map((file) => [file.path, file.bytes]));
-  equal(createHash("sha256").update(exported.get(VIDEO)!).digest("hex"), "7e191e9835753bd96379d9d28a0b3d4b52b59b189737bae2dea7c4edf1d5489a");
+  equal(createHash("sha256").update(exported.get(VIDEO)!).digest("hex"), "c6de4af1e787a54280c1a889f920ea527c27a2511d4651cb8571b295f606b1bd");
   ok(!exported.has("Media/music/title.mid"), "no substitute title cue is shipped");
   deepEqual(Buffer.from(exported.get(MIDI) ?? new Uint8Array()), Buffer.from(readFileSync(join(SUPPLIED, "Neon-Classic-Rebalanced.mid"))), "the chosen MIDI is the supplied file, byte for byte");
   const notice = utf8Decode(exported.get("Notices/basic-demo-title.md") ?? new Uint8Array());
