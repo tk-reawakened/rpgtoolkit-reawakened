@@ -266,11 +266,11 @@ test("engine import: r3 rejects unresolved engine names outside renderer paths o
       const engine = violations(result.output).filter((line) =>
         line.includes("r3-render-engines-only-in-render"),
       );
-      equal(engine.length, 1, result.output);
-      ok(engine[0].includes("runner-web/src/index.ts"), result.output);
-      ok(!engine[0].includes("unknown.ts"), result.output);
-      ok(!engine[0].includes("renderer.ts"), result.output);
-      ok(!engine[0].includes("render-webgl2/src/index.ts"), result.output);
+      equal(engine.length, 2, result.output);
+      ok(engine.some((line) => line.includes("runner-web/src/index.ts")), result.output);
+      ok(engine.some((line) => line.includes("render-webgl2/src/index.ts")), result.output);
+      ok(!engine.some((line) => line.includes("unknown.ts")), result.output);
+      ok(!engine.some((line) => line.includes("renderer.ts")), result.output);
     },
   );
 });

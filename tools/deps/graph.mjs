@@ -246,8 +246,8 @@ function buildRules() {
     name: "r3-render-engines-only-in-render",
     severity: "error",
     comment:
-      "third-party render engines are confined to a renderer implementation, packages/runner-*/src/render/** or packages/render-*/src/** (G4 rule 4).",
-    from: { pathNot: "^packages/(?:runner-[^/]+/src/render/|render-[^/]+/src/)" },
+      "third-party render engines are confined to packages/runner-*/src/render/** (G4 rule 4).",
+    from: { pathNot: "^packages/runner-[^/]+/src/render/" },
     // `to.path` is the resolved path for installed packages; `couldNotResolve`
     // plus the stripped specifier catches a known engine even when it is not
     // installed. Keep the matcher narrow so unrelated unresolved imports remain

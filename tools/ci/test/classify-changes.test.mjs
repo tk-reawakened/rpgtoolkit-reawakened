@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import { classifyChanges, parseNameOnlyZ } from "../classify-changes.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -243,6 +244,22 @@ function extractClassifyScript(changesLines) {
   ok(body.length > 0, "classify script must not be empty");
   return body.join("\n");
 }
+
+test("workflow: G5.1 gate needs the exact golden job and its test step follows ADR 0016", () => {
+  const workflow = parse(readFileSync(workflowPath, "utf8"));
+  const needs = workflow.jobs.gate.needs;
+  equal(Array.isArray(needs), true);
+  equal(needs.filter((job) => job === "golden").length, 1, "gate must depend on the exact golden job name");
+  const golden = workflow.jobs.golden;
+  equal(golden.if, "${{ !cancelled() }}", "the golden job itself must always report unless the workflow is cancelled");
+  const run = golden.steps.find((step) => step.run === "node packages/runner-headless/dist/cli.js golden");
+  ok(run, "the golden job must invoke the headless golden suite");
+  equal(
+    run.if,
+    "needs.changes.result != 'success' || needs.changes.outputs.full != 'false'",
+    "ADR 0016 permits deferring the expensive golden step only for a successful inert/proven classifier verdict",
+  );
+});
 
 test("workflow: classify seals the verdict before any PR code runs, and no job can be skipped", () => {
   const jobs = readWorkflowJobs();
