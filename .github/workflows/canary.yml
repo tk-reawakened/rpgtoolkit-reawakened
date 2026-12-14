@@ -29,23 +29,31 @@ jobs:
     env:
       WRANGLER_SEND_METRICS: "false"
     steps:
-      # Completion events can be reordered or their pending jobs replaced. Always build the newest successful main CI
-      # run, rather than trusting the SHA on whichever event happened to start this serialized job.
-      - name: Select current main after successful CI
+      # Deploy the newest commit on main whose push CI passed, not whichever commit started this job: completion events
+      # can be reordered or their pending jobs replaced. It need not be main's latest commit, or the canary would never
+      # deploy while merges arrive faster than CI finishes (#5122). Later steps ask again through the same script.
+      - name: Select the newest main commit that passed CI
         id: target
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          successful="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=100" \
-            | jq -r --arg tip "$tip" --arg repo "$GITHUB_REPOSITORY" \
-                '[.workflow_runs[] | select(.head_sha == $tip and .event == "push" and .conclusion == "success" and .head_repository.full_name == $repo)] | first | .head_sha // empty')"
-          if [ "$successful" = "$tip" ]; then
-            echo "sha=$tip" >> "$GITHUB_OUTPUT"
+          cat > "$RUNNER_TEMP/newest-passed.sh" <<'SCRIPT'
+          set -euo pipefail
+          passed="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=100" \
+            | jq -c --arg repo "$GITHUB_REPOSITORY" \
+                '[.workflow_runs[] | select(.event == "push" and .head_branch == "main" and .conclusion == "success" and .head_repository.full_name == $repo) | .head_sha]')"
+          # Main's own order decides which is newest, so rerunning an old commit's CI cannot bring that commit back.
+          gh api "repos/${GITHUB_REPOSITORY}/commits?sha=main&per_page=100" \
+            | jq -r --argjson passed "$passed" '[.[].sha | select(. as $sha | $passed | index($sha))] | first // empty'
+          SCRIPT
+          sha="$(bash "$RUNNER_TEMP/newest-passed.sh")"
+          if [ -n "$sha" ]; then
+            echo "deploying $sha"
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
             echo "current=true" >> "$GITHUB_OUTPUT"
           else
-            echo "main is at $tip, but no successful push CI run for that commit is available; skipping"
+            echo "none of main's latest commits has a successful push CI run; skipping"
             echo "current=false" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -128,11 +136,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          if [ "$tip" != "$TARGET_SHA" ]; then echo "main is at $tip; skipping bootstrap for $TARGET_SHA"; exit 0; fi
+          newest="$(bash "$RUNNER_TEMP/newest-passed.sh")"
+          if [ "$newest" != "$TARGET_SHA" ]; then echo "$newest has passed CI since; its own run deploys it instead of $TARGET_SHA"; exit 0; fi
           "tools/canary/node_modules/.bin/wrangler" deploy --config tools/canary/wrangler.jsonc --message "canary $TARGET_SHA (bootstrap)"
           echo "deployed=true" >> "$GITHUB_OUTPUT"
-      # Uploading creates an inactive version. Activation stays separate so main can be checked after the network upload.
+      # Uploading creates an inactive version. Activation stays separate so CI results can be checked after the network upload.
       - name: Upload inactive version
         id: upload
         if: steps.provisioned.outputs.ready == 'true'
@@ -150,8 +158,8 @@ jobs:
           version_id="$(printf '%s\n' "$output" | sed -n 's/^Worker Version ID: //p' | tail -n 1)"
           test -n "$version_id" || { echo "::error::Wrangler did not report the uploaded Worker version ID"; exit 1; }
           echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
-      # Check after the potentially long network upload; if main moved, leave this version inactive.
-      - name: Skip activation if main advanced during upload
+      # Check after the potentially long network upload; if a newer commit has passed, leave this version inactive.
+      - name: Skip activation if a newer commit passed during upload
         id: final-tip
         if: steps.upload.outputs.version_id != ''
         env:
@@ -159,9 +167,9 @@ jobs:
           TARGET_SHA: ${{ steps.target.outputs.sha }}
         run: |
           set -euo pipefail
-          tip="$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)"
-          if [ "$tip" = "$TARGET_SHA" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else
-            echo "main is at $tip; leaving the uploaded version inactive for $TARGET_SHA"; echo "current=false" >> "$GITHUB_OUTPUT"; fi
+          newest="$(bash "$RUNNER_TEMP/newest-passed.sh")"
+          if [ "$newest" = "$TARGET_SHA" ]; then echo "current=true" >> "$GITHUB_OUTPUT"; else
+            echo "$newest has passed CI since; leaving the uploaded version of $TARGET_SHA inactive"; echo "current=false" >> "$GITHUB_OUTPUT"; fi
       - name: Activate uploaded version
         if: steps.final-tip.outputs.current == 'true'
         run: '"tools/canary/node_modules/.bin/wrangler" versions deploy "${{ steps.upload.outputs.version_id }}@100%" --yes --config tools/canary/wrangler.jsonc --message "canary ${{ steps.target.outputs.sha }}"'
