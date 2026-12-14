@@ -2,7 +2,16 @@
 
 Part of the [editor ecosystem proposal](README.md). **Proposed.** It builds on the three levels of the [plugin-editor study](../../_bmad-output/initiative-rpgtoolkit-reawakened/research-editor-ux-for-beginners/flows/09-plugin-editors.md), which are themselves unapproved, and on [ADR 0024](../adr/0024-plugin-data-contributions.md), which is Proposed. It opens no plugin API. It says what shape that API would have so the built-in editors can be built in that shape now.
 
+## Owner direction: shared forms (2026-12-13)
+
+The supplied VS Code Settings screen is a reference for a form-based editor: declared fields appear as familiar controls with labels, explanations and grouping. Use that as a model for a shared form capability serving built-in fields, including `.gam` settings, and plugin-contributed declarative fields. Keep specialist views for work a form cannot express well; this does not require turning every built-in editor into a generated form.
+
+The form presents and edits the document's existing data contract. The document/model and command path remain authoritative for values, validation, edits, undo and save; the form does not introduce a second owner for authored data or persistence.
+
+This records a direction, not an API decision. It does not choose a schema or field vocabulary, a control set, plugin loading or trust, validation execution, migrations, persistence details or host-specific presentation. Those questions remain open.
+
 ## In plain terms
+@@@:end
 
 A plugin today can add commands, file decoders and subsystems to the *game*. It can add nothing to the *editor*. An author who installs a battle system gets new rules and no new forms.
 
