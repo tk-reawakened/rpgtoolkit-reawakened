@@ -53,10 +53,20 @@ try {
     const deadline = Date.now() + 15_000;
     while (Date.now() < deadline) {
       const registration = await navigator.serviceWorker.getRegistration(location.href);
-      if (registration?.active?.state === "activated" && !(await caches.keys()).includes("tkr-editor-shell-obsolete")) return;
+      if (registration?.active?.state === "activated") return;
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    throw new Error("Editor worker did not activate and clean its old cache within 15 seconds.");
+    throw new Error("Editor worker did not activate within 15 seconds.");
+  });
+  await browserPage.reload();
+  await browserPage.waitForFunction(() => navigator.serviceWorker.controller?.scriptURL.endsWith("/tools/browser/editor-web/service-worker.js") === true);
+  await browserPage.evaluate(async () => {
+    const deadline = Date.now() + 15_000;
+    while (Date.now() < deadline) {
+      if (!(await caches.keys()).includes("tkr-editor-shell-obsolete")) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error("Editor worker did not clean its old cache after controlling the editor tab.");
   });
   const scope = await browserPage.evaluate(async () => (await navigator.serviceWorker.getRegistration(location.href)).scope);
   assert.equal(scope, `${origin}/tools/browser/editor-web/`);
