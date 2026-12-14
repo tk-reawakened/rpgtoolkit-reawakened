@@ -8,6 +8,9 @@ The artwork was generated with OpenAI image-generation tools through codex, then
 palette-mapped and, for Destiny (not in this bundle), redrawn. Inputs were the project's own CC0 procedural reference
 frames/atlases and text prompts. Provider terms apply to the generated outputs.
 
+The four starter .spc files are data-only outputs of write-special-moves.mjs, using the repository's special-move
+and character writers. No artwork is written or changed by those files.
+
 The project dedicates these files under CC0 1.0 only to the extent it holds rights. This notice is not a claim that
 provider terms are waived, and it is not release acceptance.
 

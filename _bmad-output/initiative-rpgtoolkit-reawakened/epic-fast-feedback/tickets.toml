@@ -275,3 +275,29 @@ covers = ["CAP-13"]
 after = []
 hitl = false
 risk = "low"
+
+[[entry]]
+id = 24
+tracker_id = "#5149"
+type = "bug"
+title = "Include extras-rights proof in required content CI"
+description = "Split from #4870. Run `tools/content/test/extras-rights.test.mjs` in the required Node 24 checks lane; the complete `tools/content/test` set is preferred if it remains a focused, appropriate lane."
+verify = "The required Node 24 checks lane executes `extras-rights.test.mjs` and fails on a genuine failure in it; package-level content-pack and new-project tests remain separate coverage."
+covers = []
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4870", ".github/workflows/ci.yml", "tools/content/test/extras-rights.test.mjs"]
+
+[[entry]]
+id = 25
+tracker_id = "#5150"
+type = "bug"
+title = "Investigate failure-level desktop GPU annotation on passing checks"
+description = "Split from #4870. Pin the affected passing `checks` run and determine whether its failure-level desktop infrastructure annotation represents a true GPU/WebGL2/Electron failure or stale/misclassified reporting."
+verify = "The run, check and annotation source are identified with evidence; a classification defect is corrected or an actual infrastructure failure remains visible, without claiming a product failure absent a reproducer."
+covers = []
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4870", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4750"]
