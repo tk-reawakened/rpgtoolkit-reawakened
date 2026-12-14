@@ -554,3 +554,17 @@ hitl = false
 risk = "medium"
 references = ["code - tools/browser/build.mjs (editorShell, deferredPayloads precache)", "code - tools/content/generate.mjs (bundled-content.generated.ts)", "code - tools/browser/bundles.mjs (editor bundles)", "adr - docs/adr/0036-performance-budgets.md"]
 notes = ["Found while building the editor canary (#5070): measurements for build 64a1164 are in #5072.", "P2 performance. Raise it to P1 if a slow first visit counts as a Tier 1 first-launch dead end."]
+
+[[entry]]
+id = 38
+tracker_id = "#5117"
+type = "story"
+title = "Editor channels: the canary has its own address and editor.tk-reawakened.com is kept for the release"
+description = "The hosted editor has three channels, each on its own address because browser storage belongs to the address: release (stable, the default) at editor.tk-reawakened.com, beta (early releases near completion) at editor-beta.tk-reawakened.com, and canary (latest main, not a real release) at editor-canary.tk-reawakened.com. This story moves the canary to its address and, until v1.0, redirects the release address to it. It also retires the offline editor copy that browsers stored from the old address."
+verify = "editor-canary.tk-reawakened.com opens the editor with its canary badge. editor.tk-reawakened.com answers with a temporary redirect there. A browser holding the old offline copy reaches the canary once its old editor tabs are closed, with its stored projects and player caches still present under the old address. When main moves on before the canary is deployed, the redirect is not deployed either."
+covers = ["CAP-12"]
+after = [36]
+hitl = false
+risk = "medium"
+references = ["code - tools/canary/editor-redirect.mjs and wrangler.editor-redirect.jsonc", "code - .github/workflows/canary.yml", "code - tools/browser/editor-web/worker.js (the offline copy being retired)"]
+notes = ["Owner decision 2026-12-14: channels are Release (stable), Beta (early releases near completion) and Canary (latest main, no real release); the plain address goes to the release by default.", "Out of scope: deploying beta and release. When the release takes editor.tk-reawakened.com over, remove the redirect step from canary.yml, or every push to main would take the address back."]
