@@ -486,14 +486,3 @@ after = []
 hitl = false
 risk = "low"
 
-[[entry]]
-id = 42
-tracker_id = "#4572"
-type = "story"
-title = "Stock-screen family proof exceeds 1 s and re-decodes pictures"
-description = "Cache image decode and stop the family-screen sampling loop after it proves the fight stance, preserving the real family sprite and stock battle checks."
-verify = "The family still draws in stock battle slots and the fight stance remains visible; the focused duration is below 1 second or a reasoned bound is recorded."
-covers = ["CAP-13"]
-after = []
-hitl = false
-risk = "low"

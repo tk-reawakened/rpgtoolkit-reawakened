@@ -86,12 +86,13 @@ function assertShown(rig: UiRig, clip: string, x: number, y: number): void {
   ok(changed > 100, `the target slot differs with only the effect visibility changed (${changed} pixels)`);
 }
 
-// guardrail-exception: fast-test #4667 — the attack and replacement/finish cases measure ~1.03 s and
-// ~1.5 s. The attack comparison already recomposes the same resolved state through the draw-list path
-// with only effect visibility changed; the remaining cost is the real stock battle boot plus legal
-// menus. The lifecycle case needs two actions and teardown. A cheaper recorder/unit proof would miss
-// the legal-menu→target→action→refresh→pinned-render and lifecycle paths. Bound 2.5 s each; remove
-// when #4667 lands.
+// guardrail-exception: fast-test #5132 — the original local #4667 timings were ~1.03 s and ~1.5 s,
+// but the current CI unit-shard measurements are 9503 ms and 11338 ms. The timing-context difference
+// is not root-caused; the old 2.5 s #4667 bound is historical, not the current budget. #5132 tracks
+// saved-state starts for all nine duration proofs in this file; the attack/replacement screen-effect
+// behavior rationale originated in #4667. The assertions require real stock battle boot, legal menus,
+// target/action resolution, overlay refresh, pinned rendering, and (for replacement) second-action
+// replacement plus finish teardown.
 test("legal attack menu shows the released rune-seal clip over the enemy slot", () => {
   const rig = boot(true);
   const sequence = (r: UiRig): void => {
