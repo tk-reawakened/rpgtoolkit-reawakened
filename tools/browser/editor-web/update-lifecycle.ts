@@ -106,7 +106,10 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
     const worker = registration?.waiting;
     if (worker === null || worker === undefined || worker !== waitingWorker || worker.state !== "installed") {
       waitingWorker = registration?.waiting ?? null;
-      setPhase(waitingWorker === null ? null : "waiting", "A newer editor update is available. Check this tab before closing the editor.");
+      setPhase(
+        waitingWorker === null ? null : "waiting",
+        "An editor update is waiting, but this tab still runs the old shell. Save your work, close all editor tabs, then reopen. If this notice returns, close the editor again and retry while the browser finishes activating the update.",
+      );
       return;
     }
 
@@ -126,7 +129,7 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
 
       setPhase(
         "ready",
-        "This tab has no pending work. Save work in every other editor tab, close all editor windows, then reopen the editor. The browser activates this update after the last old editor window closes.",
+        "This tab has no pending work. Save work in every other editor tab, close all editor windows, then reopen the editor. The browser activates this update after the last old editor window closes. If the old-shell update notice returns, close all editor tabs and reopen again after activation finishes.",
       );
     } catch (error) {
       setPhase("waiting", "The update could not be checked. Your editor remains open; try again later.");
@@ -144,7 +147,10 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
       setPhase(null, "");
       return;
     }
-    setPhase("waiting", "An editor update is available. Check this tab before closing the editor.");
+    setPhase(
+      "waiting",
+      "An editor update is waiting, but this tab still runs the old shell. Save your work, close all editor tabs, then reopen. If this notice returns, close the editor again and retry while the browser finishes activating the update.",
+    );
     worker.addEventListener("statechange", () => {
       if (worker === waitingWorker && worker.state === "activated" && registration?.active === worker) {
         setWaitingWorker(null);
