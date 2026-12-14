@@ -33,15 +33,19 @@ One-shot is appropriate: this is a bounded test-harness refactor with no product
 - Removed only the `PlainData` compiler subprocess test and its unused `createRequire` import from `lint-rules.test.ts`; unrelated lint subprocess checks remain.
 - Deleted the four now-unreferenced fixture `tsconfig.good.json` and `tsconfig.bad.json` files.
 - Representative perturbations (removing the `AssertPlainData` bound, removing the `AssertPortData` bound, and making `KeyInput.char` optional) each made the corresponding `@ts-expect-error` directives fail as unused; restoring the contracts returned typecheck to green.
-- Final focused verification passed: `pnpm exec tsc -b && pnpm --filter @tk-reawakened/core typecheck:tests`; the retained `lint-rules.test.ts` tests passed in 548ms and 81ms (802ms file total); targeted ESLint passed with ignored fixtures suppressed.
+- Verification passed: root `pnpm typecheck` (6.74s), focused core `typecheck:tests`, the retained `lint-rules.test.ts` tests (548ms and 81ms; 802ms file total), and targeted ESLint. Shard verification passed for 652 files/8 shards (slowest/mean 1.00x); it reports 357 files without recorded timings, which use the existing 1,000ms fallback.
+- Historical runtime-shard weights totaled 21,582ms across `contracts.test.ts` (10,609ms) and `lint-rules.test.ts` (10,973ms). The post-change `lint-rules.test.ts` run is 802ms, about 20,780ms (96.3%) lower in the runtime test lane. Contract fixtures now compile in the existing `pnpm typecheck` lane; this compares runtime-shard cost, not total CI wall time.
 
 ## Plan Change Log
 
 ## Review Triage Log
+- P3 (resolved): `pnpm test:strict` no longer checks the compile-time contract fixtures. Contributor guidance now directs contributors to `pnpm typecheck`; removed the stale contract shard entry and refreshed `lint-rules.test.ts` to 802ms.
 
 ## Verification
 
 **Commands:**
-- `npx --yes --package=node@24.21.0 --call 'pnpm exec tsc -b && pnpm --filter @tk-reawakened/core typecheck:tests'` -- expected: success with the positive and negative type fixtures included.
+- `npx --yes --package=node@24.21.0 --call 'pnpm typecheck'` -- expected: success; the root typecheck compiles package test sources, including the contract fixtures.
+- `npx --yes --package=node@24.21.0 --call 'pnpm exec tsc -b && pnpm --filter @tk-reawakened/core typecheck:tests'` -- expected: focused success with the positive and negative type fixtures included.
 - `npx --yes node@24.21.0 --max-semi-space-size=128 --test --test-reporter=spec packages/core/test/lint-rules.test.ts` -- expected: remaining runtime tests pass without the removed `PlainData` compiler launch.
 - `npx --yes --package=node@24.21.0 --call 'pnpm exec eslint --no-warn-ignored packages/core/test/contracts.types.ts packages/core/test/lint-rules.test.ts packages/core/test/fixtures/ports/bad.ts packages/core/test/fixtures/plain-data/bad.ts'` -- expected: no lint errors.
+- `npx --yes --package=node@24.21.0 --call 'node tools/no-skips/run.mjs --verify-shards'` -- expected: all test files assigned once and the committed shard balance passes.
