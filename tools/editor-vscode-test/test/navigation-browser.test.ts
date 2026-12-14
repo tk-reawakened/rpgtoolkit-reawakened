@@ -239,6 +239,10 @@ test("the standalone Tileset brush still belongs to the primary game when a diff
     ok(spritesItem !== null);
     await click(spritesItem);
     equal(bench.activeDocument()?.identity.path, "Game/Beta/Boards/room.brd");
+    const game = element.querySelector<HTMLElement>(".tkr-game");
+    ok(game !== null);
+    await until(() => game.querySelector('[aria-label="Game/Beta/Boards/room.brd"]') !== null, "the standalone Game view follows the focused split board");
+    ok(game.querySelector('[aria-label="Game/Alpha/Tiles/alpha.tst"]') === null, "the standalone Game view stays with Beta while its Tileset shelf stays with Alpha");
     const alphaBrush = '[data-browser-reference="alpha.tst1"] .tkr-tileset-browser-source';
     await until(() => element.querySelector(alphaBrush) !== null, "the standalone dock lists Alpha tiles");
     await click(element.querySelector(alphaBrush));

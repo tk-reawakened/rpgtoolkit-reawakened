@@ -7,9 +7,10 @@ interface DockProps {
   readonly target: HTMLElement | null;
   readonly hide: () => void;
   readonly notice: string | null;
+  readonly showHideButton: boolean;
 }
 
-function Dock({ target, hide, notice }: DockProps) {
+function Dock({ target, hide, notice, showHideButton }: DockProps) {
   const outlet = useRef<HTMLDivElement>(null);
   const commands = useEditorCommands(BOARD_INSPECTOR_DOCK_COMMANDS, { hide });
   useLayoutEffect(() => {
@@ -19,9 +20,9 @@ function Dock({ target, hide, notice }: DockProps) {
     return () => { if (target.parentNode === slot) target.remove(); };
   }, [target]);
   return <CommandScope commands={commands} class="tkr-board-inspector-dock">
-    <div class="tkr-board-inspector-dock-bar">
+    {showHideButton ? <div class="tkr-board-inspector-dock-bar">
       <CommandButton command="board.hideInspector" display="icon" />
-    </div>
+    </div> : null}
     {notice === null ? null : <p class="tkr-board-inspector-hint" role="alert">{notice}</p>}
     <div ref={outlet} />
     {target === null ? <p class="tkr-board-inspector-hint" role="status">Focus a board to inspect it.</p> : null}
@@ -33,10 +34,11 @@ export interface BoardInspectorDock {
   setTarget(next: HTMLElement | null, boardVisible: boolean): void;
   reportNotice(message: string): boolean;
   reveal(): void;
+  toggle(): void;
   dispose(): void;
 }
 
-export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDock {
+export function mountBoardInspectorDock(element: HTMLElement, { showHideButton = true }: { readonly showHideButton?: boolean } = {}): BoardInspectorDock {
   let target: HTMLElement | null = null;
   let boardVisible = false;
   let previousFocus: HTMLElement | null = null;
@@ -45,7 +47,7 @@ export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDoc
   let hasShown = false;
   const display = (): void => {
     element.hidden = !opened || !boardVisible;
-    render(<Dock target={target} hide={hide} notice={notice} />, element);
+    render(<Dock target={target} hide={hide} notice={notice} showHideButton={showHideButton} />, element);
   };
   const hide = (): void => {
     const workbench = element.closest(".tkr-browser-authoring") ?? element.ownerDocument;
@@ -61,6 +63,14 @@ export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDoc
     }
     opened = false;
     display();
+  };
+  const reveal = (): void => {
+    const focused = element.ownerDocument.activeElement;
+    if (focused instanceof HTMLElement && !element.contains(focused)) previousFocus = focused;
+    hasShown = opened = true;
+    display();
+    const control = element.querySelector<HTMLElement>(".tkr-board-properties summary, [data-command='board.hideInspector']");
+    control?.focus();
   };
   display();
   return {
@@ -78,13 +88,10 @@ export function mountBoardInspectorDock(element: HTMLElement): BoardInspectorDoc
       element.scrollTop = 0;
       return true;
     },
-    reveal(): void {
-      const focused = element.ownerDocument.activeElement;
-      if (focused instanceof HTMLElement && !element.contains(focused)) previousFocus = focused;
-      hasShown = opened = true;
-      display();
-      const control = element.querySelector<HTMLElement>(".tkr-board-properties summary, [data-command='board.hideInspector']");
-      control?.focus();
+    reveal,
+    toggle(): void {
+      if (opened) hide();
+      else reveal();
     },
     dispose(): void { render(null, element); },
   };

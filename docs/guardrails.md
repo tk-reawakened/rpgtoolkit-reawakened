@@ -137,7 +137,7 @@ The key words **MUST**, **MUST NOT** and **MAY** are used as in RFC 2119.
 
 ## Exceptions
 
-An exception is allowed only when an ADR approves it. The code **MUST** carry an inline marker naming the rule and the ADR, e.g. `guardrail-exception: G3 ADR-NNNN`. Lint rejects unreferenced suppressions of guard-rail rules.
+A **guard-rail exception** is allowed only when an ADR approves it. The code **MUST** carry an inline marker naming the rule and the ADR, e.g. `guardrail-exception: G3 ADR-NNNN`. Lint rejects unreferenced suppressions of guard-rail rules. Exceptions to other owner rules use the shared ledger below. A temporary non-guard-rail exception resolved by an enhancement issue does not need an ADR; a permanent exception must have its reason recorded in an ADR.
 
 ### Logging exceptions (Owner rule, 2026-11-11)
 
@@ -146,17 +146,13 @@ The same lifecycle applies to every rule: the guard-rails above, the fast-test r
 1. **Log it, with why.** Code or a test that breaks a rule **MUST** have a logged exception that names the rule, where the break is, and why it is there today, in plain words.
 2. **Name the way out.** The exception **MUST** name exactly one of these:
    * **An enhancement ticket**: a GitHub issue labelled `enhancement` whose fix removes the break. Use one when the fix cannot be part of the current change because it makes breaking changes.
-   * **A permanent exception**: why no fix is possible or wanted. A guard-rail break also needs its approving ADR, as above.
+   * **A permanent exception**: why no fix is possible or wanted; its ADR records the permanent decision.
 3. **Remove it when it is resolved.** Once the enhancement is resolved and the break is gone, the log entry **MUST** be removed in the same change. An entry whose ticket is closed while the break remains means the fix did not fix it: reopen the ticket or write a new one.
 4. **Bound what can be measured.** Where a rule is measurable, such as a test's duration, the entry records the limit it may not exceed, so an exception cannot quietly grow.
 
-Until the shared log and its CI checks exist (#1896), record the exception where the break is: as a comment next to the test or code, giving the rule, the reason and the ticket, plus the inline marker for a guard-rail. Then cite it in the pull request.
+Log every exception in [`tools/guardrails/exceptions.json`](../tools/guardrails/exceptions.json). Each row names the rule, exact file and test (or source line), why the break exists today, and exactly one resolution: a labelled enhancement issue whose fix removes the break, or a permanent exception with its supporting ADR. Measurable exceptions also have a hard limit. For test-duration rows, use `file#test name` when the title is unique, `file:line` only when that line identifies one test, and `file:line#test name` when several generated tests share a line. A guard-rail row always requires its inline approving ADR marker; the referenced ADR must be accepted and explicitly record that marker. An enhancement resolution tracks removal of that approved break, while a permanent resolution must name the same ADR. The ledger is the source of truth; do not duplicate entries in comments or this document. Keep the inline marker for each guard-rail exception, and include a ledger entry in the pull-request checklist.
 
-**Current logged exceptions**
-
-| Rule | Where | Why today | Bound | Way out |
-|---|---|---|---|---|
-| fast-test (ordinary tests under 1 second) | `packages/core/test/battle-action-effects.test.ts` visual screen cases (attack, heal, support, replacement/finish) | Attempts: (1) same resolved state recomposed through the existing draw-list path with only effect visibility changed — landed; attack fell ~1.9 s→~1.0–1.3 s; (2) removing settle/menu ticks — failed because the target/effect was not ready; (3) a persistent/pre-booted battle fixture or shared engine — would change the battle-ui rig's per-test ownership/reset contract for every existing battle-UI test, a breaking harness change. The non-breaking approaches tried did not bring every case below one second; the remainder is real battle boot and legal menus, and the lifecycle case needs two actions and teardown. | 2.5 s per case | Enhancement **#4667** (shared/faster battle harness) |
+The initial ledger/duration checks are warning-only: they do not fail jobs or change existing required gates. CI reads GitHub issue state with a read-only `issues` permission; an API failure is a warning, not a reason to block a merge. Remove an exception when its rule break is gone. If its issue closes while the break remains, reopen the issue or create a replacement.
 
 
 ## Rollout

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { contained, readContained } from "../basic-demo-opening/author.mjs";
+import { contained, readContained, readHomeMusic } from "../basic-demo-opening/author.mjs";
 
 const AUTHOR = resolve("tools/content/basic-demo-opening/author.mjs");
 const temp = (prefix) => mkdtempSync(join(tmpdir(), prefix));
@@ -27,6 +27,24 @@ test("a symlink is refused instead of followed", () => {
   writeFileSync(join(root, "real-dir", "inside.prg"), "END\n");
   symlinkSync(join(root, "real-dir"), join(root, "linked-dir"));
   throws(() => readContained(root, "linked-dir/inside.prg"), /symlink/);
+});
+
+test("the home music must be the file the library's manifest records as CC0", () => {
+  const library = temp("tkr-library-");
+  const released = resolve("content/library/starter-audio");
+  const cue = readFileSync(join(released, "files/Media/music/interior.mid"));
+  const manifest = JSON.parse(readFileSync(join(released, "pack.json"), "utf8"));
+  const write = (record, bytes) => {
+    mkdirSync(join(library, "files/Media/music"), { recursive: true });
+    writeFileSync(join(library, "pack.json"), JSON.stringify(record));
+    writeFileSync(join(library, "files/Media/music/interior.mid"), bytes);
+  };
+  write(manifest, cue);
+  ok(Buffer.from(readHomeMusic(library).bytes).equals(cue));
+  write(manifest, Buffer.concat([cue, Buffer.from([0])]));
+  throws(() => readHomeMusic(library), /does not match the starter-audio manifest/);
+  write({ ...manifest, licences: manifest.licences.map((entry) => ({ ...entry, spdx: "LicenseRef-Unknown" })) }, cue);
+  throws(() => readHomeMusic(library), /no longer records .* as CC0-1\.0/);
 });
 
 test("regeneration refuses unexpected files and changes nothing", () => {

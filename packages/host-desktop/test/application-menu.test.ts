@@ -4,7 +4,14 @@ import test from "node:test";
 import type { NativeMenuCommand, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 
 import { createNativeMenuService, NATIVE_MENU_RECENT_REVISIONS } from "../src/native-menu-client.ts";
-import { isNativeMenuPublication, isNativeMenuSnapshot, type NativeMenuBridge, type NativeMenuInvocation } from "../src/native-menu-ipc.ts";
+import {
+  isNativeMenuPublication,
+  isNativeMenuSnapshot,
+  isTrustedNativeMenuSender,
+  type NativeMenuBridge,
+  type NativeMenuFrame,
+  type NativeMenuInvocation,
+} from "../src/native-menu-ipc.ts";
 
 const command: NativeMenuCommand = {
   id: "file.save",
@@ -32,6 +39,18 @@ test("native menu publications are scoped to the current editor document generat
   assert.equal(isNativeMenuPublication({ generation: 3, snapshot: snapshot(1) }, 3), true);
   assert.equal(isNativeMenuPublication({ generation: 2, snapshot: snapshot(1) }, 3), false);
   assert.equal(isNativeMenuPublication({ generation: 3, snapshot: { revision: 0, commands: [] } }, 3), false);
+});
+
+test("native menu sender authorization accepts only the editor top frame", () => {
+  const mainFrame: NativeMenuFrame = { url: "app://editor/index.html", parent: null };
+  const sameOriginSubframe: NativeMenuFrame = { url: mainFrame.url, parent: mainFrame };
+  const impostorMainFrame: NativeMenuFrame = { url: mainFrame.url, parent: null };
+
+  assert.equal(isTrustedNativeMenuSender({ sender: { mainFrame }, senderFrame: mainFrame }, (url) => url === mainFrame.url), true);
+  assert.equal(isTrustedNativeMenuSender({ sender: { mainFrame }, senderFrame: sameOriginSubframe }, (url) => url === mainFrame.url), false);
+  assert.equal(isTrustedNativeMenuSender({ sender: { mainFrame }, senderFrame: impostorMainFrame }, (url) => url === mainFrame.url), false);
+  assert.equal(isTrustedNativeMenuSender({ sender: { mainFrame }, senderFrame: mainFrame }, () => false), false);
+  assert.equal(isTrustedNativeMenuSender({ sender: { mainFrame }, senderFrame: null }, (url) => url === mainFrame.url), false);
 });
 
 test("a host menu revision invokes its renderer command while it is recent and the menu is active", () => {

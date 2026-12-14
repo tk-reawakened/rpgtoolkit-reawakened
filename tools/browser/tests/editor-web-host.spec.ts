@@ -246,7 +246,7 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
   );
 
   // One Undo reverses the accessory name, not the unrelated body-slot edit.
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
   await expect(equipment.getByRole("status", { name: "Equipment summary" })).toHaveText(
@@ -282,7 +282,7 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
   }));
 
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
   await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
@@ -551,13 +551,13 @@ test("browser workbench opens registered assets and packages a project through t
   await board.dblclick();
   await expect(page.getByRole("tab", { name: "Boards/village.brd", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await page.getByLabel("Release version").fill("1.0.0");
   await packagePanel.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   await expect(page.getByLabel("Release version")).toHaveValue("1.0.0");

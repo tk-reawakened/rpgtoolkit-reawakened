@@ -7,6 +7,7 @@ export { mountTerrainScene } from "./mount.ts";
 export { mountFirstBoardTutorial } from "./mount.ts";
 export { mountAboutDialog } from "./mount.ts";
 export { ABOUT_COMMAND_ID, aboutCommands, type AboutBuild, type AboutDialogProps } from "./about-dialog.tsx";
+export { ABOUT_LINKS, ABOUT_LINK_COMMAND_IDS } from "./about-links.ts";
 export { showBoardInspector } from "./mount.ts";
 export { mountBoardInspectorDock, type BoardInspectorDock } from "./board-inspector-dock.tsx";
 export type { BoardInspectorProps } from "./board-inspector.tsx";

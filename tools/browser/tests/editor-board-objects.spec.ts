@@ -77,6 +77,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   };
   const settle = () => page.waitForTimeout(80);
   await openFile(page, OBJECTS_BOARD);
+  await expect(page.getByRole("button", { name: "Return to board", exact: true })).toBeHidden();
   await expect(inspector().locator(".tkr-board-inspector-header p")).toHaveAttribute("title", OBJECTS_BOARD);
   await openFile(page, SECOND_BOARD);
   await expect(inspector().locator(".tkr-board-inspector-header p")).toHaveAttribute("title", SECOND_BOARD);
@@ -136,6 +137,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await inspector().getByRole("button", { name: "Open program", exact: true }).click();
   await expect(page.getByRole("tab", { name: /objects-link\.prg$/, selected: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Return to board", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Return to board", exact: true }).click();
   await expect(inspector().getByLabel("Program file", { exact: true })).toHaveValue("objects-link.prg");
   await expect(secondView.locator(".tkr-board-zoom")).toHaveText(secondZoom);
@@ -183,7 +185,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await page.emulateMedia({ colorScheme: "light", forcedColors: "active" });
   await page.screenshot({ path: testInfo.outputPath("board-inspector-forced-colors.png"), fullPage: true, animations: "disabled" });
   await page.emulateMedia({ forcedColors: "none" });
-  await page.locator('[data-command="board.hideInspector"]').click();
+  await page.getByRole("button", { name: "Collapse right inspector", exact: true }).click();
   await expect(inspector()).toHaveCount(0);
   await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
   await secondDocumentBoard.getByRole("button", { name: "Show Board Inspector", exact: true }).click();
@@ -192,7 +194,7 @@ test("board objects render, edit, visit definitions and survive browser save and
 
   await page.setViewportSize({ width: 800, height: 850 });
   await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
-  await page.locator('[data-command="board.hideInspector"]').click();
+  await page.getByRole("button", { name: "Collapse right inspector", exact: true }).click();
   await expect(inspector()).toHaveCount(0);
   await expect(secondDocumentBoard.locator("canvas.tkr-board-canvas")).toBeVisible();
   await secondDocumentBoard.getByRole("button", { name: "Show Board Inspector", exact: true }).click();
@@ -279,8 +281,13 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(page.getByRole("tab", { name: OBJECTS_BOARD, exact: true })).toHaveCount(0);
   await expect(onlySplit.locator(".tkr-board-mode-current")).toHaveAttribute("data-board-mode-current", "sprites");
   await page.getByRole("tab", { name: OBJECTS_ITEM, exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "Board inspector", exact: true }).getByRole("status")).toHaveText("Focus a board to inspect it.");
+  await expect(inspector()).toBeHidden();
+  await expect(page.locator(".tkr-dock-right")).toBeVisible();
+  await focusView(onlySplit, "sprites");
+  await expect(inspector()).toBeVisible();
+  await expect(page.locator(".tkr-dock-right")).toHaveCount(0);
   await onlySplit.locator('[data-command="board.showSettings"]').click();
+  await expect(inspector().locator(".tkr-board-properties")).toHaveAttribute("open", "");
   const music = inspector().getByLabel("Background music", { exact: true });
   await music.fill("split-only.mid");
   await inspector().locator(".tkr-board-properties").getByRole("button", { name: "Apply", exact: true }).click();
@@ -301,6 +308,35 @@ test("board objects render, edit, visit definitions and survive browser save and
   expect(persisted.value.properties.backgroundMusic).toBe("split-only.mid");
 
   expect(errors).toEqual([]);
+});
+
+test("Return to board refuses safely when its origin file is unavailable", async ({ page }) => {
+  page.setDefaultTimeout(10_000);
+  await openBoardFixture(page, boardObjectsProofFiles());
+  await openFile(page, OBJECTS_BOARD);
+
+  const board = page.locator(".tkr-editor-pane:not([hidden]) .tkr-board");
+  await board.locator(".tkr-board-mode-menu > button").click();
+  await board.locator('[role="menuitemradio"][data-board-mode="programs"]').click();
+  const inspector = page.locator(".tkr-board-inspector:visible");
+  await inspector.getByLabel("Stored slot", { exact: true }).selectOption("1");
+  await inspector.getByRole("button", { name: "Open program", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /objects-link\.prg$/, selected: true })).toBeVisible();
+
+  await page.getByRole("button", { name: `Close ${OBJECTS_BOARD}`, exact: true }).click();
+  await page.evaluate(async (path) => {
+    let directory = (window as ProofWindow).__objectsFolder;
+    if (directory === undefined) throw new Error("The authored object folder is not open");
+    const parts = path.split("/");
+    for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
+    await directory.removeEntry(parts.at(-1)!);
+  }, OBJECTS_BOARD);
+
+  await page.getByRole("button", { name: "Return to board", exact: true }).click();
+  await expect(page.locator(".tkr-visit-message")).toContainText("Nothing was changed.");
+  await expect(page.locator(".tkr-visit-message")).toContainText("no longer open");
+  await expect(page.getByRole("tab", { name: /objects-link\.prg$/, selected: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Return to board", exact: true })).toBeHidden();
 });
 
 test("the board scene outline, canvas and inspector share one keyboard-accessible selection", async ({ page }, testInfo) => {
@@ -358,7 +394,7 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
   await page.setViewportSize({ width: 600, height: 850 });
   await page.emulateMedia({ colorScheme: "light", forcedColors: "active" });
   await page.getByRole("button", { name: "Collapse left sidebar", exact: true }).click();
-  await page.getByRole("button", { name: "Hide Board Inspector", exact: true }).click();
+  await page.getByRole("button", { name: "Collapse right inspector", exact: true }).click();
   await expect(summary).toBeVisible();
   await expect(board().locator("canvas.tkr-board-canvas")).toBeVisible();
   await expect.poll(stageLayout).toEqual({ beside: false, stacked: true, clipped: false });

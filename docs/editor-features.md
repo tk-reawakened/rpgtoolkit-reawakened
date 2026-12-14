@@ -45,7 +45,7 @@ The header keeps common actions within reach and leaves less frequent actions in
 - **Navigation:** The application menu and file and command search come first, so authors can find actions and files from any editor.
 - **File:** One Save icon saves the focused editor, just like Ctrl/Cmd+S. Both **Save** and **Save All** remain in File and the command palette, so saving every dirty document stays available without a second toolbar button.
 - **Run:** **Run**, its setup picker, and the pencil for editing a setup sit together, so it is clear which setup Run will use.
-- **Context:** **Return to board** sits outside the run group and appears only during a visit from a board that can still be returned to. The bottom-panel toggle stays at the end of the header.
+- **Context:** **Return to board** sits outside the run group and appears only during a visit from a board that can still be returned to. The browser header groups its available left, right and bottom panel controls at the top-right; the desktop host keeps its existing panel-header toggles.
 
 These controls use the same registered actions as the menus and command palette; moving a control does not change what its command does or whether it writes a file.
 

@@ -149,6 +149,14 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await expect(page.getByText("20 × 15 cells · 2 layers")).toBeVisible();
     await expect(page.getByRole("combobox", { name: "Source" })).toHaveValue(/home-interior/);
     await expect(page.locator(".tkr-editor-slot canvas").first()).toBeVisible();
+    const boardInspector = page.getByRole("complementary", { name: "Board inspector", exact: true });
+    await expect(boardInspector).toBeVisible();
+    const hideInspector = boardInspector.getByRole("button", { name: "Hide Board Inspector", exact: true });
+    await expect(hideInspector).toBeVisible();
+    await hideInspector.click();
+    await expect(page.locator(".tkr-workbench-inspector")).toBeHidden();
+    await page.locator(".tkr-board-open-inspector").click();
+    await expect(boardInspector).toBeVisible();
     await page.screenshot({ path: join(root, "test-results", "editor-workbench.png") });
     expect(problems).toEqual([]);
 

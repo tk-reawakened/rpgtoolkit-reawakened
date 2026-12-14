@@ -3,7 +3,7 @@ import { BrowserWindow, Menu, app, ipcMain, type IpcMainEvent, type WebContents 
 import type { NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 
 import { updateNativeApplicationMenu } from "./application-menu.ts";
-import { isNativeMenuPublication, NATIVE_MENU_CHANNELS } from "./native-menu-ipc.ts";
+import { isNativeMenuPublication, isTrustedNativeMenuSender, NATIVE_MENU_CHANNELS } from "./native-menu-ipc.ts";
 
 interface WindowMenuState {
   readonly window: BrowserWindow;
@@ -17,10 +17,6 @@ interface WindowMenuState {
 
 const EMPTY_MENU: NativeMenuSnapshot = { revision: 0, commands: [] };
 
-function trustedTopFrame(event: IpcMainEvent, isEditorUrl: (url: string) => boolean): boolean {
-  const frame = event.senderFrame;
-  return frame !== null && frame === event.sender.mainFrame && frame.parent === null && isEditorUrl(frame.url);
-}
 
 export type AttachNativeMenu = (window: BrowserWindow) => () => void;
 
@@ -31,7 +27,10 @@ export function installNativeMenu(
   const states = new Map<number, WindowMenuState>();
   let active: WindowMenuState | null = null;
 
-  const windowForCommand = (): BrowserWindow | null => active !== null && !active.window.isDestroyed() ? active.window : null;
+  const windowForCommand = (): BrowserWindow | null => active !== null && active.ready
+    && !active.window.isDestroyed() && !active.webContents.isDestroyed()
+    ? active.window
+    : null;
   const render = (): void => {
     const state = active;
     const generation = state?.generation;
@@ -69,7 +68,7 @@ export function installNativeMenu(
 
   const publishMenu = (event: IpcMainEvent, value: unknown): void => {
     const state = states.get(event.sender.id);
-    if (state === undefined || !trustedTopFrame(event, isEditorUrl)
+    if (state === undefined || !isTrustedNativeMenuSender(event, isEditorUrl)
       || !isNativeMenuPublication(value, state.generation)) return;
     const snapshot = value.snapshot;
     if (snapshot.revision <= state.revision) return;
@@ -83,7 +82,7 @@ export function installNativeMenu(
   };
   const readGeneration = (event: IpcMainEvent): void => {
     const state = states.get(event.sender.id);
-    event.returnValue = state !== undefined && trustedTopFrame(event, isEditorUrl) ? state.generation : 0;
+    event.returnValue = state !== undefined && isTrustedNativeMenuSender(event, isEditorUrl) ? state.generation : 0;
   };
   ipcMain.on(NATIVE_MENU_CHANNELS.publish, publishMenu);
   ipcMain.on(NATIVE_MENU_CHANNELS.generation, readGeneration);
@@ -104,8 +103,8 @@ export function installNativeMenu(
     active = state;
     render();
 
-    const onStartNavigation = (_event: Electron.Event, _url: string, isInPlace: boolean, isMainFrame: boolean): void => {
-      if (!isMainFrame || isInPlace) return;
+    const onStartNavigation = (_event: Electron.Event, url: string, isInPlace: boolean, isMainFrame: boolean): void => {
+      if (!isMainFrame || isInPlace || !isEditorUrl(url)) return;
       state.generation++;
       state.snapshot = EMPTY_MENU;
       state.revision = 0;
@@ -117,12 +116,20 @@ export function installNativeMenu(
       if (active === state) render();
       if (state.ready && state.openProjectPending) sendOpenProject(state);
     };
+    const onRendererGone = (): void => {
+      state.generation++;
+      state.snapshot = EMPTY_MENU;
+      state.revision = 0;
+      state.ready = false;
+      if (active === state) render();
+    };
     const onFocus = (): void => {
       if (active !== state) active = state;
       render();
     };
     webContents.on("did-start-navigation", onStartNavigation);
     webContents.on("did-finish-load", onFinishLoad);
+    webContents.on("render-process-gone", onRendererGone);
     window.on("focus", onFocus);
 
     let detached = false;
@@ -132,6 +139,7 @@ export function installNativeMenu(
       if (!webContents.isDestroyed()) {
         webContents.removeListener("did-start-navigation", onStartNavigation);
         webContents.removeListener("did-finish-load", onFinishLoad);
+        webContents.removeListener("render-process-gone", onRendererGone);
       }
       window.removeListener("focus", onFocus);
       states.delete(webContentsId);

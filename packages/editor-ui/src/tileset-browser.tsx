@@ -462,12 +462,17 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
         <h2 class="tkr-tileset-browser-heading">{sheet ? "Tileset" : "Tileset browser"}</h2>
       {context.curationPort === null ? null : <CommandButton command="tilesetBrowser.curate" />}
       <label for={`${ids}-source`}>Source</label>
-      <select id={`${ids}-source`} value={path ?? ""} onChange={(event) => {
-        const source = sources.find((candidate) => candidate.path === event.currentTarget.value);
-        if (source !== undefined) void load(source);
-      }}>
-        {sources.map((source) => <option key={source.path} value={source.path}>{source.reference} ({source.kind === "tiles" ? suffix(source.path).slice(1) : "tile bitmap"})</option>)}
-      </select>
+      <div class="tkr-tileset-source-control">
+        <select id={`${ids}-source`} value={path ?? ""} onChange={(event) => {
+          const source = sources.find((candidate) => candidate.path === event.currentTarget.value);
+          if (source !== undefined) void load(source);
+        }}>
+          {sources.map((source) => <option key={source.path} value={source.path}>{source.reference} ({source.kind === "tiles" ? suffix(source.path).slice(1) : "tile bitmap"})</option>)}
+        </select>
+        <svg class="tkr-tileset-source-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </div>
       <div data-editor-commands="exclude" class={sheet ? "tkr-tileset-browser-list tkr-tileset-browser-sheet" : "tkr-tileset-browser-list"} ref={list} role="list" aria-label="Tiles and assets" onScroll={(event) => session.update({ path, scrollTop: event.currentTarget.scrollTop })}>
         {sheet ? items.map((item) => {
           const chosen = brush?.reference === item.reference;

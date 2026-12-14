@@ -57,7 +57,7 @@ test("native asset geometry is reusable and a linked pack moves, copies and dele
     verifyOwnerHistory: async () => {
       const shape = page.locator('[data-tkr-shape="solid:0"]');
       const command = async (name: "Undo" | "Redo") => {
-        await page.getByRole("button", { name: "Application menu", exact: true }).click();
+        await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
         await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
         await page.getByRole("menuitem", { name: new RegExp(`^${name}(?:\\b|$)`) }).click();
       };

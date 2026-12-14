@@ -117,12 +117,14 @@ Run results at the time of writing:
 - `packages/core/test/battle-action-effects.test.ts` uses legal Special/Items menus for attack, heal
   and support, asserts the exact slot x/y, and compares against the same resolved action with the
   effect hidden. Captures are opt-in with `BATTLE_ACTION_EFFECTS_RECORD=1`. Individual durations are
-  attack 1.02 s, heal 0.89 s, support 0.88 s, stance-only 0.80 s, replacement+finish 1.56 s. The
-  attack and replacement cases are logged in `docs/guardrails.md` under Current logged exceptions
-  (fast-test, bound 2.5 s, enhancement #4667). The attack comparison now recomposes the same resolved
-  state through the draw-list path with only effect visibility changed; the remainder is real battle
-  boot and legal menus, and going below 1 s would need a breaking per-test battle-rig ownership change
-  (#4667). Core test typecheck passes. Fast probes cover a stale
+  attack 1.02 s, heal 0.89 s, support 0.88 s, stance-only 0.80 s, replacement+finish 1.56 s (historical
+  local timings). The old 2.5 s #4667 bound came from those measurements; the current CI unit shard
+  observed 9503 ms for attack and 11338 ms for replacement+finish. The contexts differ and the available
+  evidence does not establish why, so 2.5 s is not a current CI bound. #5132 now tracks all nine
+  duration rows in this file because its saved-state-start work covers their repeated full-engine
+  setup; #4667 is the original narrow screen-effect rationale, not a second current duration owner.
+  The visual assertions retain real battle boot, legal menus, target/action resolution, overlay refresh,
+  and pinned rendering. Core test typecheck passes. Fast probes cover a stale
   target cursor, inactive rejection, begin reset queued after finish, and a real AI dispatcher special
   after a real player target menu, asserting the exact damaged actor's slot (0.51–0.75 s). Core test
   typecheck passes.

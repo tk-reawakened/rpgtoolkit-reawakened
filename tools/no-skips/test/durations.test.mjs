@@ -7,77 +7,34 @@ import {
   describe as describeFinding,
   evaluateDurations,
   formatDurationReport,
-  parseTapDurations,
+  durationAvailabilityWarning,
+  durationLocationWarnings,
+  parseProgressDurations,
 } from "../durations.mjs";
 
-// Real TAP: one fast top-level test, and a suite (file) holding one nested slow test.
-const TAP = `TAP version 13
-# Subtest: quick one
-ok 1 - quick one
-  ---
-  duration_ms: 1.578974
-  type: 'test'
-  ...
-# Subtest: group
-    # Subtest: slow one
-    ok 1 - slow one
-      ---
-      duration_ms: 1202.288726
-      type: 'test'
-      ...
-    1..1
-ok 2 - group
-  ---
-  duration_ms: 1202.967003
-  type: 'suite'
-  ...
-1..2
-# tests 2
-`;
-
-test("parseTapDurations reads each test's duration and file, and ignores suites", () => {
-  deepEqual(parseTapDurations(TAP), [
-    { file: "quick one", name: "quick one", ms: 1.578974 },
-    { file: "group", name: "slow one", ms: 1202.288726 },
+test("parseProgressDurations reads stable file, line, test and duration fields and ignores suites", () => {
+  const events = [
+    'test-progress start {"file":"/repo/packages/a/test/one.test.ts","line":4,"name":"first","type":null,"duration_ms":null}',
+    'test-progress finish {"file":"/repo/packages/a/test/one.test.ts","line":4,"name":"first","type":"test","duration_ms":1202.5}',
+    'test-progress finish {"file":"/repo/packages/a/test/one.test.ts","line":1,"name":"suite","type":"suite","duration_ms":1300}',
+    'test-progress finish {"file":"/repo/packages/a/test/bad.test.ts","line":2,"name":"bad","type":"test","duration_ms":"fast"}',
+    "not a progress event",
+  ].join("\r\n");
+  deepEqual(parseProgressDurations(events, "/repo"), [
+    { file: "packages/a/test/one.test.ts", line: 4, name: "first", ms: 1202.5 },
   ]);
 });
 
-test("parseTapDurations attributes nested tests to the top-level file entry before them", () => {
-  const text = `TAP version 13
-# Subtest: packages/a/test/one.test.ts
-    # Subtest: first
-    ok 1 - first
-      ---
-      duration_ms: 10
-      type: 'test'
-      ...
-ok 1 - packages/a/test/one.test.ts
-  ---
-  duration_ms: 12
-  type: 'suite'
-  ...
-# Subtest: packages/b/test/two.test.ts
-    # Subtest: first
-    ok 1 - first
-      ---
-      duration_ms: 1500
-      type: 'test'
-      ...
-ok 2 - packages/b/test/two.test.ts
-  ---
-  duration_ms: 1501
-  type: 'suite'
-  ...
-`;
-  deepEqual(parseTapDurations(text), [
-    { file: "packages/a/test/one.test.ts", name: "first", ms: 10 },
-    { file: "packages/b/test/two.test.ts", name: "first", ms: 1500 },
+test("parseProgressDurations keeps identical names distinct by source line", () => {
+  const events = [
+    'test-progress finish {"file":"/repo/a.test.ts","line":3,"name":"duplicate","type":"test","duration_ms":1201}',
+    'test-progress finish {"file":"/repo/a.test.ts","line":8,"name":"duplicate","type":"test","duration_ms":1400}',
+  ].join("\n");
+  const tests = parseProgressDurations(events, "/repo");
+  const ledger = [{ rule: "test-duration", where: "a.test.ts:3", budget: 1500 }];
+  deepEqual(evaluateDurations(tests, ledger), [
+    { kind: "unlogged", file: "a.test.ts", line: 8, name: "duplicate", ms: 1400 },
   ]);
-});
-
-test("parseTapDurations reads a failing test's duration too, and tolerates CRLF", () => {
-  const text = "# Subtest: x\r\nnot ok 1 - broken\r\n  ---\r\n  duration_ms: 1400\r\n  type: 'test'\r\n  ...\r\n";
-  deepEqual(parseTapDurations(text), [{ file: "broken", name: "broken", ms: 1400 }]);
 });
 
 test("a test over the limit with no ledger entry is unlogged", () => {
@@ -89,6 +46,38 @@ test("the limit is strict: exactly 1000 ms is not over the rule", () => {
   equal(SLOW_TEST_MS, 1000);
   deepEqual(evaluateDurations([{ file: "f", name: "edge", ms: 1000 }], []), []);
   deepEqual(evaluateDurations([{ file: "f", name: "edge", ms: 1000.5 }], []).map(({ kind }) => kind), ["unlogged"]);
+});
+
+test("a unique test can use an exact source-line ledger anchor", () => {
+  const tests = [{ file: "f.test.ts", line: 4, name: "unique", ms: 1200 }];
+  const ledger = [{ rule: "test-duration", where: "f.test.ts:4", budget: 1500 }];
+  deepEqual(evaluateDurations(tests, ledger), []);
+});
+test("a source-line anchor cannot exempt multiple generated tests sharing that line", () => {
+  const tests = Array.from({ length: 16 }, (_, index) => ({
+    file: "engine-boot.test.ts",
+    line: 565,
+    name: `generated case ${index}`,
+    ms: index === 7 ? 1200 : 40,
+  }));
+  const broad = [{ rule: "test-duration", where: "engine-boot.test.ts:565", budget: 1500 }];
+  deepEqual(evaluateDurations(tests, broad), [
+    { kind: "unlogged", file: "engine-boot.test.ts", line: 565, name: "generated case 7", ms: 1200 },
+  ]);
+  match(durationLocationWarnings(tests, broad).join("\n"), /source line identifies multiple tests; use engine-boot\.test\.ts:565#<test name>/u);
+
+  const precise = [{ ...broad[0], where: "engine-boot.test.ts:565#generated case 7" }];
+  deepEqual(evaluateDurations(tests, precise), []);
+  deepEqual(durationLocationWarnings(tests, precise), []);
+});
+
+test("duration reporting warns when TAP ran tests but no finish events were parsed", () => {
+  const progress = 'test-progress start {"file":"/repo/a.test.ts","line":4,"name":"running","type":null,"duration_ms":null}';
+  const completed = parseProgressDurations(progress, "/repo");
+  equal(completed.length, 0);
+  match(durationAvailabilityWarning(2, completed.length), /duration events are unavailable/u);
+  equal(durationAvailabilityWarning(0, 0), null);
+  equal(durationAvailabilityWarning(2, 1), null);
 });
 
 test("a logged test within its budget is accepted", () => {

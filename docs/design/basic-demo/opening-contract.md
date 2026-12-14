@@ -10,17 +10,18 @@ Why the content is this small: it is the first slice that has to travel the whol
 
 ## The pack
 
-The opening is the pack `basic-demo-opening` (kind `demo`, version `1.0.0`) described by the [release manifest](release-manifest.md). It writes these project files:
+The opening is the pack `basic-demo-opening` (kind `demo`, version `1.1.0`) described by the [release manifest](release-manifest.md). It writes these project files:
 
 | Path | What it is |
 |---|---|
-| `Boards/home.brd` | The home interior: 20×15 cells of 32 px (a 640×480 view), two tile layers, solid collision for walls and furniture, the start position, Mum's sprite, and `home-enter.prg` as the enter program. Random battles are off on this board. |
+| `Boards/home.brd` | The home interior: 20×15 cells of 32 px (a 640×480 view), two tile layers, solid collision for walls and furniture, the start position, Mum's sprite, `home-enter.prg` as the enter program, and `music/home.mid` as the board music. Random battles are off on this board. |
 | `Tiles/home-interior.tst` | The 32×32 interior tiles the board uses. |
 | `Chrs/rowan.tem` | The first character: Rowan, using the archived Hero art (32×64 cells, bottom-centre anchor). |
 | `Item/fencing-foil.itm`, `Item/varsity-jacket.itm` | Ordinary equipment definitions (below). |
 | `Item/packed-lunch.itm` | A usable item that restores health from the menu and in battle. |
 | `Item/mum.itm` | Mum as a board sprite; her activation program is `mum.prg`. |
 | `Prg/home-enter.prg`, `Prg/mum.prg` | The opening and Mum's conversation, as plain editable programs. |
+| `Media/music/home.mid` | The room's music: the starter library's quiet-interior cue (`Media/music/interior.mid` in the `starter-audio` pack), byte for byte. |
 | `Misc/characters/hero/*.anm`, `Misc/characters/mum/*.anm`, `Bitmap/characters/**/*.png` | The Hero and Mum clips and frames, unchanged from the archived artwork. |
 | `Notices/basic-demo-opening.md` | The licence and provenance notice that travels with the game. |
 
@@ -39,6 +40,14 @@ The main file the wizard writes sets `initBoard = home.brd`, `initChar = rowan.t
 3. Talking to Mum (activation key, facing her) before she has given lunch: a short exchange, then one Packed Lunch is given and `demo_lunch_given` becomes `1`. Later conversations only give optional banter; no second lunch is ever given, however often she is talked to or the game is saved and loaded.
 
 Only the Mum banter is optional. The entire dialogue bank is never forced before the player may move.
+
+## Home music
+
+The home has quiet music, so the first room is not silent after the title. The board names the song in its own [board music](../../spec/engine/display-input-audio.md) field, so a creator changes or removes it in the board's properties like any other board's music, and no program plays it.
+
+- It starts when the player arrives on the board, before the opening's first line, loops while they stay and keeps playing under the opening's message windows. Arriving by New Game, by starting the game without the title or by loading a save made here all start it.
+- The song is the starter library's quiet-interior cue, chosen by the owner on 2026-12-14. The pack carries its own copy under a different name, `home.mid`, because a project may install both this pack and the library and two packs must never write one path. The generator refuses to build when the library's file no longer matches the library manifest, and reads the song's licence and source wording from that manifest so it has one home.
+- It is not the title music and does not replace it: the title keeps the owner's supplied audio.
 
 ## Persisted keys
 
@@ -61,11 +70,11 @@ The same keys are listed in the pack's `state` field so tools can read them with
 ## What this story proves, and what it does not
 
 - Proven here: creation through the ordinary new-project wizard, an edited line in the saved project, a reopen, an export through the ordinary packaging path, and the exact exported archive played with no access to the source project; gear and message/objective state surviving save and load; Blank staying empty.
-- Not proven here, and not claimed: a way out of the house, the town, battles, the companion, the title screen, the phone screens, music and sound. Those belong to later Epic 33 stories and must extend these files and keys.
+- Not proven here, and not claimed: a way out of the house, the town, battles, the companion, the title screen, the phone screens, sound effects and any music beyond the home's. Those belong to later Epic 33 stories and must extend these files and keys.
 
 ## Title and audio are supplied owner decisions
 
-The approved title screen and its music are already-chosen creative assets, not references to recreate and not options to replace. This story contains no title or audio files, generates none and substitutes none. The title story must use the supplied assets through the documented runtime, keeping the upper rainbow section exactly as supplied and deriving only the minimal parts playability requires.
+The approved title screen and its music are already-chosen creative assets, not references to recreate and not options to replace. This pack contains no title file and no title audio, generates none and substitutes none; its one song is the [home music](#home-music). The title story must use the supplied assets through the documented runtime, keeping the upper rainbow section exactly as supplied and deriving only the minimal parts playability requires.
 
 Story 33.7 supplies the title as a separate [released pack](../../../content/basic-demo/title/pack.json); see the [title contract](title-contract.md). A host that ships the title's deferred payload offers the Demo with the title, setting `startupPrg = title.prg` without changing this pack's board or character; a host without the payload offers the plain Demo. Its media is dedicated under CC0 on the owner's recorded confirmations, recorded in the title pack rather than in this library.
 

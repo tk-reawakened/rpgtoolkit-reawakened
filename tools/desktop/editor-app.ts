@@ -45,7 +45,12 @@ async function waitForExit(exited: Promise<void>, timeoutMs: number): Promise<bo
  * holding the folder on Windows. Cleanup is bounded so an Electron/CDP hang cannot stall the whole test lane; an app that
  * needs fallback closure or signals, or leaves temporary files behind, fails the owning test.
  */
-export async function finishEditor(app: ElectronApplication | null, base: string): Promise<void> {
+export async function finishEditor(
+  app: ElectronApplication | null,
+  base: string,
+  primaryFailure?: unknown,
+  removeTemp: typeof rmSync = rmSync,
+): Promise<void> {
   let exitStatus: "closed" | "fallback" | "signalled" | "forced" | "failed" = "closed";
   if (app !== null) {
     const child = app.process();
@@ -80,11 +85,20 @@ export async function finishEditor(app: ElectronApplication | null, base: string
       }
     }
   }
+  let removalFailure: unknown;
   try {
-    rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    removeTemp(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   } catch (error) {
+    removalFailure = error;
     console.warn(`Left ${base} behind: ${String(error)}`);
     exitStatus = "failed";
   }
-  if (exitStatus !== "closed") throw new Error(`Electron cleanup did not complete normally (${exitStatus}).`);
+  if (exitStatus !== "closed") {
+    const cleanupFailure = new Error(`Electron cleanup did not complete normally (${exitStatus}).`, { cause: removalFailure });
+    if (primaryFailure !== undefined) {
+      console.error(`Secondary cleanup failure after the primary test failure: ${cleanupFailure.message}`);
+      return;
+    }
+    throw cleanupFailure;
+  }
 }
