@@ -749,3 +749,29 @@ after = []
 hitl = false
 risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3633"]
+
+[[entry]]
+id = 58
+tracker_id = "#5151"
+type = "bug"
+title = "Reconcile archived-art family byte totals"
+description = "Split from #4870. Recompute the three stale archived-pack byte totals from committed manifests, and add a focused check so future byte-total drift is detected; leave the five already-matching rebuilt packs unchanged."
+verify = "The recomputed totals match archived-lighting 144325, archived-street-props 87291 and archived-vehicles 399034 bytes; a focused check fails on a drifted total and the five rebuilt packs remain unchanged."
+covers = []
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4870", "content/library/archived-art.family.json"]
+
+[[entry]]
+id = 59
+tracker_id = "#5148"
+type = "bug"
+title = "Check intermediate manifest-path symlinks on Windows"
+description = "Split from #4870. Normalize the manifest's forward-slash paths before checking every input component, so an intermediate symlink directory cannot bypass the existing check on Windows. Repository-controlled inputs make this low-priority hardening; the output-side guard stays separate."
+verify = "A Windows-shaped regression test proves a forward-slash path through an intermediate symlink is rejected, while existing output-side behavior is unchanged."
+covers = []
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4870", "tools/content/generate.mjs"]

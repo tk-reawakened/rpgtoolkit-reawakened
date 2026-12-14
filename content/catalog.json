@@ -60,8 +60,8 @@
     },
     {
       "id": "people-creatures",
-      "version": "1.0.0",
-      "manifestSha256": "c6b3eeeebc965365908ebea697200a8cf34618ad7baefacc4423ad18fc0e7059"
+      "version": "1.0.1",
+      "manifestSha256": "59f0d2a6a327c50e7f8f159aa13e30c21dec5f5d00abf36222c6469f93b92ea0"
     },
     {
       "id": "people-creatures-extras",

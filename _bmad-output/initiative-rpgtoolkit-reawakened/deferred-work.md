@@ -302,3 +302,14 @@ Every finding below was re-checked against code, tests and spec at `c8b7772f`. T
 - source_plan: `_bmad-output/initiative-rpgtoolkit-reawakened/epic-desktop-shell/story-desktop-document-lifecycle-and-file-watching-plan.md`
   summary: A watched document with nothing unsaved can stay in conflict after another program's write is read half-finished.
   evidence: `binary-document.ts` `#check` raises a conflict when `#load` fails, and a waiting change then makes `clean` false, so later readable bytes do not reload. Shared code, reachable on any host that watches; proof of a fix is a test that raises unreadable bytes, then readable ones, and sees a reload.
+
+## Deferred from: BASIC DEMO consolidation review follow-ups #4870 (2026-12-14)
+
+- **#5149 — extras-rights proof in required content CI:** the content-rights proof was outside the required Node 24 lane. Tracked in Epic 28 / #1883, ticket `epic-fast-feedback/tickets.toml` entry 24; the complete content-test set is preferred if it remains focused.
+  source_plan: `_bmad-output/backlog/bug-basic-demo-consolidation-review-followups-plan.md`
+- **#5150 — failure-level desktop GPU annotation:** investigate the passing checks run's GPU/WebGL2/Electron annotation without calling it a product failure absent a reproducer. Tracked in Epic 28 / #1883, ticket `epic-fast-feedback/tickets.toml` entry 25.
+  source_plan: `_bmad-output/backlog/bug-basic-demo-consolidation-review-followups-plan.md`
+- **#5151 — archived family byte totals:** recompute the three stale totals and add a focused drift check. Tracked in Epic 33 / #4036, ticket `epic-basic-demo/tickets.toml` entry 58.
+  source_plan: `_bmad-output/backlog/bug-basic-demo-consolidation-review-followups-plan.md`
+- **#5148 — Windows intermediate-symlink check:** normalize `/` manifest paths before walking components; repository-controlled input, with the output-side guard remaining separate. Tracked in Epic 33 / #4036, ticket `epic-basic-demo/tickets.toml` entry 59.
+  source_plan: `_bmad-output/backlog/bug-basic-demo-consolidation-review-followups-plan.md`

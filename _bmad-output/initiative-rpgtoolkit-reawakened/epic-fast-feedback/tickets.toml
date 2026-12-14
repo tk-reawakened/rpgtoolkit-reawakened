@@ -276,7 +276,7 @@ after = []
 hitl = false
 risk = "low"
 [[entry]]
-id = 24
+id = 26
 tracker_id = "#5132"
 type = "story"
 title = "Extend saved-state starts to the remaining battle proof suites"
@@ -288,7 +288,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 25
+id = 27
 tracker_id = "#5133"
 type = "story"
 title = "Reuse starter project bytes across VS Code host proofs"
@@ -300,7 +300,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 26
+id = 28
 tracker_id = "#5134"
 type = "story"
 title = "Reduce repeated fixture work in VS Code scenery-runtime proofs"
@@ -312,7 +312,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 27
+id = 29
 tracker_id = "#5135"
 type = "story"
 title = "Batch the exact-terrain witness scenes without weakening the 255-mask oracle"
@@ -324,7 +324,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 28
+id = 30
 tracker_id = "#5136"
 type = "story"
 title = "Avoid repeated runtime startup in CLI contract proofs"
@@ -336,7 +336,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 29
+id = 31
 tracker_id = "#5137"
 type = "story"
 title = "Reuse immutable project setup in editor-model proof suites"
@@ -348,7 +348,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 30
+id = 32
 tracker_id = "#5138"
 type = "story"
 title = "Use bounded fixture construction in package and binary-limit proofs"
@@ -360,7 +360,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 31
+id = 33
 tracker_id = "#5139"
 type = "story"
 title = "Reduce repeated full-demo startup in headless closing proofs"
@@ -371,7 +371,7 @@ after = []
 hitl = false
 risk = "low"
 [[entry]]
-id = 32
+id = 34
 tracker_id = "#3739"
 type = "story"
 title = "Fast-test gate reports over-budget stock and PCM battle tests in CI"
@@ -383,7 +383,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 33
+id = 35
 tracker_id = "#5140"
 type = "story"
 title = "Reduce repeated VS Code host setup in navigation and saved-battle proofs"
@@ -395,7 +395,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 34
+id = 36
 tracker_id = "#5141"
 type = "story"
 title = "Avoid repeated ESLint setup in the guardrail rule probe"
@@ -407,7 +407,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 35
+id = 37
 tracker_id = "#5142"
 type = "story"
 title = "Keep exhaustive UTF-8 compatibility proof fast without dropping scalar cases"
@@ -419,7 +419,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 36
+id = 38
 tracker_id = "#5143"
 type = "story"
 title = "Reduce repeated native-data scene contract fixture work"
@@ -431,7 +431,7 @@ hitl = false
 risk = "low"
 
 [[entry]]
-id = 37
+id = 39
 tracker_id = "#5144"
 type = "story"
 title = "Cache decoded assets in the packed battle-atlas parity proof"
@@ -442,7 +442,7 @@ after = []
 hitl = false
 risk = "low"
 [[entry]]
-id = 38
+id = 40
 tracker_id = "#5145"
 type = "story"
 title = "Reduce repeated decoder work in exact PNG corruption proofs"
@@ -453,7 +453,7 @@ after = []
 hitl = false
 risk = "low"
 [[entry]]
-id = 39
+id = 41
 tracker_id = "#5146"
 type = "story"
 title = "Reduce repeated engine setup in the web-runner stock-menu input proof"
@@ -464,7 +464,7 @@ after = []
 hitl = false
 risk = "low"
 [[entry]]
-id = 40
+id = 42
 tracker_id = "#4719"
 type = "story"
 title = "E-31 builds image indexes when it cannot use them and buckets viewport-sized images"
@@ -475,7 +475,7 @@ after = []
 hitl = false
 risk = "low"
 [[entry]]
-id = 41
+id = 43
 tracker_id = "#2692"
 type = "story"
 title = "Fetched-corpus main integration test exceeds unit duration guard"
@@ -486,3 +486,29 @@ after = []
 hitl = false
 risk = "low"
 
+
+[[entry]]
+id = 24
+tracker_id = "#5149"
+type = "bug"
+title = "Include extras-rights proof in required content CI"
+description = "Split from #4870. Run `tools/content/test/extras-rights.test.mjs` in the required Node 24 checks lane; the complete `tools/content/test` set is preferred if it remains a focused, appropriate lane."
+verify = "The required Node 24 checks lane executes `extras-rights.test.mjs` and fails on a genuine failure in it; package-level content-pack and new-project tests remain separate coverage."
+covers = []
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4870", ".github/workflows/ci.yml", "tools/content/test/extras-rights.test.mjs"]
+
+[[entry]]
+id = 25
+tracker_id = "#5150"
+type = "bug"
+title = "Investigate failure-level desktop GPU annotation on passing checks"
+description = "Split from #4870. Pin the affected passing `checks` run and determine whether its failure-level desktop infrastructure annotation represents a true GPU/WebGL2/Electron failure or stale/misclassified reporting."
+verify = "The run, check and annotation source are identified with evidence; a classification defect is corrected or an actual infrastructure failure remains visible, without claiming a product failure absent a reproducer."
+covers = []
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4870", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4750"]

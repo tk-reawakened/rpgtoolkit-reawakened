@@ -2092,6 +2092,26 @@
       "prompt": "media/basic-demo/workbench/people-creatures/review-remediation.md",
       "derivation": "pack notice or metadata"
     },
+    "SpcMove/courier-parcel-drop.spc": {
+      "candidateSource": "media/basic-demo/SpcMove/courier-parcel-drop.spc",
+      "prompt": "media/basic-demo/workbench/people-creatures/write-special-moves.mjs",
+      "derivation": "data-only special-move output from the repository-owned writer"
+    },
+    "SpcMove/destiny-signal-burst.spc": {
+      "candidateSource": "media/basic-demo/SpcMove/destiny-signal-burst.spc",
+      "prompt": "media/basic-demo/workbench/people-creatures/write-special-moves.mjs",
+      "derivation": "data-only special-move output from the repository-owned writer"
+    },
+    "SpcMove/pip-tonic-toss.spc": {
+      "candidateSource": "media/basic-demo/SpcMove/pip-tonic-toss.spc",
+      "prompt": "media/basic-demo/workbench/people-creatures/write-special-moves.mjs",
+      "derivation": "data-only special-move output from the repository-owned writer"
+    },
+    "SpcMove/shopkeeper-coin-toss.spc": {
+      "candidateSource": "media/basic-demo/SpcMove/shopkeeper-coin-toss.spc",
+      "prompt": "media/basic-demo/workbench/people-creatures/write-special-moves.mjs",
+      "derivation": "data-only special-move output from the repository-owned writer"
+    },
     "Notices/people-creatures-provenance.json": {
       "candidateSource": "media/basic-demo/workbench/people-creatures/proof",
       "prompt": "media/basic-demo/workbench/people-creatures/proof",
