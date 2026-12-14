@@ -34,4 +34,6 @@ This is a narrow fix to the stock battle UI, not a renderer or battle-layout red
 ## Verification
 
 **Commands:**
-- `node --test --test-name-pattern='long party names display a visible truncation marker without covering the HP bar|renaming a duplicate target removes the other target|long duplicate target labels keep their suffix after the visible marker' packages/core/test/battle-ui-refresh.test.ts` — focused real-engine pixel tests; record runtime and targeted perturbation proving marker detection.
+- `node --test --test-name-pattern='long party names display a visible truncation marker without covering the HP bar|renaming a duplicate target removes the other target|long duplicate target labels keep their suffix after the visible marker' packages/core/test/battle-ui-refresh.test.ts` — PASS, 3/3; the new party/enemy test took 646 ms, the existing duplicate-rename test 1,285 ms, and the long-duplicate test 956 ms (3,112 ms total).
+- `node --test --test-name-pattern='a seeded battle opens the command box for the first charged player' packages/core/test/battle-ui-screen.test.ts` — PASS, 1/1 in 1,671 ms; existing short-name golden frames stayed unchanged.
+- Perturbation: temporarily removed the marker and reran the focused party/enemy test; it failed at “the rendered long name ends in a visible ellipsis” (pixel hash differed from explicit `Sho...`). Restored the marker and reran the three focused tests; all passed.
