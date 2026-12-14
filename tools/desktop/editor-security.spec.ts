@@ -120,6 +120,17 @@ test.describe("the desktop editor's process boundary", () => {
       return recent.ok ? recent.value?.[0]?.project.id ?? "" : "";
     });
     expect(projectId).not.toBe("");
+    await expect.poll(() => app.evaluate(({ Menu }) => ({
+      workbenchCommand: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.id ?? null,
+      sharedAbout: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:help.about")?.id ?? null,
+    }))).toEqual({
+      workbenchCommand: "tkr:command:file.save",
+      sharedAbout: "tkr:command:help.about",
+    });
+    await clickNativeMenuItem(helpAboutId);
+    const workbenchAboutDialog = page.getByRole("dialog", { name: "About TK Reawakened" });
+    await expect(workbenchAboutDialog).toBeVisible();
+    await workbenchAboutDialog.getByRole("button", { name: "Close" }).click();
   });
 
   test("the editor page runs with no Node access and only the named bridge calls", async () => {

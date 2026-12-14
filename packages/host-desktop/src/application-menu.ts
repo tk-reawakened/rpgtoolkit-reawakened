@@ -41,7 +41,7 @@ export function nativeMenuTemplate(
         {
           id: `tkr:command:${ABOUT_COMMAND_ID}`,
           label: "About TK Reawakened",
-          enabled: true,
+          enabled: windowForCommand() !== null,
           click: () => invokeCommand(ABOUT_COMMAND_ID, snapshot.revision),
         },
       ] : []),
@@ -62,7 +62,7 @@ export function nativeMenuTemplate(
     menus.unshift({
       label: app.name,
       submenu: [
-        createMacAboutMenuItem(allCommands, snapshot.revision, invokeCommand),
+        createMacAboutMenuItem(allCommands, snapshot.revision, invokeCommand, windowForCommand() !== null),
         { type: "separator" },
         {
           id: "tkr:app:settings",

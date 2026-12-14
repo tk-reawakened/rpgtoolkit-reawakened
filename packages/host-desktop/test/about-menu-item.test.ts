@@ -21,7 +21,8 @@ test("macOS About routes to the shared dialog before and after a workbench menu 
   const invoke = (id: string, revision: number): void => { invocations.push({ id, revision }); };
   const invocations: { readonly id: string; readonly revision: number }[] = [];
 
-  const startup = createMacAboutMenuItem([], 0, invoke);
+  const startup = createMacAboutMenuItem([], 0, invoke, true);
+  assert.ok("click" in startup);
   assert.deepEqual({ id: startup.id, label: startup.label, enabled: startup.enabled }, {
     id: "tkr:app:about",
     label: "About TK Reawakened",
@@ -29,7 +30,8 @@ test("macOS About routes to the shared dialog before and after a workbench menu 
   });
   startup.click();
 
-  const active = createMacAboutMenuItem([about], 7, invoke);
+  const active = createMacAboutMenuItem([about], 7, invoke, true);
+  assert.ok("click" in active);
   assert.equal(active.id, "tkr:app:about");
   assert.equal(active.label, about.label);
   assert.equal(active.enabled, true);
@@ -38,4 +40,9 @@ test("macOS About routes to the shared dialog before and after a workbench menu 
     { id: ABOUT_COMMAND_ID, revision: 0 },
     { id: ABOUT_COMMAND_ID, revision: 7 },
   ]);
+});
+
+test("macOS About restores the native role when no ready editor window can receive a command", () => {
+  const native = createMacAboutMenuItem([about], 7, () => {}, false);
+  assert.deepEqual(native, { id: "tkr:app:about", role: "about" });
 });
