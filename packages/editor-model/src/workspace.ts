@@ -180,7 +180,7 @@ export interface DocumentWorkspace {
   /** Track a mounted view; close its lease to close that view without releasing models used by other views. */
   attachView(document: AnyDocument): DocumentViewLease;
   /** Forget a document without asking: the host has already asked (VS Code's workbench), or nothing can be lost. */
-  release(document: AnyDocument): void;
+  release(document: AnyDocument, hostWorkflow?: PromiseLike<void>): void;
   /** Go back to the file on disk, asking first when that discards unsaved work (D3.6). */
   revert(document: AnyDocument, confirmation?: "ask" | "confirmed"): Promise<RevertOutcome>;
   /** Save a copy under a new name chosen through `dialogs`, open it as a new identity, and close the source (D1.3, D3.4). */
@@ -399,7 +399,10 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const pendingByDocument = new Map<AnyDocument, PendingEdits>();
   const pendingSaveAsByDocument = new Map<AnyDocument, number>();
   const releaseAfterSaveAsByDocument = new Map<AnyDocument, DocumentSnapshot>();
-  const releaseAfterWriteByDocument = new Map<AnyDocument, () => void>();
+  const releaseAfterWriteByDocument = new Map<AnyDocument, {
+    unsubscribe: () => void;
+    readonly hostWorkflows: Set<PromiseLike<void>>;
+  }>();
   let watch: Promise<Disposable | null> | null = null;
   let disposed = false;
 
@@ -511,24 +514,42 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     const pendingCurationEntry = pendingCuration.get(key);
     if (pendingCurationEntry?.document === document) pendingCuration.delete(key);
     pendingByDocument.delete(document);
-    releaseAfterWriteByDocument.get(document)?.();
+    releaseAfterWriteByDocument.get(document)?.unsubscribe();
     releaseAfterWriteByDocument.delete(document);
   };
 
   const releaseWhenWritesSettle = (document: AnyDocument): void => {
-    if (!releaseAfterWriteByDocument.has(document)
+    const deferred = releaseAfterWriteByDocument.get(document);
+    if (deferred === undefined
+      || deferred.hostWorkflows.size > 0
       || pendingSaveAsByDocument.has(document)
       || document.getSnapshot().saving) return;
     releaseDocument(document);
   };
 
-  const release = (document: AnyDocument): void => {
-    // A host's release is terminal; defer it until browser writes and concurrent Save As operations settle.
-    if (pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) {
-      if (!releaseAfterWriteByDocument.has(document)) {
-        releaseAfterWriteByDocument.set(document, document.subscribe(() => releaseWhenWritesSettle(document)));
-      }
-      releaseWhenWritesSettle(document);
+  const deferReleaseUntilWritesSettle = (document: AnyDocument, hostWorkflow?: PromiseLike<void>): void => {
+    let deferred = releaseAfterWriteByDocument.get(document);
+    if (deferred === undefined) {
+      deferred = { unsubscribe: () => {}, hostWorkflows: new Set() };
+      releaseAfterWriteByDocument.set(document, deferred);
+      deferred.unsubscribe = document.subscribe(() => releaseWhenWritesSettle(document));
+    }
+    if (hostWorkflow !== undefined && !deferred.hostWorkflows.has(hostWorkflow)) {
+      deferred.hostWorkflows.add(hostWorkflow);
+      const settled = (): void => {
+        deferred!.hostWorkflows.delete(hostWorkflow);
+        releaseWhenWritesSettle(document);
+      };
+      void Promise.resolve(hostWorkflow).then(settled, settled);
+    }
+    releaseWhenWritesSettle(document);
+  };
+
+  const release = (document: AnyDocument, hostWorkflow?: PromiseLike<void>): void => {
+    // Native hosts may have a wider save workflow than the model's `saving` snapshot (e.g. VS Code's
+    // repeated workbench writes). Keep the registration until both that workflow and workspace writes settle.
+    if (hostWorkflow !== undefined || pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) {
+      deferReleaseUntilWritesSettle(document, hostWorkflow);
       return;
     }
     releaseDocument(document);
@@ -1312,7 +1333,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     dispose() {
       disposed = true;
       void watch?.then((handle) => handle?.dispose());
-      for (const unsubscribe of releaseAfterWriteByDocument.values()) unsubscribe();
+      for (const deferred of releaseAfterWriteByDocument.values()) deferred.unsubscribe();
       releaseAfterWriteByDocument.clear();
       documents.clear();
       histories.clear();

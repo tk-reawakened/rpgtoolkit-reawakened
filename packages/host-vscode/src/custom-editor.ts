@@ -643,7 +643,8 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
 
   /** VS Code disposes a custom document when its last editor closes; the workbench has already asked about unsaved work. */
   dispose(): void {
-    this.#workspace.release(this.model);
+    this.#disposed = true;
+    this.#workspace.release(this.model, this.#hostSaveWorkflow());
     releaseVscodeTilesetCurationPort(this.curationPort);
     this.#onDispose();
   }
@@ -951,6 +952,13 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
 
   #nextSaveLock = 0;
   readonly #saveLocks = new Set<number>();
+  readonly #saveWorkflowSettlers = new Map<number, Promise<void>>();
+  #disposed = false;
+
+  #hostSaveWorkflow(): Promise<void> | undefined {
+    const active = [...this.#saveWorkflowSettlers.values()];
+    return active.length === 0 ? undefined : Promise.all(active).then(() => undefined);
+  }
 
   /** A late-opening split inherits the active locks before its form becomes editable. */
   activeSaveLocks(): readonly number[] {
@@ -959,13 +967,19 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
 
   /** Keep the views locked until this particular write finishes, even if saves overlap. */
   async withSaveLock<T>(operation: (saveLock: number) => Promise<T>): Promise<T> {
+    if (this.#disposed) throw new Error(`Cannot save disposed document ${this.model.identity.path}.`);
     const saveLock = ++this.#nextSaveLock;
+    let resolveWorkflow!: () => void;
+    const done = new Promise<void>((resolve) => { resolveWorkflow = resolve; });
     this.#saveLocks.add(saveLock);
+    this.#saveWorkflowSettlers.set(saveLock, done);
     try {
       return await operation(saveLock);
     } finally {
       this.#saveLocks.delete(saveLock);
       for (const view of this.#views) view.notify?.({ type: "unlock", saveLock });
+      this.#saveWorkflowSettlers.delete(saveLock);
+      resolveWorkflow();
     }
   }
 
