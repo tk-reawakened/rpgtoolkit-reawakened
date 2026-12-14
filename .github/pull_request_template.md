@@ -18,6 +18,7 @@ Run the checks locally first; the commands are in the [Commands section of CONTR
 - [ ] **G7** Implemented from `docs/` only; no legacy source consulted or copied; doc fixes landed first if needed.
 - [ ] I cited the `docs/` sections this change implements (`docs/spec/<path>#<anchor>`, or T-xx IDs), or this change implements no behaviour.
 - [ ] No guard-rail exception, **or** exception marked inline with its ADR (`guardrail-exception: Gx ADR-NNNN`).
+- [ ] New exceptions are recorded in `tools/guardrails/exceptions.json` with a reason and resolution, including a focused enhancement issue where required, or there are none.
 
 ## Test evidence
 

@@ -1,0 +1,1737 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/audio-lifecycle-replay.test.ts:39#every-tick snapshot restores queued/in-flight lifecycle history and all subsequent hashes without duplicates",
+      "reason": "Why it remains slow: it restores each of 55 snapshots, then replays every later tick while comparing full state hashes and delivered event histories; the nested suffix replay plus in-flight listener checks are the current work. No canvas changes are part of this test. Observed 4652 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 7000,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-cues-engine.test.ts:101#a won fight returns the active board's music after the battle music, through the engine's own events",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1235 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 1900,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-cues-engine.test.ts:118#battle return chooses the active board music instead of the battle's saved board",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1124 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 1700,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-cues-engine.test.ts:128#a canceled board music start does not invalidate a pending script voice",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 2358 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 3600,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-cues-engine.test.ts:142#the null runner and a runner that answers audio.ended see equal cue streams and state hashes",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1737 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 2700,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-cues-engine.test.ts:151#a full-engine save during battle resumes its parked thread and returns to board music after a real load",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1949 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 3000,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-cues-engine.test.ts:227#seeded tile movement reaches a stock random encounter outcome and replays",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 7003 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 10600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 10600,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-overlays.test.ts:6#damage numbers are on the real screen for 36 ticks after they are drawn, plus the redraw that clears them",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4952 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 7500,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-overlays.test.ts:23#a second battle in the same game starts a working screen with live canvases and its own pictures",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 9284 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 14000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 14000,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-overlays.test.ts:62#a battle borrows the game's overlay and hands it back: the HUD's pixels and flag survive (on)",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 5320 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 8000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 8000,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-overlays.test.ts:62#a battle borrows the game's overlay and hands it back: the HUD's pixels and flag survive (off)",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4913 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 7400,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-overlays.test.ts:62#a battle borrows the game's overlay and hands it back: the HUD's pixels and flag survive (no HUD)",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4940 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 7500,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/epic-8-shop-party.test.ts:95#full-engine CallShop opens the stock menu's shop screen and scripted input buys, sells, refuses and closes",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1500 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 2300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/epic5-closing.test.ts:176#Epic 5 demo NPC replays keep state and draw hashes across batching, restore and cache flush",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1146 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 1800,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/format-package.test.ts:412#a lying entry is refused without inflating past its declaration (L17)",
+      "reason": "Why it remains slow: package and binary-boundary proofs construct and traverse large byte/tile payloads to verify exact limits, corruption, and refusal behavior; repeated materialization and copying is the reducible work. Observed 13480 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 20300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5138.",
+      "budget": 20300,
+      "resolution": {
+        "enhancement": "#5138"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/scenery-exact-terrain.test.ts:74#dirt-on-grass-exact: every compiled situation tile equals the independent source painter's tile",
+      "reason": "Why it remains slow: each terrain witness compiles a full 255-neighbourhood scene and expands tile pixels; all 255 SHA-256 comparisons per terrain and the independent painter oracle must remain. Observed 3213 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5135.",
+      "budget": 4900,
+      "resolution": {
+        "enhancement": "#5135"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/scenery-exact-terrain.test.ts:74#water-on-grass-exact: every compiled situation tile equals the independent source painter's tile",
+      "reason": "Why it remains slow: each terrain witness compiles a full 255-neighbourhood scene and expands tile pixels; all 255 SHA-256 comparisons per terrain and the independent painter oracle must remain. Observed 2658 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5135.",
+      "budget": 4000,
+      "resolution": {
+        "enhancement": "#5135"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/scenery-exact-terrain.test.ts:74#road-on-paving-exact: every compiled situation tile equals the independent source painter's tile",
+      "reason": "Why it remains slow: each terrain witness compiles a full 255-neighbourhood scene and expands tile pixels; all 255 SHA-256 comparisons per terrain and the independent painter oracle must remain. Observed 2763 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5135.",
+      "budget": 4200,
+      "resolution": {
+        "enhancement": "#5135"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/scenery-exact-terrain.test.ts:74#paving-on-grass-exact: every compiled situation tile equals the independent source painter's tile",
+      "reason": "Why it remains slow: each terrain witness compiles a full 255-neighbourhood scene and expands tile pixels; all 255 SHA-256 comparisons per terrain and the independent painter oracle must remain. Observed 2261 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5135.",
+      "budget": 3400,
+      "resolution": {
+        "enhancement": "#5135"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/scenery-exact-terrain.test.ts:74#floor-in-cave-wall-exact: every compiled situation tile equals the independent source painter's tile",
+      "reason": "Why it remains slow: each terrain witness compiles a full 255-neighbourhood scene and expands tile pixels; all 255 SHA-256 comparisons per terrain and the independent painter oracle must remain. Observed 1042 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5135.",
+      "budget": 1600,
+      "resolution": {
+        "enhancement": "#5135"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/native-data/test/scene.test.ts:392#each rule of the contract page refuses what it says",
+      "reason": "Why it remains slow: the contract proof serializes or validates fixtures across the full refusal matrix, exercising every documented rule and exact diagnostic rather than sampling a subset. Observed 2343 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5143.",
+      "budget": 3600,
+      "resolution": {
+        "enhancement": "#5143"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-web/test/interactive-input.test.ts:124#the shipped bindings open, navigate, confirm and cancel the stock menu",
+      "reason": "Why it remains slow: the proof opens and navigates the shipped web-runner bindings against the real stock menu, checking open, navigate, confirm, and cancel paths; repeated immutable engine/menu setup is the reducible work. Observed 1202 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5146.",
+      "budget": 1900,
+      "resolution": {
+        "enhancement": "#5146"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-cli/test/reporters.test.ts:60#nested names and selected cases survive every deterministic reporter",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 1319 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 2000,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-cli/test/reporters.test.ts:364#JUnit watch reruns even when generated output events are lost",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 1220 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 1900,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-cli/test/reporters.test.ts:373#watch test cancellation closes real watchers and child processes",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 1059 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 1600,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/audio-packages.test.ts:215#the three authored packages load by name and reap the audio consequence each one names",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 3912 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 5900,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/audio-packages.test.ts:237#the pinned golden records the package scenario's per-tick hashes",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 4049 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 6100,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/audio-packages.test.ts:248#the package scenario replays to the same hashes, and a save at every tick restores to them",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 6693 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 10100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 10100,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-background.test.ts:67#a .tbm battle background is decoded and drawn behind the battle UI",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 4865 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 7300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-background.test.ts:92#a .bkg with no picture keeps the flat fallback, so the .tbm path is not a blanket substitution",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 3650 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 5500,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-background.test.ts:99#an image-only battle background still paints its authored PNG",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 2162 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 3300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-background.test.ts:109#an image path resembling the old internal prefix remains an ordinary bitmap",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 2220 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 3400,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-background.test.ts:118#text background cell tints retain their signed channels and positions",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1608 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 2500,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-background.test.ts:131#a cold text background requests all independent tiles in one batch",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 3034 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 4600,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-background.test.ts:156#Final Destiny's text background paints its stored tiles in a stock fight",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 2024 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 3100,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:80#idle: fighter data updates its pixels without input within six ticks",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 11084 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 16700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 16700,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:80#command: fighter data updates its pixels without input within six ticks",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 8621 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 13000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 13000,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:80#list: fighter data updates its pixels without input within six ticks",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 7576 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 11400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 11400,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:80#target: fighter data updates its pixels without input within six ticks",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 9786 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 14700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 14700,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:118#party status name field uses all six character slots",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 5523 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 8300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 8300,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:133#long party names display a visible truncation marker without covering the HP bar",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 3924 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 5900,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:168#charge refresh covers every bar scan phase and repeated charge changes",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4956 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 7500,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:181#a fighter-stat fast-path redraw synchronizes an unrelated party charge bar",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4462 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 6700,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:242#target picker and message update a renamed target without cursor movement",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4947 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 7500,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:258#a nine-fighter idle battle refreshes simultaneous changes at both ends of the roster",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 3344 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 5100,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:286#nine on-screen fighters charge once per tick during unchanged idle passes",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 3923 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 5900,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:307#a nine-fighter command screen refreshes the last party member without input",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 2805 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 4300,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:327#renaming a duplicate target removes the other target's obsolete suffix glyphs",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 6069 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 9200,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:345#long duplicate target labels keep their suffix after the visible marker",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 3742 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 5700,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-refresh.test.ts:376#renaming a target while its cursor moves refreshes every duplicate label and the message",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 6442 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 9700,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/canon.test.ts:358#utf8Encode matches TextEncoder across all scalar values and boundaries",
+      "reason": "Why it remains slow: the proof checks utf8Encode against TextEncoder for every Unicode scalar and boundary, currently allocating a one-code-point string and comparing bytes for each scalar. Observed 1688 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5142.",
+      "budget": 2600,
+      "resolution": {
+        "enhancement": "#5142"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-data-editor-provider.test.ts:48#the stock Special list shows a move exactly when the editor left its stored battle byte at 0",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 6174 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 9300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-data-editor-provider.test.ts:66#a negative damage the editor stored heals a fallen ally through the stock battle, and the cost the editor stored is paid",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 4804 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 7300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-data-editor-provider.test.ts:90#a move's linked status effect, as the editor stored it, is applied by the move and ticks its signed HP amount on the afflicted fighter's turns",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 5229 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 7900,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-data-editor-provider.test.ts:114#a negative per-round HP amount the editor stored heals the afflicted fighter before its turn, clamped at its maximum",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 2396 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 3600,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-data-editor-provider.test.ts:156#an authored enemy that lists the editor's saved move uses it in the fight, and the move's linked status ticks on the party",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 13890 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 20900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 20900,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-item-stack-identity.test.ts:42#using the Special Potion row spends the Special Potion stack, not the canonical Potion stack",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 6612 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 10000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 10000,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-item-stack-identity.test.ts:52#using the canonical Potion row still spends the Potion stack and leaves the other row alone",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 6231 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 9400,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-item-stack-identity.test.ts:62#two non-canonical stacks of one file: row 0 spends exactly the chosen stack and the use is not refused",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 5325 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 8000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 8000,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-item-stack-identity.test.ts:62#two non-canonical stacks of one file: row 1 spends exactly the chosen stack and the use is not refused",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 5382 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 8100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 8100,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-item-stack-identity.test.ts:71#a chosen stack that vanished before the use is refused before any stat changes",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 3077 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 4700,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-loop.test.ts:674#a seeded 60-pass timeline and each pass's restored continuation match the charge oracle",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 8268 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 12500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 12500,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-loop.test.ts:916#a budget-preempted status pass restores and resumes as plain deterministic state",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1225 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 1900,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/epic-8-acceptance.test.ts:339#[E-80, E-81, E-82, E-87, CAP-10] integrated stock menu play-through covers items, equip, abilities, time, gold, and matches committed golden",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 17009 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 25600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 25600,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/script-operand-stack.test.ts:90#per-step snapshot and restore round-trips with non-empty operand stack",
+      "reason": "Why it remains slow: it steps a synthetic inline RPGCode program, snapshotting and restoring the state at each instruction and canonicalizing each restored state; operand-stack coverage requires these per-step round trips. It does not compile stock programs. Observed 1121 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 1700,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/native-data/test/tileset-edit.test.ts:282#allocation appending refuses a high-water mark that would overflow signed slots",
+      "reason": "Why it remains slow: package and binary-boundary proofs construct and traverse large byte/tile payloads to verify exact limits, corruption, and refusal behavior; repeated materialization and copying is the reducible work. Observed 2899 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5138.",
+      "budget": 4400,
+      "resolution": {
+        "enhancement": "#5138"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-harness/test/saveload.test.ts:145#a host that fails to restore Load causes the game to re-save and diverge",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 2208 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 3400,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-headless/test/golden.test.ts:15#S-01 runs through the real tracer twice with stable hashes and exact independent pixels",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 2438 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 3700,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-spec/test/creator-runtime.test.ts:116#the authored wall fixture stops its 60-tick right action at the authored tile",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 4116 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 6200,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-spec/test/creator-runtime.test.ts:141#removing the authored wall moves the player and turns the tile guard red",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 3582 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 5400,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-spec/test/creator-runtime.test.ts:162#the authored assertion keeps its own line when the authored expectation fails",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 2690 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 4100,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-spec/test/creator-runtime.test.ts:180#the real engine frame draws the authored board and actor palette",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 2518 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 3800,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-spec/test/creator-runtime.test.ts:204#frame observation does not change canonical hashes",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 1485 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 2300,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-spec/test/creator-runtime.test.ts:363#hooks, effects and coverage reach the live fixture through one real engine",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 2448 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 3700,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-spec/test/creator-runtime.test.ts:416#a nested group runs inherited and nested hooks on a fresh checkpoint",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 1402 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 2200,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-spec/test/creator-runtime.test.ts:478#beforeAll restores pending creator action releases and their ordinal across all cases",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 1102 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 1700,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-fresh-load.test.ts:237#the save holds loaded, pinned stance animations and no picture surfaces",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 4025 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 6100,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-fresh-load.test.ts:249#a mid-battle save loaded into a brand-new engine asks for the animation pictures, draws the saved frames and keeps the saved run's state",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 14289 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 21500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 21500,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-fresh-load.test.ts:298#a frame drawn while the animation pictures are still on their way is not a render failure",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 6861 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 10300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 10300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-fresh-load.test.ts:310#two brand-new engines loading the same mid-battle save run the same state hashes",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 26719 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 40100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 40100,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-fresh-load.test.ts:322#the battle rig counts simulated ticks, not asset-loading advances",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1070 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 1700,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-fresh-load.test.ts:337#the battle rig completes a partially run engine batch",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1436 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 2200,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-fresh-load.test.ts:373#resetting during a live battle clears the battle and the fight program that was running it",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 2390 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 3600,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-cadence.test.ts:77#every stance picture advances at its own 1-, 2- or 3-tick frame delay, idle and during an action",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 13944 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 21000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 21000,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-cadence.test.ts:114#each pinned animation's frame is the pure function of its start tick, delay and the tick it was advanced on",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 5861 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 8800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 8800,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/engine-surface-read.test.ts:382#restore rebuilds the screen before script pixel reads and preserves saved screen captures",
+      "reason": "Why it remains slow: these restore/read proofs verify that the presented 640×480 screen is rebuilt and remains readable after restore; changed-frame pixels are still encoded into base64 saved-state data even though the presentation surface is derived. Observed 2039 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1870.",
+      "budget": 3100,
+      "resolution": {
+        "enhancement": "#1870"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/engine-surface-read.test.ts:452#script screen reads rebuild the frame first, including after each restore, whatever the host polls",
+      "reason": "Why it remains slow: these restore/read proofs verify that the presented 640×480 screen is rebuilt and remains readable after restore; changed-frame pixels are still encoded into base64 saved-state data even though the presentation surface is derived. Observed 1556 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1870.",
+      "budget": 2400,
+      "resolution": {
+        "enhancement": "#1870"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/starter-people-creatures.test.ts:148#every packed battle atlas slot equals the loose frame its map names",
+      "reason": "Why it remains slow: the atlas parity scan decodes atlas and loose-frame assets while comparing every mapped slot pixel-for-pixel; the proof cannot skip frames or pixel comparisons. Observed 1018 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5144.",
+      "budget": 1600,
+      "resolution": {
+        "enhancement": "#5144"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/starter-people-creatures.test.ts:521#the family draws in the stock battle slots on a real 640x480 screen, and its fight stance plays",
+      "reason": "Why it remains slow: it boots the stock battle VM, rasterizes the 640x480 screen, and compares actor-slot pixels with PNG frames. After Fight/target selection it checks at most 20 samples, advancing 2 ticks each, until the first party fighter's stance appears; it then advances through the attack (up to 260 ticks) and checks the return to rest. Observed 13279 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 20000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #4572.",
+      "budget": 20000,
+      "resolution": {
+        "enhancement": "#4572"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/artwork-source-document.test.ts:382#combined recipe and override edits validate the final bounded source atomically",
+      "reason": "Why it remains slow: these editor-model proofs repeatedly create in-memory projects, inventory assets, and build scenes; ownership, validation, persistence, and export outcomes still need separate assertions. Observed 1639 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5137.",
+      "budget": 2500,
+      "resolution": {
+        "enhancement": "#5137"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/tileset-curation.test.ts:1178#remaining inverse recovery receipts matching palette bytes before deleting its standalone tile",
+      "reason": "Why it remains slow: these editor-model proofs repeatedly create in-memory projects, inventory assets, and build scenes; ownership, validation, persistence, and export outcomes still need separate assertions. Observed 1198 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5137.",
+      "budget": 1800,
+      "resolution": {
+        "enhancement": "#5137"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-harness/test/corpus.test.ts:99#corpus: all 27 programs run to completion and pass random-step snapshot restore",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 1220 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 1900,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-harness/test/corpus.test.ts:229#corpus: synthetic-15-emitter-package pins one seeded run of the shield and restores from every tick (entry 19.14)",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 1242 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 1900,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-headless/test/cli.test.ts:197#CLI usage errors report named error to stderr and exit 1",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 1327 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 2000,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/editor-corpus.test.ts:17#a fetched corpus main file preserves non-title bytes and boots through the headless engine",
+      "reason": "Why it remains slow: the proof must preserve fetched main-file bytes and then boot them through the headless engine, so it exercises persistence plus real runtime startup; that cross-layer path still repeats setup. Observed 7779 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 11700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #2692.",
+      "budget": 11700,
+      "resolution": {
+        "enhancement": "#2692"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/render-sprites.test.ts:765#E-31 tile-bitmap canopy pixels equal the same cells in a board-grid layer, with and without decoded textures",
+      "reason": "Why it remains slow: these proofs preserve pixel-for-pixel canopy parity with decoded textures and replay-only rendering, and exercise viewport-sized-image scanning without substituting a source-text or work-count-only assertion. Observed 3394 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #4719.",
+      "budget": 5100,
+      "resolution": {
+        "enhancement": "#4719"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/render-sprites.test.ts:827#E-31 scans viewport-sized images instead of bucketing them",
+      "reason": "Why it remains slow: these proofs preserve pixel-for-pixel canopy parity with decoded textures and replay-only rendering, and exercise viewport-sized-image scanning without substituting a source-text or work-count-only assertion. Observed 5073 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #4719.",
+      "budget": 7700,
+      "resolution": {
+        "enhancement": "#4719"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/stock-menu.test.ts:800#the main screen keeps every command visible with five party members",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1297 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 2000,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-title.test.ts:142#the wizard boots immediately usable stationary controls and the original native video declaration",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 1537 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 2400,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-title.test.ts:175#the title edits the shared preferences, returns focus, and carries them into the opening",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 2615 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 4000,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-title.test.ts:223#New Game leaves the title, releases its backdrop and enters the Demo's opening",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 1118 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 1700,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-title.test.ts:234#Continue offers a save through the normal picker and Load, and a corrupt save is refused without trapping the title",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 9504 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 14300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 14300,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-title.test.ts:296#cancelling the stock picker uncovers the same native stream",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 1313 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 2000,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-title.test.ts:314#Continue accepts only raw names the stock save picker lists",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 1023 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 1600,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-title.test.ts:328#the loaded board's enter drawing survives the enter program returning and the title exiting",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 5962 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 9000,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-title.test.ts:380#a pointer release on New Game starts the game, the same action the keyboard uses",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 1063 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 1600,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-title.test.ts:410#the exported archive plays the title from its own bytes, carrying the approved MP4, the unchanged MIDI and the notice",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 4849 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 7300,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-cues.test.ts:687#null and real runners get equal cue streams and state hashes for the same seeded battle",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 5472 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 8300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 8300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-ended.test.ts:17#a battle ended from outside unwinds the open command menu and hands the screen back",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4435 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 6700,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-ended.test.ts:17#a battle ended from outside unwinds the open list menu and hands the screen back",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 5458 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 8200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 8200,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-ended.test.ts:17#a battle ended from outside unwinds the open target menu and hands the screen back",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4360 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 6600,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-ended.test.ts:59#the Special list is read again each turn: a move learned between turns is listed",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 6864 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 10300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 10300,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-ended.test.ts:71#the Special list is read again each turn: the SMP check follows the player's current SMP",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 7615 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 11500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 11500,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-ended.test.ts:94#duplicate-aware target names replace the plain names instead of drawing over them",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 3317 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 5000,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-ended.test.ts:109#party names stop before the HP bar, in the row and in target mode",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 3915 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 5900,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/epic-8-battle-consume.test.ts:22#stock_battle consumes Potion once and applies its HP/SMP effect once",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 6209 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 9400,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/epic-8-battle-consume.test.ts:22#stock_battle consumes Ether once and applies its HP/SMP effect once",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 5494 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 8300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 8300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/content-pack.test.ts:1028#the shipped demo theme installs and exports exactly its complete selected set",
+      "reason": "Why it remains slow: these editor-model proofs repeatedly create in-memory projects, inventory assets, and build scenes; ownership, validation, persistence, and export outcomes still need separate assertions. Observed 1829 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5137.",
+      "budget": 2800,
+      "resolution": {
+        "enhancement": "#5137"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/managed-scene-build.test.ts:844#optional closure YAML exhaustion does not invalidate required artwork during inventory",
+      "reason": "Why it remains slow: these editor-model proofs repeatedly create in-memory projects, inventory assets, and build scenes; ownership, validation, persistence, and export outcomes still need separate assertions. Observed 1277 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5137.",
+      "budget": 2000,
+      "resolution": {
+        "enhancement": "#5137"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/managed-scene-build.test.ts:844#optional closure YAML exhaustion does not invalidate required artwork during compile",
+      "reason": "Why it remains slow: these editor-model proofs repeatedly create in-memory projects, inventory assets, and build scenes; ownership, validation, persistence, and export outcomes still need separate assertions. Observed 1455 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5137.",
+      "budget": 2200,
+      "resolution": {
+        "enhancement": "#5137"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/editor-model/test/new-project.test.ts:81#the optional extras pack is selectable, installs its whole manifest, and is never selected by default",
+      "reason": "Why it remains slow: these editor-model proofs repeatedly create in-memory projects, inventory assets, and build scenes; ownership, validation, persistence, and export outcomes still need separate assertions. Observed 1000 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5137.",
+      "budget": 1500,
+      "resolution": {
+        "enhancement": "#5137"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/native-data-rename/test/cli.test.ts:255#the command-line entry point exits 0 on a dry run and 1 on a refusal",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 1346 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 2100,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-headless/test/dump.test.ts:1303#dump usage errors exit 1 with a named message",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 1429 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 2200,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-web/test/package-source.test.ts:697#the archive arrives in chunks and is read back from staging in bounded steps, never whole",
+      "reason": "Why it remains slow: package and binary-boundary proofs construct and traverse large byte/tile payloads to verify exact limits, corruption, and refusal behavior; repeated materialization and copying is the reducible work. Observed 1614 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5138.",
+      "budget": 2500,
+      "resolution": {
+        "enhancement": "#5138"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-custom-fight.test.ts:810#a save taken while the custom program waits on its enemy files, inside the stock loop and during the outcome restores to the same run",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 2932 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 4400,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-custom-fight.test.ts:1098#the engine applies stock battle win rewards through Epic 8 inventory",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1360 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 2100,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-custom-fight.test.ts:1197#one main-file all-API custom fight program runs the real path identically with stock_battle absent and present-but-replaced",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 1952 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 3000,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-screen.test.ts:84#normalized semantic actions operate the stock battle command and list consumers",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4006 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 6100,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-screen.test.ts:95#a seeded battle opens the command box for the first charged player, and every command, list and target is reachable by keyboard",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 7990 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 12000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 12000,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-screen.test.ts:207#a selection change is on the real screen within six ticks (a tenth of a second)",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 2799 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 4200,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-screen.test.ts:224#a healing item can target and revive a fallen ally, and a defeated enemy keeps its slot",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 11328 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 17000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 17000,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-screen.test.ts:289#five party members (E-85 maximum 5) render without clipping and each member is reachable by keyboard",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4386 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 6600,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/engine-boot.test.ts:2773#packaged demo returns through its door after wall contact in authored pixel mode 1 (#1274)",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 4512 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 6800,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/engine-boot.test.ts:2773#packaged demo returns through its door after wall contact in authored pixel mode 2 (#1274)",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 4487 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 6800,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/engine-boot.test.ts:2901#demo item activation starts the real oldman program after walking into its polygon",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 1732 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 2600,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/engine-boot.test.ts:3145#a Toolkit 2 sample's start.prg reports a located syntax diagnostic instead of throwing",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 1437 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 2200,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/format-board-pre-vector.test.ts:1301#accepts a pre-vector board of exactly BOARD_MAX_CELLS cells built from 128 maximum runs",
+      "reason": "Why it remains slow: package and binary-boundary proofs construct and traverse large byte/tile payloads to verify exact limits, corruption, and refusal behavior; repeated materialization and copying is the reducible work. Observed 1811 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5138.",
+      "budget": 2800,
+      "resolution": {
+        "enhancement": "#5138"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/format-image.test.ts:795#the sample images decode to exact dimensions and deterministic RGBA",
+      "reason": "Why it remains slow: the image-format suite covers PNG filters, palette/alpha/transparency, Adam7, and every truncation/one-byte corruption case; repeated decoder setup and corruption-fixture allocation are the reducible work. Observed 1202 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5145.",
+      "budget": 1900,
+      "resolution": {
+        "enhancement": "#5145"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/scene-seams.test.ts:135#scene checkpoints retain audio, registered actions and subsequent hashes exactly",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 1132 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 1700,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-harness/test/job.test.ts:225#goldenJob records and compares scriptsGolden",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 2047 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 3100,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-harness/test/job.test.ts:247#goldenJob fails when scriptsGolden differs or is missing",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 2396 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 3600,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-cli/test/exit-codes.test.ts:55#check: 0 on a clean tree, 1 on a parser diagnostic, 1 on a lint failure that names its file",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 1037 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 1600,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-cli/test/exit-codes.test.ts:85#fmt: 0 on a formatted tree, 1 when a file would change, and the rewrite makes the next check clean",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 1248 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 1900,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-cli/test/exit-codes.test.ts:105#index: 0 and a document the entry-4 schema accepts, to stdout, to a file, and --check against it",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 2000 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 3000,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-cli/test/exit-codes.test.ts:127#docs: the reference is byte-stable between runs, and --check is 0 when it matches, 1 when it differs, 2 without a file",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 2558 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 3900,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-cli/test/exit-codes.test.ts:149#test: 0 when every case passes, 1 on a failing case, 1 on a skip in strict mode and 0 with --no-strict",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 1671 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 2600,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-cli/test/exit-codes.test.ts:159#every subcommand exits 2 on a usage or configuration error and writes nothing",
+      "reason": "Why it remains slow: the CLI contract proofs start real subprocesses to check output, exit codes, usage/configuration refusals, watchers, and cancellation; repeated runtime/process startup is the reducible setup. Observed 3071 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 4700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5136.",
+      "budget": 4700,
+      "resolution": {
+        "enhancement": "#5136"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/synth/test/battle-lifecycle.test.ts:175#null and real PCM-rendering runners produce identical battle cue streams and per-tick state hashes",
+      "reason": "Why it remains slow: the stock baseline test compares the exact committed report, while the battle audio test runs a seeded full battle and compares both real/null PCM cue streams and per-tick state hashes; the contract requires this real work, not a mock. Observed 3712 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #3739.",
+      "budget": 5600,
+      "resolution": {
+        "enhancement": "#3739"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/editor-saved-battle-background.test.ts:18#editor-saved BKG bytes drive the stock battle's authored picture, menu sound, and music",
+      "reason": "Why it remains slow: both tests exercise real VS Code host setup and project navigation/playback, including the saved battle's authored background/audio; the host/project setup is repeated per proof. Observed 4154 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5140.",
+      "budget": 6300,
+      "resolution": {
+        "enhancement": "#5140"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/scenery-runtime.test.ts:211#player is stopped by the released pack's compiled solid footprint",
+      "reason": "Why it remains slow: each released-scenery proof rereads and parses packs, prepares scene projects, and launches the real engine to check collision, entrance, trigger, and canopy behavior; only identical immutable setup is reusable. Observed 3426 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5134.",
+      "budget": 5200,
+      "resolution": {
+        "enhancement": "#5134"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/scenery-runtime.test.ts:250#released pack-record entrances round-trip through compiled boards and RPGCode",
+      "reason": "Why it remains slow: each released-scenery proof rereads and parses packs, prepares scene projects, and launches the real engine to check collision, entrance, trigger, and canopy behavior; only identical immutable setup is reusable. Observed 4523 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 6800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5134.",
+      "budget": 6800,
+      "resolution": {
+        "enhancement": "#5134"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/scenery-runtime.test.ts:306#a released cottage entrance does not activate when the Hero walks elsewhere",
+      "reason": "Why it remains slow: each released-scenery proof rereads and parses packs, prepares scene projects, and launches the real engine to check collision, entrance, trigger, and canopy behavior; only identical immutable setup is reusable. Observed 2598 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5134.",
+      "budget": 3900,
+      "resolution": {
+        "enhancement": "#5134"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/scenery-runtime.test.ts:338#the released cottage entrance sends the Hero to the inside board arrival",
+      "reason": "Why it remains slow: each released-scenery proof rereads and parses packs, prepares scene projects, and launches the real engine to check collision, entrance, trigger, and canopy behavior; only identical immutable setup is reusable. Observed 3669 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5134.",
+      "budget": 5600,
+      "resolution": {
+        "enhancement": "#5134"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/scenery-runtime.test.ts:385#the released plank entrance sends the Hero back to the exterior arrival",
+      "reason": "Why it remains slow: each released-scenery proof rereads and parses packs, prepares scene projects, and launches the real engine to check collision, entrance, trigger, and canopy behavior; only identical immutable setup is reusable. Observed 3668 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 5600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5134.",
+      "budget": 5600,
+      "resolution": {
+        "enhancement": "#5134"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/scenery-runtime.test.ts:433#the compiled supplied tree renders its actual canopy gap and opaque leaves over the supplied Hero",
+      "reason": "Why it remains slow: each released-scenery proof rereads and parses packs, prepares scene projects, and launches the real engine to check collision, entrance, trigger, and canopy behavior; only identical immutable setup is reusable. Observed 6513 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5134.",
+      "budget": 9800,
+      "resolution": {
+        "enhancement": "#5134"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-action-effects.test.ts:95#legal attack menu shows the released rune-seal clip over the enemy slot",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 9503 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 14300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 14300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-action-effects.test.ts:110#legal Items heal shows the released sunburst-heal clip over the hero slot",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 8279 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 12500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 12500,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-action-effects.test.ts:126#legal Items support shows the released arcane-ward clip over the ally slot",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 8176 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 12300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 12300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-action-effects.test.ts:143#a stance-only special never queues an action overlay",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 7409 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 11200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 11200,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-action-effects.test.ts:158#a second action replaces the one-shot and battle finish clears it",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 11338 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 17100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 17100,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-action-effects.test.ts:201#actionEffect resolves the supplied fighter slot, not a stale target cursor",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 6501 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 9800,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-action-effects.test.ts:216#actionEffect is rejected while the battle presentation is inactive",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 5296 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 8000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 8000,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-action-effects.test.ts:229#begin clears a pending effect request queued after finish",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 6889 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 10400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 10400,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-action-effects.test.ts:244#AI selects a real player target after a player target menu and the effect follows that actor",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 7760 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 11700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 11700,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-lists.test.ts:24#the selected list row highlights both columns across long labels and details",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 14971 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 22500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 22500,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-lists.test.ts:52#the selected command stays yellow beside the open target list and matches the active party name",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 4878 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7400 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 7400,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-lists.test.ts:71#revive confirmation follows the fallen ally's displayed name, not its current cursor index",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 8312 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 12500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 12500,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-lists.test.ts:96#duplicate party names remain distinguishable in the target list and revive the selected actor",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 9770 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 14700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 14700,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-lists.test.ts:124#an item list longer than sixteen entries pages inside its box, and the fighters' pictures and labels stay off it while it is open",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 20353 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 30600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 30600,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/battle-ui-lists.test.ts:165#queued target and list exits never draw fighter pictures over the published list",
+      "reason": "Why it remains slow: each assertion needs a distinct full-engine battle/menu state, and the current rigs repeatedly boot and replay ticks to reach that state before checking the specific UI, input, or lifecycle behavior. Observed 21657 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 32500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1889.",
+      "budget": 32500,
+      "resolution": {
+        "enhancement": "#1889"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/format-package-writer.test.ts:290#a tree over the L1 budget is refused at the entry that crosses it",
+      "reason": "Why it remains slow: package and binary-boundary proofs construct and traverse large byte/tile payloads to verify exact limits, corruption, and refusal behavior; repeated materialization and copying is the reducible work. Observed 28357 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 42600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5138.",
+      "budget": 42600,
+      "resolution": {
+        "enhancement": "#5138"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/lint-rules.test.ts:46#guard-rail lint rules fire on exactly the fixtures that name them",
+      "reason": "Why it remains slow: each guardrail fixture invokes ESLint separately, repeatedly loading configuration while the contract requires exact expected-rule failures and rejects unexpected rules. Observed 1179 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1800 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5141.",
+      "budget": 1800,
+      "resolution": {
+        "enhancement": "#5141"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/movement-edge-fixture-replay.test.ts:367#edges-board-link-program: the committed fixture replays through the real engine",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 1531 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 2300,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/settings.test.ts:267#stock_menu Settings screen reads and mutates the same ui preference owner and persists across program start and save/load",
+      "reason": "Why it remains slow: these are full-engine seeded battle/menu and lifecycle proofs; each currently repeats engine startup and battle replay before checking its distinct state transition, rather than starting from a named deterministic save. Observed 6185 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 9300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5132.",
+      "budget": 9300,
+      "resolution": {
+        "enhancement": "#5132"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/step-budget-spike.test.ts:294#spike: steps per tick for the stock ATB tick across configurations",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 4773 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7200 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 7200,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/step-budget-spike.test.ts:339#spike: a save at every step of a parked cancelable dispatch restores to the same state at every step",
+      "reason": "Why it remains slow: each proof constructs fresh engines to exercise actual RPGCode boot, restore, or per-step behavior; those engine starts re-scan, parse, and lower identical stock programs instead of sharing the pure compiled result. Observed 14937 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 22500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1872.",
+      "budget": 22500,
+      "resolution": {
+        "enhancement": "#1872"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/surface-hash.test.ts:107#unchanged large surfaces preserve hash parity across suffix-only ticks",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 1962 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3000 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 3000,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/surface-hash.test.ts:118#advance preserves hash parity for large surfaces when pre-surface RNG changes",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 7358 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 11100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 11100,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/surface-hash.test.ts:145#surface hashes match the reference FNV for all incoming low-byte lanes",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 5055 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 7600,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/surface-hash.test.ts:227#very large distinct surfaces preserve hashes after prefix and bitmap edits",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 4843 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 7300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 7300,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/surface-hash.test.ts:260#aliased owner-program table entries preserve canonical hashes through direct edits and evolving prefixes",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 1390 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 2100,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/core/test/surface-hash.test.ts:302#a large owner-program table hashes without exceeding call argument limits",
+      "reason": "Why it remains slow: these proofs require canonical state-hash parity across large-surface, audio, replay, and restore transitions; each advance still hashes large canvas base64 when those surfaces change. Observed 1776 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2700 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #1871.",
+      "budget": 2700,
+      "resolution": {
+        "enhancement": "#1871"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-headless/test/closing.test.ts:41#the demo sample game boots through the real engine and matches its committed baseline",
+      "reason": "Why it remains slow: this proof loads the Demo legacy fixture and bundled assets, runs them through the headless closing engine, compares the committed Demo baseline, and checks diagnostics plus each expected image's pixels. It preserves a real sample-game boot and full closing-image parity, not a title-screen-only smoke test. Observed 39475 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 59300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5139.",
+      "budget": 59300,
+      "resolution": {
+        "enhancement": "#5139"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/runner-headless/test/closing.test.ts:59#Final Destiny draws its title button and a slot click reaches the game board",
+      "reason": "Why it remains slow: this proof loads Final Destiny's legacy fixture and bundled assets, samples the title at tick 300, checks the keyed button's rendered pixels, and runs the real slot-click transition to the board; it does not boot Demo. The separate line-41 proof owns Demo baseline comparison. Observed 2008 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 3100 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5139.",
+      "budget": 3100,
+      "resolution": {
+        "enhancement": "#5139"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "packages/script-tools/test/baseline.test.ts:43#stock/ reports exactly the committed baseline",
+      "reason": "Why it remains slow: the stock baseline test compares the exact committed report, while the battle audio test runs a seeded full battle and compares both real/null PCM cue streams and per-tick state hashes; the contract requires this real work, not a mock. Observed 1648 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 2500 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #3739.",
+      "budget": 2500,
+      "resolution": {
+        "enhancement": "#3739"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/navigation-browser.test.ts:132#one project is navigated from Files and from Game into one board document, in one tab and one editor",
+      "reason": "Why it remains slow: both tests exercise real VS Code host setup and project navigation/playback, including the saved battle's authored background/audio; the host/project setup is repeated per proof. Observed 1025 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5140.",
+      "budget": 1600,
+      "resolution": {
+        "enhancement": "#5140"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-opening.test.ts:185#the wizard's Demo plays with real gear and a saved message; an edited line survives save, reopen and isolated export",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 6821 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 10300 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 10300,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "test-duration",
+      "where": "tools/editor-vscode-test/test/starter-opening.test.ts:281#gear, the Packed Lunch and the objective survive the stock menu's save and a load in a fresh session",
+      "reason": "Why it remains slow: the real VS Code host proofs rebuild the Demo starter and boot fresh game sessions to verify title/opening, editing, save/load, and export behavior; only immutable project setup can be shared. Observed 28396 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 42600 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5133.",
+      "budget": 42600,
+      "resolution": {
+        "enhancement": "#5133"
+      }
+    },
+    {
+      "rule": "G6",
+      "where": "packages/host-desktop/src/main.ts:9",
+      "reason": "Electron packages the Chromium licence inventory, including FFmpeg (LGPL-2.1+) and Symphonia (MPL-2.0), which G6 blocks. ADR-0013 accepts the single desktop inventory for player and editor and requires packaged-artifact checks; reopen if a major Electron change alters the inventory.",
+      "budget": null,
+      "resolution": {
+        "permanent": "Electron packages the Chromium licence inventory, including FFmpeg (LGPL-2.1+) and Symphonia (MPL-2.0), which G6 blocks. ADR-0013 accepts the single desktop inventory for player and editor and requires packaged-artifact checks; reopen if a major Electron change alters the inventory.",
+        "adr": "ADR-0013"
+      }
+    },
+    {
+      "rule": "G6",
+      "where": "packages/runner-desktop/src/main.ts:19",
+      "reason": "Electron packages the Chromium licence inventory, including FFmpeg (LGPL-2.1+) and Symphonia (MPL-2.0), which G6 blocks. ADR-0013 accepts the single desktop inventory for player and editor and requires packaged-artifact checks; reopen if a major Electron change alters the inventory.",
+      "budget": null,
+      "resolution": {
+        "permanent": "Electron packages the Chromium licence inventory, including FFmpeg (LGPL-2.1+) and Symphonia (MPL-2.0), which G6 blocks. ADR-0013 accepts the single desktop inventory for player and editor and requires packaged-artifact checks; reopen if a major Electron change alters the inventory.",
+        "adr": "ADR-0013"
+      }
+    },
+    {
+      "rule": "G6",
+      "where": "tools/desktop/editor-after-pack.mjs:1",
+      "reason": "Electron packages the Chromium licence inventory, including FFmpeg (LGPL-2.1+) and Symphonia (MPL-2.0), which G6 blocks. ADR-0013 accepts the single desktop inventory for player and editor and requires packaged-artifact checks; reopen if a major Electron change alters the inventory.",
+      "budget": null,
+      "resolution": {
+        "permanent": "Electron packages the Chromium licence inventory, including FFmpeg (LGPL-2.1+) and Symphonia (MPL-2.0), which G6 blocks. ADR-0013 accepts the single desktop inventory for player and editor and requires packaged-artifact checks; reopen if a major Electron change alters the inventory.",
+        "adr": "ADR-0013"
+      }
+    },
+    {
+      "rule": "G6",
+      "where": "tools/licences/desktop-inventory.mjs:1",
+      "reason": "Electron packages the Chromium licence inventory, including FFmpeg (LGPL-2.1+) and Symphonia (MPL-2.0), which G6 blocks. ADR-0013 accepts the single desktop inventory for player and editor and requires packaged-artifact checks; reopen if a major Electron change alters the inventory.",
+      "budget": null,
+      "resolution": {
+        "permanent": "Electron packages the Chromium licence inventory, including FFmpeg (LGPL-2.1+) and Symphonia (MPL-2.0), which G6 blocks. ADR-0013 accepts the single desktop inventory for player and editor and requires packaged-artifact checks; reopen if a major Electron change alters the inventory.",
+        "adr": "ADR-0013"
+      }
+    }
+  ]
+}

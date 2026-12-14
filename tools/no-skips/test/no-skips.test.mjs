@@ -149,13 +149,29 @@ test("the tool passes and prints the totals when every test runs", () => {
   match(result.stdout, /no skipped tests: 2 tests, 2 passed/);
 });
 
+test("the real progress reporter supplies completed-test events without coverage", () => {
+  const root = makeDir("duration");
+  writeFileSync(join(root, "exceptions.json"), JSON.stringify({ version: 1, entries: [] }));
+  writeFileSync(
+    join(root, "fast.test.mjs"),
+    "import { test } from 'node:test';\ntest('reporter smoke case', () => {});\n",
+  );
+  const result = runTool(root, ["--duration-ledger", "exceptions.json", "*.test.mjs"]);
+  equal(result.status, 0, result.output);
+  match(result.output, /no skipped tests: 1 tests, 1 passed/u);
+  match(result.output, /### Slowest tests[\s\S]*\| \d+ \| reporter smoke case \| fast\.test\.mjs:\d+ \|/u);
+  ok(!result.output.includes("test duration events are unavailable"), result.output);
+});
+
 test("coverage runs report execution-ordered starts and finishes to stderr", () => {
   const root = makeDir("progress");
   mkdirSync(join(root, "packages", "demo", "src"), { recursive: true });
   writeFileSync(join(root, "packages", "demo", "src", "sample.mjs"), "export const answer = () => 42;\n");
   writeFileSync(join(root, "pass.test.mjs"), "import { test } from 'node:test'; import { answer } from './packages/demo/src/sample.mjs'; test('trace case', () => { if (answer() !== 42) throw Error('bad'); });\n");
-  const result = runTool(root, ["--lcov", "coverage.info", "*.test.mjs"]);
+  writeFileSync(join(root, "exceptions.json"), JSON.stringify({ version: 1, entries: [] }));
+  const result = runTool(root, ["--lcov", "coverage.info", "--duration-ledger", "exceptions.json", "*.test.mjs"]);
   equal(result.status, 0, result.output);
+  ok(!result.output.includes("test duration events are unavailable"), result.output);
   const starts = result.stderr.indexOf('test-progress start ');
   const finishes = result.stderr.indexOf('test-progress finish ');
   ok(starts >= 0 && finishes > starts, result.stderr);
@@ -170,11 +186,21 @@ test("coverage runs report execution-ordered starts and finishes to stderr", () 
 test("progress emits a running test before its event stream completes", async () => {
   async function* events() {
     yield { type: "test:dequeue", data: { file: "hanging.test.mjs", line: 4, name: "still running" } };
-    yield { type: "test:complete", data: { file: "hanging.test.mjs", line: 4, name: "still running" } };
+    yield {
+      type: "test:complete",
+      data: {
+        file: "hanging.test.mjs",
+        line: 4,
+        name: "still running",
+        details: { type: "test", duration_ms: 12.5 },
+      },
+    };
   }
   const reporter = progress(events());
   const first = await reporter.next();
   match(first.value, /test-progress start .*hanging\.test\.mjs.*still running/);
+  const completion = await reporter.next();
+  match(completion.value, /test-progress finish .*"line":4.*"type":"test","duration_ms":12\.5/u);
   await reporter.return();
 });
 
