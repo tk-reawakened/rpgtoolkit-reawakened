@@ -3654,6 +3654,7 @@ export async function runVscodeConnectedAuthoringProof(page: Page, expect: Expec
     },
     revealRun: async () => {
       await page.getByRole("tab").filter({ hasText: /Testing Board test|Running Game/ }).last().click();
+      await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
       await page.waitForTimeout(150);
     },
     returnToAnimation: async () => {

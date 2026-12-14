@@ -43,21 +43,33 @@ export function createWebRunService(
       const focusOwner = guard?.focusPlayer === true ? guard.focusOwner ?? null : null;
       let focusHandedOff = false;
       let focusAbandoned = false;
+      let focusFrameIfVisible: (() => void) | null = null;
       const abandonFocus = (): void => { focusAbandoned = true; };
+      const isRunTab = (target: EventTarget | null): boolean => target instanceof Element && target.closest('[data-run-tab="true"]') !== null;
+      const onPointerDown = (event: PointerEvent): void => {
+        if (!isRunTab(event.target)) abandonFocus();
+      };
       const onFocusIn = (event: FocusEvent): void => {
+        if (isRunTab(event.target)) {
+          const tab = event.target;
+          window.requestAnimationFrame(() => {
+            if (document.activeElement === tab) focusFrameIfVisible?.();
+          });
+          return;
+        }
         if (event.target !== focusOwner && event.target !== document.body && event.target !== document.documentElement) abandonFocus();
       };
       const stopObservingFocus = (): void => {
-        document.removeEventListener("pointerdown", abandonFocus, true);
+        document.removeEventListener("pointerdown", onPointerDown, true);
         document.removeEventListener("focusin", onFocusIn, true);
         document.removeEventListener("visibilitychange", onVisibilityChange, true);
       };
       const onVisibilityChange = (): void => {
         if (document.visibilityState !== "visible") abandonFocus();
       };
+      document.addEventListener("focusin", onFocusIn, true);
       if (focusOwner !== null) {
-        document.addEventListener("pointerdown", abandonFocus, true);
-        document.addEventListener("focusin", onFocusIn, true);
+        document.addEventListener("pointerdown", onPointerDown, true);
         document.addEventListener("visibilitychange", onVisibilityChange, true);
       }
       const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null }).catch((error: unknown) => {
@@ -91,6 +103,9 @@ export function createWebRunService(
         return allowed;
       }
       const frame = document.createElement("iframe");
+      focusFrameIfVisible = () => {
+        if (frame.isConnected && frame.getClientRects().length > 0) frame.focus({ preventScroll: true });
+      };
       frame.title = "Running game";
       frame.className = "tkr-run-frame";
       frame.src = url.href;
