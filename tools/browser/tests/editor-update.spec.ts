@@ -134,7 +134,7 @@ async function waitForWaitingWorkerActivation(page: Page, cacheName: string): Pr
     const activation = win.__tkrWaitingWorkerActivation;
     if (activation === undefined) throw new Error("The waiting editor worker was not observed.");
     await activation;
-    win.__tkrWaitingWorkerActivation = undefined;
+    delete win.__tkrWaitingWorkerActivation;
   });
   expect(await getWorkerCacheVersion(page, "active")).toBe(cacheName);
 }
