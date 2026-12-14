@@ -1680,8 +1680,28 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   const shared = [
     "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [2, 1]", "layers: []",
     "regions: [{id: crop, name: Crop}]", "frames:",
-    "  - {id: still, name: Still, durationMs: 100, cels: [], regions: [{region: crop, rect: [0, 0, 2, 1]}],",
-    "     recipe: {inputs: [{sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: [{from: [255, 0, 0], to: [0, 255, 0]}]}]}, overrides: []}",
+    "  - id: still",
+    "    name: Still",
+    "    durationMs: 100",
+    "    cels: []",
+    "    regions:",
+    "      - {region: crop, rect: [0, 0, 2, 1]}",
+    "    recipe:",
+    "      inputs:",
+    "        - sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}",
+    "          offset: [0, 0]",
+    "          transform: {flipX: false, quarterTurns: 0}",
+    "          recolour: [{from: [255, 0, 0], to: [0, 255, 0]}]",
+    "        # Keep this note before the middle input",
+    "        - sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}",
+    "          offset: [4, 0]",
+    "          transform: {flipX: false, quarterTurns: 0}",
+    "          recolour: [{from: [1, 1, 1], to: [2, 2, 2]}]",
+    "        - sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}",
+    "          offset: [6, 0]",
+    "          transform: {flipX: false, quarterTurns: 0}",
+    "          recolour: [{from: [1, 1, 1], to: [2, 2, 2]}]",
+    "    overrides: []",
     "retired: {layers: [], frames: [], regions: []}", "",
   ].join("\n");
   const variant = [
@@ -1715,6 +1735,7 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   const recipeField = sharedEditor.getByLabel("Reusable recipe (JSON)");
   const recipe = JSON.parse(await recipeField.inputValue()) as { inputs: { recolour: { from: number[]; to: number[] }[] }[] };
   recipe.inputs[0]!.recolour = [{ from: [255, 0, 0], to: [255, 255, 255] }];
+  recipe.inputs.pop();
   await recipeField.fill(JSON.stringify(recipe, null, 2));
   const recipeFrame = sharedEditor.getByRole("group", { name: "Still (still)" });
   await recipeFrame.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
@@ -1724,7 +1745,8 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(sharedEditor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
   const savedSource = artworkSourceCodec.read(new Uint8Array(await storedBytes(page, folder, sourcePath)), sourcePath);
-  expect(savedSource.ok).toBe(true);
+  if (!savedSource.ok) throw new Error("The saved shared artwork source must remain parseable.");
+  expect(savedSource.value.text).toContain("# Keep this note before the middle input");
   expect(await storedBytes(page, folder, palettePath)).toEqual(palette);
 
   await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();

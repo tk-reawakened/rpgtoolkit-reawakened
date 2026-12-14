@@ -514,6 +514,134 @@ void test("appending a recipe input preserves comments before existing inputs", 
   deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
 });
 
+void test("shortening block recipe inputs preserves comments before an unchanged input", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [{from: [0, 0, 0], to: [255, 0, 0]}]
+        # Keep this note before the middle input
+        - sample: {file: Art/roof.png, rect: [1, 0, 2, 2]}
+          offset: [1, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [{from: [0, 0, 0], to: [255, 0, 0]}]
+        - sample: {file: Art/roof.png, rect: [2, 0, 2, 2]}
+          offset: [2, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: [{from: [0, 0, 0], to: [255, 0, 0]}]
+    overrides: []`,
+    );
+  const recipe = {
+    inputs: [
+      {
+        sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+        offset: [0, 0] as const,
+        transform: { flipX: false, quarterTurns: 0 as const },
+        recolour: [{ from: [0, 0, 0] as const, to: [255, 0, 0] as const }],
+      },
+      {
+        sample: { file: "Art/roof.png", rect: [1, 0, 2, 2] as const },
+        offset: [1, 0] as const,
+        transform: { flipX: false, quarterTurns: 0 as const },
+        recolour: [{ from: [0, 0, 0] as const, to: [255, 0, 0] as const }],
+      },
+    ],
+  };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  ok(changed.text.includes("# Keep this note before the middle input"));
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
+for (const [label, newline] of [["LF", "\n"], ["CRLF", "\r\n"]] as const) {
+  void test(`populating a bare recolour and appending an input preserves ${label} YAML`, () => {
+    const source = SOURCE
+      .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+      .replace(
+        "    recipe: null\n    overrides: []",
+        `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour:
+    overrides: []`,
+      )
+      .replaceAll("\n", newline);
+    const recipe = {
+      inputs: [
+        {
+          sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+          offset: [0, 0] as const,
+          transform: { flipX: false, quarterTurns: 0 as const },
+          recolour: [{ from: [0, 0, 0] as const, to: [255, 0, 0] as const }],
+        },
+        {
+          sample: { file: "Art/roof.png", rect: [1, 0, 2, 2] as const },
+          offset: [1, 0] as const,
+          transform: { flipX: false, quarterTurns: 0 as const },
+          recolour: [{ from: [0, 0, 0] as const, to: [0, 255, 0] as const }],
+        },
+      ],
+    };
+    const changed = setArtworkSourceRecipe(source, "still", recipe);
+    ok(changed.ok);
+    const parsed = readArtworkSource(changed.text);
+    ok(parsed.ok);
+    deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+    equal(changed.text.includes("\r\n"), label === "CRLF");
+  });
+}
+
+for (const [label, suffix] of [
+  ["inline recolour comment", " # Keep this note"],
+  ["standalone trailing comment", "\n        # Keep this note"],
+] as const) {
+  void test(`appending a block recipe input preserves a ${label}`, () => {
+    const source = SOURCE
+      .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+      .replace(
+        "    recipe: null\n    overrides: []",
+        `    recipe:
+      inputs:
+        - sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}
+          offset: [0, 0]
+          transform: {flipX: false, quarterTurns: 0}
+          recolour: null${suffix}
+    overrides: []`,
+      );
+    const recipe = {
+      inputs: [
+        {
+          sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+          offset: [0, 0] as const,
+          transform: { flipX: false, quarterTurns: 0 as const },
+          recolour: null,
+        },
+        {
+          sample: { file: "Art/roof.png", rect: [1, 0, 2, 2] as const },
+          offset: [1, 0] as const,
+          transform: { flipX: false, quarterTurns: 0 as const },
+          recolour: [{ from: [0, 0, 0] as const, to: [0, 255, 0] as const }],
+        },
+      ],
+    };
+    const changed = setArtworkSourceRecipe(source, "still", recipe);
+    ok(changed.ok);
+    ok(changed.text.includes(suffix.trim()));
+    const parsed = readArtworkSource(changed.text);
+    ok(parsed.ok);
+    deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+  });
+}
+
 void test("replacing a block recipe keeps its following sibling on a separate YAML line", () => {
   const pre2 = SOURCE
     .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")

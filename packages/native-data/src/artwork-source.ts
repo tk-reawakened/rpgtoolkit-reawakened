@@ -417,9 +417,10 @@ function preserveRecipeSplices(
     }
   }
   if (isSeq(node) && Array.isArray(before) && Array.isArray(after)
-    && node.items.length === before.length && before.length <= after.length) {
+    && node.items.length === before.length && (before.length <= after.length || node.flow !== true)) {
     const splices: Splice[] = [];
-    for (let index = 0; index < before.length; index += 1) {
+    const sharedLength = Math.min(before.length, after.length);
+    for (let index = 0; index < sharedLength; index += 1) {
       const child = preserveRecipeSplices(source, document, [...path, index], before[index], after[index]);
       if (child === null) return null;
       splices.push(...child);
@@ -427,13 +428,25 @@ function preserveRecipeSplices(
     if (before.length === after.length) return splices;
 
     const newline = source.includes("\r\n") ? "\r\n" : "\n";
+    if (after.length < before.length) {
+      if (node.flow === true) return null;
+      for (let index = after.length; index < before.length; index += 1) {
+        const item = node.items[index] as Node | undefined;
+        if (item?.range == null) return null;
+        const lineStart = source.lastIndexOf("\n", item.range[0] - 1) + 1;
+        if (!/^[ \t]*-\s*$/.test(source.slice(lineStart, item.range[0]))) return null;
+        splices.push({ start: lineStart, end: item.range[2], text: "" });
+      }
+      return splices;
+    }
+
     const added: string[] = [];
     for (const item of after.slice(before.length)) {
       const serialized = JSON.stringify(item);
       if (serialized === undefined) return null;
       added.push(serialized);
     }
-    if (source[node.range[0]] === "[") {
+    if (node.flow === true) {
       const lastItem = node.items.at(-1) as Node | undefined;
       const insertion = lastItem?.range?.[1] ?? node.range[1] - 1;
       splices.push({
@@ -442,20 +455,29 @@ function preserveRecipeSplices(
         text: `${lastItem == null ? "" : ", "}${added.join(", ")}`,
       });
     } else {
-      const lineStart = Math.max(
+      const sequenceStart = Math.max(
         source.lastIndexOf("\n", node.range[0] - 1) + 1,
         source.lastIndexOf("\r", node.range[0] - 1) + 1,
       );
-      const lineEnd = source.indexOf("\n", lineStart);
-      const firstLine = source.slice(lineStart, lineEnd < 0 ? node.range[1] : lineEnd);
+      const lineEnd = source.indexOf("\n", sequenceStart);
+      const firstLine = source.slice(sequenceStart, lineEnd < 0 ? node.range[1] : lineEnd);
       const indentation = /^( *)-/.exec(firstLine)?.[1];
       if (indentation == null) return null;
       const text = added.map((item) => `${indentation}- ${item}`).join(newline);
-      const beginsLine = source[node.range[1] - 1] === "\n";
+      let insertion = node.range[1];
+      const siblingIndentStart = source.lastIndexOf("\n", insertion - 1) + 1;
+      if (/^[ \t]*$/.test(source.slice(siblingIndentStart, insertion))) {
+        insertion = siblingIndentStart;
+      } else if (source[insertion] === "\r" && source[insertion + 1] === "\n") {
+        insertion += 2;
+      } else if (source[insertion] === "\n") {
+        insertion += 1;
+      }
+      const needsLineBreak = insertion > 0 && source[insertion - 1] !== "\n";
       splices.push({
-        start: node.range[1],
-        end: node.range[1],
-        text: `${beginsLine ? "" : newline}${text}${beginsLine ? newline : ""}`,
+        start: insertion,
+        end: insertion,
+        text: `${needsLineBreak ? newline : ""}${text}${newline}`,
       });
     }
     return splices;
