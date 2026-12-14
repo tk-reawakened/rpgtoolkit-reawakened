@@ -2,6 +2,7 @@ import { defineCommands, listGame, type GameGroup, type LaunchSetup, type Launch
 import type { BoardStart, FileSystemService, Launch, LaunchKind, RunHandle, RunSnapshot, RunStatus } from "@tk-reawakened/platform-services";
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { releaseFocusIntentWhenStarted, watchRunFocusIntent, type RunFocusIntent } from "./run-focus-intent.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 /** What saving a setup needs from the host: the project's files, and why they cannot be written, if they cannot (ADR 0022 D8.7). */
@@ -268,7 +269,12 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  const focusIntent = useRef<RunFocusIntent | null>(null);
+  const focusIntentHandedOff = useRef(false);
+  useEffect(() => () => {
+    mounted.current = false;
+    if (!focusIntentHandedOff.current) focusIntent.current?.dispose();
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -294,16 +300,32 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const chosenProgram = program === "" && activeProgram !== null ? activeProgram : pick(program, choices.programs);
 
   const launch = (request: Launch, setup: string | null): void => {
+    const intent = watchRunFocusIntent(focusOwner ?? document.activeElement);
+    focusIntent.current?.dispose();
+    focusIntent.current = intent;
+    focusIntentHandedOff.current = false;
     setBusy(true);
     setRefusal(null);
-    void launcher.launch(request, { focusPlayer: true, focusOwner: focusOwner ?? document.activeElement }).then((outcome) => {
-      if (!mounted.current) return;
+    void launcher.launch(request, {
+      focusPlayer: true,
+      focusOwner: intent.owner,
+      isFocusIntentCurrent: intent.isCurrent,
+    }).then((outcome) => {
+      if (!mounted.current) { intent.dispose(); return; }
       setBusy(false);
       if (!outcome.ok) {
+        intent.dispose();
         setRefusal(outcome.message);
         return;
       }
+      focusIntentHandedOff.current = true;
+      releaseFocusIntentWhenStarted(outcome.handle, intent);
       onDone?.({ kind: "launched", handle: outcome.handle, setup });
+    }).catch((error: unknown) => {
+      intent.dispose();
+      if (!mounted.current) return;
+      setBusy(false);
+      setRefusal(error instanceof Error ? error.message : String(error));
     });
   };
   const base = { main: chosenMain, projectFolder: layout.projectFolder };

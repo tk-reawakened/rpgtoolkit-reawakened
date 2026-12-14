@@ -1112,6 +1112,7 @@ test("Run does not take focus after a nonfocusable editor click during launch", 
   await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
   release();
   await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Run does not take focus back after keyboard focus moves during launch", async ({ page }) => {
@@ -1167,7 +1168,7 @@ test("Run does not take focus back after the browser tab loses visibility during
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
-test("Run does not take focus back after the creator switches tabs during launch", async ({ page }) => {
+test("Run hands focus to an explicitly selected ready game tab, then leaves it when the creator switches away", async ({ page }) => {
   await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
@@ -1187,11 +1188,20 @@ test("Run does not take focus back after the creator switches tabs during launch
   await page.getByRole("tab", { name: "Main/example.gam", exact: true }).click();
   release();
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(1);
-  await page.getByRole("tab", { name: "Running game", exact: true }).click();
   await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
-  await page.getByRole("tab", { name: "Main/example.gam", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "Main/example.gam", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Running game", exact: true }).click();
+  await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
+  const mainTab = page.getByRole("tab", { name: "Main/example.gam", exact: true });
+  const runTab = page.getByRole("tab", { name: "Running game", exact: true });
+  await mainTab.click();
+  await expect(mainTab).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+  await mainTab.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(runTab).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(mainTab).toBeFocused();
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 

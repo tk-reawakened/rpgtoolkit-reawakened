@@ -34,7 +34,7 @@ export interface Launcher {
   /** `null` when this host can do `kind`, otherwise the sentence that says why not (D8.6). */
   unavailable(kind: LaunchKind): string | null;
   /** Save, then start the launch. The promise never rejects: a refusal is a value with its reason. */
-  launch(launch: Launch, options?: { readonly focusPlayer?: boolean; readonly focusOwner?: unknown }): Promise<LaunchOutcome>;
+  launch(launch: Launch, options?: { readonly focusPlayer?: boolean; readonly focusOwner?: unknown; readonly isFocusIntentCurrent?: () => boolean }): Promise<LaunchOutcome>;
   /** The latest run this launcher started, kept after it finishes, until a new run replaces it; `null` before the first. */
   current(): RunHandle | null;
   /** Stop the current run; a launch still preparing is stopped as it starts and is refused. Later launches are refused. */
@@ -111,7 +111,15 @@ export function createLauncher({ services, workspace }: LauncherOptions): Launch
           ? platformOk(undefined)
           : platformError("unavailable", `${changed} changed while the run was being prepared, so nothing was run. Save it and run again.`);
       };
-      const startGuard = { check: guard, signal: null, ...(options.focusPlayer === true ? { focusPlayer: true, focusOwner: options.focusOwner } : {}) };
+      const startGuard = {
+        check: guard,
+        signal: null,
+        ...(options.focusPlayer === true ? {
+          focusPlayer: true,
+          focusOwner: options.focusOwner,
+          ...(options.isFocusIntentCurrent === undefined ? {} : { isFocusIntentCurrent: options.isFocusIntentCurrent }),
+        } : {}),
+      };
       const started = launch.kind === "program" ? await run.startProgram(launch, startGuard) : await run.startGame(launch, startGuard);
       if (!started.ok) {
         if (changed !== null) return { ok: false, reason: "unsaved", document: changed, message: started.error.message };

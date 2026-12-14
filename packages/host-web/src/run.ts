@@ -43,34 +43,66 @@ export function createWebRunService(
       const focusOwner = guard?.focusPlayer === true ? guard.focusOwner ?? null : null;
       let focusHandedOff = false;
       let focusAbandoned = false;
-      let focusFrameIfVisible: (() => void) | null = null;
-      const abandonFocus = (): void => { focusAbandoned = true; };
-      const isRunTab = (target: EventTarget | null): boolean => target instanceof Element && target.closest('[data-run-tab="true"]') !== null;
+      let latestState: RunStatus["state"] = "starting";
+      let explicitRunTabActivation: Element | null = null;
+      let activationFrame: number | null = null;
+      let focusFrameIfVisible: (() => boolean) | null = null;
+      const abandonFocus = (): void => {
+        focusAbandoned = true;
+        explicitRunTabActivation = null;
+      };
+      const runTabFor = (target: EventTarget | null): Element | null =>
+        target instanceof Element ? target.closest('[data-run-tab="true"]') : null;
       const onPointerDown = (event: PointerEvent): void => {
-        if (!isRunTab(event.target)) abandonFocus();
+        if (runTabFor(event.target) === null) abandonFocus();
       };
       const onFocusIn = (event: FocusEvent): void => {
-        if (isRunTab(event.target)) {
-          const tab = event.target;
-          window.requestAnimationFrame(() => {
-            if (document.activeElement === tab) focusFrameIfVisible?.();
-          });
-          return;
-        }
-        if (event.target !== focusOwner && event.target !== document.body && event.target !== document.documentElement) abandonFocus();
+        if (event.target !== focusOwner && event.target !== document.body && event.target !== document.documentElement
+          && !(event.target instanceof Element && event.target.closest('[data-run-tab="true"]') !== null)) abandonFocus();
       };
-      const stopObservingFocus = (): void => {
-        document.removeEventListener("pointerdown", onPointerDown, true);
-        document.removeEventListener("focusin", onFocusIn, true);
-        document.removeEventListener("visibilitychange", onVisibilityChange, true);
+      const onKeyDown = (event: KeyboardEvent): void => {
+        if (event.target instanceof Element && event.target.closest('[role="tab"]') !== null
+          && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) abandonFocus();
       };
       const onVisibilityChange = (): void => {
         if (document.visibilityState !== "visible") abandonFocus();
       };
-      document.addEventListener("focusin", onFocusIn, true);
+      const onWindowBlur = (): void => { abandonFocus(); };
+      const onRunTabClick = (event: MouseEvent): void => {
+        const tab = runTabFor(event.target);
+        if (tab === null) return;
+        explicitRunTabActivation = tab;
+        if ((latestState !== "running" && latestState !== "stalled") || document.visibilityState !== "visible" || !document.hasFocus()) return;
+        if (activationFrame !== null) window.cancelAnimationFrame(activationFrame);
+        activationFrame = window.requestAnimationFrame(() => {
+          activationFrame = null;
+          if (latestState !== "running" && latestState !== "stalled") return;
+          if (document.visibilityState !== "visible" || !document.hasFocus() || document.activeElement !== tab) return;
+          if (focusFrameIfVisible?.()) {
+            focusHandedOff = true;
+            explicitRunTabActivation = null;
+          }
+        });
+      };
+      const stopObservingFocus = (): void => {
+        document.removeEventListener("pointerdown", onPointerDown, true);
+        document.removeEventListener("focusin", onFocusIn, true);
+        document.removeEventListener("keydown", onKeyDown, true);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+        document.removeEventListener("click", onRunTabClick, true);
+        window.removeEventListener("blur", onWindowBlur);
+        if (activationFrame !== null) {
+          window.cancelAnimationFrame(activationFrame);
+          activationFrame = null;
+        }
+      };
+      document.addEventListener("click", onRunTabClick, true);
       if (focusOwner !== null) {
         document.addEventListener("pointerdown", onPointerDown, true);
-        document.addEventListener("visibilitychange", onVisibilityChange, true);
+        document.addEventListener("focusin", onFocusIn, true);
+        document.addEventListener("keydown", onKeyDown, true);
+        document.addEventListener("visibilitychange", onVisibilityChange);
+        window.addEventListener("blur", onWindowBlur);
       }
       const prepared = await prepareRun(fs, launch, { projectId, runner: "runner-web", startUnit: boardStartUnit, guard: guard ?? null }).catch((error: unknown) => {
         stopObservingFocus();
@@ -104,7 +136,9 @@ export function createWebRunService(
       }
       const frame = document.createElement("iframe");
       focusFrameIfVisible = () => {
-        if (frame.isConnected && frame.getClientRects().length > 0) frame.focus({ preventScroll: true });
+        if (document.visibilityState !== "visible" || !document.hasFocus() || !frame.isConnected || frame.getClientRects().length === 0) return false;
+        frame.focus({ preventScroll: true });
+        return true;
       };
       frame.title = "Running game";
       frame.className = "tkr-run-frame";
@@ -172,13 +206,20 @@ export function createWebRunService(
           ...("diagnostics" in value && Array.isArray(value.diagnostics) ? { diagnostics: value.diagnostics.filter(isDiagnostic) } : {}),
         };
         report(next);
-        const ownerSurvivedRunButtonDisable = focusOwner instanceof HTMLButtonElement
-          && focusOwner.isConnected && !focusOwner.disabled && document.activeElement === document.body;
-        if ((state === "running" || state === "stalled") && !focusHandedOff && !focusAbandoned && focusOwner !== null
-          && (document.activeElement === focusOwner || ownerSurvivedRunButtonDisable)
-          && document.visibilityState === "visible" && frame.isConnected && frame.getClientRects().length > 0) {
-          focusHandedOff = true;
-          frame.focus({ preventScroll: true });
+        latestState = state;
+        const explicitTabIsCurrent = explicitRunTabActivation !== null && document.activeElement === explicitRunTabActivation;
+        const focusIntentIsCurrent = guard?.isFocusIntentCurrent?.() !== false;
+        const ownerUnavailable = focusOwner instanceof HTMLElement
+          && (!focusOwner.isConnected || focusOwner.matches(":disabled") || focusOwner.getClientRects().length === 0);
+        const ownerLostByRunTransition = ownerUnavailable
+          && (document.activeElement === document.body || runTabFor(document.activeElement) !== null);
+        if ((state === "running" || state === "stalled") && !focusHandedOff && focusOwner !== null
+          && ((!focusAbandoned && focusIntentIsCurrent
+              && (document.activeElement === focusOwner || ownerLostByRunTransition))
+            || explicitTabIsCurrent)
+          && document.visibilityState === "visible" && document.hasFocus() && frame.isConnected && frame.getClientRects().length > 0) {
+          focusHandedOff = focusFrameIfVisible?.() ?? false;
+          if (focusHandedOff) explicitRunTabActivation = null;
         }
         if (state === "ended" || state === "failed") {
           channel.port1.close();
