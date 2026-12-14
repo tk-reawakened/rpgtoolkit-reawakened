@@ -29,4 +29,6 @@
 # ID 113 maps issue #3773 (an open legacy board can show stale cells after its native scene is rebuilt).
 # ID 114 maps issue #5055 (native desktop File > Close misses unsaved-work confirmation).
 # ID 115 maps issue #5079 (scene build receipt race).
-next_id = 116
+# IDs 116 and 117 map issues #5115 and #5116 under epic-editor-foundation.
+# Their dependency chain is #5104 -> #5115 (116) -> #5116 (117).
+next_id = 118
