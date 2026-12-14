@@ -40,8 +40,9 @@ context: []
 - `packages/editor-model/src/board-inspector-commands.ts`: precise disabled reason for unavailable Board Settings return.
 - `packages/editor-ui/src/board-properties-view.tsx`: hide the local button and bind its command state to live visit availability.
 - `packages/editor-ui/src/shell.tsx`: keep the shell palette command registered for supporting hosts, disabled when no visit exists; keep the header button hidden.
-- `packages/host-web/src/workbench.ts`: propagate the subscribed visit snapshot into Board Settings navigation.
-- `tools/browser/tests/editor-board-objects.spec.ts`: verify no-visit state, keyboard palette return, successful disappearance, and missing-origin refusal.
+- `packages/host-web/src/workbench.ts`: propagate the subscribed visit snapshot into Board Settings navigation and restore primary-editor focus after a keyboard return.
+- `packages/host-vscode/src/custom-editor.ts`, `board-inspector-wire.ts`, `board-inspector-host.ts`, and `board-inspector-webview.ts`: expose and subscribe to the project visit snapshot across the extension-host/webview boundary so VS Code Board Settings follows real visit availability.
+- `tools/browser/tests/editor-board-objects.spec.ts`: verify no-visit state, positive board-to-board Settings availability, keyboard return, primary-editor focus, successful disappearance, and missing-origin refusal.
 
 ## Verification
 
@@ -56,7 +57,9 @@ context: []
 
 **Dependency:** #5113 is based on #5124 head `de2c3e9b9beb211ab02bd94b40d24e186b6f7d1a` so it can exercise the browser chrome. Keep this branch stacked; it is not merge-ready until #5124 is merged and the branch is rebased onto current `main`.
 
-1. Feed the live `VisitSnapshot.canReturn` through the host's Board Inspector navigation context. `BoardPropertiesView` must hide its local Return button when false, while its command remains disabled with a specific “There is no linked-board visit to return from” reason. The settings view must update when the visit stack changes, not just when the board changes.
+1. Feed the live `VisitSnapshot.canReturn` through each supported host's Board Inspector navigation context. `BoardPropertiesView` must hide its local Return button when false, while its command remains disabled with a specific “There is no linked-board visit to return from” reason. The browser and VS Code shelves must update when the project visit stack changes, not just when the board changes.
 2. For hosts that support linked-board return, keep `shell.returnToBoard` in the command-palette registry even with an empty visit stack and mark it disabled with the same precise reason. The shell/header button remains absent until a visit is returnable. Hosts without return support need not register the global command.
-3. In `Visits.returnFromVisit`, capture the latest entry and remove that exact object from the current stack after every asynchronous outcome. Never `slice(0, -1)` against a later stack: concurrent reopen completion must not consume an older or newly added visit.
-4. Test delayed reopen with two overlapping returns and assert the older visit remains in the snapshot and can still be returned. In the browser, test the empty-stack state in expanded Board Settings and the shell, invoke the registered command by keyboard after a real linked visit, verify the captured origin is restored and both controls disappear, and retain the missing-origin refusal test.
+3. `Visits.returnFromVisit` must allow only one reopen operation at a time. Publish `canReturn: false` while it is in flight, reject a second activation without opening or consuming another entry, then consume only the captured entry after the first outcome; older visits remain available after completion.
+4. Keep VS Code host returns on the shared `Visits.returnFromVisit` path so all hosts use the same single-flight rule and missing-origin refusal.
+5. After a successful keyboard return, focus the restored primary editor slot. Tests must prove the focus change as well as document selection.
+6. In the browser, test the empty-stack state in expanded Board Settings and the shell, then create a real board-to-board link and verify Return is available in target Board Settings. Invoke the registered command by keyboard, verify the captured origin is restored and focus returns to the primary editor, confirm the control disappears and the palette command is disabled after consumption, and retain the missing-origin refusal test.
