@@ -261,9 +261,10 @@ test("native application menu follows the command registry and saves through the
     const commands = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.flatMap((item) => item.submenu?.items.map((child) => child.id) ?? []) ?? []);
     expect(commands).not.toContain("tkr:command:file.associationGuide");
     expect(commands).not.toContain("tkr:command:file.cancelProjectOpen");
-    const saveAccelerator = await app.evaluate(({ Menu }) =>
-      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.accelerator ?? null);
-    expect(saveAccelerator).toBe("CommandOrControl+S");
+    const openProjectAccelerator = await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.openProject")?.accelerator ?? null);
+    expect(openProjectAccelerator).toBe("CommandOrControl+O");
+
     const platformChrome = await app.evaluate(({ Menu }) => {
       const items = Menu.getApplicationMenu()?.items ?? [];
       const all = items.flatMap((item) => item.submenu?.items ?? []);
@@ -371,26 +372,7 @@ test("native application menu follows the command registry and saves through the
     await expect(page.locator(".tkr-workbench-save")).toBeEnabled();
     await expect.poll(() => app.evaluate(({ Menu }) =>
       Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.enabled ?? false)).toBe(true);
-    if (process.platform === "linux") {
-      await page.evaluate(() => {
-        const bridge = (window as Window & {
-          tkrNativeMenu?: { onCommand(listener: (command: { readonly id: string }) => void): () => void };
-        }).tkrNativeMenu;
-        if (bridge === undefined) throw new Error("The native menu bridge was not exposed after renderer reload.");
-        const state = globalThis as typeof globalThis & { nativeSaveInvocationCount?: number; nativeSaveUnsubscribe?: () => void };
-        state.nativeSaveInvocationCount = 0;
-        state.nativeSaveUnsubscribe = bridge.onCommand(({ id }) => {
-          if (id === "file.save") state.nativeSaveInvocationCount = (state.nativeSaveInvocationCount ?? 0) + 1;
-        });
-      });
-      await pressLinuxNativeKey(app, "ctrl+s");
-      await expect.poll(() => page.evaluate(() => {
-        const state = globalThis as typeof globalThis & { nativeSaveInvocationCount?: number };
-        return state.nativeSaveInvocationCount ?? 0;
-      })).toBe(1);
-    } else {
-      await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
-    }
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
     await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
     const shortcutReadback = readMainFile(new BinaryReader(new Uint8Array(readFileSync(gamePath)), gamePath));
     assert.equal(shortcutReadback.ok, true);
@@ -857,6 +839,59 @@ test("native application menu follows the command registry and saves through the
     await finishEditor(running, base, primaryFailure);
   }
 });
+test("the Linux Open Project accelerator invokes the host picker exactly once", async () => {
+  test.skip(process.platform !== "linux", "The OS-level accelerator proof runs under Linux/Xvfb.");
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-open-project-accelerator-")));
+  const project = join(base, "project");
+  const userData = join(base, "user-data");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "game.gam"), bytes("Open Project accelerator"));
+  let running: ElectronApplication | null = null;
+  let primaryFailure: unknown;
+  try {
+    const launched = await launchEditor(project, userData);
+    running = launched.app;
+    const { app, page } = launched;
+    await expect(page.getByLabel("Game title")).toHaveValue("Open Project accelerator");
+    await app.evaluate(({ dialog }) => {
+      const state = globalThis as typeof globalThis & {
+        openProjectDialogCount?: number;
+      };
+      state.openProjectDialogCount = 0;
+      dialog.showOpenDialog = async () => {
+        state.openProjectDialogCount = (state.openProjectDialogCount ?? 0) + 1;
+        return { canceled: true, filePaths: [] };
+      };
+    });
+    await page.evaluate(() => {
+      const bridge = (window as Window & {
+        tkrNativeMenu?: { onCommand(listener: (command: { readonly id: string }) => void): () => void };
+      }).tkrNativeMenu;
+      if (bridge === undefined) throw new Error("The native menu bridge was not exposed in the editor page.");
+      const state = globalThis as typeof globalThis & { openProjectCommandCount?: number };
+      state.openProjectCommandCount = 0;
+      bridge.onCommand(({ id }) => {
+        if (id === "file.openProject") state.openProjectCommandCount = (state.openProjectCommandCount ?? 0) + 1;
+      });
+    });
+    await pressLinuxNativeKey(app, "ctrl+o");
+    await expect.poll(() => page.evaluate(() => {
+      const state = globalThis as typeof globalThis & { openProjectCommandCount?: number };
+      return state.openProjectCommandCount ?? 0;
+    })).toBe(1);
+    await expect.poll(() => app.evaluate(() => {
+      const state = globalThis as typeof globalThis & { openProjectDialogCount?: number };
+      return state.openProjectDialogCount ?? 0;
+    })).toBe(1);
+    await expect(page.getByLabel("Game title")).toHaveValue("Open Project accelerator");
+  } catch (error) {
+    primaryFailure = error;
+    throw error;
+  } finally {
+    await finishEditor(running, base, primaryFailure);
+  }
+});
+
 test("a direct top-frame publication reaches the native menu, while an unregistered command has no effect", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-top-frame-")));
   const project = join(base, "project");

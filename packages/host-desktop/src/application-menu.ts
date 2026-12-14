@@ -28,17 +28,12 @@ export function nativeMenuTemplate(
         accelerator: "CommandOrControl+O",
         click: openProject,
       }] : []),
-      ...commands.filter((command) => command.category === category).map((command) => {
-        // Save belongs to the native menu; other editor shortcuts stay with their focused editor.
-        const accelerator = command.id === "file.save" && command.shortcut === "Ctrl+S" ? "CommandOrControl+S" : undefined;
-        return {
-          id: `tkr:command:${command.id}`,
-          label: displayLabel(command),
-          enabled: command.enabled,
-          ...(accelerator === undefined ? {} : { accelerator }),
-          click: () => invokeCommand(command.id, snapshot.revision),
-        };
-      }),
+      ...commands.filter((command) => command.category === category).map((command) => ({
+        id: `tkr:command:${command.id}`,
+        label: displayLabel(command),
+        enabled: command.enabled,
+        click: () => invokeCommand(command.id, snapshot.revision),
+      })),
       ...(category === "Edit" ? [
         { type: "separator" as const },
         { id: "tkr:text:cut", label: "Cut", click: () => windowForCommand()?.webContents.cut() },
