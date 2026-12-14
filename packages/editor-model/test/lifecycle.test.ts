@@ -435,6 +435,25 @@ test("concurrent Save As keeps a clean source tracked until every destination wr
   equal(titleOf(host.bytesOf("Main/first-copy.gam")!), titleOf(host.bytesOf("Main/second-copy.gam")!));
 });
 
+test("a concurrent Save As cannot release its source after the last copy detects a newer edit", HELD, async () => {
+  const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
+  host.answerSavePaths("Main/first-copy.gam", "Main/second-copy.gam");
+  const first = workspace.saveAs(doc);
+  await writing;
+
+  const second = await workspace.saveAs(doc);
+  ok(second.ok);
+  ok(doc.apply({ type: "set-game-title", title: "Edited after second copy" }).ok);
+  release();
+
+  const firstResult = await first;
+  ok(!firstResult.ok);
+  equal(firstResult.reason, "failed");
+  deepEqual(workspace.documents(), [doc, second.document], "the edited source stays tracked after the older copy fails its revision check");
+  equal(titleOfDocument(doc), "Edited after second copy");
+  equal(doc.getSnapshot().dirty, true);
+});
+
 test("Save As retains the source when its write misses a later edit (D3.4)", HELD, async () => {
   const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
   ok(doc.apply({ type: "set-game-title", title: "Copied revision" }).ok);

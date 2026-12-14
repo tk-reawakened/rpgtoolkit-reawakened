@@ -398,7 +398,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const views = new Map<AnyDocument, Set<DocumentViewLease>>();
   const pendingByDocument = new Map<AnyDocument, PendingEdits>();
   const pendingSaveAsByDocument = new Map<AnyDocument, number>();
-  const releaseAfterSaveAsByDocument = new Set<AnyDocument>();
+  const releaseAfterSaveAsByDocument = new Map<AnyDocument, DocumentSnapshot>();
   let watch: Promise<Disposable | null> | null = null;
   let disposed = false;
 
@@ -1263,7 +1263,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           startWatching();
           // Other views still own the source. Otherwise this view replaces it with the newly opened copy (D1.3).
           // A concurrent Save As may still be writing from this clean source; release it only after all copies settle.
-          if ((views.get(document)?.size ?? 0) <= 1) releaseAfterSaveAsByDocument.add(document);
+          if ((views.get(document)?.size ?? 0) <= 1) releaseAfterSaveAsByDocument.set(document, copied);
           return { ok: true, document: reopened.document };
         } finally {
           savingAs.delete(identity.key);
@@ -1275,7 +1275,14 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         const pending = pendingSaveAsByDocument.get(document) ?? 0;
         if (pending <= 1) {
           pendingSaveAsByDocument.delete(document);
-          if (releaseAfterSaveAsByDocument.delete(document) && (views.get(document)?.size ?? 0) <= 1) {
+          const releaseSnapshot = releaseAfterSaveAsByDocument.get(document);
+          releaseAfterSaveAsByDocument.delete(document);
+          const pendingEdits = pendingEditsOf(document);
+          if (releaseSnapshot !== undefined
+            && (views.get(document)?.size ?? 0) <= 1
+            && sameRevision(document.getSnapshot(), releaseSnapshot)
+            && !pendingEdits.busy()
+            && !pendingEdits.holdsDraft()) {
             releaseDocument(document);
           }
         } else {
