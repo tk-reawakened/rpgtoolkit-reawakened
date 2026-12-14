@@ -1229,6 +1229,74 @@ fieldset.tkr-web-project-controls {
   overflow: auto;
 }
 
+.tkr-output-panel {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  overflow: auto;
+  padding: 0.5rem 0.75rem 0.75rem;
+  gap: 0.5rem;
+  font-size: var(--tkr-text-sm);
+}
+
+.tkr-output-panel > button {
+  align-self: flex-start;
+}
+
+.tkr-output {
+  min-block-size: 0;
+}
+
+.tkr-output > h2 {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tkr-output-empty {
+  margin: 0;
+  color: var(--tkr-fg-muted);
+}
+
+.tkr-output ol {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tkr-output li {
+  display: grid;
+  grid-template-columns: max-content max-content max-content minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+
+.tkr-output time,
+.tkr-output-severity,
+.tkr-output-source {
+  color: var(--tkr-fg-muted);
+  font-size: var(--tkr-text-xs);
+}
+
+.tkr-output li[data-severity="warning"] .tkr-output-severity {
+  color: var(--tkr-warning, #b58105);
+}
+
+.tkr-output li[data-severity="error"] .tkr-output-severity {
+  color: var(--tkr-error, #c0392b);
+}
+
+.tkr-output-text {
+  min-inline-size: 0;
+}
+
 .tkr-dock-bottom .tkr-run {
   padding: 0.375rem 0.75rem 0.625rem;
   gap: 0.5rem;

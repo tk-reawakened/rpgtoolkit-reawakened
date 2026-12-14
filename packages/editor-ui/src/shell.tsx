@@ -1,9 +1,9 @@
-import { bindCommands, createCommandRegistry, defineCommands, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { bindCommands, createCommandRegistry, defineCommands, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type SessionMessageLog, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { FileSystemService, NativeMenuService, RunHandle } from "@tk-reawakened/platform-services";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
-import { CommandButton, CommandMenuButton, CommandProvider, useEditorCommands } from "./command-scope.tsx";
+import { CommandButton, CommandMenuButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { FilesView } from "./files-view.tsx";
 import { PackageGameView, type PackageActionOutcome } from "./package-game-view.tsx";
 import { GameView } from "./game-view.tsx";
@@ -15,6 +15,7 @@ import { TestsView } from "./tests-view.tsx";
 import { TilesetBrowser, type TilesetBrowserContext } from "./tileset-browser.tsx";
 import { WorkbenchCommandBar } from "./command-palette.tsx";
 import { DocumentHistoryView } from "./document-history-view.tsx";
+import { OutputView } from "./output-view.tsx";
 import type { OpenCurationReview } from "./curation-history.ts";
 import { Workbench } from "./workbench.tsx";
 
@@ -38,10 +39,17 @@ interface SplitPaneSource {
 interface ShellCommandContext {
   returnToBoard(): void;
 }
+interface OutputCommandContext {
+  clearOutput(): void;
+}
 
 const SHELL_COMMANDS = defineCommands<ShellCommandContext>([
   { id: "shell.returnToBoard", label: "Return to board", description: "Go back from the visited board to the board that opened it, and say if it could not be remembered.", category: "Go",
     run: (context) => context.returnToBoard() },
+]);
+const OUTPUT_COMMANDS = defineCommands<OutputCommandContext>([
+  { id: "view.clearOutput", label: "Clear output", description: "Remove the messages shown in Output for this page session. This does not change project files.", category: "View",
+    run: (context) => context.clearOutput() },
 ]);
 
 const EMPTY_SPLIT_PANE: SplitPaneSource = { getSnapshot: () => null, subscribe: () => () => {} };
@@ -60,6 +68,8 @@ export interface ShellProps {
   readonly projectName?: string;
   /** Optional document workspace for Undo/Redo/SaveAll/Revert commands in the application menu and command palette. */
   readonly workspace?: DocumentWorkspace;
+  /** The page-session message log shown in the Output panel; never stored in the project. */
+  readonly outputLog?: SessionMessageLog;
   /** Optional shared command registry for the application menu and command palette (#2703). */
   readonly commands?: CommandRegistry;
   /** When present, replaces the browser-style menu button with the host's native application menu. */
@@ -179,7 +189,7 @@ const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "f
  * one navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so
  * the New menu, the application menu's File list and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -218,6 +228,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     refreshFiles: () => { void tree.refresh(); },
     collapseFolders: () => tree.collapseAll(),
   });
+  const outputCommands = useEditorCommands(OUTPUT_COMMANDS, { clearOutput: () => outputLog?.clear() });
   const splitCommands = useMemo(() => createCommandRegistry(
     splitAvailable && splitPane !== null && onSelectSplitDocument !== undefined
       ? tabsSnapshot.tabs.map((tab): WorkbenchCommand => ({
@@ -229,7 +240,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       }))
       : [],
   ), [splitAvailable, splitPane !== null, tabsSnapshot.tabs, onSelectSplitDocument]);
-  const paletteSources = contextCommands === undefined ? [projectCommands, splitCommands] : [projectCommands, splitCommands, contextCommands];
+  const paletteSources = contextCommands === undefined ? [projectCommands, splitCommands, outputCommands] : [projectCommands, splitCommands, outputCommands, contextCommands];
   const returnCommands = useMemo(() => bindCommands(SHELL_COMMANDS, () => ({
     returnToBoard: () => { if (onReturnFromVisit !== undefined) void onReturnFromVisit().then(setReturnMessage); },
   })), [onReturnFromVisit]);
@@ -296,6 +307,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
         ...(browserForPrimary === undefined ? {} : { tileset: primaryOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
+        ...(outputLog === undefined ? {} : { output: <CommandScope commands={outputCommands} as="section" class="tkr-output-panel"><OutputView log={outputLog} /><CommandButton command="view.clearOutput">Clear output</CommandButton></CommandScope> }),
       }}
     >
       {returnMessage === null ? null : <p class="tkr-visit-message" role="status">{returnMessage}</p>}
