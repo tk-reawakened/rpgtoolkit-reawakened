@@ -192,8 +192,8 @@
     },
     {
       "rule": "test-duration",
-      "where": "packages/runner-web/test/interactive-input.test.ts:124#the shipped bindings open, navigate, confirm and cancel the stock menu",
-      "reason": "Why it remains slow: the proof opens and navigates the shipped web-runner bindings against the real stock menu, checking open, navigate, confirm, and cancel paths; repeated immutable engine/menu setup is the reducible work. Observed 1202 ms in one successful CI unit-shard run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; this is not a global-suite coverage claim. The 1900 ms budget is a temporary 1.5x ceiling derived from that single measurement, not a second observation. Track optimization in #5146.",
+      "where": "packages/runner-web/test/interactive-input.test.ts#the shipped bindings open, navigate, confirm and cancel the stock menu",
+      "reason": "Why it remains slow: the proof opens and navigates the shipped web-runner bindings against the real stock menu, checking open, navigate, confirm, and cancel paths; repeated immutable engine/menu setup is the reducible work. Two branch-local remeasurements on 2026-12-14 (Darwin arm64; `node --max-semi-space-size=128 --test packages/runner-web/test/interactive-input.test.ts`) passed 3 tests in 620.7 ms and 799.9 ms, with stock-menu cases at 257.5 ms and 278.9 ms respectively; local timing varies materially. These machine measurements are not comparable to the original 1202 ms CI unit-shard observation from run 49252431490 at 8fbae01f3cfc3440d0e50b31fab55e47dbcc4eda; retain the 1900 ms 1.5x ceiling from that single CI observation until CI remeasures it. This is not a global-suite coverage claim. Track optimization in #5146.",
       "budget": 1900,
       "resolution": {
         "enhancement": "#5146"
