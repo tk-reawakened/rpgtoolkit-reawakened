@@ -3,8 +3,3 @@ import "./monaco-entry.ts";
 import "./main.tsx";
 
 // A separate scope and cache keep the editor's shell independent of the embedded player.
-if ("serviceWorker" in navigator) {
-  void navigator.serviceWorker.register("./service-worker.js").catch((error: unknown) => {
-    console.warn("The editor could not prepare its offline shell.", error);
-  });
-}
