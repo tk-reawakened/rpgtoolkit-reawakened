@@ -387,6 +387,9 @@ test("a return without a captured origin view keeps the split-only origin focuse
   await settle(act);
   equal(bench.activeDocument(), origin, "return focuses the surviving split origin");
   equal(element.querySelector(".tkr-editor-slot-split")?.getAttribute("data-active-editor-pane"), "true");
+  const splitSlot = element.querySelector(".tkr-editor-slot-split");
+  ok(splitSlot !== null);
+  equal(element.ownerDocument.activeElement, splitSlot, "DOM focus returns to the surviving split editor");
   equal(element.querySelector(".tkr-editor-slot-primary")?.getAttribute("data-active-editor-pane"), null);
   equal(bench.activeView()?.document, origin);
   equal(bench.tabs.getSnapshot().active, visited.document.identity.key);
