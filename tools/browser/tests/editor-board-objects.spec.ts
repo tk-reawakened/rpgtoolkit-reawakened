@@ -88,8 +88,10 @@ test("linked-board return appears only for a visit and restores primary editor f
   const originSettings = inspector().locator(".tkr-board-properties");
   if (await originSettings.getAttribute("open") === null) await originSettings.locator("summary").click();
   await originSettings.getByLabel("North link", { exact: true }).fill("second-objects-proof.brd");
+  const discardDraft = originSettings.getByRole("button", { name: "Discard properties draft", exact: true });
+  await expect(discardDraft).toBeVisible();
   await originSettings.getByRole("button", { name: "Apply", exact: true }).click();
-  await page.waitForTimeout(80);
+  await expect(discardDraft).toBeHidden();
   await originSettings.getByRole("button", { name: "Open North link", exact: true }).click();
   await expect(page.getByRole("tab", { name: SECOND_BOARD, exact: true })).toHaveAttribute("aria-selected", "true");
   const targetSettings = inspector().locator(".tkr-board-properties");
