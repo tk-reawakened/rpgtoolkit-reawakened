@@ -392,6 +392,145 @@ function hasNonFiniteNumber(value: unknown): boolean {
   return false;
 }
 
+function sourceLineStart(source: string, offset: number): number {
+  return Math.max(source.lastIndexOf("\n", offset - 1), source.lastIndexOf("\r", offset - 1)) + 1;
+}
+
+function commentStartBefore(source: string, item: Node, start: number): number {
+  if (!(item as Node & { readonly commentBefore?: string }).commentBefore) return start;
+  let commentStart = sourceLineStart(source, start);
+  while (commentStart > 0) {
+    const previousStart = sourceLineStart(source, commentStart - 1);
+    const line = source.slice(previousStart, commentStart).replace(/[\r\n]+$/, "");
+    if (!/^[ \t]*#/.test(line)) break;
+    commentStart = previousStart;
+  }
+  return commentStart;
+}
+
+function blockSequenceIndentation(source: string, sequence: Node): string | null {
+  if (sequence.range == null) return null;
+  const start = sourceLineStart(source, sequence.range[0]);
+  const end = source.indexOf("\n", start);
+  return /^( *)-/.exec(source.slice(start, end < 0 ? undefined : end))?.[1] ?? null;
+}
+
+function blockSequenceItemLineStart(source: string, sequence: Node, item: Node, indentation: string): number | null {
+  if (sequence.range == null || item.range == null) return null;
+  const sequenceLineStart = sourceLineStart(source, sequence.range[0]);
+  let lineStart = sourceLineStart(source, item.range[0]);
+  while (lineStart >= sequenceLineStart) {
+    const lineEnd = source.indexOf("\n", lineStart);
+    const line = source.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).replace(/\r$/, "");
+    if (line.startsWith(`${indentation}-`) && /^[ \t]*-(?:[ \t]+|$|#)/.test(line.slice(indentation.length))) return lineStart;
+
+    if (lineStart === sequenceLineStart) break;
+    const previous = sourceLineStart(source, lineStart - 1);
+    if (previous >= lineStart) break;
+    lineStart = previous;
+  }
+  return null;
+}
+
+function blockSequenceEndBoundary(source: string, sequence: Node): number | null {
+  if (sequence.range == null) return null;
+  const end = sequence.range[1];
+  const lineStart = sourceLineStart(source, end);
+  if (/^[ \t]*$/.test(source.slice(lineStart, end))) return lineStart;
+  if (source[end] === "\r" && source[end + 1] === "\n") return end + 2;
+  if (source[end] === "\n") return end + 1;
+  return end;
+}
+
+function recipeInputItemBoundary(source: string, document: Document.Parsed, path: readonly (string | number)[]): number | null {
+  const inputsIndex = path.indexOf("inputs");
+  const inputNumber = inputsIndex >= 0 && typeof path[inputsIndex + 1] === "number"
+    ? path[inputsIndex + 1]
+    : null;
+  if (inputNumber === null) return null;
+  const inputs = document.getIn(path.slice(0, inputsIndex + 1), true) as Node | null;
+  if (!isSeq(inputs) || inputs.flow === true) return null;
+  const nextItem = inputs.items[inputNumber + 1] as Node | undefined;
+  if (nextItem?.range == null) return blockSequenceEndBoundary(source, inputs);
+  const indentation = blockSequenceIndentation(source, inputs);
+  if (indentation == null) return null;
+  const marker = blockSequenceItemLineStart(source, inputs, nextItem, indentation);
+  return marker == null ? null : commentStartBefore(source, nextItem, marker);
+}
+
+function shrinkSequenceSplices(
+  source: string,
+  sequence: Node,
+  removed: ReadonlySet<number>,
+  containingItemBoundary: number | null,
+): Splice[] | null {
+  if (!isSeq(sequence) || sequence.range == null || removed.size === 0 || removed.size === sequence.items.length) return null;
+  const indentation = sequence.flow === true ? null : blockSequenceIndentation(source, sequence);
+  if (sequence.flow !== true && indentation == null) return null;
+  const startOf = (index: number): number | null => {
+    const item = sequence.items[index] as Node | undefined;
+    if (item?.range == null) return null;
+    const physicalStart = sequence.flow === true ? item.range[0] : blockSequenceItemLineStart(source, sequence, item, indentation!);
+    return physicalStart == null ? null : commentStartBefore(source, item, physicalStart);
+  };
+  const sequenceEnd = sequence.flow === true
+    ? sequence.range[1] - 1
+    : blockSequenceEndBoundary(source, sequence);
+  if (sequenceEnd == null || sequenceEnd < 0) return null;
+  const endOf = containingItemBoundary == null ? sequenceEnd : Math.min(sequenceEnd, containingItemBoundary);
+  const splices: Splice[] = [];
+  let index = 0;
+  while (index < sequence.items.length) {
+    if (!removed.has(index)) { index += 1; continue; }
+    const first = index;
+    while (index + 1 < sequence.items.length && removed.has(index + 1)) index += 1;
+    const nextRetained = index + 1 < sequence.items.length ? startOf(index + 1) : endOf;
+    const start = startOf(first);
+    if (start == null || nextRetained == null || start > nextRetained) return null;
+    splices.push({ start, end: nextRetained, text: "" });
+    index += 1;
+  }
+  return splices;
+}
+
+function shrinkingSequenceAlignment(before: readonly unknown[], after: readonly unknown[]): readonly number[] | null {
+  const beforeLength = before.length;
+  const afterLength = after.length;
+  if (afterLength > beforeLength || afterLength === 0) return null;
+  const equal = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
+  const lcs = Array.from({ length: beforeLength + 1 }, () => Array<number>(afterLength + 1).fill(0));
+  for (let i = beforeLength - 1; i >= 0; i -= 1) {
+    for (let j = afterLength - 1; j >= 0; j -= 1) {
+      lcs[i]![j] = equal(before[i], after[j])
+        ? 1 + lcs[i + 1]![j + 1]!
+        : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+    }
+  }
+  const alignment = Array<number>(afterLength).fill(-1);
+  const used = new Set<number>();
+  let i = 0;
+  let j = 0;
+  while (i < beforeLength && j < afterLength) {
+    if (equal(before[i], after[j])) {
+      alignment[j] = i;
+      used.add(i);
+      i += 1;
+      j += 1;
+    } else if (lcs[i + 1]![j]! >= lcs[i]![j + 1]!) {
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+  const unmatchedBefore = Array.from({ length: beforeLength }, (_, index) => index).filter((index) => !used.has(index));
+  const unmatchedAfter = alignment.map((index, afterIndex) => index < 0 ? afterIndex : -1).filter((index) => index >= 0);
+  for (let index = 0; index < Math.min(unmatchedBefore.length, unmatchedAfter.length); index += 1) {
+    alignment[unmatchedAfter[index]!] = unmatchedBefore[index]!;
+    used.add(unmatchedBefore[index]!);
+  }
+  return alignment.every((index) => index >= 0) ? alignment : null;
+}
+
 /** Plan the smallest source splices for a recipe update, retaining comments on unchanged nodes. */
 function preserveRecipeSplices(
   source: string,
@@ -416,11 +555,26 @@ function preserveRecipeSplices(
       return splices;
     }
   }
-  if (isSeq(node) && Array.isArray(before) && Array.isArray(after)
-    && node.items.length === before.length && (before.length <= after.length || node.flow !== true)) {
+  if (isSeq(node) && Array.isArray(before) && Array.isArray(after) && node.items.length === before.length) {
+    if (after.length < before.length) {
+      if (after.length === 0) return null;
+      const alignment = shrinkingSequenceAlignment(before, after);
+      if (alignment == null) return null;
+      const removed = new Set(before.map((_, index) => index).filter((index) => !alignment.includes(index)));
+      const deletions = shrinkSequenceSplices(source, node, removed, recipeInputItemBoundary(source, document, path));
+      if (deletions == null) return null;
+      const updates: Splice[] = [];
+      for (let index = 0; index < after.length; index += 1) {
+        const originalIndex = alignment[index]!;
+        const child = preserveRecipeSplices(source, document, [...path, originalIndex], before[originalIndex], after[index]);
+        if (child === null) return null;
+        updates.push(...child);
+      }
+      return [...updates, ...deletions];
+    }
+
     const splices: Splice[] = [];
-    const sharedLength = Math.min(before.length, after.length);
-    for (let index = 0; index < sharedLength; index += 1) {
+    for (let index = 0; index < before.length; index += 1) {
       const child = preserveRecipeSplices(source, document, [...path, index], before[index], after[index]);
       if (child === null) return null;
       splices.push(...child);
@@ -428,18 +582,6 @@ function preserveRecipeSplices(
     if (before.length === after.length) return splices;
 
     const newline = source.includes("\r\n") ? "\r\n" : "\n";
-    if (after.length < before.length) {
-      if (node.flow === true) return null;
-      for (let index = after.length; index < before.length; index += 1) {
-        const item = node.items[index] as Node | undefined;
-        if (item?.range == null) return null;
-        const lineStart = source.lastIndexOf("\n", item.range[0] - 1) + 1;
-        if (!/^[ \t]*-\s*$/.test(source.slice(lineStart, item.range[0]))) return null;
-        splices.push({ start: lineStart, end: item.range[2], text: "" });
-      }
-      return splices;
-    }
-
     const added: string[] = [];
     for (const item of after.slice(before.length)) {
       const serialized = JSON.stringify(item);
@@ -455,25 +597,12 @@ function preserveRecipeSplices(
         text: `${lastItem == null ? "" : ", "}${added.join(", ")}`,
       });
     } else {
-      const sequenceStart = Math.max(
-        source.lastIndexOf("\n", node.range[0] - 1) + 1,
-        source.lastIndexOf("\r", node.range[0] - 1) + 1,
-      );
-      const lineEnd = source.indexOf("\n", sequenceStart);
-      const firstLine = source.slice(sequenceStart, lineEnd < 0 ? node.range[1] : lineEnd);
-      const indentation = /^( *)-/.exec(firstLine)?.[1];
+      const indentation = blockSequenceIndentation(source, node);
       if (indentation == null) return null;
       const text = added.map((item) => `${indentation}- ${item}`).join(newline);
-      let insertion = node.range[1];
-      const siblingIndentStart = source.lastIndexOf("\n", insertion - 1) + 1;
-      if (/^[ \t]*$/.test(source.slice(siblingIndentStart, insertion))) {
-        insertion = siblingIndentStart;
-      } else if (source[insertion] === "\r" && source[insertion + 1] === "\n") {
-        insertion += 2;
-      } else if (source[insertion] === "\n") {
-        insertion += 1;
-      }
-      const needsLineBreak = insertion > 0 && source[insertion - 1] !== "\n";
+      let insertion = blockSequenceEndBoundary(source, node);
+      if (insertion == null) return null;
+      const needsLineBreak = insertion > 0 && source[insertion - 1] !== "\\n";
       splices.push({
         start: insertion,
         end: insertion,
@@ -483,8 +612,12 @@ function preserveRecipeSplices(
     return splices;
   }
 
+
   const start = node.range[0];
-  const end = node.range[1];
+  const nextInputStart = recipeInputItemBoundary(source, document, path);
+  let end = node.range[1];
+  if (nextInputStart != null && end > nextInputStart) end = nextInputStart;
+  if (end < start) return null;
   const lineStart = Math.max(
     source.lastIndexOf("\n", start - 1) + 1,
     source.lastIndexOf("\r", start - 1) + 1,

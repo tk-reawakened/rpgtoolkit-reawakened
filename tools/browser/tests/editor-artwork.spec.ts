@@ -1747,6 +1747,7 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   const savedSource = artworkSourceCodec.read(new Uint8Array(await storedBytes(page, folder, sourcePath)), sourcePath);
   if (!savedSource.ok) throw new Error("The saved shared artwork source must remain parseable.");
   expect(savedSource.value.text).toContain("# Keep this note before the middle input");
+  expect(savedSource.value.artwork.frames[0]?.recipe).toEqual(recipe);
   expect(await storedBytes(page, folder, palettePath)).toEqual(palette);
 
   await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();
