@@ -305,6 +305,30 @@ test("editor Node built-ins: r7 rejects editor-ui and editor-model only", () => 
   );
 });
 
+test("node builtin: r5 fires for lsp/src only, not its tests", () => {
+  withRoot(
+    "lsp-node",
+    {
+      packages: {
+        lsp: {
+          "src/index.ts": 'import { readFileSync } from "node:fs";\nexport const read = readFileSync;\n',
+          "test/smoke.test.ts": 'import { test } from "node:test";\nexport const run = test;\n',
+        },
+      },
+      edges: [],
+    },
+    (root) => {
+      seed(root);
+      const result = run(root);
+      notEqual(result.status, 0);
+      const node = violations(result.output).filter((line) => line.includes("r5-lsp-no-node"));
+      equal(node.length, 1, result.output);
+      match(node[0], /packages\/lsp\/src\/index\.ts/);
+      ok(!node[0].includes("smoke.test.ts"), result.output);
+    },
+  );
+});
+
 test("node builtin: r4 fires for script-tools/src only, not its tests", () => {
   withRoot(
     "script-tools-node",

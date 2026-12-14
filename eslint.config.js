@@ -108,16 +108,16 @@ const scriptVmSyntax = [
   { selector: "ForOfStatement[await=true]", message: "G1.4: the VM never uses `for await`." },
 ];
 
-// Node's built-in module list includes subpath modules such as `fs/promises`.
+// Node's built-in module list includes subpath modules such as `fs/promises`
+// and explicit `node:` names (including modules without a bare-name alias).
 const bareBuiltins = builtinModules.filter((name) => !name.startsWith("node:"));
-const nodeBuiltinSpecifiers = bareBuiltins.flatMap((name) => [name, `node:${name}`]);
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const alternation = (names) => names.map(escapeRegExp).join("|");
 
-// Match only actual built-in specifiers, including Node's explicit `node:` forms.
+// Match exact bare built-ins and the complete explicit `node:` namespace.
 // The identical anchored matcher is used for static and dynamic imports.
-const nodeBuiltinSource = `^(?:${alternation(nodeBuiltinSpecifiers)})$`;
+const nodeBuiltinSource = `^(?:${alternation(bareBuiltins)}|node:.+)$`;
 const nodeBuiltinDynamic = nodeBuiltinSource.replaceAll("/", "\\/");
 
 // AD-6: core imports `fflate/browser` and only its synchronous APIs.
@@ -270,21 +270,30 @@ const engineRestrictedSyntax = [
     message: "G4.4: third-party render engines are allowed only inside runner-*/src/render/**.",
   },
 ];
+const editorPackageRestrictedImports = [
+  "error",
+  {
+    patterns: [...editorHostRestrictedImports[1].patterns, ...engineRestrictedImports[1].patterns],
+  },
+];
+const editorPackageRestrictedSyntax = [
+  "error",
+  ...editorHostRestrictedSyntax,
+  ...engineRestrictedSyntax,
+];
 const editorSourceRestrictedImports = [
   "error",
   {
     patterns: [
-      ...editorHostRestrictedImports[1].patterns,
+      ...editorPackageRestrictedImports[1].patterns,
       ...editorNodeRestrictedImports[1].patterns,
-      ...engineRestrictedImports[1].patterns,
     ],
   },
 ];
 const editorSourceRestrictedSyntax = [
   "error",
-  ...editorHostRestrictedSyntax,
+  ...editorPackageRestrictedSyntax.slice(1),
   ...editorNodeRestrictedSyntax,
-  ...engineRestrictedSyntax,
 ];
 
 const coreEngineRestrictedImports = [
@@ -298,8 +307,7 @@ const coreEngineRestrictedSyntax = ["error", ...g2Syntax, ...engineRestrictedSyn
 
 const renderRestrictedSyntax = [
   {
-    selector:
-      ":matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind='let'], :matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind='var']",
+    selector: ":matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind='let']",
     message: "G4.2: renderer implementations must not keep mutable module-level bindings; keep state in the runner and caches in the renderer factory.",
   },
   {
@@ -392,8 +400,8 @@ export default [
   {
     files: editorFiles,
     rules: {
-      "no-restricted-imports": editorHostRestrictedImports,
-      "no-restricted-syntax": ["error", ...editorHostRestrictedSyntax, ...engineRestrictedSyntax],
+      "no-restricted-imports": editorPackageRestrictedImports,
+      "no-restricted-syntax": editorPackageRestrictedSyntax,
     },
   },
   {
@@ -403,12 +411,12 @@ export default [
       "no-restricted-syntax": editorSourceRestrictedSyntax,
     },
   },
-  {
-    files: ["packages/*/src/**/*.{ts,tsx,mts,cts}"],
-    ignores: [
+    {
+      files: ["packages/*/**/*.{ts,tsx,mts,cts}"],
+      ignores: [
       "packages/core/src/**/*.{ts,tsx,mts,cts}",
-      "packages/editor-ui/src/**/*.{ts,tsx,mts,cts}",
-      "packages/editor-model/src/**/*.{ts,tsx,mts,cts}",
+      "packages/editor-ui/**/*.{ts,tsx,mts,cts}",
+      "packages/editor-model/**/*.{ts,tsx,mts,cts}",
       "packages/runner-*/src/render/**/*.{ts,tsx,mts,cts}",
     ],
     rules: {
@@ -419,6 +427,7 @@ export default [
   {
     files: renderFiles,
     rules: {
+      "guardrails/no-renderer-module-var": "error",
       "no-restricted-imports": renderRestrictedImports,
       "no-restricted-syntax": ["error", ...renderRestrictedSyntax],
     },
