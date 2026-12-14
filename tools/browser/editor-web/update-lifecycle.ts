@@ -22,7 +22,7 @@ interface WorkerReply {
   reason?: string;
 }
 
-type UpdatePhase = "waiting" | "preparing" | "activating" | "reload" | null;
+type UpdatePhase = "waiting" | "ready" | null;
 
 /** Register the browser editor's explicit, loss-safe service-worker update action. */
 export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
@@ -33,7 +33,6 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
   const button = document.getElementById("editor-update-button") as HTMLButtonElement;
   let registration: ServiceWorkerRegistration | null = null;
   let waitingWorker: ServiceWorker | null = null;
-  let activationTarget: ServiceWorker | null = null;
   let phase: UpdatePhase = null;
   let busy = false;
   let unregisterUpdateCommand: (() => void) | null = null;
@@ -41,8 +40,8 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
   function refreshButton(): void {
     notice.hidden = phase === null;
     button.hidden = phase === null;
-    button.disabled = busy || phase === "preparing" || phase === "activating";
-    button.textContent = phase === "reload" ? "Reload editor" : "Prepare editor update";
+    button.disabled = busy;
+    button.textContent = phase === "ready" ? "Check this tab" : "Prepare editor update";
     if (phase === null) {
       message.textContent = "";
       unregisterUpdateCommand?.();
@@ -54,10 +53,9 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
         id: updateCommandId,
         category: "Help",
         label: "Update editor",
-        description: "Check a waiting editor update, then install and reload it when requested.",
+        description: "Check this editor tab, then close all editor windows to apply the waiting update.",
         run: () => {
-          if (phase === "waiting") void prepareUpdate();
-          else if (phase === "reload") void reloadEditor();
+          if (phase === "waiting" || phase === "ready") void prepareUpdate();
         },
       });
     }
@@ -104,11 +102,11 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
   }
 
   async function prepareUpdate(): Promise<void> {
-    if (busy || phase !== "waiting") return;
+    if (busy || (phase !== "waiting" && phase !== "ready")) return;
     const worker = registration?.waiting;
-    if (worker === null || worker === undefined || worker !== waitingWorker) {
+    if (worker === null || worker === undefined || worker !== waitingWorker || worker.state !== "installed") {
       waitingWorker = registration?.waiting ?? null;
-      setPhase(waitingWorker === null ? null : "waiting", "A newer editor update is available. Prepare it when your work is saved.");
+      setPhase(waitingWorker === null ? null : "waiting", "A newer editor update is available. Check this tab before closing the editor.");
       return;
     }
 
@@ -120,179 +118,38 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
         setPhase("waiting", "Save, finish, or discard pending editor changes before preparing this update.");
         return;
       }
-      if (registration?.waiting !== worker) {
+      if (registration?.waiting !== worker || worker.state !== "installed") {
         waitingWorker = registration?.waiting ?? null;
-        setPhase(waitingWorker === null ? null : "waiting", "The available update changed. Try again when it is ready.");
+        setPhase(waitingWorker === null ? null : "waiting", "The available update changed. Check again when it is ready.");
         return;
       }
 
-      activationTarget = worker;
-      setPhase("preparing", "Checking that this is the only open editor window.");
-      const response = await messageWorker(worker, "CHECK_EDITOR_UPDATE");
-      if (response.type === "EDITOR_UPDATE_BLOCKED") {
-        activationTarget = null;
-        setPhase("waiting", "Close other editor windows before preparing this update.");
-        return;
-      }
-      if (response.type !== "EDITOR_UPDATE_READY") {
-        activationTarget = null;
-        setPhase("waiting", "The update could not be prepared. Your current editor remains open; try again later.");
-        console.warn("The editor update worker did not accept preparation.", response);
-        return;
-      }
-      setPhase("reload", "The update is ready. Choose Reload editor to activate it and reload this tab.");
+      setPhase(
+        "ready",
+        "This tab has no pending work. Save work in every other editor tab, close all editor windows, then reopen the editor. The browser activates this update after the last old editor window closes.",
+      );
     } catch (error) {
-      activationTarget = null;
-      setPhase("waiting", "The update could not be prepared. Your current editor remains open; try again later.");
-      console.warn("The editor update could not be prepared.", error);
+      setPhase("waiting", "The update could not be checked. Your editor remains open; try again later.");
+      console.warn("The editor update could not be checked safely.", error);
     } finally {
       busy = false;
       refreshButton();
     }
   }
 
-  let activationReloadRequested = false;
-  let reloadStarted = false;
-
-  function releaseUpdateLock(): void {
-    document.documentElement.inert = false;
-    document.documentElement.removeAttribute("aria-busy");
-  }
-
-  function abandonActivation(worker: ServiceWorker): void {
-    if (activationTarget !== worker) return;
-    activationTarget = null;
-    activationReloadRequested = false;
-    reloadStarted = false;
-    releaseUpdateLock();
-    const replacement = registration?.waiting ?? null;
-    waitingWorker = replacement;
-    if (replacement === null) setPhase(null, "");
-    else setPhase("waiting", "An editor update is available. Your current work stays open until you choose to apply it.");
-  }
-
-  function reloadAfterActivation(worker: ServiceWorker): void {
-    if (!activationReloadRequested || reloadStarted || worker !== activationTarget
-      || worker.state !== "activated" || registration?.active !== worker) return;
-    reloadStarted = true;
-    window.location.reload();
-  }
-
-  function waitForActivation(worker: ServiceWorker): Promise<void> {
-    if (worker.state === "activated" && registration?.active === worker) return Promise.resolve();
-    return new Promise<void>((resolve, reject) => {
-      const timeout = window.setTimeout(() => {
-        worker.removeEventListener("statechange", check);
-        reject(new Error("The editor update did not activate in time."));
-      }, updateMessageTimeoutMs);
-      const check = (): void => {
-        if (worker.state === "activated" && registration?.active === worker) {
-          window.clearTimeout(timeout);
-          worker.removeEventListener("statechange", check);
-          resolve();
-        } else if (worker.state === "redundant") {
-          window.clearTimeout(timeout);
-          worker.removeEventListener("statechange", check);
-          reject(new Error("The editor update worker became redundant."));
-        }
-      };
-      worker.addEventListener("statechange", check);
-      check();
-    });
-  }
-
-  async function reloadEditor(): Promise<void> {
-    if (busy || phase !== "reload" || activationTarget === null || registration === null) return;
-    const worker = activationTarget;
-    if (registration.waiting !== worker) {
-      waitingWorker = registration.waiting;
-      activationTarget = null;
-      setPhase(waitingWorker === null ? null : "waiting", "The available update changed. Prepare it again before reloading.");
-      return;
-    }
-
-    busy = true;
-    document.documentElement.inert = true;
-    document.documentElement.setAttribute("aria-busy", "true");
-    refreshButton();
-    activationReloadRequested = true;
-    reloadStarted = false;
-    let activationRequestSent = false;
-    try {
-      await hooks.waitForPendingWrites();
-      if (hooks.hasUnsavedWork()) {
-        activationReloadRequested = false;
-        releaseUpdateLock();
-        setPhase("reload", "Save, finish, or discard pending editor changes before updating.");
-        return;
-      }
-      if (registration.waiting !== worker) {
-        activationReloadRequested = false;
-        releaseUpdateLock();
-        waitingWorker = registration.waiting;
-        activationTarget = null;
-        setPhase(waitingWorker === null ? null : "waiting", "The available update changed. Prepare it again before reloading.");
-        return;
-      }
-
-      setPhase("activating", "Installing the update and reloading this tab.");
-      const response = await messageWorker(worker, "ACTIVATE_EDITOR_UPDATE", () => { activationRequestSent = true; });
-      if (response.type === "EDITOR_UPDATE_BLOCKED") {
-        activationReloadRequested = false;
-        releaseUpdateLock();
-        activationTarget = null;
-        setPhase("waiting", "Close other editor windows before updating.");
-        return;
-      }
-      if (response.type !== "EDITOR_UPDATE_ACCEPTED") {
-        activationReloadRequested = false;
-        releaseUpdateLock();
-        setPhase("reload", "The update could not be activated. Your current editor remains open; try again later.");
-        console.warn("The editor update worker did not accept activation.", response);
-        return;
-      }
-
-      await waitForActivation(worker);
-      reloadAfterActivation(worker);
-    } catch (error) {
-      if (worker.state === "activated" && registration.active === worker) {
-        reloadAfterActivation(worker);
-      } else if (activationRequestSent && worker.state !== "redundant") {
-        setPhase("activating", "Update activation is still finishing. This tab will reload as soon as it is ready.");
-      } else if (worker.state === "redundant") {
-        abandonActivation(worker);
-      } else {
-        activationReloadRequested = false;
-        releaseUpdateLock();
-        setPhase("reload", "The update could not be confirmed. Your current editor remains open; try again later.");
-      }
-      console.warn("Could not safely update and reload the editor.", error);
-    } finally {
-      busy = false;
-      refreshButton();
-    }
-  }
-
-  function setWaitingWorker(worker: ServiceWorker): void {
+  function setWaitingWorker(worker: ServiceWorker | null): void {
     if (waitingWorker === worker) return;
     waitingWorker = worker;
-    const activationIsPending = activationReloadRequested
-      && activationTarget !== null
-      && activationTarget.state !== "redundant";
-    if (!activationIsPending) {
-      activationTarget = null;
-      setPhase("waiting", "An editor update is available. Your current work stays open until you choose to apply it.");
+    if (worker === null) {
+      setPhase(null, "");
+      return;
     }
+    setPhase("waiting", "An editor update is available. Check this tab before closing the editor.");
     worker.addEventListener("statechange", () => {
-      if (worker === activationTarget && worker.state === "activated" && registration?.active === worker) {
-        reloadAfterActivation(worker);
-      } else if (worker === activationTarget && worker.state === "redundant") {
-        abandonActivation(worker);
+      if (worker === waitingWorker && worker.state === "activated" && registration?.active === worker) {
+        setWaitingWorker(null);
       } else if (worker === waitingWorker && worker.state === "redundant") {
-        const replacement = registration?.waiting ?? null;
-        waitingWorker = null;
-        if (replacement === null) setPhase(null, "");
-        else setWaitingWorker(replacement);
+        setWaitingWorker(registration?.waiting ?? null);
       }
     });
   }
@@ -318,6 +175,7 @@ export function registerEditorUpdateLifecycle(hooks: EditorUpdateHooks): void {
         await messageWorker(active, "CLEANUP_EDITOR_CACHES");
       }
       await registration.update();
+      setWaitingWorker(registration.waiting);
     } catch (error) {
       console.warn("Could not check for editor updates.", error);
     } finally {

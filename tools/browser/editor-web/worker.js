@@ -35,12 +35,6 @@ async function editorWindows() {
   return windows.filter(isEditorClient);
 }
 
-async function isOnlyEditorClient(source) {
-  if (!isEditorClient(source)) return false;
-  const windows = await editorWindows();
-  return windows.length === 1 && windows[0]?.id === source.id;
-}
-
 async function cleanupOlderShellCachesIfUnused(sourceId) {
   // Without a cross-worker lock, an install can create its cache after the registration check and before deletion.
   if (cacheLocks === undefined) return false;
@@ -69,46 +63,6 @@ self.addEventListener("message", (event) => {
 
   if (type === "GET_EDITOR_CACHE_VERSION") {
     respond({ type: "EDITOR_CACHE_VERSION", version: cacheName });
-    return;
-  }
-
-  if (type === "CHECK_EDITOR_UPDATE") {
-    event.waitUntil((async () => {
-      if (!(await isOnlyEditorClient(source))) {
-        respond({ type: "EDITOR_UPDATE_BLOCKED", reason: "other-editor-windows" });
-        return;
-      }
-      if (self.registration.installing !== null
-        || self.registration.waiting?.scriptURL !== self.location.href
-        || self.registration.waiting.state !== "installed") {
-        respond({ type: "EDITOR_UPDATE_BLOCKED", reason: "worker-not-waiting" });
-        return;
-      }
-      respond({ type: "EDITOR_UPDATE_READY" });
-    })());
-    return;
-  }
-
-  if (type === "ACTIVATE_EDITOR_UPDATE") {
-    event.waitUntil((async () => {
-      if (!(await isOnlyEditorClient(source))) {
-        respond({ type: "EDITOR_UPDATE_BLOCKED", reason: "other-editor-windows" });
-        return;
-      }
-      if (self.registration.installing !== null
-        || self.registration.waiting?.scriptURL !== self.location.href
-        || self.registration.waiting.state !== "installed") {
-        respond({ type: "EDITOR_UPDATE_BLOCKED", reason: "worker-not-waiting" });
-        return;
-      }
-      try {
-        await self.skipWaiting();
-        respond({ type: "EDITOR_UPDATE_ACCEPTED" });
-      } catch (error) {
-        console.error("Could not activate the requested editor update.", error);
-        respond({ type: "EDITOR_UPDATE_FAILED" });
-      }
-    })());
     return;
   }
 

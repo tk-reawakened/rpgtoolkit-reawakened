@@ -501,7 +501,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     return reading;
   };
 
-  const release = (document: AnyDocument): void => {
+  const releaseDocument = (document: AnyDocument): void => {
     const key = document.identity.key;
     if (documents.get(key) !== document) return;
     documents.delete(key);
@@ -511,7 +511,14 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     pendingByDocument.delete(document);
   };
 
+  const release = (document: AnyDocument): void => {
+    // A host can forget a document only after its browser write settles; a clean source can still have a pending Save As.
+    if (pendingSaveAsByDocument.has(document)) return;
+    releaseDocument(document);
+  };
+
   const closeDocument = async (document: AnyDocument, view?: DocumentViewLease): Promise<CloseResult> => {
+    if (pendingSaveAsByDocument.has(document)) return { closed: false, reason: "cancelled" };
     const attached = views.get(document);
     if (view !== undefined && !attached?.has(view)) return { closed: true };
     if (view !== undefined && attached !== undefined && attached.size > 1) {
@@ -554,6 +561,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       }
     }
     // Another view may have opened while a dialog or save was pending.
+    if (pendingSaveAsByDocument.has(document)) return { closed: false, reason: "cancelled" };
     const currentViews = views.get(document);
     if (view !== undefined) currentViews?.delete(view);
     if (currentViews !== undefined && currentViews.size > 0) {
@@ -1253,7 +1261,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           register(reopened.document);
           startWatching();
           // Other views still own the source. Otherwise this view replaces it with the newly opened copy (D1.3).
-          if ((views.get(document)?.size ?? 0) <= 1) release(document);
+          if ((views.get(document)?.size ?? 0) <= 1) releaseDocument(document);
           return { ok: true, document: reopened.document };
         } finally {
           savingAs.delete(identity.key);

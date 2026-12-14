@@ -405,6 +405,9 @@ test("workspace tracks a clean source while Save As is still writing its copy", 
   await writing;
   equal(doc.getSnapshot().dirty, false);
   equal(workspace.hasPendingSaveAs(doc), true, "the active copy write is unsaved work even though its source is clean");
+  deepEqual(await workspace.close(doc), { closed: false, reason: "cancelled" }, "a pending copy keeps the source open");
+  workspace.release(doc);
+  deepEqual(workspace.documents(), [doc], "a direct release cannot forget a source during its copy");
   release();
   const result = await saving;
   ok(result.ok);
