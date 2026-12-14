@@ -372,14 +372,23 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return ownerForPathSync(path);
   };
-  const primaryBrowserSession: BrowserSession = {
-    getSnapshot: () => sessionForPrimaryGame().getSnapshot(),
-    update: (update) => sessionForPrimaryGame().update(update),
+  // The focused document owns the browser shelf's layout, curation port, and retained brush state.
+  const activeOwnerForPath = (path: string): ProjectLayoutOwner => {
+    const document = activeDocument();
+    if (document?.kind === "battle-background" && document.identity.path === path) {
+      const owner = ownersByDocument.get(document.identity.key);
+      if (owner !== undefined) return owner;
+    }
+    return shellOwnerForPath(path);
+  };
+  const activeBrowserSession: BrowserSession = {
+    getSnapshot: () => sessionForActiveGame().getSnapshot(),
+    update: (update) => sessionForActiveGame().update(update),
     subscribe(listener) {
-      let current = sessionForPrimaryGame();
+      let current = sessionForActiveGame();
       let unsubscribeSession = current.subscribe(listener);
       const refresh = (): void => {
-        const next = sessionForPrimaryGame();
+        const next = sessionForActiveGame();
         if (next === current) return;
         unsubscribeSession();
         current = next;
@@ -387,16 +396,18 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         listener([]);
       };
       const unsubscribeTabs = tabs.subscribe(refresh);
+      const unsubscribeSplit = splitState.subscribe(refresh);
       return () => {
         unsubscribeTabs();
+        unsubscribeSplit();
         unsubscribeSession();
       };
     },
   };
-  function sessionForPrimaryGame(): BrowserSession {
-    const document = primaryDocument();
+  function sessionForActiveGame(): BrowserSession {
+    const document = activeDocument();
     if (document === null) return project.browserSessionForGame(main);
-    return project.browserSessionForGame(shellOwnerForPath(document.identity.path).mainPath);
+    return project.browserSessionForGame(activeOwnerForPath(document.identity.path).mainPath);
   }
   const backgroundTarget = (document: BattleBackgroundDocument, controls: AuditionControls, layout: ProjectLayout): BattleBackgroundAuditionTarget => ({
     controls,
@@ -1597,8 +1608,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     tabs,
     tree,
     projectLayout,
-    projectLayoutForPath: (path) => path === null ? projectLayout : shellOwnerForPath(path).layout,
-    mainForPath: (path) => path === null ? main : shellOwnerForPath(path).mainPath,
+    projectLayoutForPath: (path) => path === null ? projectLayout : activeOwnerForPath(path).layout,
+    mainForPath: (path) => path === null ? main : activeOwnerForPath(path).mainPath,
     fs: services.fs,
     ...(services.nativeMenu === undefined ? {} : { nativeMenu: services.nativeMenu }),
     projectName: project.project.name,
@@ -1625,10 +1636,10 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
-    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner, resolveCurationOwners) },
+    browser: { session: activeBrowserSession, fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner, resolveCurationOwners) },
     browserCurationPortForPath: (path) => webTilesetCurationPort(
       project,
-      path === null ? { mainPath: main, layout: projectLayout } : shellOwnerForPath(path),
+      path === null ? { mainPath: main, layout: projectLayout } : activeOwnerForPath(path),
       resolveCurationOwner,
       resolveCurationOwners,
     ),
