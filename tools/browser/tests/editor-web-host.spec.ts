@@ -1168,6 +1168,71 @@ test("Run does not take focus back after the browser tab loses visibility during
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
+test("Run intent expires when a launch setup save is pending", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "New run setup", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "New run setup" });
+  await form.getByRole("textbox", { name: "Setup name" }).fill("Delayed save");
+  await page.evaluate(() => {
+    const hold = Reflect.get(window, "__tkrHoldTestFileWrite") as (target: string) => void;
+    hold("launch.json");
+  });
+  await form.getByRole("button", { name: "Save and run", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const requested = Reflect.get(window, "__tkrTestFileWriteRequested") as (target: string) => boolean;
+    return requested("launch.json");
+  })).toBe(true);
+  const point = await page.evaluate(() => {
+    for (let y = 0; y < innerHeight; y += 16) {
+      for (let x = 0; x < innerWidth; x += 16) {
+        const target = document.elementFromPoint(x, y);
+        if (!(target instanceof HTMLElement) || target.closest("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])") !== null) continue;
+        return { x, y };
+      }
+    }
+    return null;
+  });
+  expect(point).not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+  await page.evaluate(() => {
+    const release = Reflect.get(window, "__tkrReleaseTestFileWrite") as (target: string) => void;
+    release("launch.json");
+  });
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Escape cancels a pending setup-launch focus handoff after the setup closes", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "New run setup", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "New run setup" });
+  await form.getByRole("textbox", { name: "Setup name" }).fill("Escape pending");
+  await form.getByRole("button", { name: "Save and run", exact: true }).click();
+  await requested;
+  await expect(form).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
 test("Run hands focus to an explicitly selected ready game tab, then leaves it when the creator switches away", async ({ page }) => {
   await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
   await page.goto("/tools/browser/editor-web/index.html");
@@ -1781,10 +1846,29 @@ async function installFolderPicker(
     };
     const originalCreateWritable = FileSystemFileHandle.prototype.createWritable;
     const deniedWrites = new Set<string>();
+    const writeGates = new Map<string, { requested: boolean; wait: Promise<void>; release: () => void }>();
+    Reflect.set(window, "__tkrHoldTestFileWrite", (target: string) => {
+      let release!: () => void;
+      const gate = { requested: false, wait: new Promise<void>((resolve) => { release = resolve; }), release };
+      writeGates.set(target, gate);
+    });
+    Reflect.set(window, "__tkrTestFileWriteRequested", (target: string) => writeGates.get(target)?.requested ?? false);
+    Reflect.set(window, "__tkrReleaseTestFileWrite", (target: string) => {
+      const gate = writeGates.get(target);
+      if (gate !== undefined) {
+        writeGates.delete(target);
+        gate.release();
+      }
+    });
     Object.defineProperty(FileSystemFileHandle.prototype, "createWritable", {
       configurable: true,
       value: async function (this: FileSystemFileHandle, ...args: Parameters<typeof originalCreateWritable>) {
         if (deniedWrites.has(this.name)) throw new DOMException("Permission denied", "NotAllowedError");
+        const gate = writeGates.get(this.name);
+        if (gate !== undefined) {
+          gate.requested = true;
+          await gate.wait;
+        }
         return originalCreateWritable.apply(this, args);
       },
     });

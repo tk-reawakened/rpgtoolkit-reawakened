@@ -50,6 +50,10 @@ export function createWebRunService(
       const abandonFocus = (): void => {
         focusAbandoned = true;
         explicitRunTabActivation = null;
+        if (activationFrame !== null) {
+          window.cancelAnimationFrame(activationFrame);
+          activationFrame = null;
+        }
       };
       const runTabFor = (target: EventTarget | null): Element | null =>
         target instanceof Element ? target.closest('[data-run-tab="true"]') : null;
@@ -61,8 +65,8 @@ export function createWebRunService(
           && !(event.target instanceof Element && event.target.closest('[data-run-tab="true"]') !== null)) abandonFocus();
       };
       const onKeyDown = (event: KeyboardEvent): void => {
-        if (event.target instanceof Element && event.target.closest('[role="tab"]') !== null
-          && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) abandonFocus();
+        if (event.key === "Escape" || (event.target instanceof Element && event.target.closest('[role="tab"]') !== null
+          && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key))) abandonFocus();
       };
       const onVisibilityChange = (): void => {
         if (document.visibilityState !== "visible") abandonFocus();
@@ -72,12 +76,14 @@ export function createWebRunService(
         const tab = runTabFor(event.target);
         if (tab === null) return;
         explicitRunTabActivation = tab;
-        if ((latestState !== "running" && latestState !== "stalled") || document.visibilityState !== "visible" || !document.hasFocus()) return;
         if (activationFrame !== null) window.cancelAnimationFrame(activationFrame);
         activationFrame = window.requestAnimationFrame(() => {
           activationFrame = null;
-          if (latestState !== "running" && latestState !== "stalled") return;
-          if (document.visibilityState !== "visible" || !document.hasFocus() || document.activeElement !== tab) return;
+          if (explicitRunTabActivation !== tab || document.visibilityState !== "visible" || !document.hasFocus()
+            || tab.getAttribute("aria-selected") !== "true") return;
+          if (!(tab instanceof HTMLElement)) return;
+          tab.focus({ preventScroll: true });
+          if (document.activeElement !== tab || (latestState !== "running" && latestState !== "stalled")) return;
           if (focusFrameIfVisible?.()) {
             focusHandedOff = true;
             explicitRunTabActivation = null;
@@ -205,14 +211,15 @@ export function createWebRunService(
           ...("message" in value && (typeof value.message === "string" || value.message === null) ? { message: value.message } : {}),
           ...("diagnostics" in value && Array.isArray(value.diagnostics) ? { diagnostics: value.diagnostics.filter(isDiagnostic) } : {}),
         };
-        report(next);
         latestState = state;
         const explicitTabIsCurrent = explicitRunTabActivation !== null && document.activeElement === explicitRunTabActivation;
         const focusIntentIsCurrent = guard?.isFocusIntentCurrent?.() !== false;
-        const ownerUnavailable = focusOwner instanceof HTMLElement
-          && (!focusOwner.isConnected || focusOwner.matches(":disabled") || focusOwner.getClientRects().length === 0);
-        const ownerLostByRunTransition = ownerUnavailable
-          && (document.activeElement === document.body || runTabFor(document.activeElement) !== null);
+        const ownerLostToNeutralBody = focusOwner !== null && document.activeElement === document.body
+          && guard?.isFocusIntentCurrent?.() === true;
+        const ownerLostByRunTransition = ownerLostToNeutralBody
+          || (focusOwner instanceof HTMLElement
+            && (!focusOwner.isConnected || focusOwner.matches(":disabled") || focusOwner.getClientRects().length === 0)
+            && runTabFor(document.activeElement) !== null);
         if ((state === "running" || state === "stalled") && !focusHandedOff && focusOwner !== null
           && ((!focusAbandoned && focusIntentIsCurrent
               && (document.activeElement === focusOwner || ownerLostByRunTransition))
@@ -221,6 +228,7 @@ export function createWebRunService(
           focusHandedOff = focusFrameIfVisible?.() ?? false;
           if (focusHandedOff) explicitRunTabActivation = null;
         }
+        report(next);
         if (state === "ended" || state === "failed") {
           channel.port1.close();
           remove();

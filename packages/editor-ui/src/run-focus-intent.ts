@@ -17,8 +17,8 @@ export function watchRunFocusIntent(owner: Element | null): RunFocusIntent {
       && !(event.target instanceof Element && event.target.closest('[data-run-tab="true"]') !== null)) abandoned = true;
   };
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.target instanceof Element && event.target.closest('[role="tab"]') !== null
-      && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) abandoned = true;
+    if (event.key === "Escape" || (event.target instanceof Element && event.target.closest('[role="tab"]') !== null
+      && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key))) abandoned = true;
   };
   const onVisibilityChange = (): void => { if (document.visibilityState !== "visible") abandoned = true; };
   const onWindowBlur = (): void => { abandoned = true; };

@@ -299,11 +299,14 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const chosenBoard = board === "" && activeBoard !== null ? activeBoard : pick(board, choices.boards);
   const chosenProgram = program === "" && activeProgram !== null ? activeProgram : pick(program, choices.programs);
 
-  const launch = (request: Launch, setup: string | null): void => {
-    const intent = watchRunFocusIntent(focusOwner ?? document.activeElement);
+  const beginFocusIntent = (): RunFocusIntent => {
     focusIntent.current?.dispose();
+    const intent = watchRunFocusIntent(focusOwner ?? document.activeElement);
     focusIntent.current = intent;
     focusIntentHandedOff.current = false;
+    return intent;
+  };
+  const launch = (request: Launch, setup: string | null, intent = beginFocusIntent()): void => {
     setBusy(true);
     setRefusal(null);
     void launcher.launch(request, {
@@ -361,16 +364,28 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const save = async (andRun: boolean): Promise<void> => {
     if (onSave === undefined) return;
     const trimmed = name.trim();
+    const intent = andRun ? beginFocusIntent() : null;
     setBusy(true);
     setRefusal(null);
-    const problem = await onSave(setupOf(trimmed), initial?.name ?? null);
-    if (!mounted.current) return;
+    let problem: string | null;
+    try {
+      problem = await onSave(setupOf(trimmed), initial?.name ?? null);
+    } catch (error) {
+      intent?.dispose();
+      if (mounted.current) {
+        setBusy(false);
+        setRefusal(error instanceof Error ? error.message : String(error));
+      }
+      return;
+    }
+    if (!mounted.current) { intent?.dispose(); return; }
     setBusy(false);
     if (problem !== null) {
+      intent?.dispose();
       setRefusal(problem);
       return;
     }
-    if (andRun) launch(request(activeTab, trimmed), trimmed);
+    if (andRun) launch(request(activeTab, trimmed), trimmed, intent ?? undefined);
     else onDone?.({ kind: "saved", setup: trimmed });
   };
   const remove = async (): Promise<void> => {
