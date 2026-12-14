@@ -9,6 +9,7 @@ Usage: python3 .../check_packs.py [--json]
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import subprocess
@@ -19,6 +20,11 @@ ROOT = Path(__file__).resolve().parents[4]
 CONTENT = ROOT / "content" / "library"
 PACK_IDS = ["archived-vehicles", "archived-street-props", "archived-lighting", "world-props-additions", "traditional-extras", "item-icons", "combat-effects"]
 FAMILY = CONTENT / "archived-art.family.json"
+parser = argparse.ArgumentParser()
+parser.add_argument("--json", action="store_true")
+parser.add_argument("--family-manifest", type=Path, default=FAMILY,
+                    help="check family metadata from this file instead of the repository manifest")
+args = parser.parse_args()
 FOLDERS = {"Tiles", "Boards", "Chrs", "SpcMove", "Bkrounds", "Media", "Prg", "Font", "Item", "Enemy",
            "Bitmap", "StatusE", "Misc", "Plugin", "Notices"}
 failures: list[str] = []
@@ -57,6 +63,7 @@ def sha(data: bytes) -> str:
 
 
 manifests = {}
+pack_bytes_by_id: dict[str, int] = {}
 for pack_id in PACK_IDS:
     path = CONTENT / pack_id / "pack.json"
     if not path.is_file():
@@ -134,11 +141,14 @@ for pack_id in PACK_IDS:
             fail(f"{pack_id}: {path} size/hash mismatch")
     if f"Notices/{pack_id}.md" not in paths:
         fail(f"{pack_id}: no notice file")
-    facts[pack_id] = {"files": len(paths), "bytes": sum(f["bytes"] for f in pack["files"])}
+    pack_bytes = sum(record["bytes"] for record in pack["files"])
+    pack_bytes_by_id[pack_id] = pack_bytes
+    facts[pack_id] = {"files": len(paths), "bytes": pack_bytes}
 
-family = json.loads(FAMILY.read_text()) if FAMILY.is_file() else None
+family_path = args.family_manifest
+family = json.loads(family_path.read_text()) if family_path.is_file() else None
 if family is None:
-    fail("archived-art.family.json missing")
+    fail(f"family manifest missing: {family_path}")
 else:
     entries = family.get("packs", [])
     ids = [p["id"] for p in entries if p.get("kind") == "library"]
@@ -149,8 +159,20 @@ else:
         if manifest is None and entry["id"] == "demo-theme-props":
             theme_path = ROOT / "content" / "theme" / "demo-theme-props" / "pack.json"
             manifest = json.loads(theme_path.read_text()) if theme_path.is_file() else None
-        if manifest is not None and (entry["version"] != manifest["version"] or entry["files"] != len(manifest["files"])):
-            fail(f"family manifest disagrees with {entry['id']} pack.json")
+        if manifest is not None:
+            pack_bytes = pack_bytes_by_id.get(entry["id"])
+            if pack_bytes is None:
+                pack_bytes = sum(record["bytes"] for record in manifest["files"])
+                pack_bytes_by_id[entry["id"]] = pack_bytes
+            if entry["version"] != manifest["version"]:
+                fail(f"family manifest disagrees with {entry['id']} pack.json: version mismatch")
+            if entry["files"] != len(manifest["files"]):
+                fail(f"family manifest disagrees with {entry['id']} pack.json: file-count mismatch")
+            if entry.get("bytes") != pack_bytes:
+                fail(
+                    f"family manifest disagrees with {entry['id']} pack.json: "
+                    f"bytes {entry.get('bytes')!r} != pack byte total {pack_bytes}"
+                )
     theme_path = ROOT / "content" / "theme" / "demo-theme-props" / "pack.json"
     theme = json.loads(theme_path.read_text()) if theme_path.is_file() else None
     if theme is None:
@@ -183,7 +205,7 @@ else:
     facts["tkrpack"] = result.stdout.strip()
 
 report = {"ok": not failures, "failures": failures, "facts": facts}
-if "--json" in sys.argv:
+if args.json:
     print(json.dumps(report, indent=2))
 else:
     for key, value in facts.items():

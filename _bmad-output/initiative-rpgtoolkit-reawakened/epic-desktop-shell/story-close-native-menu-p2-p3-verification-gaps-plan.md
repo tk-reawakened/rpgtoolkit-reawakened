@@ -73,6 +73,8 @@ context:
 
 ## Implementation Notes
 
+- The Save-once criterion is now exercised in the real Electron menu-flow test: the test counts calls to the active Game Settings Save control's `click()` method during the real platform shortcut, asserts exactly one, then retains the serialized-file readback. No production shortcut ownership or native accelerator changed. This closes only the Save-once proof; the broader story remains in progress.
+- Verification on base `6782b07c7aff24d24f522b104f4fb372bd6b532b` plus this test change: focused `editor-menu.spec.ts` test and its strict TypeScript check pass. Perturbing the renderer to execute `file.save` twice made the focused E2E fail with `Expected: 1, Received: 2`; after restoring the renderer and rebuilding, the focused E2E passed again.
 
 ## Plan Change Log
 

@@ -372,8 +372,46 @@ test("native application menu follows the command registry and saves through the
     await expect(page.locator(".tkr-workbench-save")).toBeEnabled();
     await expect.poll(() => app.evaluate(({ Menu }) =>
       Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.enabled ?? false)).toBe(true);
-    await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expect(page.locator(".tkr-settings-save[data-editor-save]")).toHaveCount(1);
+    // The registered file.save action calls this real control's click(); count those calls before reading the saved bytes.
+    await page.evaluate(() => {
+      const state = window as Window & {
+        __tkrSaveShortcutClicks?: number;
+        __tkrSaveShortcutOriginalClick?: typeof HTMLElement.prototype.click;
+        __tkrSaveShortcutPatchedClick?: typeof HTMLElement.prototype.click;
+      };
+      const originalClick = HTMLElement.prototype.click;
+      const patchedClick: typeof HTMLElement.prototype.click = function (this: HTMLElement): void {
+        if (this.matches(".tkr-settings-save[data-editor-save]")) {
+          state.__tkrSaveShortcutClicks = (state.__tkrSaveShortcutClicks ?? 0) + 1;
+        }
+        originalClick.call(this);
+      };
+      state.__tkrSaveShortcutClicks = 0;
+      state.__tkrSaveShortcutOriginalClick = originalClick;
+      state.__tkrSaveShortcutPatchedClick = patchedClick;
+      HTMLElement.prototype.click = patchedClick;
+    });
+    try {
+      await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
+      await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+      const saveClicks = await page.evaluate(() => (window as Window & { __tkrSaveShortcutClicks?: number }).__tkrSaveShortcutClicks ?? 0);
+      expect(saveClicks).toBe(1);
+    } finally {
+      await page.evaluate(() => {
+        const state = window as Window & {
+          __tkrSaveShortcutClicks?: number;
+          __tkrSaveShortcutOriginalClick?: typeof HTMLElement.prototype.click;
+          __tkrSaveShortcutPatchedClick?: typeof HTMLElement.prototype.click;
+        };
+        if (state.__tkrSaveShortcutOriginalClick !== undefined) {
+          HTMLElement.prototype.click = state.__tkrSaveShortcutOriginalClick;
+        }
+        delete state.__tkrSaveShortcutOriginalClick;
+        delete state.__tkrSaveShortcutPatchedClick;
+        delete state.__tkrSaveShortcutClicks;
+      });
+    }
     const shortcutReadback = readMainFile(new BinaryReader(new Uint8Array(readFileSync(gamePath)), gamePath));
     assert.equal(shortcutReadback.ok, true);
     if (shortcutReadback.ok) expect(shortcutReadback.value.gameTitle).toBe("Saved after renderer reload");
