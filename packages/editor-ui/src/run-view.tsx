@@ -301,7 +301,8 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
 
   const beginFocusIntent = (): RunFocusIntent => {
     focusIntent.current?.dispose();
-    const intent = watchRunFocusIntent(focusOwner ?? document.activeElement);
+    const owner = focusOwner instanceof Element ? focusOwner : document.activeElement;
+    const intent = watchRunFocusIntent(owner);
     focusIntent.current = intent;
     focusIntentHandedOff.current = false;
     return intent;
