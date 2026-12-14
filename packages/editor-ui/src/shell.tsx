@@ -232,8 +232,8 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const hasSplitCommand = workbenchExtraCommands?.some((command) => command.id === "browser.splitView") === true;
   const hasCloseSplitCommand = workbenchExtraCommands?.some((command) => command.id === "browser.closeSplitView") === true;
   const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
-  const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
   const browserHeader = nativeMenu === undefined && menuIconUrl !== undefined;
+  const active = browserHeader && splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
   // The focused document owns the right shelf: boards use their inspector, other documents use the generic Tileset shelf.
   const activeOwnsInspector = active !== null && /\.(brd|tbm|tan|tkrart)$/i.test(active);
   const activeBoard = active !== null && /\.brd$/i.test(active);
