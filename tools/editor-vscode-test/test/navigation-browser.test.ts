@@ -316,6 +316,85 @@ test("a linked return restores its exact live split origin view", async () => {
   bench.dispose();
 });
 
+test("a return prefers the surviving split when its captured primary view has closed", async () => {
+  const { web, element } = project();
+  const bench = await benchFor(web, element);
+  await bench.openPath("Boards/village.brd");
+  await settle(act);
+  await click(button(element, "Split editor"));
+  const primaryBoard = element.querySelector(".tkr-editor-slot-primary .tkr-board");
+  ok(primaryBoard !== null);
+  const primaryMode = primaryBoard.querySelector<HTMLElement>(".tkr-board-mode-menu > button");
+  ok(primaryMode !== null);
+  await act(() => { primaryMode.focus(); });
+  await click(primaryMode);
+  const tilesItem = primaryBoard.querySelector<HTMLElement>('[role="menuitemradio"][data-board-mode="tiles"]');
+  ok(tilesItem !== null);
+  await click(tilesItem);
+  equal(element.querySelector(".tkr-editor-slot-primary")?.getAttribute("data-active-editor-pane"), "true");
+
+  const origin = web.workspace.documents()[0]!;
+  const visited = await bench.visit(origin, "Boards/caves/mine.brd");
+  ok(visited.ok);
+  await settle(act);
+  const closed = await bench.tabs.close(origin.identity.key);
+  ok(closed.closed);
+  await settle(act);
+  ok(element.querySelector(".tkr-editor-slot-split .tkr-board") !== null, "the split still holds the origin document");
+  await act(() => { bench.tabs.open(origin); });
+  await settle(act);
+  await act(() => { bench.tabs.open(visited.document); });
+  await settle(act);
+
+  const returned = await bench.returnFromVisit();
+  ok(returned.ok);
+  await settle(act);
+  equal(element.querySelector(".tkr-editor-slot-split")?.getAttribute("data-active-editor-pane"), "true");
+  equal(element.querySelector(".tkr-editor-slot-primary")?.getAttribute("data-active-editor-pane"), null);
+  equal(bench.activeView()?.document, origin);
+  equal(bench.tabs.getSnapshot().active, visited.document.identity.key);
+  bench.dispose();
+});
+
+test("nested linked returns do not race view activation", async () => {
+  const { web, element } = project();
+  const bench = await benchFor(web, element);
+  await bench.openPath("Boards/village.brd");
+  await settle(act);
+  await click(button(element, "Split editor"));
+  const splitBoard = element.querySelector(".tkr-editor-slot-split .tkr-board");
+  ok(splitBoard !== null);
+  const splitMode = splitBoard.querySelector<HTMLElement>(".tkr-board-mode-menu > button");
+  ok(splitMode !== null);
+  await act(() => { splitMode.focus(); });
+  await click(splitMode);
+  const spritesItem = splitBoard.querySelector<HTMLElement>('[role="menuitemradio"][data-board-mode="sprites"]');
+  ok(spritesItem !== null);
+  await click(spritesItem);
+  const origin = web.workspace.documents()[0]!;
+  const firstVisit = await bench.visit(origin, "Boards/caves/mine.brd");
+  ok(firstVisit.ok);
+  await settle(act);
+  const secondVisit = await bench.visit(firstVisit.document, "Boards/village.brd");
+  ok(secondVisit.ok);
+  await settle(act);
+
+  const [returnedToIntermediate, competingReturn] = await Promise.all([
+    bench.returnFromVisit(),
+    bench.returnFromVisit(),
+  ]);
+  ok(returnedToIntermediate.ok);
+  ok(!competingReturn.ok);
+  match(competingReturn.message, /already in progress/);
+  equal(bench.activeDocument()?.identity.path, "Boards/caves/mine.brd");
+  const returnedToOrigin = await bench.returnFromVisit();
+  ok(returnedToOrigin.ok);
+  await settle(act);
+  equal(element.querySelector(".tkr-editor-slot-split")?.getAttribute("data-active-editor-pane"), "true");
+  equal(bench.activeView()?.document, origin);
+  bench.dispose();
+});
+
 test("a dirty split-only document keeps its lease when closing is refused", async () => {
   const { web, element, dialogs } = project();
   const bench = await benchFor(web, element);

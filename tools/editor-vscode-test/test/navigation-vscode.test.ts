@@ -102,6 +102,17 @@ for (const [name, desktop] of [["VS Code desktop", true], ["VS Code for the Web"
       deepEqual(await origin.remote().returnFromVisit(), { ok: false, message: "There is no visit to return from." }, "and no visit was recorded");
     });
 
+    test("an editor-open failure does not leave a visit to return from", async () => {
+      const host = make(desktop);
+      const origin = await host.open("Boards/village.brd");
+      host.script.openFailure = "the editor could not be opened";
+      const failed = await origin.remote().visit("Boards/caves/mine.brd");
+      deepEqual(failed, { ok: false, message: "Boards/caves/mine.brd could not be opened: the editor could not be opened" });
+      deepEqual(await origin.remote().returnFromVisit(), { ok: false, message: "There is no visit to return from." });
+      deepEqual(host.script.opened, ["Boards/caves/mine.brd"]);
+      deepEqual(host.openPaths(), ["Boards/village.brd"]);
+    });
+
     test("an outside asset is copied into its reserved folder only after the user agrees; dismissing the list changes nothing", async () => {
       const host = make(desktop);
       const tab = await host.open("Boards/village.brd");

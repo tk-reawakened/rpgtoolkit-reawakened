@@ -530,6 +530,11 @@ class Workbench {
       openEditor: async (uri) => {
         const path = posix.relative(ROOT.path, uri.path);
         script.opened.push(path);
+        if (script.openFailure !== null) {
+          const message = script.openFailure;
+          script.openFailure = null;
+          throw new Error(message);
+        }
         await this.focusOrOpen(path);
       },
       autoSaveDelayMs: () => host.autoSaveDelayMs ?? null,
@@ -743,6 +748,8 @@ class ScriptedWorkbench {
   readonly picks: (string | undefined)[] = [];
   readonly asked: string[] = [];
   readonly pickLists: { readonly placeholder: string; readonly labels: readonly string[] }[] = [];
+  /** Fail the next editor open after the provider asks the workbench to open it. */
+  openFailure: string | null = null;
   /** The project-relative paths the provider asked the workbench to open, in order. */
   readonly opened: string[] = [];
 }
