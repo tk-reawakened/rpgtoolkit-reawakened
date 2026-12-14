@@ -32,3 +32,16 @@ test("desktop Help commands register About and its external-link actions", () =>
   }
   assert.deepEqual(openedLinks, links.map(([, url]) => url));
 });
+test("the project license Help action does not shadow Open Project Folder in the palette", () => {
+  const commands = createCommandRegistry();
+  registerDesktopAboutCommand(commands, () => {}, () => {});
+  commands.register({
+    id: "file.openProject",
+    category: "File",
+    label: "Open Project Folder…",
+    run: () => {},
+  });
+
+  const matches = commands.filter("Open Project");
+  assert.deepEqual(matches.map(({ id }) => id), ["file.openProject"]);
+});

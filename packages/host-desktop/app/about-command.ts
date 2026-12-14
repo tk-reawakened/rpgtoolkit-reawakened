@@ -16,7 +16,7 @@ export function registerDesktopAboutCommand(
     {
       id: ABOUT_LINK_COMMAND_IDS.license,
       category: "Help",
-      label: "Open project license",
+      label: "View project license",
       description: "Open the project license in the system browser.",
       run: () => openExternal(ABOUT_LINKS.license),
     },
