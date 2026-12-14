@@ -581,7 +581,7 @@ void test("removing a dash-only recipe input preserves remaining siblings", () =
   const recipe = {
     inputs: [{
       sample: { file: "Art/roof.png", rect: [1, 0, 2, 2] as const },
-      offset: [0, 0] as const,
+      offset: [1, 0] as const,
       transform: { flipX: false, quarterTurns: 0 as const },
       recolour: null,
     }],

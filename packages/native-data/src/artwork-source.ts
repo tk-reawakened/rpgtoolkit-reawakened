@@ -444,9 +444,8 @@ function blockSequenceEndBoundary(source: string, sequence: Node): number | null
 
 function recipeInputItemBoundary(source: string, document: Document.Parsed, path: readonly (string | number)[]): number | null {
   const inputsIndex = path.indexOf("inputs");
-  const inputNumber = inputsIndex >= 0 && typeof path[inputsIndex + 1] === "number"
-    ? path[inputsIndex + 1]
-    : null;
+  const candidate = inputsIndex >= 0 ? path[inputsIndex + 1] : null;
+  const inputNumber = typeof candidate === "number" ? candidate : null;
   if (inputNumber === null) return null;
   const inputs = document.getIn(path.slice(0, inputsIndex + 1), true) as Node | null;
   if (!isSeq(inputs) || inputs.flow === true) return null;
