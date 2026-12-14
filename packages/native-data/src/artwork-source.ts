@@ -417,23 +417,65 @@ function preserveRecipeSplices(
     }
   }
   if (isSeq(node) && Array.isArray(before) && Array.isArray(after)
-    && node.items.length === before.length && before.length === after.length) {
+    && node.items.length === before.length && before.length <= after.length) {
     const splices: Splice[] = [];
     for (let index = 0; index < before.length; index += 1) {
       const child = preserveRecipeSplices(source, document, [...path, index], before[index], after[index]);
       if (child === null) return null;
       splices.push(...child);
     }
+    if (before.length === after.length) return splices;
+
+    const newline = source.includes("\r\n") ? "\r\n" : "\n";
+    const added: string[] = [];
+    for (const item of after.slice(before.length)) {
+      const serialized = JSON.stringify(item);
+      if (serialized === undefined) return null;
+      added.push(serialized);
+    }
+    if (source[node.range[0]] === "[") {
+      const lastItem = node.items.at(-1) as Node | undefined;
+      const insertion = lastItem?.range?.[1] ?? node.range[1] - 1;
+      splices.push({
+        start: insertion,
+        end: insertion,
+        text: `${lastItem == null ? "" : ", "}${added.join(", ")}`,
+      });
+    } else {
+      const lineStart = Math.max(
+        source.lastIndexOf("\n", node.range[0] - 1) + 1,
+        source.lastIndexOf("\r", node.range[0] - 1) + 1,
+      );
+      const lineEnd = source.indexOf("\n", lineStart);
+      const firstLine = source.slice(lineStart, lineEnd < 0 ? node.range[1] : lineEnd);
+      const indentation = /^( *)-/.exec(firstLine)?.[1];
+      if (indentation == null) return null;
+      const text = added.map((item) => `${indentation}- ${item}`).join(newline);
+      const beginsLine = source[node.range[1] - 1] === "\n";
+      splices.push({
+        start: node.range[1],
+        end: node.range[1],
+        text: `${beginsLine ? "" : newline}${text}${beginsLine ? newline : ""}`,
+      });
+    }
     return splices;
   }
 
-  const following = source.slice(node.range[1]);
-  const needsLineBreak = /^[\t ]+[^#\s]/.test(following);
+  const start = node.range[0];
+  const end = node.range[1];
+  const lineStart = Math.max(
+    source.lastIndexOf("\n", start - 1) + 1,
+    source.lastIndexOf("\r", start - 1) + 1,
+  );
+  const implicitNullNeedsSeparator = before === null && start === end
+    && source.slice(lineStart, start).endsWith(":");
+  const needsLineBreak = end > 0 && source[end - 1] === "\n";
+  const suffixNeedsSpace = start === end && source.slice(end).startsWith("#");
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
   return [{
-    start: node.range[0],
-    end: node.range[1],
-    text: `${JSON.stringify(after)}${needsLineBreak ? newline : ""}`,
+    start,
+    end,
+    text: `${implicitNullNeedsSeparator ? " " : ""}${JSON.stringify(after)}${suffixNeedsSpace ? " " : ""}${needsLineBreak ? newline : ""}`,
   }];
 }
 

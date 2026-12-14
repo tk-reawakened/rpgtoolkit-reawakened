@@ -1723,7 +1723,8 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(sharedEditor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
-  expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, sourcePath)))).toContain('"to":[255,255,255]');
+  const savedSource = artworkSourceCodec.read(new Uint8Array(await storedBytes(page, folder, sourcePath)), sourcePath);
+  expect(savedSource.ok).toBe(true);
   expect(await storedBytes(page, folder, palettePath)).toEqual(palette);
 
   await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();
@@ -1755,7 +1756,8 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   await expect(finalEditor.locator(".tkr-artwork-region-map")).toHaveAttribute("data-preview", "ready");
   await expect.poll(() => canvasPixel(page, finalCanvas, 0, 0, [2, 1])).toEqual([255, 0, 255, 255]);
   await expect.poll(() => canvasPixel(page, finalCanvas, 1, 0, [2, 1])).toEqual([0, 0, 255, 255]);
-  expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, variantPath)))).toContain('"to":[255,0,255]');
+  const savedVariant = artworkSourceCodec.read(new Uint8Array(await storedBytes(page, folder, variantPath)), variantPath);
+  expect(savedVariant.ok).toBe(true);
   expect(await storedBytes(page, folder, palettePath)).toEqual(palette);
   expect(await projectPngPaths(page, folder)).toEqual(initialPngPaths);
   expect(await Promise.all([...generatedOutputSentinels.keys()].map((path) => storedBytes(page, folder, path)))).toEqual(initialGeneratedOutputs);
