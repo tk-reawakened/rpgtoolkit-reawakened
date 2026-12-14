@@ -322,6 +322,10 @@ function createHost(
     customTouchControlsDeclared() {
       return gameState.ui.customTouchControlsDeclared === true;
     },
+    activeTextPrompt() {
+      const modal = gameState.ui.modal;
+      return modal !== null && modal !== undefined && modal.kind === "prompt" ? { modalId: modal.modalId, question: modal.text } : null;
+    },
     hostFeatures() {
       const settingsOwner = createSettingsOwnerPort(gameState);
 
