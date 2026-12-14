@@ -1016,11 +1016,14 @@ document.querySelector<HTMLButtonElement>("#revert")!.addEventListener("click", 
 document.querySelector<HTMLButtonElement>("#close")!.addEventListener("click", () => { pageCommands.execute("file.close"); });
 
 // Leaving the page closes the document too: the browser asks first while there is unsaved work (D3.6).
-function hasUnsavedWork(): boolean {
-  const current = shown;
-  return current !== null && current.project.workspace.documents().some((document) =>
-    document.getSnapshot().dirty || current.project.workspace.pendingEdits(document).holdsDraft());
-}
+  function hasUnsavedWork(): boolean {
+    const current = shown;
+    return current !== null && current.project.workspace.documents().some((document) => {
+      const snapshot = document.getSnapshot();
+      const pending = current.project.workspace.pendingEdits(document);
+      return snapshot.dirty || snapshot.saving || pending.busy() || pending.holdsDraft();
+    });
+  }
 
 window.addEventListener("beforeunload", (event) => {
   if (hasUnsavedWork()) event.preventDefault();

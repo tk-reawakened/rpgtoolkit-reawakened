@@ -14,10 +14,35 @@ async function deleteOlderShellCaches() {
     .map((name) => caches.delete(name)));
 }
 
-async function cleanupOlderShellCachesIfUnused(sourceId) {
+function isEditorClient(client) {
+  if (client === null || typeof client !== "object" || !("id" in client) || !("url" in client)) return false;
+  try {
+    const scope = new URL(self.registration.scope);
+    const url = new URL(client.url);
+    return url.origin === scope.origin && url.pathname.startsWith(scope.pathname);
+  } catch {
+    return false;
+  }
+}
+
+async function editorWindows() {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-  if (sourceId === null ? windows.length !== 0 : windows.length !== 1 || windows[0].id !== sourceId) return;
+  return windows.filter(isEditorClient);
+}
+
+async function isOnlyEditorClient(source) {
+  if (!isEditorClient(source)) return false;
+  const windows = await editorWindows();
+  return windows.length === 1 && windows[0]?.id === source.id;
+}
+
+async function cleanupOlderShellCachesIfUnused(sourceId) {
+  // An active vA worker must not retire a vB shell while vB is installing or waiting.
+  if (self.registration.installing !== null || self.registration.waiting !== null) return false;
+  const windows = await editorWindows();
+  if (sourceId === null ? windows.length !== 0 : windows.length !== 1 || windows[0]?.id !== sourceId) return false;
   await deleteOlderShellCaches();
+  return true;
 }
 
 self.addEventListener("activate", (event) => {
@@ -33,11 +58,38 @@ self.addEventListener("message", (event) => {
   const port = event.ports[0];
   const respond = (response) => port?.postMessage(response);
 
+  if (type === "GET_EDITOR_CACHE_VERSION") {
+    respond({ type: "EDITOR_CACHE_VERSION", version: cacheName });
+    return;
+  }
+
+  if (type === "CHECK_EDITOR_UPDATE") {
+    event.waitUntil((async () => {
+      if (!(await isOnlyEditorClient(source))) {
+        respond({ type: "EDITOR_UPDATE_BLOCKED", reason: "other-editor-windows" });
+        return;
+      }
+      if (self.registration.installing !== null
+        || self.registration.waiting?.scriptURL !== self.location.href
+        || self.registration.waiting.state !== "installed") {
+        respond({ type: "EDITOR_UPDATE_BLOCKED", reason: "worker-not-waiting" });
+        return;
+      }
+      respond({ type: "EDITOR_UPDATE_READY" });
+    })());
+    return;
+  }
+
   if (type === "ACTIVATE_EDITOR_UPDATE") {
     event.waitUntil((async () => {
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      if (source === null || windows.length !== 1 || windows[0].id !== source.id) {
+      if (!(await isOnlyEditorClient(source))) {
         respond({ type: "EDITOR_UPDATE_BLOCKED", reason: "other-editor-windows" });
+        return;
+      }
+      if (self.registration.installing !== null
+        || self.registration.waiting?.scriptURL !== self.location.href
+        || self.registration.waiting.state !== "installed") {
+        respond({ type: "EDITOR_UPDATE_BLOCKED", reason: "worker-not-waiting" });
         return;
       }
       try {
@@ -52,8 +104,15 @@ self.addEventListener("message", (event) => {
   }
 
   if (type === "CLEANUP_EDITOR_CACHES") {
-    event.waitUntil(cleanupOlderShellCachesIfUnused(source?.id ?? null).catch((error) => {
+    event.waitUntil((async () => {
+      if (!isEditorClient(source) || !(await cleanupOlderShellCachesIfUnused(source.id))) {
+        respond({ type: "EDITOR_CACHE_CLEANUP_SKIPPED" });
+        return;
+      }
+      respond({ type: "EDITOR_CACHE_CLEANUP_COMPLETE" });
+    })().catch((error) => {
       console.error("Could not clean up old editor shell caches.", error);
+      respond({ type: "EDITOR_CACHE_CLEANUP_FAILED" });
     }));
   }
 });
