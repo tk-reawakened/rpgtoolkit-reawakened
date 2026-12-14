@@ -123,7 +123,7 @@ Each numbered rule below names its check and the test that proves the check reje
 
 **Enforcement.**
 * Dependency-graph check: `runner-*` may import only `core`'s public entry point (not internals). Third-party engine imports are allowed only under `runner-*/src/render/**`.
-* Coverage gap: no current test compares the same draw list rendered by the reference rasteriser in `core/raster` and replayed by the WebGL2 renderer for the colour-key/tint case. This is mechanically testable, but the regression test does not yet exist.
+* Required parity criterion: the same draw list rendered by the reference rasteriser in `core/raster` and replayed by the WebGL2 renderer must give exactly the same result for colour keys and tint, and images otherwise within the golden tolerance (part of G5). **Coverage gap:** no current regression test enforces this criterion; it is mechanically testable, but the test does not yet exist.
 * Code review checklist item.
 
 ---
