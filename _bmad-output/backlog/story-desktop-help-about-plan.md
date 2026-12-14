@@ -49,18 +49,18 @@ context:
 - `packages/editor-ui/src/about-links.ts` and `src/index.ts` — shared approved destinations exported for the desktop host.
 - `packages/host-desktop/app/index.html` — renderer root and strict document policy.
 - `packages/host-desktop/app/renderer.ts` — command registry, dialog mounting, and typed host callbacks.
-- `packages/host-desktop/src/ipc.ts`, `preload.ts`, `main.ts` — named bridge methods and sender-checked IPC handlers.
-- `packages/host-desktop/src/security.ts` — exact URL allowlist validation; `application-menu.ts` — macOS About dispatch.
-- `packages/host-desktop/test/`, `packages/editor-ui/test/about-dialog.test.ts`, `tools/desktop/editor-security.spec.ts` — unit and live Electron coverage.
+- `packages/host-desktop/src/ipc.ts`, `preload.ts`, `main.ts`, and `about-ipc.ts` — named bridge methods and sender-checked IPC handlers.
+- `packages/host-desktop/src/security.ts` — exact URL allowlist and trusted-sender validation; `application-menu.ts` — macOS About dispatch.
+- `packages/host-desktop/test/`, `packages/editor-ui/test/about-dialog.test.ts`, and `tools/desktop/editor-security.spec.ts` — unit and live Electron coverage.
 
 ## Tasks & Acceptance
 
 **Execution:**
 - [x] `packages/editor-ui/src/about-links.ts`, `about-dialog.tsx`, and `index.ts` — centralize exact About URLs, support an optional host link callback, and show a packaged version without changing browser-host behavior.
 - [x] `packages/host-desktop/app/index.html` and `app/renderer.ts` — add the mount point; register `aboutCommands(openAbout)`; mount with the exact external links and dedicated callbacks.
-- [x] `packages/host-desktop/src/ipc.ts`, `preload.ts`, `main.ts`, and `security.ts` — expose named version/open-link calls; validate the exact URL once in main before opening it; retain sender and navigation guards.
+- [x] `packages/host-desktop/src/ipc.ts`, `preload.ts`, `main.ts`, `about-ipc.ts`, and `security.ts` — expose named version/open-link calls; validate the exact URL in the main-process handler before opening it; retain sender and navigation guards.
 - [x] `packages/host-desktop/src/application-menu.ts` and focused tests — use the published `help.about` command for macOS About, retaining Electron's role only when unavailable.
-- [x] Unit tests and `tools/desktop/editor-security.spec.ts` — prove command registration/opening, exact-URL allowlisting, arbitrary URL refusal, and unchanged window security.
+- [x] Unit tests and `tools/desktop/editor-security.spec.ts` — prove command registration/opening, exact-URL allowlisting, spoofed-sender refusal without a shell call, arbitrary URL refusal, and unchanged window security.
 
 **Acceptance Criteria:**
 - Given a desktop workbench, when About is invoked from the command registry or native Help menu, then the shared About dialog is visible.
@@ -86,11 +86,14 @@ The native menu preserves the published About command across rejected external n
 ## Verification
 
 **Commands:**
-- `pnpm typecheck` — passed after rebase onto `9a83b1b1f157fafe55d7aafc2417ebae41bac858`.
-- `pnpm lint` — passed after rebase.
-- `pnpm exec node --test packages/host-desktop/test/about-command.test.ts packages/host-desktop/test/security.test.ts packages/host-desktop/test/application-menu.test.ts packages/host-desktop/test/about-menu-item.test.ts packages/editor-ui/test/about-dialog.test.ts` — 18 tests passed.
-- `pnpm editor:build` — passed after rebase.
-- `pnpm editor:security` — 8 browser tests passed, including About link dispatch and navigation refusal.
+- `pnpm typecheck` — passed after the sender-spoof fix on base `9a83b1b1f157fafe55d7aafc2417ebae41bac858`.
+- `pnpm lint` — passed after the sender-spoof fix.
+- `pnpm exec node --test packages/host-desktop/test/about-command.test.ts packages/host-desktop/test/security.test.ts packages/host-desktop/test/about-ipc.test.ts packages/host-desktop/test/application-menu.test.ts packages/host-desktop/test/about-menu-item.test.ts packages/editor-ui/test/about-dialog.test.ts` — 19 tests passed, including spoofed-sender refusal and no shell call.
+- `pnpm editor:build` — passed after the About IPC handler refactor.
+- `pnpm editor:security` — all 8 browser tests passed after the final code edits, including About link dispatch and navigation refusal.
+
+**Mutation evidence:**
+- Temporarily broadened `isAllowedAboutLink` to accept every string; the exact-destination test failed on `https://example.com/` (expected `false`, got `true`). Restored the exact allowlist and reran the targeted test; it passed.
 
 **Manual checks:**
 - Inspected `/tmp/tkr-task4-desktop-about-5116.png`; About dialog shows development build, license/third-party notices, and approved attribution links.

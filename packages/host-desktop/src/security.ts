@@ -129,6 +129,16 @@ function editorUrl(url: string): URL | null {
 export function isEditorDocumentUrl(url: string): boolean {
   return editorUrl(url)?.pathname === "/index.html";
 }
+/** Whether an IPC invocation came from the top-level editor document in the current live window. */
+export function isTrustedEditorIpcSender(
+  frame: { readonly url: string; readonly parent: unknown } | null,
+  senderWindow: object | null,
+  mainWindow: object | null,
+  senderWindowDestroyed: boolean,
+): boolean {
+  return frame !== null && frame.parent === null && isEditorDocumentUrl(frame.url)
+    && senderWindow !== null && senderWindow === mainWindow && !senderWindowDestroyed;
+}
 
 const CLIPBOARD_PERMISSIONS: Readonly<Record<string, true>> = {
   "clipboard-read": true,
