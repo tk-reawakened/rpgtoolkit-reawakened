@@ -31,4 +31,5 @@
 # ID 115 maps issue #5079 (scene build receipt race).
 # IDs 116 and 117 map issues #5115 and #5116 under epic-editor-foundation.
 # Their dependency chain is #5104 -> #5115 (116) -> #5116 (117).
-next_id = 118
+# ID 118 maps issue #5167 (return retry after transient origin reopen refusal).
+next_id = 119

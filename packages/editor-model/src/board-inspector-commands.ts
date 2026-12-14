@@ -3,7 +3,7 @@ import { defineCommands, type CommandDefinition } from "./command-definitions.ts
 export interface BoardSettingsActions {
   readonly editable: boolean;
   readonly canDiscard: boolean;
-  readonly canReturn: boolean;
+  readonly canReturn: true | string;
   readonly canSetInitial: boolean;
   readonly confirming: boolean;
   readonly openReferenceEnabled: true | string;
@@ -41,7 +41,7 @@ export const BOARD_SETTINGS_COMMANDS = defineCommands<BoardSettingsActions>([
   { id: "board.settings.cancelInitial", label: "Cancel Initial Board Change", description: "Closes the confirmation. The game’s initial board is not changed.",
     category: "Edit", enabled: (board) => board.confirming || "There is no initial board confirmation", run: (board) => board.cancelInitial() },
   { id: "board.settings.return", label: "Return to Origin Board", description: "Returns to the board that opened a linked asset. It does not apply the properties draft.",
-    category: "Go", enabled: (board) => board.canReturn || "This host does not offer linked returns here", run: (board) => board.returnToOrigin() },
+    category: "Go", enabled: (board) => board.canReturn, run: (board) => board.returnToOrigin() },
   { id: "board.settings.setInitial", label: "Set as Initial Board", description: "Asks before changing the owning game’s initial board. The main game file is edited separately and must be saved separately.",
     category: "Edit", enabled: (board) => board.canSetInitial || "There is no editable owning game here", run: (board) => board.confirmInitial() },
   { id: "board.settings.openReference", label: "Open Board Reference", description: "Opens the board link or thread program you last focused in its own editor tab, returning to this board. A cancelled visit changes nothing.",

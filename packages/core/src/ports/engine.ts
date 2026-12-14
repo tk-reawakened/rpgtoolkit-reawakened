@@ -236,6 +236,11 @@ export interface Engine {
 
   /** Whether the game explicitly declared usable custom touch controls. */
   customTouchControlsDeclared(): boolean;
+  /**
+   * The text prompt a script is waiting on, or null. A host with a keyboard asks the player for the answer and returns it
+   * as the `char` of a confirm key, which is how the prompt resolves; the prompt draws no text field of its own.
+   */
+  activeTextPrompt(): { readonly modalId: number; readonly question: string } | null;
   /** Current normalized host capabilities, including logged changes. */
   hostFeatures(): NormalizedHostFeatures;
   /** Active game's controller policy and the session-local revision of its loaded main file. */

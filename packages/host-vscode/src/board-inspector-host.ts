@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { lockedBoardGuideEdit, type BoardDocumentSnapshot } from "@tk-reawakened/editor-model";
+import { lockedBoardGuideEdit, type BoardDocumentSnapshot, type VisitSnapshot } from "@tk-reawakened/editor-model";
 import type { BoardInspectorState } from "@tk-reawakened/editor-ui";
 import { isInspectorAction, isInspectorState, sameInspectorTarget, type BoardCanvasMessage, type BoardCanvasRequest, type BoardShelfMessage, type BoardShelfPayload, type BoardShelfRequest } from "./board-inspector-wire.ts";
 import type { GameDocument } from "./custom-editor.ts";
@@ -9,6 +9,7 @@ export const BOARD_INSPECTOR_VIEW = "tkr.boardInspector";
 const CLOSED = "The original board view has closed. Nothing was changed.";
 const CHANGED = "The original board or selection changed. Nothing was changed.";
 const LOCKED = "This object's guide is locked in the originating view. Nothing was changed.";
+const EMPTY_VISITS: VisitSnapshot = { stack: [], canReturn: false };
 
 interface BoardRoute {
   readonly id: number;
@@ -27,6 +28,7 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
   let shelf: vscode.WebviewView | null = null;
   let session: string | null = null;
   let active: BoardRoute | null = null;
+  let detachVisits: () => void = () => undefined;
   const participants = new Map<BoardRoute, () => void>();
   const detachParticipants = (): void => {
     for (const detach of participants.values()) detach();
@@ -39,7 +41,7 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
   const packet = (route: BoardRoute, value: BridgeMessage, to = session): PromiseLike<boolean> =>
     post({ type: "board-shelf-document", view: route.id, packet: value }, to);
   const publish = (refresh = false): void => {
-    void post({ type: "board-shelf-context", view: active?.id ?? null, state: active?.state ?? null, ...(refresh ? { refresh: true } : {}) });
+    void post({ type: "board-shelf-context", view: active?.id ?? null, state: active?.state ?? null, visits: active?.document.visits.getSnapshot() ?? EMPTY_VISITS, ...(refresh ? { refresh: true } : {}) });
   };
   const updateFocus = (): void => {
     const group = vscode.window.tabGroups.activeTabGroup;
@@ -50,7 +52,9 @@ export function registerBoardInspector(context: vscode.ExtensionContext, html: (
     const next = uri === null ? null : [...routes.values()].find((route) => route.panel.visible
       && route.panel.viewColumn === group.viewColumn && route.document.uri.toString() === uri) ?? null;
     if (active === next) return;
+    detachVisits();
     active = next;
+    detachVisits = next?.document.visits.subscribe(publish) ?? (() => undefined);
     void vscode.commands.executeCommand("setContext", "tkr.boardInspector.available", active !== null);
     publish();
   };

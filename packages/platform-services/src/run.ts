@@ -244,6 +244,12 @@ export interface RunHandle {
 export interface RunStartGuard {
   readonly check: () => PlatformResult<void>;
   readonly signal: ReadSignal | null;
+  /** The explicit editor Run command may hand keyboard focus to its visible player, but never synthesize input. */
+  readonly focusPlayer?: boolean;
+  /** Whether the original focus request is still current after editor preparation awaits. */
+  readonly isFocusIntentCurrent?: () => boolean;
+  /** Opaque launch-time focus owner. */
+  readonly focusOwner?: unknown;
 }
 
 /**

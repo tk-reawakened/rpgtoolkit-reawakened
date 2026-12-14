@@ -435,3 +435,41 @@ references = ["code - tools/browser/editor-web/worker.js and tools/browser/build
 after = [24]
 hitl = false
 risk = "high"
+
+[[entry]]
+id = 36
+tracker_id = "#5158"
+type = "bug"
+title = "Hand keyboard focus to the embedded game after Run"
+description = "Let a creator use the keyboard in the embedded game as soon as an explicit Run is ready. Leave focus alone when the creator moves elsewhere during launch. Do not simulate gameplay input or a media gesture."
+verify = "In Chromium, Run an authored game whose startup waits for a key. Send a page keyboard event without focusing or clicking the iframe and observe the startup program advance. No audio resume is requested before that input. Delay a second launch, move focus to editor chrome, release the player, and prove that focus stays in the editor."
+covers = ["CAP-15", "CAP-18", "T-07", "T-41"]
+references = ["docs/editor-features.md#t-07", "docs/adr/0038-every-editor-action-is-a-registered-command.md", "docs/spec/engine/runners.md#input-and-focus"]
+after = [8]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 37
+tracker_id = "#5159"
+type = "bug"
+title = "Distinguish focus-paused runs from Running in the editor"
+description = "Tell the creator when the embedded run has actually paused on focus loss. This is separate from keyboard focus handoff, a game-authored input wait and loading a file. Whether this needs a RunState contract change or a focus-derived presentation is an implementation decision."
+verify = "In a real browser, blur and refocus a running embedded game. The editor shows a distinct focus-paused indication while ticks are halted, then Running on resume, without confusing either state with loading or an in-game input wait."
+covers = ["CAP-15", "CAP-18", "T-07"]
+references = ["docs/spec/engine/runners.md#input-and-focus", "docs/editor-features.md#t-07"]
+after = [8]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 38
+tracker_id = "#5172"
+type = "bug"
+title = "Prove a nonfocusable editor click prevents player focus handoff"
+description = "The post-release iframe-focus assertion already exists; prove it detects loss of pointer-based focus cancellation at both independent layers. Keep this as P3 test-infrastructure work with no product change."
+verify = "With pointer-down cancellation bypassed at both independent layers and other guards intact, the exact Chromium case reaches Running/Stalled then fails at the post-release iframe-not-focused assertion; after restoring code it passes. Keep #5172 open until this evidence is recorded."
+covers = ["CAP-15", "CAP-18", "T-07"]
+after = [36]
+hitl = false
+risk = "low"
