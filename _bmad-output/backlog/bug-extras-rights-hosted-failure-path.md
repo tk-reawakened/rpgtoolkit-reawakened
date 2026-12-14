@@ -41,11 +41,11 @@ The proof was exercised locally and a green hosted run was observed, but the CI 
 2. **The failing state is never merged**
    **Given** the hosted failure is recorded
    **When** the controlled violation is removed and the branch is restored
-   **Then** a green control run passes, and the issue records both run URLs and commit SHAs.
+   **Then** the restored run’s `checks` log shows `tools/content/test/extras-rights.test.mjs` executed and passed, the required `gate` is green, and the issue records both run URLs and commit SHAs.
 3. **Or: existing evidence already proves the behavior**
    **Given** the hosted workflow evidence
    **When** it is checked
-   **Then** existing failing and restored-green runs prove both outcomes, with their links recorded here, and no change is needed.
+   **Then** the hosted failure is attributable to the rights violation, and the restored-green run’s `checks` log shows `tools/content/test/extras-rights.test.mjs` executed and passed with a green `gate`; both run URLs and commit SHAs are recorded here, and no change is needed.
 
 ## References
 
