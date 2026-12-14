@@ -195,6 +195,44 @@
   pointer-events: none;
 }
 
+/* A persistent, user-controlled update notice sits above the editor. */
+.tkr-web-update-notice {
+  align-items: center;
+  background: var(--tkr-bg-panel);
+  border-bottom: 1px solid var(--tkr-border-subtle);
+  color: var(--tkr-fg-primary);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+}
+
+.tkr-web-update-message {
+  margin: 0;
+}
+
+.tkr-web-update-button {
+  background: var(--tkr-fg-primary);
+  border: 1px solid var(--tkr-border-subtle);
+  border-radius: 0.25rem;
+  color: var(--tkr-bg-panel);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.4rem 0.75rem;
+}
+
+.tkr-web-update-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.tkr-web-update-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
 /* The status bar along the bottom (VS Code style): the host's last message on the left, the build badge on the right. */
 .tkr-web-statusbar {
   flex: 0 0 auto;
