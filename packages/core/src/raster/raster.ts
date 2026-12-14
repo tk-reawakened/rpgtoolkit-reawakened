@@ -263,6 +263,12 @@ function result(root: TargetEntry, error: string | null): RasterResult {
   return { width: root.width, height: root.height, rgba: root.rgba, error };
 }
 
+/** Draw lists replayed since module load (deterministic work counter, ADR 0036). */
+let drawListsRasterized = 0;
+export function drawListsRasterizedForDiagnostics(): number {
+  return drawListsRasterized;
+}
+
 /** Replay the AD-3 draw list into a fresh straight-RGBA target (AD-4). */
 function rasterizeWithBlendTarget(
   list: DrawList,
@@ -270,6 +276,7 @@ function rasterizeWithBlendTarget(
   surfaces: RasterSurfaces,
   blendTarget: BlendTarget,
 ): RasterResult {
+  drawListsRasterized += 1;
   if (list.protocolVersion !== 3) {
     return {
       width: list.width,

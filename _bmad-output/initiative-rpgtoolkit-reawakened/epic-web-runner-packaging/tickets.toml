@@ -582,3 +582,17 @@ hitl = false
 risk = "low"
 references = ["code - .github/workflows/canary.yml (newest-passed.sh)"]
 notes = ["Found 2026-12-14 when the channel move (#5117) passed CI but did not deploy because two more PRs had merged."]
+
+[[entry]]
+id = 40
+tracker_id = "#1874"
+type = "story"
+title = "Live players draw the screen on the CPU only when something reads it"
+description = "Every changed frame was drawn twice: by the GPU for the player to see, and by the CPU rasteriser in case a script read the screen. Walking in the Basic Demo took about 460 ms a frame in a browser that turns JavaScript compilation off, as Edge's enhanced security mode can. The core now fixes the frame at the same moment as before but computes its pixels on the first read, and live players hash the draw list only when the hash is read."
+verify = "A live player showing changing frames that nothing reads rasterises no draw list on the CPU. Screen reads, script captures and state hashes match an engine that draws every frame at once, across program starts and ends. Goldens do not change."
+covers = ["CAP-12"]
+after = []
+hitl = false
+risk = "medium"
+references = ["spec - docs/spec/engine/runners.md#surface-read-and-state-hash", "code - packages/core/src/engine/engine.ts (refreshFrame)", "code - packages/core/src/raster/surfaces.ts (presentSurfaceFrame)"]
+notes = ["Reported by the owner 2026-12-13 from the canary in Edge. #1873 (the unchanged-frame check still hashes the whole draw list on every advance) is the largest cost left."]

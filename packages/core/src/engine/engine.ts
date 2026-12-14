@@ -363,6 +363,26 @@ const SCRIPT_ASSET_AREAS: Readonly<Record<string, { readonly folder: string; rea
   backgrounds: { folder: "bkrounds", kind: "script-asset" },
 };
 
+/** Whether a frame's pixels depend only on its commands and decoded assets, not on surfaces a script can still draw on. */
+function frameCanWait(list: DrawList): boolean {
+  return Number.isInteger(list.width) && list.width > 0 && Number.isInteger(list.height) && list.height > 0
+    && !list.commands.some((command) => command.kind === "blit" && "surface" in command.source);
+}
+
+/** Copy plain draw data, so a later change to the state it was composed from cannot reach it. */
+function copyPlain<T>(value: T): T {
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(copyPlain) as T;
+  const copy: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) copy[key] = copyPlain((value as Record<string, unknown>)[key]);
+  return copy as T;
+}
+
+/** The part of a draw list the rasteriser replays; margin commands never reach the presented frame. */
+function copyDrawList(list: DrawList): DrawList {
+  return { ...list, commands: copyPlain(list.commands), marginCommands: [] };
+}
+
 function encodeInlineScriptString(value: string): string {
   const codeUnits: string[] = [];
   for (let index = 0; index < value.length; index += 1) {
@@ -1081,6 +1101,8 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   }
   /** The failure of the last rebuilt frame, kept so a script that reads it is told even when the frame is current. */
   let frameFailure: { readonly hash: string; readonly message: string } | null = null;
+  /** Computes the current frame's pixels now if they were put off, so its failure (if any) is known. */
+  let settleFrame: (() => void) | null = null;
   // Presentation inputs are plain draw-list data; decoded textures remain runner-owned (AD-29).
   const presentation = {
     ...(init.assets === undefined ? {} : { assets: init.assets }),
@@ -1746,6 +1768,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       surfaceCache.clear();
       frameHash = null;
       frameFailure = null;
+      settleFrame = null;
       // A save taken while the final program screen was held keeps that screen (surface 0 was restored with it)
       // rather than rebuilding it from the live board (#1880). The flag is consumed so state hashes match a
       // run that was never interrupted.
@@ -1770,6 +1793,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       failed = previousFailed;
       frameHash = previousFrameHash;
       frameFailure = previousFrameFailure;
+      settleFrame = null;
       backdrop = previousBackdrop;
       nextRequestId = previousNextRequestId;
       cache.clear();
@@ -2895,6 +2919,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     generatedMarginPixels = null;
     frameHash = null;
     frameFailure = null;
+    settleFrame = null;
     endedProgramThisTick = false;
     holdProgramFrame = false;
     presentedFrameDirty = false;
@@ -5463,6 +5488,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     // tick. A rebuild is also forced when an asset has arrived, because a command that named it may now replay.
     const nextHash = `${hashDrawList({ ...list, tick: 0 })}:${cache.size}:${installedFonts.size}`;
     if (nextHash === frameHash) {
+      if (report) settleFrame?.();
       if (report && frameFailure !== null && frameFailure.hash === nextHash) reportRenderFailure(frameFailure.message);
       return;
     }
@@ -5470,6 +5496,12 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     // A font the game does not ship (a legacy family name such as "Comic Sans MS") draws in the default bitmap font.
     const fallbackFont = assets.get(defaultFontAsset);
     if (fallbackFont !== undefined) for (const command of list.commands) if (command.kind === "text" && !assets.has(command.font.asset)) assets.set(command.font.asset, fallbackFont);
+    if (!report && mode === "present" && !externalStateExposed && frameCanWait(list)) {
+      presentDeferredFrame(copyDrawList(list), assets, nextHash);
+      frameHash = nextHash;
+      return;
+    }
+    settleFrame = null;
     const rendered = rasterize(list, assets, currentSurfaceTextures());
     // A frame that could not be replayed is never left as a silently blank or partial image.
     frameFailure = rendered.error === null ? null : { hash: nextHash, message: rendered.error };
@@ -5480,6 +5512,25 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       if (externalStateExposed) materializePresentedSurfaces(state.surfaces);
     }
     frameHash = nextHash;
+  }
+
+  /**
+   * Commit a frame whose pixels are computed only if something reads them (docs/spec/engine/runners.md#surface-read-and-state-hash).
+   * Everything the rasteriser needs is fixed here: `list` is a private copy and `assets` a private map of decoded textures,
+   * which are replaced rather than edited when an asset changes.
+   */
+  function presentDeferredFrame(list: DrawList, assets: ReadonlyMap<AssetKey, RasterAsset>, hash: string): void {
+    let pixels: Uint8Array | null = null;
+    const settle = (): Uint8Array => {
+      if (pixels !== null) return pixels;
+      const rendered = rasterize(list, assets);
+      pixels = rendered.rgba;
+      if (rendered.error !== null && frameHash === hash) frameFailure = { hash, message: rendered.error };
+      return pixels;
+    };
+    frameFailure = null;
+    settleFrame = settle;
+    presentSurfaceFrame(state.surfaces, list.width, list.height, settle);
   }
 
   /** Mark the presented frame (surface 0) dirty at the end of a tick unless an outermost program ended this tick,

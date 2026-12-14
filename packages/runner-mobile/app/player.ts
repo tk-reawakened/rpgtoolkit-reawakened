@@ -407,7 +407,7 @@ function run(
         tick: session.tick(),
         // A getter, not a spread: spreading would read it. In diagnostics mode `setReport` reads it for the title at once.
         get stateHash(): string { return readStateHash(); },
-        drawHash: frame.drawHash,
+        get drawHash(): string { return frame.drawHash; },
         board,
         player,
         moved,
