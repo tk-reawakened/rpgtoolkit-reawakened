@@ -91,7 +91,7 @@ import { createAuditionCommands, createBattleBackgroundAuditionCommands, createA
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
 import { rootFolderOf } from "./language.ts";
-import type { BrowserSession } from "@tk-reawakened/editor-ui";
+
 import { createBrowserSplitState } from "./browser-split.ts";
 import { mountBoardInspectorDock, type BoardInspectorDock, type BoardWorkspacePort } from "@tk-reawakened/editor-ui";
 import { platformError, platformOk } from "@tk-reawakened/platform-services";
@@ -372,32 +372,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return ownerForPathSync(path);
   };
-  const primaryBrowserSession: BrowserSession = {
-    getSnapshot: () => sessionForPrimaryGame().getSnapshot(),
-    update: (update) => sessionForPrimaryGame().update(update),
-    subscribe(listener) {
-      let current = sessionForPrimaryGame();
-      let unsubscribeSession = current.subscribe(listener);
-      const refresh = (): void => {
-        const next = sessionForPrimaryGame();
-        if (next === current) return;
-        unsubscribeSession();
-        current = next;
-        unsubscribeSession = current.subscribe(listener);
-        listener([]);
-      };
-      const unsubscribeTabs = tabs.subscribe(refresh);
-      return () => {
-        unsubscribeTabs();
-        unsubscribeSession();
-      };
-    },
+  // The focused document owns the browser shelf's layout and curation port.
+  const activeOwnerForPath = (path: string): ProjectLayoutOwner => {
+    const document = activeDocument();
+    if (document?.kind === "battle-background" && document.identity.path === path) {
+      const owner = ownersByDocument.get(document.identity.key);
+      if (owner !== undefined) return owner;
+    }
+    return shellOwnerForPath(path);
   };
-  function sessionForPrimaryGame(): BrowserSession {
-    const document = primaryDocument();
-    if (document === null) return project.browserSessionForGame(main);
-    return project.browserSessionForGame(shellOwnerForPath(document.identity.path).mainPath);
-  }
+
   const backgroundTarget = (document: BattleBackgroundDocument, controls: AuditionControls, layout: ProjectLayout): BattleBackgroundAuditionTarget => ({
     controls,
     reference: (field) => document.getSnapshot()[field],
@@ -557,9 +541,10 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       ? { viewKey: splitEntry.viewKey, document: splitEntry.document }
       : { viewKey: views.get(tabs.getSnapshot().active ?? "")?.viewKey ?? `browser-tab:${tabs.getSnapshot().active ?? "none"}`, document: primary };
     activeBoardViewKey = active.document?.kind === "board" ? active.viewKey : null;
+    const boardVisible = activeBoardViewKey !== null;
     boardInspectorDock?.setTarget(
       activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null,
-      primary?.kind === "board" || splitEntry !== null,
+      boardVisible,
     );
     options.onActiveBoardView?.(active);
   };
@@ -1532,16 +1517,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       id: "browser.splitView",
       category: "View",
       label: "Split editor",
+      icon: "split",
       run: async () => {
         if (splitState.getSnapshot() !== null) return;
         const current = activeDocument();
-        const document = current ?? workspace.documents().find((candidate) => candidate.kind === "board");
-        if (document === undefined) {
+        if (current === null) {
           await tell("Open a document before splitting the editor.");
           return;
         }
         focusedPane = "primary";
-        splitState.open(document.identity.key, document.identity.path);
+        splitState.open(current.identity.key, current.identity.path);
       },
     },
     {
@@ -1596,8 +1581,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     tabs,
     tree,
     projectLayout,
-    projectLayoutForPath: (path) => path === null ? projectLayout : shellOwnerForPath(path).layout,
-    mainForPath: (path) => path === null ? main : shellOwnerForPath(path).mainPath,
+    projectLayoutForPath: (path) => path === null ? projectLayout : activeOwnerForPath(path).layout,
+    mainForPath: (path) => path === null ? main : activeOwnerForPath(path).mainPath,
     fs: services.fs,
     ...(services.nativeMenu === undefined ? {} : { nativeMenu: services.nativeMenu }),
     projectName: project.project.name,
@@ -1608,6 +1593,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     ...(options.helpCommands === undefined ? {} : { contextCommands: options.helpCommands }),
     ...(options.menuIconUrl === undefined ? {} : { menuIconUrl: options.menuIconUrl }),
     splitState,
+    visits,
     onSelectSplitDocument: selectSplitDocument,
     onEditorFocus: setFocusedPane,
     creatorTests,
@@ -1623,13 +1609,18 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
-    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner, resolveCurationOwners) },
-    browserCurationPortForPath: (path) => webTilesetCurationPort(
-      project,
-      path === null ? { mainPath: main, layout: projectLayout } : shellOwnerForPath(path),
-      resolveCurationOwner,
-      resolveCurationOwners,
-    ),
+    browser: { session: project.browserSessionForGame(main), fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner, resolveCurationOwners) },
+    browserContextForPath: (path) => {
+      const owner = path === null ? { mainPath: main, layout: projectLayout } : activeOwnerForPath(path);
+      return {
+        session: project.browserSessionForGame(owner.mainPath),
+        fs: services.fs,
+        layout: owner.layout,
+        openSource,
+        editsAnimatedTiles: true,
+        curationPort: webTilesetCurationPort(project, owner, resolveCurationOwner, resolveCurationOwners),
+      };
+    },
     onReturnFromVisit: async () => {
       const returned = await visits.returnFromVisit();
       if (!returned.ok) return returned.message;
@@ -1678,10 +1669,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     },
     onInspectorElement: (editorElement) => {
       boardInspectorDock?.dispose();
-      boardInspectorDock = editorElement === null ? null : mountBoardInspectorDock(editorElement);
+      boardInspectorDock = editorElement === null ? null : mountBoardInspectorDock(editorElement, {
+        showHideButton: options.menuIconUrl === undefined,
+      });
       if (editorElement !== null) publishActiveView();
       options.onInspectorElement?.(editorElement);
     },
+    onToggleBoardInspector: () => boardInspectorDock?.toggle(),
   });
 
   const workbench: Workbench = {

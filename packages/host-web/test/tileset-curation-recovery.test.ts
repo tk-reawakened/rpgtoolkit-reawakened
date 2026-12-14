@@ -3,7 +3,7 @@ import { after, before, test, type TestContext } from "node:test";
 import { setImmediate as yieldTurn } from "node:timers/promises";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { newProjectMainFile, readTileset, tilesetDetail, writeMainFile, writeTileset } from "@tk-reawakened/editor-model/testing";
-import { createDocumentWorkspace, createTilesetCurationSession, type CheckpointGroup } from "@tk-reawakened/editor-model";
+import { createDocumentWorkspace, createTilesetCurationSession, STARTER_DEFINITIONS, type CheckpointGroup } from "@tk-reawakened/editor-model";
 import { platformError } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { declaredProjectOwnerForPath } from "../src/project-owner-resolver.ts";
@@ -31,6 +31,10 @@ const owner = { mainPath: "World/Main/Original.gam", projectFolder: "World" };
 const otherOwner = { mainPath: "Other/Main/Active.gam", projectFolder: "Other" };
 const path = "World/Tiles/Original.tst";
 const secondPath = "World/Tiles/Z-other.tst";
+const primaryBoardPath = "World/Boards/Primary.brd";
+const primaryProgramPath = "World/Prg/Primary.prg";
+const splitProgramPath = "Other/Prg/Active.prg";
+const otherTilesetPath = "Other/Tiles/Active.tst";
 const projectId = "memory-project";
 
 function sheet(values: readonly number[]): Uint8Array {
@@ -60,12 +64,17 @@ async function click(root: ParentNode, label: string): Promise<void> {
   await act(() => { control.click(); });
 }
 
-function fixture(t: TestContext, mountDocumentView?: WorkbenchViewMount) {
+function fixture(
+  t: TestContext,
+  mountDocumentView?: WorkbenchViewMount,
+  options: { readonly extraFiles?: Readonly<Record<string, Uint8Array>>; readonly separateGameSessions?: boolean; readonly browserHeader?: boolean } = {},
+) {
   const main = writeMainFile({ ...newProjectMainFile(), projectPath: "" });
   ok(main.ok);
   const memory = createMemoryPlatformServices({ files: {
     [owner.mainPath]: main.value, [otherOwner.mainPath]: main.value,
     [path]: sheet([1, 2, 3]), [secondPath]: sheet([4, 5, 6]),
+    ...options.extraFiles,
   } });
   let refuse: string | null = null;
   const services = { ...memory, fs: { ...memory.fs, async writeProject(id: string, destination: string, bytes: Uint8Array) {
@@ -76,11 +85,14 @@ function fixture(t: TestContext, mountDocumentView?: WorkbenchViewMount) {
     return memory.fs.writeProject(id, destination, bytes);
   } } };
   const workspace = createDocumentWorkspace({ projectId, services });
-  const browserSession = createBrowserSession();
+  const gameASession = createBrowserSession();
+  const gameBSession = options.separateGameSessions === true ? createBrowserSession() : gameASession;
+  const browserSessions = new Map([[owner.mainPath, gameASession], [otherOwner.mainPath, gameBSession]]);
+  const browserSession = gameBSession;
   let current = true;
   const project: WebProject = {
     services, project: { id: projectId, name: "Recovery test" }, sessionCopy: false, workspace,
-    isCurrent: () => current, browserSession, browserSessionForGame: () => browserSession, codeEditor: null,
+    isCurrent: () => current, browserSession, browserSessionForGame: (mainPath) => mainPath === null ? browserSession : browserSessions.get(mainPath) ?? browserSession, codeEditor: null,
     setRunPresenter: () => {}, deactivate: () => { current = false; workspace.dispose(); },
   };
   const el = document.createElement("div");
@@ -88,6 +100,7 @@ function fixture(t: TestContext, mountDocumentView?: WorkbenchViewMount) {
   const workbench = createWorkbench(project, el, {
     main: otherOwner.mainPath, projectLayout: { projectFolder: otherOwner.projectFolder },
     ...(mountDocumentView === undefined ? {} : { mountDocumentView }),
+    ...(options.browserHeader === true ? { menuIconUrl: "test-menu-icon.svg" } : {}),
   });
   const port = createTilesetCurationSession({
     fs: services.fs, projectId, workspace, owner, resolveOwner: (file) => declaredProjectOwnerForPath(project, file),
@@ -95,7 +108,7 @@ function fixture(t: TestContext, mountDocumentView?: WorkbenchViewMount) {
   });
   t.after(() => { workbench.dispose(); project.deactivate(); el.remove(); });
   return {
-    memory, workspace, el, workbench, port,
+    memory, workspace, el, workbench, port, browserSessions,
     async reorder(file: string, fail = false) {
       ok((await port.dispatch({ action: "open", path: file })).ok);
       ok((await port.dispatch({ action: "operate", operation: { kind: "move", position: 2 } })).ok);
@@ -152,6 +165,100 @@ function fixture(t: TestContext, mountDocumentView?: WorkbenchViewMount) {
   };
 }
 
+test("browser brush state follows the focused split game's owner, not the primary board's owner", async (t) => {
+  const startBoard = STARTER_DEFINITIONS.find((definition) => definition.id === "start-board");
+  ok(startBoard?.contribute);
+  const boardFile = startBoard.contribute().files.find((file) => file.path === "Boards/start.brd");
+  ok(boardFile);
+  const programBytes = new TextEncoder().encode("end()");
+  const f = fixture(t, undefined, {
+    separateGameSessions: true,
+    browserHeader: true,
+    extraFiles: {
+      [primaryBoardPath]: boardFile.bytes,
+      [primaryProgramPath]: programBytes,
+      [splitProgramPath]: programBytes,
+      [otherTilesetPath]: sheet([7, 8, 9]),
+    },
+  });
+  const gameASession = f.browserSessions.get(owner.mainPath);
+  const gameBSession = f.browserSessions.get(otherOwner.mainPath);
+  ok(gameASession !== undefined && gameBSession !== undefined && gameASession !== gameBSession);
+
+  await f.workbench.openPath(primaryProgramPath);
+  await f.workbench.openPath(splitProgramPath);
+  await f.workbench.openPath(primaryBoardPath);
+  equal(f.workbench.activeDocument()?.identity.path, primaryBoardPath);
+  equal(f.workbench.splitDocument(), null, "the fixture starts without a split document");
+
+  const splitButton = await until(() => {
+    const button = f.el.querySelector<HTMLButtonElement>(".tkr-split-commands button[aria-label='Split editor']");
+    return button !== null && !button.disabled ? button : null;
+  }, "enabled Split editor button");
+  await act(() => { splitButton.click(); });
+  await until(() => f.workbench.splitDocument(), "split editor document");
+  const splitSelect = await until(() =>
+    [...f.el.querySelectorAll("label")].find((label) => label.textContent?.includes("Document in second pane"))?.querySelector<HTMLSelectElement>("select") ?? null,
+  "second-pane document selector");
+  const splitTab = f.workbench.tabs.getSnapshot().tabs.find((tab) => tab.path === splitProgramPath);
+  ok(splitTab);
+  await act(() => {
+    splitSelect.value = splitTab.key;
+    splitSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const splitSlot = await until(() => f.el.querySelector<HTMLElement>(".tkr-editor-slot-split"), "split editor slot");
+  await act(() => {
+    splitSlot.focus();
+    splitSlot.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  });
+  equal(f.workbench.splitDocument()?.identity.path, splitProgramPath);
+  equal(f.workbench.activeDocument()?.identity.path, splitProgramPath);
+  equal(splitSlot.getAttribute("data-active-editor-pane"), "true");
+  await act(() => { f.workbench.layout.show("tileset"); });
+  const rightControl = await until(() => f.el.querySelector<HTMLButtonElement>(".tkr-dock-collapse-btn[aria-label*='right inspector']"), "right inspector control");
+  equal(rightControl.getAttribute("aria-controls"), null, "a focused program uses the generic right shelf");
+  equal(rightControl.getAttribute("aria-pressed"), "true", "the Tileset panel is visible");
+  const tilesetPanel = await until(() => f.el.querySelector<HTMLElement>("#tkr-panel-tileset"), "Tileset panel");
+
+  async function activeBrowser(): Promise<HTMLElement> {
+    return until(() => tilesetPanel.querySelector<HTMLElement>(".tkr-tileset-browser"), "active Tileset browser");
+  }
+  async function selectSource(sourcePath: string, fileName: string): Promise<void> {
+    const browser = await activeBrowser();
+    const source = await until(() => [...browser.querySelectorAll<HTMLSelectElement>("select")].find((select) =>
+      [...select.options].some((option) => option.value === sourcePath),
+    ) ?? null, `${fileName} source selector`);
+    await act(() => {
+      source.value = sourcePath;
+      source.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await until(() => [...browser.querySelectorAll<HTMLElement>("[data-browser-reference]")].find((row) =>
+      row.textContent?.includes(fileName) && row.textContent?.includes("tile 1"),
+    ) ?? null, `${fileName} tile`);
+  }
+
+  await selectSource(otherTilesetPath, "Active");
+  const splitBrowser = await activeBrowser();
+  await until(() => gameBSession.getSnapshot().path === otherTilesetPath, "split game's browser source");
+  const splitBrush = await until(() => [...splitBrowser.querySelectorAll<HTMLElement>("[data-browser-reference]")].find((row) =>
+    row.textContent?.includes("Active") && row.textContent?.includes("tile 1"),
+  )?.querySelector<HTMLButtonElement>(".tkr-tileset-browser-select-brush") ?? null, "split game's brush action");
+  await act(() => { splitBrush.click(); });
+  await until(() => gameBSession.getSnapshot().selection?.path === otherTilesetPath, "split game's brush selection");
+  equal(gameASession.getSnapshot().selection, null, "the primary game's brush is untouched");
+
+  await f.workbench.openPath(primaryProgramPath);
+  equal(f.workbench.activeDocument()?.identity.path, primaryProgramPath);
+  await selectSource(path, "Original");
+  const primaryBrowser = await activeBrowser();
+  await until(() => gameASession.getSnapshot().path === path, "primary game's browser source");
+  const primaryBrush = await until(() => [...primaryBrowser.querySelectorAll<HTMLElement>("[data-browser-reference]")].find((row) =>
+    row.textContent?.includes("Original") && row.textContent?.includes("tile 1"),
+  )?.querySelector<HTMLButtonElement>(".tkr-tileset-browser-select-brush") ?? null, "primary game's brush action");
+  await act(() => { primaryBrush.click(); });
+  await until(() => gameASession.getSnapshot().selection?.path === path, "primary game's brush selection");
+  equal(gameBSession.getSnapshot().selection?.path, otherTilesetPath, "the split game's brush remains unchanged");
+});
 test("the host forwards artwork placement context to the opened tileset view", async (t) => {
   let originOpen: OpenSourceVisit | null = null;
   const forwarded: Array<{ readonly tile: number; readonly context: SourceVisit["context"] }> = [];

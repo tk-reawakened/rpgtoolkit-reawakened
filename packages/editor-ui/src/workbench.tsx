@@ -17,6 +17,14 @@ export interface WorkbenchProps {
   readonly tabs: ComponentChildren;
   /** Optional IDE application menu and command palette bar rendered in the workbench header strip. */
   readonly headerBar?: ComponentChildren;
+  /** Put all available dock visibility controls in the header, as the browser workbench does. */
+  readonly showPanelTogglesInHeader?: boolean;
+  /** When the active editor owns the right inspector outside the panel layout, toggle that inspector instead. */
+  readonly rightInspector?: {
+    readonly visible: boolean;
+    readonly toggle: () => void;
+    readonly controls: string;
+  };
   /** Actions shown beside a panel group's switch, by group name, such as the navigator's New menu (story 11.30). */
   readonly groupActions?: Readonly<Record<string, ComponentChildren>>;
   /** The active editor. */
@@ -113,13 +121,17 @@ const SIDE_WORDS = { left: "left sidebar", right: "right inspector", bottom: "bo
  * resize and Enter hides. The keyboard does everything the pointer can. Panels hold views; hiding a panel removes its
  * view and nothing else (ADR 0022 D7.1): the layout holds no document.
  */
-export function Workbench({ layout, panels, tabs, headerBar, groupActions, children }: WorkbenchProps) {
+export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInHeader = false, groupActions, rightInspector, children }: WorkbenchProps) {
   const states = useDocumentSnapshot({ getSnapshot: () => layout.getPanels(), subscribe: (listener) => layout.subscribe(listener) });
   const available = (side: PanelState["side"]): PanelState[] =>
     states.filter((panel) => panel.side === side && panels[panel.id] !== undefined && panels[panel.id] !== null);
   const shown = (side: PanelState["side"]): PanelState[] => available(side).filter((panel) => panel.visible);
   const tilesetHidden = states.some((panel) => panel.id === "tileset" && !panel.visible);
   const toggleSide = (side: PanelState["side"]): void => {
+    if (side === "right" && rightInspector !== undefined) {
+      rightInspector.toggle();
+      return;
+    }
     const sidePanels = available(side);
     if (sidePanels.length === 0) return;
     const anyVisible = sidePanels.some((panel) => panel.visible);
@@ -127,6 +139,30 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
       if (anyVisible && panel.visible) layout.hide(panel.id);
       else if (!anyVisible && !panel.visible) layout.show(panel.id);
     }
+  };
+  const collapseSideButton = (side: PanelState["side"], inDockHeader: boolean) => {
+    const sidePanels = available(side);
+    const activeRightInspector = side === "right" ? rightInspector : undefined;
+    if (sidePanels.length === 0 && activeRightInspector === undefined) return null;
+    const expanded = activeRightInspector?.visible ?? sidePanels.some((panel) => panel.visible);
+    const label = `${expanded ? "Collapse" : "Expand"} ${SIDE_WORDS[side]}`;
+    const title = inDockHeader
+      ? label
+      : expanded
+        ? `Hide the ${SIDE_WORDS[side]}`
+        : `Show the ${SIDE_WORDS[side]}${sidePanels.length === 0 ? "" : ` (${sidePanels.map((panel) => panel.title).join(", ")})`}`;
+    return (
+      <CommandButton
+        command={`workbench.collapseSide.${side}`}
+        class="tkr-dock-collapse-btn"
+        aria-label={label}
+        aria-pressed={expanded}
+        {...(activeRightInspector === undefined ? {} : { "aria-controls": activeRightInspector.controls })}
+        title={title}
+      >
+        <DockCollapseIcon side={side} />
+      </CommandButton>
+    );
   };
   const definitions = useMemo(() => [
     ...[...new Map(states.filter((panel) => panels[panel.id] !== undefined && panels[panel.id] !== null && !panel.visible).map((panel) => [panel.id, panel])).values()].map((panel) => ({
@@ -139,11 +175,11 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
     ...SIDES.map((side) => ({
       id: `workbench.collapseSide.${side}`,
       label: `Toggle ${SIDE_WORDS[side]}`,
-      description: `Show or hide every panel in the ${SIDE_WORDS[side]}; hidden panels keep their views and nothing else in the layout changes.`,
+      description: `Show or hide every panel in the ${SIDE_WORDS[side]}; the active editor and selection stay open.`,
       category: "View" as const,
       run: (context: WorkbenchCommandContext) => context.toggleSide(side),
     })),
-  ], [states, panels]);
+  ], [states, panels, rightInspector]);
   const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), {
     show: (panel) => layout.show(panel),
     toggleSide,
@@ -199,12 +235,6 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
   const dockHeader = (side: PanelState["side"]) => {
     const sidePanels = available(side);
     if (sidePanels.length === 0) return null;
-    const expanded = sidePanels.some((panel) => panel.visible);
-    const label = side === "left"
-      ? (expanded ? "Collapse left sidebar" : "Expand left sidebar")
-      : side === "right"
-        ? (expanded ? "Collapse right inspector" : "Expand right inspector")
-        : (expanded ? "Collapse bottom panel" : "Expand bottom panel");
     return (
       <CommandScope commands={commands} as="div" class={`tkr-dock-header tkr-dock-header-${side}`}>
         {side === "bottom" ? <span class="tkr-dock-header-title">{sidePanels.map((p) => p.title).join(" / ")}</span> : null}
@@ -214,15 +244,7 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
             {panel.title}
           </CommandButton>
         ))}
-        <CommandButton
-          command={`workbench.collapseSide.${side}`}
-          class="tkr-dock-collapse-btn"
-          aria-label={label}
-          aria-pressed={expanded}
-          title={label}
-        >
-          <DockCollapseIcon side={side} />
-        </CommandButton>
+        {showPanelTogglesInHeader ? null : collapseSideButton(side, true)}
       </CommandScope>
     );
   };
@@ -238,18 +260,15 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
     <div class="tkr-workbench" data-tileset-hidden={tilesetHidden ? "true" : undefined}>
       <div class="tkr-panel-toggles" role="toolbar" aria-label="Workbench bar">
         {headerBar}
+        {showPanelTogglesInHeader && (SIDES.some((side) => available(side).length > 0) || rightInspector !== undefined) ? (
+          <CommandScope commands={commands} as="div" class="tkr-panel-visibility-controls" role="group" aria-label="Panel visibility">
+            {SIDES.map((side) => collapseSideButton(side, false))}
+          </CommandScope>
+        ) : null}
         {/* The bottom drawer is optional: collapsed, it takes no room at all, and this toggle brings it back. */}
-        {bottomAvailable ? (
+        {!showPanelTogglesInHeader && bottomAvailable ? (
           <CommandScope commands={commands} as="div" class="tkr-bottom-panel-toggle">
-            <CommandButton
-              command="workbench.collapseSide.bottom"
-              class="tkr-dock-collapse-btn"
-              aria-label={bottomExpanded ? "Collapse bottom panel" : "Expand bottom panel"}
-              aria-pressed={bottomExpanded}
-              title={bottomExpanded ? "Hide the bottom panel" : `Show the bottom panel (${available("bottom").map((panel) => panel.title).join(", ")})`}
-            >
-              <DockCollapseIcon side="bottom" />
-            </CommandButton>
+            {collapseSideButton("bottom", false)}
           </CommandScope>
         ) : null}
       </div>

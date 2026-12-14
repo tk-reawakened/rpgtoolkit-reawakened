@@ -46,7 +46,7 @@ test("without a folder picker a project is created, reopened after a reload, dow
   await page.getByRole("button", { name: "Reopen project" }).click();
   await expect(title).toHaveValue("Kept in the browser");
 
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   const downloading = page.waitForEvent("download");
   await page.getByRole("menuitem", { name: "Download Project ZIP" }).click();
