@@ -1491,6 +1491,33 @@ stockBattleUi = {
         }
         return 0
     },
+    // Fit a label and keep any duplicate-name suffix inside its character limit.
+    fitName: (name, maxChars, suffix) => {
+        local(available) = maxChars
+        local(ending) = suffix
+        local(marker) = "..."
+        local(label) = name
+        if (maxChars != null && maxChars > 0) {
+            if (suffix != "") {
+                if (maxChars > len(suffix)) {
+                    available = maxChars - len(suffix)
+                } else {
+                    ending = ""
+                }
+            }
+            if (len(name) > available) {
+                if (available >= len(marker)) {
+                    label = left(name, available - len(marker)) + marker
+                } else {
+                    label = left(name, available)
+                }
+            } else {
+                label = left(name, available)
+            }
+            return label + ending
+        }
+        return name + suffix
+    },
   // Duplicate names share suffixes between the battlefield and the target picker.
     targetLabel: (party, index, maxChars) => {
         local(fighter) = battle.fighter(party, index)
@@ -1500,7 +1527,6 @@ stockBattleUi = {
         local(rank) = 0
         local(position)
         local(suffix) = ""
-        local(label)
         for (position = 0; position < size; position = position + 1) {
             candidate = battle.fighter(party, position)
             if (candidate != null && candidate.name == fighter.name) {
@@ -1517,17 +1543,7 @@ stockBattleUi = {
             if (rank == 3) { suffix = " D" }
             if (rank == 4) { suffix = " E" }
         }
-        label = fighter.name
-        if (maxChars != null && maxChars > 0) {
-            if (suffix != "" && maxChars > len(suffix)) {
-                label = left(label, maxChars - len(suffix)) + suffix
-            } else {
-                label = left(label, maxChars)
-            }
-        } else {
-            label = label + suffix
-        }
-        return label
+        return stockBattleUi.fitName(fighter.name, maxChars, suffix)
     },
   // What the canvas draws for a fighter: the target cursor around its slot, a grey outline when it has no animation
   // at all, and, for an enemy, its name and HP bar beneath.
@@ -1553,7 +1569,7 @@ stockBattleUi = {
             stockBattleUi.frame(x - 5, y - 5, x + size + 4, y + size + 4, stockBattleUi.highlight.r, stockBattleUi.highlight.g, stockBattleUi.highlight.b)
         }
         if (party == 0) {
-            label = left(fighter.name, 8)
+            label = stockBattleUi.fitName(fighter.name, 8, "")
             if (stockBattleUi.labelParty == party) {
                 label = stockBattleUi.targetLabel(party, index, 8)
             }
@@ -1583,7 +1599,7 @@ stockBattleUi = {
         if (fighter == null) {
             return 0
         }
-        name = left(fighter.name, layout.nameChars)
+        name = stockBattleUi.fitName(fighter.name, layout.nameChars, "")
         if (stockBattleUi.labelParty == 1) {
             name = stockBattleUi.targetLabel(1, index, layout.nameChars)
         }
