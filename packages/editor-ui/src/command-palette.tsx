@@ -560,10 +560,6 @@ export function WorkbenchCommandBar({
       <IconAction icon="save" label="Save active editor" shortcut="Control+S" class="tkr-workbench-save"
         disabled={registry.getCommand("file.save")?.disabled !== false}
         onClick={() => registry.execute("file.save")} />
-      {/* Save All runs the registry's command, like the palette and the File menu (story 11.30). */}
-      <button type="button" class="tkr-workbench-save-all" title="Save every open document"
-        disabled={registry.getCommand("file.saveAll")?.disabled === true}
-        onClick={() => registry.execute("file.saveAll")}>Save All</button>
       {nativeMenu === undefined ? <div ref={menuWrapRef} class="tkr-app-menu-wrap">
         <button
           ref={menuButtonRef}
