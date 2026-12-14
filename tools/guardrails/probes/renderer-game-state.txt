@@ -1,0 +1,2 @@
+import type { GameState } from "@tk-reawakened/core";
+export type State = GameState;
