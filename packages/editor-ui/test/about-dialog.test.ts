@@ -72,3 +72,19 @@ test("an unstamped build says it is a development build and shows no commit", as
   equal(el.querySelector(".tkr-about-commit"), null);
   await act(() => view.dispose());
 });
+test("a versioned desktop build is not labelled as development", async () => {
+  const el = document.createElement("div");
+  document.body.replaceChildren(el);
+  let view!: EditorUi.ViewHandle;
+  await act(() => {
+    view = ui.mountAboutDialog(el, {
+      build: { channel: "release", version: "1.2.3" },
+      licenseUrl: "/LICENSE",
+      noticesUrl: "/THIRD_PARTY_NOTICES",
+      onClose: () => {},
+    });
+  });
+  equal(el.querySelector(".tkr-about-build")?.textContent, "Release build");
+  equal(el.querySelector(".tkr-about-version")?.textContent, "1.2.3");
+  await act(() => view.dispose());
+});

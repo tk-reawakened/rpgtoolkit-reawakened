@@ -14,7 +14,7 @@ import {
   type ProjectLayout,
 } from "@tk-reawakened/editor-model";
 import { createDocumentActions, createStoredFolderProject, createWorkbench, type WebProject, type Workbench } from "@tk-reawakened/host-web";
-import { ABOUT_LINKS, createNotificationCommands, createOpenOutputCommand, mountAboutDialog, mountNotifications, type NotificationFocusReturn, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { ABOUT_COMMAND_ID, ABOUT_LINKS, createNotificationCommands, createOpenOutputCommand, mountAboutDialog, mountNotifications, type NotificationFocusReturn, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { createMonacoSurfaceFactory } from "@tk-reawakened/editor-ui/monaco";
 import type { EditorBridge, ProjectEntryCandidate, ProjectEntryNotice, RecentProjectSummary } from "../src/ipc.ts";
 import { bindDesktopDocumentActions } from "./document-command-context.ts";
@@ -121,7 +121,7 @@ async function showAbout(): Promise<void> {
       report(error);
     }
     aboutView = mountAboutDialog(aboutElement, {
-      build: version === undefined ? { channel: "development" } : { channel: "development", version },
+      build: version === undefined ? { channel: "development" } : { channel: "release", version },
       licenseUrl: ABOUT_LINKS.license,
       noticesUrl: ABOUT_LINKS.notices,
       onClose: () => {
@@ -233,7 +233,12 @@ commands.registerMany(bindCommands(defineCommands([
 ]), () => ({})));
 const nativeMenu = (window as Window & { readonly tkrNativeMenu?: NativeMenuCommands }).tkrNativeMenu;
 nativeMenu?.onCommand(({ id, revision }) => {
-  if (switchingProject || projectSwitchPromptOpen || hasBlockingModal() || revision !== 0) return;
+  if (switchingProject || projectSwitchPromptOpen || hasBlockingModal()) return;
+  if (id === ABOUT_COMMAND_ID && revision === 0) {
+    void commands.execute(ABOUT_COMMAND_ID);
+    return;
+  }
+  if (revision !== 0) return;
   if (id === "file.openProject") void commands.execute("file.openProject");
   else if (id === "file.reopenProject") void commands.execute("file.reopenProject");
 });

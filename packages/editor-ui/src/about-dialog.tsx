@@ -7,8 +7,8 @@ export { ABOUT_COMMAND_ID } from "./about-links.ts";
 
 /** What the host knows about the build it is serving. */
 export interface AboutBuild {
-  /** `canary` for a build deployed from `main`; `development` for a local or unstamped build. */
-  readonly channel: "canary" | "development";
+  /** `canary` for a mainline preview, `release` for a versioned desktop build, or `development` for an unstamped build. */
+  readonly channel: "canary" | "release" | "development";
   /** The full commit the build was made from, when the host was told it. */
   readonly commit?: string;
   /** The application version, when the host knows it. */
@@ -50,6 +50,7 @@ const ABOUT_DIALOG_COMMANDS = defineCommands<AboutCommandContext>([
 function buildText(build: AboutBuild): string {
   const short = build.commit?.slice(0, 7);
   if (build.channel === "canary") return short === undefined ? "Canary build" : `Canary build ${short}`;
+  if (build.channel === "release") return short === undefined ? "Release build" : `Release build ${short}`;
   return short === undefined ? "Development build" : `Development build ${short}`;
 }
 

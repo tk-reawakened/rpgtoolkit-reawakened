@@ -17,14 +17,25 @@ const about: NativeMenuCommand = {
   keys: null,
 };
 
-test("macOS About falls back natively without the command and routes to the shared dialog when present", () => {
+test("macOS About routes to the shared dialog before and after a workbench menu is published", () => {
   const invoke = (id: string, revision: number): void => { invocations.push({ id, revision }); };
   const invocations: { readonly id: string; readonly revision: number }[] = [];
-  assert.deepEqual(createMacAboutMenuItem([], 4, invoke), { role: "about" });
 
-  const item = createMacAboutMenuItem([about], 7, invoke);
-  assert.equal("id" in item ? item.id : null, "tkr:app:about");
-  assert.equal("enabled" in item ? item.enabled : null, true);
-  if ("click" in item) item.click();
-  assert.deepEqual(invocations, [{ id: ABOUT_COMMAND_ID, revision: 7 }]);
+  const startup = createMacAboutMenuItem([], 0, invoke);
+  assert.deepEqual({ id: startup.id, label: startup.label, enabled: startup.enabled }, {
+    id: "tkr:app:about",
+    label: "About TK Reawakened",
+    enabled: true,
+  });
+  startup.click();
+
+  const active = createMacAboutMenuItem([about], 7, invoke);
+  assert.equal(active.id, "tkr:app:about");
+  assert.equal(active.label, about.label);
+  assert.equal(active.enabled, true);
+  active.click();
+  assert.deepEqual(invocations, [
+    { id: ABOUT_COMMAND_ID, revision: 0 },
+    { id: ABOUT_COMMAND_ID, revision: 7 },
+  ]);
 });
