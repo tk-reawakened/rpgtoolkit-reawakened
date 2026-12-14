@@ -4,13 +4,56 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assetKey, createAssetIndex, createEmptyBoard, createEmptyCharacter, createEmptyMainFile, createEngine, inputPhaseRegistration, IR_VERSION, PACKAGE_ROOT, writeBoard, writeCharacter, writeMainFile, type GameState } from "@tk-reawakened/core";
-import { INTERACTIVE_INPUT_BINDINGS, interactiveMenuBinding } from "../src/input-bindings.ts";
+import { interactiveMenuBinding } from "../src/input-bindings.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const font = new Uint8Array(readFileSync(join(here, "..", "..", "..", "media", "fonts", "tkr-8x8.fnt")));
 const menuHand = new Uint8Array(readFileSync(join(here, "..", "..", "..", "media", "cursors", "tkr-menu-hand.png")));
 const encoder = new TextEncoder();
 const SIZE = 64;
+const GAME_PATHS = ["main.gam", "Boards/start.brd", "Chrs/hero.tem", "Prg/start.prg"];
+const MENU_BINDING = interactiveMenuBinding(0);
+const GAME_ASSET_INDEX = createAssetIndex(GAME_PATHS);
+const MAIN_FILE = unwrap(writeMainFile({
+  ...createEmptyMainFile(),
+  major: 2,
+  minor: 9,
+  startupPrg: "start.prg",
+  initBoard: "start.brd",
+  initChar: "hero.tem",
+}));
+const STOCK_MENU_MAIN_FILE = unwrap(writeMainFile({
+  ...createEmptyMainFile(),
+  major: 2,
+  minor: 9,
+  startupPrg: "start.prg",
+  initBoard: "start.brd",
+  initChar: "hero.tem",
+  packagePlugins: ["stock_menu"],
+}));
+const EMPTY_BOARD = createEmptyBoard();
+const EMPTY_CHARACTER = createEmptyCharacter();
+const STATIC_GAME_FILES: readonly (readonly [string, Uint8Array])[] = [
+  [assetKey("boards/start.brd"), unwrap(writeBoard({
+    ...EMPTY_BOARD,
+    sizeX: 40,
+    sizeY: 30,
+    sizeL: 1,
+    tileMatrix: Array.from({ length: 1200 }, () => 0),
+    tileRuns: [{ lutIndex: 0, count: 1200, marker: true }],
+    layerTitles: ["", ""],
+    properties: { ...EMPTY_BOARD.properties, start: { x: 64, y: 64, layer: 1 }, enterPrg: "" },
+  }))],
+  [assetKey("chrs/hero.tem"), unwrap(writeCharacter({
+    ...EMPTY_CHARACTER,
+    minor: 5,
+    name: "Hero",
+    stats: { ...EMPTY_CHARACTER.stats, hp: 10, maxHp: 20, level: 1 },
+    movementAnimations: Array(8).fill(""),
+    battleStances: ["", "", "", "", "", ""],
+  }))],
+];
+const STOCK_MENU_STARTUP = readFileSync(join(here, "..", "..", "..", "stock", "stock_menu", "startup.prg"), "utf8");
 
 type KeyEvent = {
   readonly kind: "key";
@@ -32,27 +75,14 @@ function unwrap<T>(result: { readonly ok: true; readonly value: T } | { readonly
 }
 
 function boot(program: string, stockMenu = false): Game {
-  const empty = createEmptyBoard();
-  const paths = ["main.gam", "Boards/start.brd", "Chrs/hero.tem", "Prg/start.prg"];
-  const files = new Map<string, Uint8Array>();
-  files.set(assetKey("main.gam"), unwrap(writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, startupPrg: "start.prg", initBoard: "start.brd", initChar: "hero.tem", ...(stockMenu ? { packagePlugins: ["stock_menu"] } : {}) })));
-  files.set(assetKey("boards/start.brd"), unwrap(writeBoard({
-    ...empty,
-    sizeX: 40,
-    sizeY: 30,
-    sizeL: 1,
-    tileMatrix: Array.from({ length: 1200 }, () => 0),
-    tileRuns: [{ lutIndex: 0, count: 1200, marker: true }],
-    layerTitles: ["", ""],
-    properties: { ...empty.properties, start: { x: 64, y: 64, layer: 1 }, enterPrg: "" },
-  })));
-  files.set(assetKey("chrs/hero.tem"), unwrap(writeCharacter({ ...createEmptyCharacter(), minor: 5, name: "Hero", stats: { ...createEmptyCharacter().stats, hp: 10, maxHp: 20, level: 1 }, movementAnimations: Array(8).fill(""), battleStances: ["", "", "", "", "", ""] })));
+  const files = new Map<string, Uint8Array>(STATIC_GAME_FILES);
+  files.set(assetKey("main.gam"), stockMenu ? STOCK_MENU_MAIN_FILE : MAIN_FILE);
   files.set(assetKey("prg/start.prg"), encoder.encode(program));
 
   let latest: GameState | null = null;
   const engine = createEngine({
     seed: 1,
-    assetIndex: createAssetIndex(paths),
+    assetIndex: GAME_ASSET_INDEX,
     assetRoot: PACKAGE_ROOT,
     mainFile: "main.gam",
     gameIdentity: "runner-web-interactive-input-test",
@@ -60,7 +90,7 @@ function boot(program: string, stockMenu = false): Game {
     width: stockMenu ? 320 : SIZE,
     height: stockMenu ? 240 : SIZE,
     maxTicks: 1000,
-    input: { bindings: interactiveMenuBinding(0).bindings },
+    input: { bindings: MENU_BINDING.bindings },
     bundled: new Map([
       [assetKey("media/fonts/tkr-8x8.fnt"), font],
       [assetKey("media/cursors/tkr-menu-hand.png"), menuHand],
@@ -68,9 +98,9 @@ function boot(program: string, stockMenu = false): Game {
     ...(stockMenu ? { packageCatalogue: [{
       name: "stock_menu", version: "1.0.0", namespace: "stock_menu", requests: [],
       definition: { id: "stock_menu", version: "1.0.0", commands: [] },
-      startup: { kind: "inline" as const, text: readFileSync(join(here, "..", "..", "..", "stock", "stock_menu", "startup.prg"), "utf8"), ir: IR_VERSION, dialect: "tk3" as const },
+      startup: { kind: "inline", text: STOCK_MENU_STARTUP, ir: IR_VERSION, dialect: "tk3" },
     }] } : {}),
-    phaseRegistrations: [...(stockMenu ? [inputPhaseRegistration({ menuKey: interactiveMenuBinding(0).menuKey })] : []), { phase: "audio", run: (state) => { latest = state; } }],
+    phaseRegistrations: [...(stockMenu ? [inputPhaseRegistration({ menuKey: MENU_BINDING.menuKey })] : []), { phase: "audio", run: (state) => { latest = state; } }],
   });
   let replies: { readonly tick: number; readonly event: { readonly kind: "asset"; readonly reqId: number; readonly bytes: Uint8Array | null } }[] = [];
   const game: Game = {
