@@ -13,6 +13,7 @@ function displayLabel(command: NativeMenuCommand): string {
   return hint === null ? command.label : `${command.label} (${hint})`;
 }
 
+
 export function nativeMenuTemplate(
   snapshot: NativeMenuSnapshot,
   windowForCommand: () => BrowserWindow | null,

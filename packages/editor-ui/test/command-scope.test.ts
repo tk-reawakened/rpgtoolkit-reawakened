@@ -3,7 +3,8 @@
 import { after, afterEach, before, test } from "node:test";
 import { equal, ok, throws } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { bindCommands, createCommandRegistry, defineCommands, type CommandRegistry } from "@tk-reawakened/editor-model";
+import { bindCommands, createCommandRegistry, createLayoutModel, defineCommands, type CommandRegistry } from "@tk-reawakened/editor-model";
+import type { WorkbenchCommandBar as WorkbenchCommandBarType } from "../dist/command-palette.js";
 
 type Toolkit = typeof import("../dist/command-scope.js");
 type Adapter = typeof import("../dist/editor-commands.js");
@@ -13,6 +14,7 @@ let render: typeof import("preact").render;
 let useState: typeof import("preact/hooks").useState;
 let toolkit: Toolkit;
 let connectEditorCommands: Adapter["connectEditorCommands"];
+let WorkbenchCommandBar: typeof WorkbenchCommandBarType;
 
 before(async () => {
   GlobalRegistrator.register();
@@ -21,6 +23,8 @@ before(async () => {
   ({ useState } = await import("preact/hooks"));
   toolkit = await import("../dist/command-scope.js");
   ({ connectEditorCommands } = await import("../dist/editor-commands.js"));
+  // Register the DOM globals before loading editor UI modules, which bind browser APIs at import time.
+  ({ WorkbenchCommandBar } = await import("../dist/command-palette.js"));
 });
 after(() => GlobalRegistrator.unregister());
 
@@ -165,6 +169,37 @@ test("a control naming an undefined command fails loudly", () => {
   throws(() => render(h(toolkit.CommandScope, { commands: registry }, h(toolkit.CommandButton, { command: "shelf.missing" })), host), /not defined in this scope/);
   render(null, host);
   throws(() => render(h(toolkit.CommandButton, { command: "shelf.add" }), host), /not inside a CommandScope/);
+});
+
+test("the workbench's platform Save shortcut executes exactly one registered command", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  let saves = 0;
+  const registry = createCommandRegistry([{
+    id: "file.save",
+    category: "File",
+    label: "Save active document",
+    run: () => { saves++; },
+  }]);
+  const fs = { list: async () => ({ ok: true as const, value: [] }) };
+  await act(() => {
+    render(h(WorkbenchCommandBar, {
+      layout: createLayoutModel([]),
+      fs,
+      projectLayout: { projectFolder: "" },
+      onOpenPath: () => {},
+      commands: registry,
+    }), host);
+  });
+  const event = new KeyboardEvent("keydown", {
+    key: "s",
+    bubbles: true,
+    cancelable: true,
+    ...(process.platform === "darwin" ? { metaKey: true } : { ctrlKey: true }),
+  });
+  await act(() => { window.dispatchEvent(event); });
+  equal(event.defaultPrevented, true, "the platform Save chord is consumed by the workbench");
+  equal(saves, 1, "one real shortcut dispatches one registered Save");
 });
 
 test("the workbench lists a focused scope's declared commands once, follows focus, and refuses a stale command", async () => {

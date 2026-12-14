@@ -14,6 +14,23 @@ export interface NativeMenuPublication {
   readonly generation: number;
   readonly snapshot: NativeMenuSnapshot;
 }
+export interface NativeMenuFrame {
+  readonly url: string;
+  readonly parent: NativeMenuFrame | null;
+}
+
+export interface NativeMenuAuthorizationEvent {
+  readonly senderFrame: NativeMenuFrame | null;
+  readonly sender: { readonly mainFrame: NativeMenuFrame };
+}
+
+export function isTrustedNativeMenuSender(
+  event: NativeMenuAuthorizationEvent,
+  isEditorUrl: (url: string) => boolean,
+): boolean {
+  const frame = event.senderFrame;
+  return frame !== null && frame === event.sender.mainFrame && frame.parent === null && isEditorUrl(frame.url);
+}
 
 declare global {
   interface Window {
