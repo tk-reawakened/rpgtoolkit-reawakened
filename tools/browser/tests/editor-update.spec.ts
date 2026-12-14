@@ -14,6 +14,7 @@ const programFile = Array.from(Buffer.from(programSource, "utf8"));
 
 interface UpdateTestWindow extends Window {
   __tkrTestFolder?: FileSystemDirectoryHandle;
+  __tkrNextFolder?: FileSystemDirectoryHandle;
   __tkrBlockNextWrite?: boolean;
   __tkrWriteStarted?: boolean;
   __tkrReleaseWrite?: (() => void) | null;
@@ -95,7 +96,7 @@ async function stageUpdate(page: Page, originalWorker: string): Promise<{ oldCac
 
 async function getWorkerCacheVersion(page: Page, kind: "active" | "waiting"): Promise<string> {
   return page.evaluate((workerKind) => new Promise<string>((resolve, reject) => {
-    void navigator.serviceWorker.getRegistration().then((registration) => {
+    void navigator.serviceWorker.getRegistration("/tools/browser/editor-web/index.html").then((registration) => {
       const worker = registration?.[workerKind];
       if (worker === null || worker === undefined) {
         reject(new Error(`The editor ${workerKind} worker is missing.`));
@@ -119,7 +120,7 @@ async function getWorkerCacheVersion(page: Page, kind: "active" | "waiting"): Pr
 }
 async function askActiveWorker(page: Page, type: string): Promise<{ readonly type?: string }> {
   return page.evaluate((messageType) => new Promise<{ readonly type?: string }>((resolve, reject) => {
-    void navigator.serviceWorker.getRegistration().then((registration) => {
+    void navigator.serviceWorker.getRegistration("/tools/browser/editor-web/index.html").then((registration) => {
       const worker = registration?.active;
       if (worker === null || worker === undefined) {
         reject(new Error("The active editor worker is missing."));
@@ -140,13 +141,10 @@ async function askActiveWorker(page: Page, type: string): Promise<{ readonly typ
 function instrumentWorkerWithLifecycleGates(worker: string): string {
   const shellAnchor = "var shell = new Set(urls);";
   const cleanupAnchor = "    await deleteOlderShellCaches();";
-  const fetchAnchor = "      return saved ?? fetch(event.request);";
   const messageAnchor = "    const respond = (response) => port?.postMessage(response);";
   let instrumented = worker.replace(shellAnchor, `${shellAnchor}
   let tkrTestHoldCacheCleanup = false;
-  let tkrTestReleaseCacheCleanup = null;
-  let tkrTestHoldCacheMiss = false;
-  let tkrTestReleaseCacheMiss = null;`);
+  let tkrTestReleaseCacheCleanup = null;`);
   instrumented = instrumented.replace(cleanupAnchor, `    if (tkrTestHoldCacheCleanup) {
       for (const client of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
         client.postMessage({ type: "TST_CACHE_CLEANUP_PAUSED" });
@@ -156,15 +154,6 @@ function instrumentWorkerWithLifecycleGates(worker: string): string {
       tkrTestReleaseCacheCleanup = null;
     }
 ${cleanupAnchor}`);
-  instrumented = instrumented.replace(fetchAnchor, `      if (saved !== undefined) return saved;
-      if (tkrTestHoldCacheMiss) {
-        const client = await self.clients.get(event.clientId);
-        client?.postMessage({ type: "TST_CACHE_MISS_FETCH_PAUSED" });
-        await new Promise((resolve) => { tkrTestReleaseCacheMiss = resolve; });
-        tkrTestHoldCacheMiss = false;
-        tkrTestReleaseCacheMiss = null;
-      }
-      return fetch(event.request);`);
   instrumented = instrumented.replace(messageAnchor, `${messageAnchor}
     if (type === "TST_HOLD_CACHE_CLEANUP") {
       tkrTestHoldCacheCleanup = true;
@@ -176,18 +165,9 @@ ${cleanupAnchor}`);
       respond({ type: "TST_CACHE_CLEANUP_RELEASED" });
       return;
     }
-    if (type === "TST_HOLD_CACHE_MISS") {
-      tkrTestHoldCacheMiss = true;
-      respond({ type: "TST_CACHE_MISS_HELD" });
-      return;
-    }
-    if (type === "TST_RELEASE_CACHE_MISS") {
-      tkrTestReleaseCacheMiss?.();
-      respond({ type: "TST_CACHE_MISS_RELEASED" });
-      return;
-    }`);
-  if (!instrumented.includes("TST_CACHE_MISS_FETCH_PAUSED")
-    || !instrumented.includes("TST_CACHE_CLEANUP_PAUSED")) {
+
+`);
+  if (!instrumented.includes("TST_CACHE_CLEANUP_PAUSED")) {
     throw new Error("The built editor worker did not match the lifecycle-test injection anchors.");
   }
   return instrumented;
@@ -226,7 +206,15 @@ async function installEditorProject(page: Page): Promise<void> {
       await writable.write(new Uint8Array(input.bytes));
       await writable.close();
     }
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => root });
+    Object.defineProperty(window, "showDirectoryPicker", {
+      configurable: true,
+      value: async () => {
+        const testWindow = window as UpdateTestWindow;
+        const next = testWindow.__tkrNextFolder;
+        delete testWindow.__tkrNextFolder;
+        return next ?? root;
+      },
+    });
     (window as UpdateTestWindow).__tkrTestFolder = root;
   }, {
     name: folderName,
@@ -297,7 +285,7 @@ test("dirty project work blocks update preparation without reloading or losing t
   }
 });
 
-test("buffered program typing blocks reload before it becomes dirty", async ({ page }) => {
+test("buffered program typing blocks update preparation before it becomes dirty", async ({ page }) => {
   const originalWorker = readFileSync(workerPath, "utf8");
   let loadCount = 0;
   page.on("load", () => { loadCount += 1; });
@@ -308,15 +296,15 @@ test("buffered program typing blocks reload before it becomes dirty", async ({ p
     await openProgram(page);
     const { oldCache, newCache } = await stageUpdate(page, originalWorker);
     await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     await focusProgramEnd(page);
     await page.keyboard.type("// buffered update draft");
     await expect(page.locator(".tkr-program-state")).toHaveText("Unsaved changes");
     const loadsBeforeReload = loadCount;
 
-    // Preserve Monaco focus so its debounce-buffered draft reaches the reload guard before the blur flush.
+    // Preserve Monaco focus so its debounce-buffered draft reaches the update guard before the blur flush.
     await page.locator("#editor-update-button").evaluate((button: HTMLButtonElement) => button.click());
-    await expect(page.getByText("Save, finish, or discard pending editor changes before updating.")).toBeVisible();
+    await expect(page.getByText("Save, finish, or discard pending editor changes before preparing this update.")).toBeVisible();
     await expect(page.locator(".monaco-editor .view-lines")).toContainText("buffered update draft");
     expect(loadCount).toBe(loadsBeforeReload);
     expect(await getWorkerCacheVersion(page, "active")).toBe(oldCache);
@@ -326,7 +314,7 @@ test("buffered program typing blocks reload before it becomes dirty", async ({ p
   }
 });
 
-test("an asynchronous save blocks reload until the write settles", async ({ page }) => {
+test("an asynchronous save blocks update preparation until the write settles", async ({ page }) => {
   const originalWorker = readFileSync(workerPath, "utf8");
   let loadCount = 0;
   page.on("load", () => { loadCount += 1; });
@@ -348,7 +336,7 @@ test("an asynchronous save blocks reload until the write settles", async ({ page
     await openProgram(page);
     const { oldCache, newCache } = await stageUpdate(page, originalWorker);
     await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     await focusProgramEnd(page);
     await page.keyboard.type("// pending save");
     await expect(page.locator(".tkr-program-state")).toHaveText("Unsaved changes");
@@ -358,8 +346,8 @@ test("an asynchronous save blocks reload until the write settles", async ({ page
     await expect(page.locator(".tkr-program-state")).toHaveText("Saving…");
     const loadsBeforeReload = loadCount;
 
-    await page.getByRole("button", { name: "Reload editor" }).click();
-    await expect(page.getByText("Save, finish, or discard pending editor changes before updating.")).toBeVisible();
+    await page.getByRole("button", { name: "Check this tab" }).click();
+    await expect(page.getByText("Save, finish, or discard pending editor changes before preparing this update.")).toBeVisible();
     expect(loadCount).toBe(loadsBeforeReload);
     expect(await getWorkerCacheVersion(page, "active")).toBe(oldCache);
     expect(await getWorkerCacheVersion(page, "waiting")).toBe(newCache);
@@ -372,7 +360,7 @@ test("an asynchronous save blocks reload until the write settles", async ({ page
   }
 });
 
-test("a clean source Save As blocks an editor update until its copy is written", async ({ page }) => {
+test("a clean source Save As blocks tab closing and project switching until its copy is written", async ({ page }) => {
   const originalWorker = readFileSync(workerPath, "utf8");
   let loadCount = 0;
   page.on("load", () => { loadCount += 1; });
@@ -394,7 +382,7 @@ test("a clean source Save As blocks an editor update until its copy is written",
     await openProgram(page);
     const { oldCache } = await stageUpdate(page, originalWorker);
     await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     await page.evaluate(() => { (window as UpdateTestWindow).__tkrBlockNextWrite = true; });
     await page.getByRole("button", { name: "Application menu" }).click();
     await page.getByRole("menuitem", { name: /Save Active Document As/i }).click();
@@ -402,15 +390,41 @@ test("a clean source Save As blocks an editor update until its copy is written",
     await saveDialog.getByLabel(`Save ${programPath} as`).fill("Prg/copy.prg");
     await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
     await page.waitForFunction(() => (window as UpdateTestWindow).__tkrWriteStarted === true);
-    const loadsBeforeReload = loadCount;
+    const loadsBeforeClose = loadCount;
 
-    await page.getByRole("button", { name: "Reload editor" }).click();
-    await expect(page.getByText("Save, finish, or discard pending editor changes before updating.")).toBeVisible();
-    expect(loadCount).toBe(loadsBeforeReload);
+    await page.getByRole("button", { name: `Close ${programPath}` }).click();
+    await expect(page.getByRole("tab", { name: programPath, exact: true })).toBeVisible();
     expect(await getWorkerCacheVersion(page, "active")).toBe(oldCache);
+    expect(loadCount).toBe(loadsBeforeClose);
+
+    await page.evaluate(async (bytes) => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(`TkrNext-${crypto.randomUUID()}`, { create: true });
+      const main = await root.getDirectoryHandle("Main", { create: true });
+      const file = await main.getFileHandle("example.gam", { create: true });
+      const writable = await file.createWritable();
+      await writable.write(new Uint8Array(bytes));
+      await writable.close();
+      (window as UpdateTestWindow).__tkrNextFolder = root;
+    }, mainFile);
+    await page.keyboard.press("Control+Shift+P");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    const commandSearch = palette.getByRole("combobox", { name: "Search commands and files" });
+    await commandSearch.fill("Open project folder");
+    await commandSearch.press("Enter");
+    await expect.poll(() => page.evaluate(() =>
+      (window as UpdateTestWindow).__tkrNextFolder === undefined), { timeout: 5_000 }).toBe(true);
+    await expect(page.getByRole("tab", { name: programPath, exact: true })).toBeVisible();
+    expect(loadCount).toBe(loadsBeforeClose);
 
     await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.());
     await expect(page.getByRole("tab", { name: "Prg/copy.prg", exact: true })).toBeVisible();
+    const copiedBytes = await page.evaluate(async () => {
+      const root = (window as UpdateTestWindow).__tkrTestFolder;
+      if (root === undefined) throw new Error("The test project folder is missing.");
+      const file = await (await root.getDirectoryHandle("Prg")).getFileHandle("copy.prg");
+      return Array.from(new Uint8Array(await (await file.getFile()).arrayBuffer()));
+    });
+    expect(copiedBytes).toEqual(programFile);
   } finally {
     await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.()).catch(() => undefined);
     writeFileSync(workerPath, originalWorker);
@@ -450,52 +464,55 @@ test("an installing worker cannot have its cache deleted by an older worker's cl
   }
 });
 
-test("an ambiguous activation timeout keeps the editor locked until the old worker finishes its fetch", async ({ page }) => {
+test("a waiting update activates naturally only after every old and newly opened editor tab closes", async ({ page, context }) => {
   const originalWorker = readFileSync(workerPath, "utf8");
-  const instrumentedWorker = instrumentWorkerWithLifecycleGates(originalWorker);
-  let loadCount = 0;
-  page.on("load", () => { loadCount += 1; });
-  let pendingFetch: Promise<number> | null = null;
-  let fetchReleased = false;
+  let otherPage: Page | null = null;
+  let latePage: Page | null = null;
+  let observer: Page | null = null;
   try {
-    writeFileSync(workerPath, instrumentedWorker);
-    await page.clock.install();
     await openControlledEditor(page);
-    const oldVersion = await getWorkerCacheVersion(page, "active");
-    await page.evaluate(async (cacheName) => {
-      const cache = await caches.open(cacheName);
-      await cache.delete(location.href);
-    }, oldVersion);
-    expect((await askActiveWorker(page, "TST_HOLD_CACHE_MISS")).type).toBe("TST_CACHE_MISS_HELD");
-    const fetchStarted = waitForServiceWorkerMessage(page, "TST_CACHE_MISS_FETCH_PAUSED");
-    pendingFetch = page.evaluate(async () => (await fetch(location.href, { cache: "reload" })).status);
-    await fetchStarted;
+    const { oldCache, newCache } = await stageUpdate(page, originalWorker);
+    otherPage = await openSecondEditor(context);
+    expect(await getWorkerCacheVersion(otherPage, "active")).toBe(oldCache);
+    expect(await getWorkerCacheVersion(otherPage, "waiting")).toBe(newCache);
 
-    const { newCache } = await stageUpdate(page, originalWorker);
     await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
-    const loadsBeforeReload = loadCount;
-    await page.getByRole("button", { name: "Reload editor" }).click();
-    await page.clock.fastForward(10_001);
+    await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
+    await expect(page.getByText(/close all editor windows/)).toBeVisible();
+    expect(await getWorkerCacheVersion(page, "active")).toBe(oldCache);
 
-    expect(await page.locator("html").getAttribute("aria-busy")).toBe("true");
-    expect(await page.evaluate(() => document.documentElement.inert)).toBe(true);
-    expect(loadCount).toBe(loadsBeforeReload);
-    await expect(page.getByText("Update activation is still finishing. This tab will reload as soon as it is ready.")).toBeVisible();
+    await page.close();
+    expect(await getWorkerCacheVersion(otherPage, "active")).toBe(oldCache);
 
-    expect((await askActiveWorker(page, "TST_RELEASE_CACHE_MISS")).type).toBe("TST_CACHE_MISS_RELEASED");
-    fetchReleased = true;
-    await expect.poll(() => loadCount).toBe(loadsBeforeReload + 1);
-    await expect.poll(() => getWorkerCacheVersion(page, "active")).toBe(newCache);
+    latePage = await openSecondEditor(context);
+    expect(await getWorkerCacheVersion(latePage, "active")).toBe(oldCache);
+    expect(await getWorkerCacheVersion(latePage, "waiting")).toBe(newCache);
+
+    await otherPage.close();
+    otherPage = null;
+    expect(await getWorkerCacheVersion(latePage, "active")).toBe(oldCache);
+    await latePage.close();
+    latePage = null;
+    observer = await context.newPage();
+    await observer.goto("/");
+    expect(await observer.evaluate(() => navigator.serviceWorker.controller === null)).toBe(true);
+    await expect.poll(() => getWorkerCacheVersion(observer!, "active")).toBe(newCache);
+
+    const reopened = await context.newPage();
+    await reopened.goto(editorUrl);
+    await reopened.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    expect(await getWorkerCacheVersion(reopened, "active")).toBe(newCache);
   } finally {
-    if (!fetchReleased) await askActiveWorker(page, "TST_RELEASE_CACHE_MISS").catch(() => undefined);
-    if (pendingFetch !== null) await pendingFetch.catch(() => undefined);
+    await otherPage?.close();
+    await latePage?.close();
+    await observer?.close();
     writeFileSync(workerPath, originalWorker);
   }
 });
 
-test("a waiting update cache survives old-worker cleanup and reloads its shell offline", async ({ page, context }) => {
+test("a waiting update can be activated and reopened from its shell cache offline", async ({ page, context }) => {
   const originalWorker = readFileSync(workerPath, "utf8");
+  let observer: Page | null = null;
   try {
     await openControlledEditor(page);
     const { oldCache, newCache, newVersion } = await stageUpdate(page, originalWorker);
@@ -512,16 +529,24 @@ test("a waiting update cache survives old-worker cleanup and reloads its shell o
       await cache.put(request, new Response(html, { headers: response.headers }));
     }, { cacheName: newCache, version: newVersion });
     expect(await page.evaluate((name) => caches.keys().then((keys) => keys.includes(name)), oldCache)).toBe(true);
-    await context.setOffline(true);
 
     await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     expect(await getWorkerCacheVersion(page, "active")).toBe(oldCache);
     expect(await getWorkerCacheVersion(page, "waiting")).toBe(newCache);
-    await page.getByRole("button", { name: "Reload editor" }).click();
-    await expect(page.locator("title")).toHaveAttribute("data-cache-version", newVersion);
-    await expect.poll(() => getWorkerCacheVersion(page, "active")).toBe(newCache);
+    observer = await context.newPage();
+    await observer.goto("/");
+    await context.setOffline(true);
+    await page.close();
+
+    await expect.poll(() => getWorkerCacheVersion(observer!, "active")).toBe(newCache);
+    const reopened = await context.newPage();
+    await reopened.goto(editorUrl);
+    await reopened.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await expect(reopened.locator("title")).toHaveAttribute("data-cache-version", newVersion);
+    expect(await getWorkerCacheVersion(reopened, "active")).toBe(newCache);
   } finally {
+    await observer?.close();
     writeFileSync(workerPath, originalWorker);
   }
 });
@@ -564,71 +589,23 @@ test("a continuously open editor discovers a deployment on its periodic check", 
   }
 });
 
-test("unrelated same-origin windows do not block update activation or cache cleanup", async ({ page, context }) => {
+test("an unrelated same-origin window does not delay natural editor update activation", async ({ page, context }) => {
   const originalWorker = readFileSync(workerPath, "utf8");
   let unrelatedPage: Page | null = null;
-  let loadCount = 0;
-  page.on("load", () => { loadCount += 1; });
   try {
     await openControlledEditor(page);
+    const { newCache } = await stageUpdate(page, originalWorker);
     unrelatedPage = await context.newPage();
     await unrelatedPage.goto("/");
-    const { oldCache } = await stageUpdate(page, originalWorker);
-    const loadsBeforeReload = loadCount;
-
     await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
-    await page.getByRole("button", { name: "Reload editor" }).click();
-    await expect.poll(() => loadCount).toBe(loadsBeforeReload + 1);
-    await expect.poll(() => page.evaluate((name) => caches.keys().then((keys) => !keys.includes(name)), oldCache)).toBe(true);
-    expect(await unrelatedPage.evaluate(() => location.origin)).toBe(await page.evaluate(() => location.origin));
+    await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
+
+    await page.close();
+    await expect.poll(() => getWorkerCacheVersion(unrelatedPage!, "active")).toBe(newCache);
+    expect(await unrelatedPage.evaluate(() => location.origin)).toMatch(/^http/);
   } finally {
     await unrelatedPage?.close();
     writeFileSync(workerPath, originalWorker);
   }
 });
 
-test("editor update rechecks other editor tabs before activation, then reloads only on request", async ({ page, context }) => {
-  const originalWorker = readFileSync(workerPath, "utf8");
-  let loadCount = 0;
-  page.on("load", () => { loadCount += 1; });
-  let otherPage: Page | null = null;
-  try {
-    await openControlledEditor(page);
-    otherPage = await openSecondEditor(context);
-    const { oldCache, newCache } = await stageUpdate(page, originalWorker);
-    const loadsBeforePrepare = loadCount;
-
-    await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByText("Close other editor windows before preparing this update.")).toBeVisible();
-    expect(loadCount).toBe(loadsBeforePrepare);
-    expect(await getWorkerCacheVersion(page, "active")).toBe(oldCache);
-
-    await otherPage.close();
-    otherPage = null;
-    await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
-    expect(loadCount).toBe(loadsBeforePrepare);
-    expect(await getWorkerCacheVersion(page, "active")).toBe(oldCache);
-    expect(await getWorkerCacheVersion(page, "waiting")).toBe(newCache);
-
-    otherPage = await openSecondEditor(context);
-    await page.getByRole("button", { name: "Reload editor" }).click();
-    await expect(page.getByText("Close other editor windows before updating.")).toBeVisible();
-    expect(loadCount).toBe(loadsBeforePrepare);
-    expect(await getWorkerCacheVersion(page, "active")).toBe(oldCache);
-    expect(await page.evaluate(async (name) => (await caches.keys()).includes(name), oldCache)).toBe(true);
-
-    await otherPage.close();
-    otherPage = null;
-    await page.getByRole("button", { name: "Prepare editor update" }).click();
-    await expect(page.getByRole("button", { name: "Reload editor" })).toBeVisible();
-    await page.getByRole("button", { name: "Reload editor" }).click();
-    await expect.poll(() => loadCount).toBe(loadsBeforePrepare + 1);
-    await expect.poll(() => getWorkerCacheVersion(page, "active")).toBe(newCache);
-    await expect.poll(() => page.evaluate((name) => caches.keys().then((keys) => !keys.includes(name)), oldCache)).toBe(true);
-  } finally {
-    await otherPage?.close();
-    writeFileSync(workerPath, originalWorker);
-  }
-});
