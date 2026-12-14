@@ -51,7 +51,7 @@ const gaitExpected = new Map();
 const filesRoot = join(build, "files");
 mkdirSync(filesRoot, { recursive: true });
 function copyDir(dir) { for (const name of readdirSync(join(staging, dir))) { const from = join(staging, dir, name); const to = join(filesRoot, dir, name); if (statSync(from).isDirectory()) { mkdirSync(to, { recursive: true }); copyDir(join(dir, name)); } else { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); } } }
-for (const dir of ["Bitmap", "Misc", "Chrs", "Enemy"]) copyDir(dir);
+for (const dir of ["Bitmap", "Misc", "Chrs", "Enemy", "SpcMove"]) copyDir(dir);
 // atlas maps live in the reserved Bitmap tree, not a custom maps/ folder
 for (const name of readdirSync(join(staging, "maps"))) {
   if (!name.endsWith(".json")) continue;
@@ -80,6 +80,7 @@ function idleLineage(id, dir) {
 function lineage(path) {
   const parts = path.split("/"); const dirName = parts[0]; const family = parts[2]?.replace(/\.(png|anm|tem|ene|json)$/, "");
   const id = familyOf.get(family) ?? family; const source = join(proof, `candidate-${id}`); const name = parts.at(-1);
+  if (dirName === "SpcMove" && name.endsWith(".spc")) return { candidateSource: `media/basic-demo/SpcMove/${name}`, prompt: "media/basic-demo/workbench/people-creatures/write-special-moves.mjs", derivation: "data-only special-move output from the repository-owned writer" };
   if (name === "atlas.json") { const battle = parts[1] === "battle"; const prov = recorded(id); return { candidateSource: battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`), prompt: battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`), derivation: battle ? "atlas map for the five reviewed battle cels" : "atlas map for the four reviewed direction clips" }; }
   if (name === "atlas.png") { const battle = parts[1] === "battle"; const prov = recorded(id); const prompt = battle ? promptOf(prov, prov.battle, `${source}/prompt-battle.txt`) : promptOf(prov, walkSection(prov, "east"), `${source}/prompt-front.txt`);
     const inputs = battle
@@ -103,7 +104,7 @@ function lineage(path) {
   return { candidateSource: "media/basic-demo/workbench/people-creatures/review-remediation.md", prompt: "media/basic-demo/workbench/people-creatures/review-remediation.md", derivation: "pack notice or metadata" };
 }
 function walk(dir) { return readdirSync(join(filesRoot, dir)).flatMap((name) => { const p = join(filesRoot, dir, name); return statSync(p).isDirectory() ? walk(join(dir, name)) : [join(dir, name).split("\\").join("/")]; }); }
-const realFiles = ["Bitmap","Misc","Chrs","Enemy","Notices"].flatMap((dir) => existsSync(join(filesRoot, dir)) ? walk(dir) : []).sort();
+const realFiles = ["Bitmap","Misc","Chrs","Enemy","SpcMove","Notices"].flatMap((dir) => existsSync(join(filesRoot, dir)) ? walk(dir) : []).sort();
 const provenance = {};
 for (const path of realFiles) provenance[path] = lineage(path);
 const provenancePath = "Notices/people-creatures-provenance.json";
@@ -112,13 +113,13 @@ const provBytes = Buffer.from(JSON.stringify({ schema: "tkr.content-provenance",
 writeFileSync(join(filesRoot, provenancePath), provBytes);
 const all = [...realFiles, provenancePath].sort();
 const hash = (b) => createHash("sha256").update(b).digest("hex");
-function sourceFor(path) { if (path.startsWith("Bitmap/")) return "generated-image-tools"; if (path.startsWith("Notices/")) return "documents"; return "clip-and-actor-writers"; }
-function purposeFor(path) { if (path === provenancePath) return "Exact per-file generation, prompt and derivation lineage."; if (path === "Notices/people-creatures.md") return "Licence and provenance notice that travels with the copied files."; return `Packaged file; exact lineage in ${provenancePath}.`; }
+function sourceFor(path) { if (path.startsWith("Bitmap/")) return "generated-image-tools"; if (path.startsWith("SpcMove/")) return "procedural-special-moves"; if (path.startsWith("Notices/")) return "documents"; return "clip-and-actor-writers"; }
+function purposeFor(path) { if (path === provenancePath) return "Exact per-file generation, prompt and derivation lineage."; if (path === "Notices/people-creatures.md") return "Licence and provenance notice that travels with the copied files."; if (path.startsWith("SpcMove/")) return "Data-only starter special-move definition."; return `Packaged file; exact lineage in ${provenancePath}.`; }
 const manifest = JSON.parse(readFileSync(join(staging, "manifest.json"), "utf8"));
 const sources = manifest.sources.map((s) => ({ id: s.id, method: s.method === "generated" ? "ai-assisted" : s.method, tool: s.tool ?? null, terms: s.terms ?? null, inputs: s.inputs ?? [], modifications: s.modifications ?? "", licence: s.licence }))
   .concat([{ id: "documents", method: "procedural", tool: "media/basic-demo/workbench/people-creatures/publish-library.mjs", terms: null, inputs: [], modifications: "Generated provenance payload and notice.", licence: "cc0-project" }]);
 const pack = {
-  schema: "tkr.content-pack", schemaVersion: 1, id: "people-creatures", version: "1.0.0", kind: "library",
+  schema: "tkr.content-pack", schemaVersion: 1, id: "people-creatures", version: "1.0.1", kind: "library",
   title: manifest.title, summary: manifest.summary, dependsOn: [],
   compatibility: { tileSize: 32, actorCell: "32x64", view: "640x480", notes: manifest.compatibility.notes },
   licences: manifest.licences.map((l) => ({ id: l.id, spdx: l.spdx, statement: l.statement })),

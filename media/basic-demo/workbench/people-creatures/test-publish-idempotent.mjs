@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { parsePackManifest } from "@tk-reawakened/editor-model/content-validator";
-import { BinaryReader, readAnimation, writeAnimation } from "@tk-reawakened/core";
+import { BinaryReader, readAnimation, readCharacter, writeAnimation } from "@tk-reawakened/core";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 
@@ -159,6 +159,18 @@ run();
 const second = readFileSync(`${dest}/pack.json`);
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const parsed = parsePackManifest(second.toString("utf8"));
+const published = JSON.parse(second.toString("utf8"));
+const publishedFiles = new Map(published.files.map((file) => [file.path, file]));
+for (const name of ["pip-tonic-toss.spc", "destiny-signal-burst.spc", "shopkeeper-coin-toss.spc", "courier-parcel-drop.spc"]) {
+  const path = `SpcMove/${name}`;
+  if (publishedFiles.get(path)?.source !== "procedural-special-moves") throw new Error(`published special move lacks its procedural source: ${path}`);
+  if (!readFileSync(`${dest}/files/${path}`).equals(readFileSync(`media/basic-demo/SpcMove/${name}`))) throw new Error(`published special move differs from its source: ${path}`);
+}
+const courierPath = "Chrs/people/townsperson-courier.tem";
+const courier = readCharacter(new BinaryReader(readFileSync(`${dest}/files/${courierPath}`), courierPath));
+if (!courier.ok) throw new Error(`published Courier character is unreadable: ${courier.error.message}`);
+if (courier.value.specialMoves[1]?.file !== "courier-parcel-drop.spc") throw new Error("published Courier character lost its editor-visible slot-1 special move");
+if (courier.value.specialMoveCategory !== "Skills" || courier.value.hasSpecialMoves !== 0) throw new Error("published Courier character lost its special-menu metadata");
 execFileSync(process.execPath, ["tools/content/generate.mjs", "--root", testRoot], { encoding: "utf8" });
 const gate = execFileSync(process.execPath, ["tools/content/generate.mjs", "--check", "--root", testRoot], { encoding: "utf8" });
 if (gate.trim() !== "content:generate ok") throw new Error(`private fixture generator check failed: ${gate}`);
