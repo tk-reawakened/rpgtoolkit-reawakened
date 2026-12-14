@@ -1,7 +1,8 @@
 // The editor's views (ADR 0025). A view is handed to a host as `mount(el, ctx) -> { dispose }`; the host owns the
 // element and the document, the view owns only what it renders into `el`.
-export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountImageView, mountAudioPlayer, mountEmptyExplorer, mountNewBoard, mountNewProject, mountPreferences, mountRun, mountRunControl, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type BoardPreferencesSource, type BoardViewDocument, type CodeEditorContext, type TileBitmapViewDocument, type TileAnimationViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "./mount.ts";
+export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountImageView, mountAudioPlayer, mountEmptyExplorer, mountNewBoard, mountNewProject, mountNotifications, mountPreferences, mountRun, mountRunControl, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type BoardPreferencesSource, type BoardViewDocument, type CodeEditorContext, type TileBitmapViewDocument, type TileAnimationViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "./mount.ts";
 export type { OpenCurationReview } from "./curation-history.ts";
+export { createNotificationCommands, createOpenOutputCommand, type NotificationFocusReturn, type NotificationsViewProps } from "./notifications.tsx";
 export { mountTerrainScene } from "./mount.ts";
 export { mountFirstBoardTutorial } from "./mount.ts";
 export { mountAboutDialog } from "./mount.ts";

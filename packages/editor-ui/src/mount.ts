@@ -1,5 +1,6 @@
 import type { AuditionPanel } from "./board-audition.ts";
 import { CheckpointView } from "./checkpoint-view.tsx";
+import { NotificationsView, type NotificationsViewProps } from "./notifications.tsx";
 import type { AnimationAuthoring, CheckpointGroups } from "@tk-reawakened/editor-model";
 import type { OpenCurationReview } from "./curation-history.ts";
 import {
@@ -484,6 +485,10 @@ export function mountFirstBoardTutorial(el: HTMLElement, props: FirstBoardTutori
 /** Show the modal About dialog in `el`; the host disposes the handle from `onClose`. */
 export function mountAboutDialog(el: HTMLElement, props: AboutDialogProps): ViewHandle {
   return mountElement(el, createElement(AboutDialog, props));
+}
+/** Render the shared status-bar notification view into a host-owned slot. */
+export function mountNotifications(el: HTMLElement, props: NotificationsViewProps): ViewHandle {
+  return mountElement(el, createElement(NotificationsView, props));
 }
 
 /** Put the shared board inspector in a separate native tool view. Re-render to update context without mounting a canvas. */

@@ -7,6 +7,7 @@ import {
   createDocumentIdentity,
   defineCommands,
   createSessionMessageLog,
+  createSessionNotificationCenter,
   PAGE_COMMANDS,
   PROJECT_OPEN_COMMANDS,
   declaredProjectLayoutOfMainFromBytes,
@@ -14,6 +15,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { createDocumentActions, createStoredFolderProject, createWorkbench, type WebProject, type Workbench } from "@tk-reawakened/host-web";
 import { createMonacoSurfaceFactory } from "@tk-reawakened/editor-ui/monaco";
+import { createNotificationCommands, createOpenOutputCommand, mountNotifications, type NotificationFocusReturn } from "@tk-reawakened/editor-ui";
 import type { EditorBridge, ProjectEntryCandidate, ProjectEntryNotice, RecentProjectSummary } from "../src/ipc.ts";
 import { bindDesktopDocumentActions } from "./document-command-context.ts";
 import { createDesktopStorage } from "../src/services.ts";
@@ -38,6 +40,8 @@ const openGameButton = document.querySelector<HTMLButtonElement>("#open-selected
 const cancelGameChoiceButton = document.querySelector<HTMLButtonElement>("#cancel-game-choice")!;
 const status = document.querySelector<HTMLElement>("#host-status")!;
 const outputLog = createSessionMessageLog();
+const notificationCenter = createSessionNotificationCenter(outputLog);
+const notificationsElement = document.querySelector<HTMLElement>("#host-notifications")!;
 function recordOutputMessage(message: string, severity: "info" | "warning" | "error"): void {
   outputLog.append({ text: message, severity, source: "Desktop editor" });
 }
@@ -115,6 +119,18 @@ const documentActions = createDocumentActions({
 
 // Host actions live in the palette and menu beside the workbench's own, and replace its generic ones (ADR 0038).
 const commands = createCommandRegistry();
+const getNotificationLayout = () => shown?.workbench.layout ?? null;
+const getNotificationWorkbenchElement = () => shown?.element ?? null;
+const notificationFocusReturn: NotificationFocusReturn = { current: null, focusPopover: null, focusOutput: null };
+commands.registerMany(createNotificationCommands(notificationCenter, getNotificationLayout, notificationFocusReturn, getNotificationWorkbenchElement));
+let notificationOutputAvailable = getNotificationLayout() !== null;
+function refreshNotificationCommands(): void {
+  const available = getNotificationLayout() !== null;
+  if (available === notificationOutputAvailable) return;
+  notificationOutputAvailable = available;
+  commands.registerMany([createOpenOutputCommand(getNotificationLayout, notificationCenter, notificationFocusReturn, getNotificationWorkbenchElement)]);
+}
+mountNotifications(notificationsElement, { center: notificationCenter, commands, focusReturn: notificationFocusReturn });
 const HOST_COMMANDS: ReadonlySet<string> = new Set(["file.openProject", "file.reopenProject"]);
 const hostCommandSet = defineCommands(PROJECT_OPEN_COMMANDS.definitions.filter((command) => HOST_COMMANDS.has(command.id)));
 // `bindCommands` decides `disabled` when it binds, so Reopen must be bound again whenever the recent list or its
@@ -158,6 +174,7 @@ function refreshDocumentCommands(): void {
     undo: boundActions.undo, redo: boundActions.redo,
     toggleSecondView: () => {}, openSelectedGame,
   })));
+  refreshNotificationCommands();
 }
 refreshDocumentCommands();
 commands.registerMany(bindCommands(defineCommands([
