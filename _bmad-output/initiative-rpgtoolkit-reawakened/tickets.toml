@@ -267,3 +267,11 @@ tracker_id = "#5012"
 slug = "epic-editor-edit-save-model"
 title = "Editor UX cleanup: one edit and save model"
 covers = ["CAP-15", "CAP-16", "CAP-18"]
+
+[[epic]]
+id = 36
+tracker_id = "#5177"
+slug = "epic-web-editor-release-retention"
+title = "Keep working in a web editor release, with Help that matches"
+covers = ["CAP-12", "CAP-19"]
+after = [{ epic = 33, needs = "bundled editor Help and first-game guide for real candidate documentation (33.43, 33.44); staging can use fixtures" }]
