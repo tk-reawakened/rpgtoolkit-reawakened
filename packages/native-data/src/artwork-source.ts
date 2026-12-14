@@ -392,6 +392,51 @@ function hasNonFiniteNumber(value: unknown): boolean {
   return false;
 }
 
+/** Plan the smallest source splices for a recipe update, retaining comments on unchanged nodes. */
+function preserveRecipeSplices(
+  source: string,
+  document: Document.Parsed,
+  path: (string | number)[],
+  before: unknown,
+  after: unknown,
+): Splice[] | null {
+  if (JSON.stringify(before) === JSON.stringify(after)) return [];
+  const node = document.getIn(path, true) as Node | null;
+  if (node?.range == null) return null;
+
+  if (isMap(node) && isObject(before) && isObject(after)) {
+    const keys = Object.keys(before);
+    if (keys.length === Object.keys(after).length && keys.every((key) => Object.hasOwn(after, key))) {
+      const splices: Splice[] = [];
+      for (const key of keys) {
+        const child = preserveRecipeSplices(source, document, [...path, key], before[key], after[key]);
+        if (child === null) return null;
+        splices.push(...child);
+      }
+      return splices;
+    }
+  }
+  if (isSeq(node) && Array.isArray(before) && Array.isArray(after)
+    && node.items.length === before.length && before.length === after.length) {
+    const splices: Splice[] = [];
+    for (let index = 0; index < before.length; index += 1) {
+      const child = preserveRecipeSplices(source, document, [...path, index], before[index], after[index]);
+      if (child === null) return null;
+      splices.push(...child);
+    }
+    return splices;
+  }
+
+  const following = source.slice(node.range[1]);
+  const needsLineBreak = /^[\t ]+[^#\s]/.test(following);
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  return [{
+    start: node.range[0],
+    end: node.range[1],
+    text: `${JSON.stringify(after)}${needsLineBreak ? newline : ""}`,
+  }];
+}
+
 /** Replace several existing frame fields from one original AST, validating only the final document. */
 function replaceFrameSourceFields(source: string, frameId: string, updates: {
   readonly recipe?: ArtworkRecipe | null;
@@ -416,6 +461,12 @@ function replaceFrameSourceFields(source: string, frameId: string, updates: {
     if (JSON.stringify(frame[field]) === JSON.stringify(value)) continue;
     const node = parsed.document.getIn(["frames", frameIndex, field], true) as Node | null;
     if (node?.range == null) return problem(field, `The existing ${field} field is not editable.`);
+    if (field === "recipe") {
+      const recipeSplices = preserveRecipeSplices(source, parsed.document, ["frames", frameIndex, field], frame[field], value);
+      if (recipeSplices === null) return problem(field, "The existing recipe field is not editable.");
+      splices.push(...recipeSplices);
+      continue;
+    }
     const following = source.slice(node.range[1]);
     const needsLineBreak = /^[\t ]+[^#\s]/.test(following);
     splices.push({

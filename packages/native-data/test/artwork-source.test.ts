@@ -347,6 +347,29 @@ void test("combined recipe and override updates refuse non-finite numbers before
 });
 
 
+void test("editing a recipe property preserves a comment in an unchanged block node", () => {
+  const source = SOURCE
+    .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
+    .replace(
+      "    recipe: null\n    overrides: []",
+      "    recipe:\n      inputs:\n        # preserve this note\n        - {sample: {file: Art/roof.png, rect: [0, 0, 2, 2]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: null}\n    overrides: []",
+    );
+  const recipe = {
+    inputs: [{
+      sample: { file: "Art/roof.png", rect: [0, 0, 2, 2] as const },
+      offset: [1, 0] as const,
+      transform: { flipX: false, quarterTurns: 0 as const },
+      recolour: null,
+    }],
+  };
+  const changed = setArtworkSourceRecipe(source, "still", recipe);
+  ok(changed.ok);
+  ok(changed.text.includes("        # preserve this note\n"));
+  const parsed = readArtworkSource(changed.text);
+  ok(parsed.ok);
+  deepEqual(parsed.artwork.frames[0]?.recipe, recipe);
+});
+
 void test("replacing a block recipe keeps its following sibling on a separate YAML line", () => {
   const pre2 = SOURCE
     .replace("version: 1.0.0-pre.1", "version: 1.0.0-pre.2")
