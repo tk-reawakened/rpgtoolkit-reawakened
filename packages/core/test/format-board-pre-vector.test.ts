@@ -1303,17 +1303,13 @@ test("accepts a pre-vector board of exactly BOARD_MAX_CELLS cells built from 128
   equal(128 * 32_768, BOARD_MAX_CELLS, "128 runs of 32768 cells fill it");
   const run = { count: 32_768, index: 1, r: 0, g: 0, b: 0, tileType: 0 };
   const cells = Array.from({ length: 128 }, () => run);
-  const reader = new BinaryReader(
+  const { board, converted } = readAndConvert(
     buildPreVectorBoard({ minor: 2, sizeX: 2048, sizeY: 2048, sizeL: 1, cells }),
   );
-  const board = unwrap(readPreVectorBoard(reader));
-  equal(reader.remaining, 0, "the reader consumes the whole file");
   equal(board.tileMatrix.length, BOARD_MAX_CELLS);
   equal(board.tileRuns.length, 128);
-  equal(board.sizeX, 2048);
-  equal(board.sizeY, 2048);
-  // This proves reader acceptance at the limit; converting would make a second
-  // full walk of the 4,194,304-cell matrix for no additional limit assertion.
+  equal(converted.sizeX, 2048);
+  equal(converted.sizeY, 2048);
 });
 
 test("refuses to convert an iso-rotated board", () => {

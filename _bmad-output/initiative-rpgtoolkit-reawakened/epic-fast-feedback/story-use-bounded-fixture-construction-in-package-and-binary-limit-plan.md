@@ -29,9 +29,11 @@ context: []
 
 One-shot is appropriate because this is a low-risk, test-only fixture optimization bounded to the five files named by #5138; it does not change production behavior or boundary values.
 
-Implementation replaces the 200 MiB zero-array materialization with a streaming DEFLATE fixture and 1 KiB CRC prefix; the shared `tpkFailure` helper already exercises `loadPackage`, so the duplicate second load is removed. The exact-maximum board proof now asserts the reader result without converting and walking the full 4,194,304-cell matrix again. The tileset rows are emitted directly as strings instead of temporary object graphs plus `JSON.stringify`, and staged-read test bytes are generated once and reused. The writer L1 proof already shares one 64 MiB payload across its entries, so it remains unchanged.
+Implementation replaces the 200 MiB zero-array materialization with a streaming DEFLATE fixture and 1 KiB CRC prefix; the shared `tpkFailure` helper already exercises `loadPackage`, so the duplicate second load is removed. The exact-maximum board proof retains `readAndConvert` and the converted-dimension assertions; it only reuses one run descriptor for its 128 identical maximum runs to avoid redundant descriptor objects. The tileset rows are emitted directly as strings instead of temporary object graphs plus `JSON.stringify`, and staged-read test bytes are generated once and reused. The writer L1 proof already shares one 64 MiB payload across its entries, so it remains unchanged. The L17 duration exception now uses the stable `file#unique-test-title` locator rather than a stale source line; its 20,300 ms budget and historical CI observation are unchanged pending current shard evidence. The focused duration/exception tests pass after that locator change.
 
 Baseline on the CI-pinned Node 24.21.0, serial targeted run (local, not a CI shard): board 317.28 ms; writer 2,619.73 ms; L17 1,720.28 ms; tileset 930.22 ms; staged source 124.49 ms; process real time 8.27 s. These local measurements are not evidence for updating the CI exception ledger.
+
+After the change, the same local targeted command passed all five proofs: board 327.07 ms; writer 2,501.92 ms; L17 2,019.05 ms; tileset 880.17 ms; staged source 122.03 ms; process real time 8.47 s. These are local observations only; CI per-test shard timings remain required for the issue's duration acceptance and any ledger decision.
 
 ## Plan Change Log
 
