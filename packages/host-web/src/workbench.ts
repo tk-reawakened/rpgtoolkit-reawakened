@@ -624,10 +624,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         await show(visited.document);
         return null;
       },
+      visits,
       returnFromVisit: async () => {
-        const returned = await visits.returnFromVisit();
+        let problem: string | null = null;
+        const returned = await visits.returnFromVisit(undefined, async (document, originViewKey) => {
+          problem = await showReturnedVisit(document, originViewKey);
+        });
         if (!returned.ok) return returned.message;
-        const problem = await showReturnedVisit(returned.document, returned.originViewKey);
         return problem ?? returned.message;
       },
       setInitialBoard: async (boardPath) => {
@@ -776,7 +779,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return null;
   };
   const showReturnedVisit = async (document: AnyDocument, originViewKey: string | null): Promise<string | null> => {
-    if (originViewKey !== null && splitEntry?.viewKey === originViewKey && splitEntry.document === document) {
+    const primaryOriginView = views.get(document.identity.key);
+    const capturedPrimaryViewClosed = originViewKey !== null
+      && originViewKey !== splitEntry?.viewKey
+      && primaryOriginView?.viewKey !== originViewKey;
+    const splitIsOnlyOrigin = originViewKey === null
+      && !tabs.getSnapshot().tabs.some((tab) => tab.key === document.identity.key);
+    if (splitEntry?.document === document && (originViewKey === splitEntry.viewKey || capturedPrimaryViewClosed || splitIsOnlyOrigin)) {
       focusedPane = "split";
       markActivePane();
       splitState.setFocused(true);
@@ -784,7 +793,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       splitSlot?.focus({ preventScroll: true });
       return null;
     }
-    return show(document);
+    const problem = await show(document);
+    if (problem === null) slot?.focus({ preventScroll: true });
+    return problem;
   };
   const openDocument = async (document: AnyDocument): Promise<string | null> => {
     try {
@@ -1622,9 +1633,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       };
     },
     onReturnFromVisit: async () => {
-      const returned = await visits.returnFromVisit();
+      let problem: string | null = null;
+      const returned = await visits.returnFromVisit(undefined, async (document, originViewKey) => {
+        problem = await showReturnedVisit(document, originViewKey);
+      });
       if (!returned.ok) return returned.message;
-      const problem = await showReturnedVisit(returned.document, returned.originViewKey);
       return problem ?? returned.message;
     },
     version,
@@ -1703,11 +1716,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       return result;
     },
     async returnFromVisit() {
-      const result = await visits.returnFromVisit();
-      if (result.ok) {
-        const problem = await showReturnedVisit(result.document, result.originViewKey);
-        if (problem !== null) await tell(problem);
-      }
+      let problem: string | null = null;
+      const result = await visits.returnFromVisit(undefined, async (document, originViewKey) => {
+        problem = await showReturnedVisit(document, originViewKey);
+      });
+      if (problem !== null) await tell(problem);
       return result;
     },
     async pickAsset(request, originPath) {

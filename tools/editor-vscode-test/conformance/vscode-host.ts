@@ -530,6 +530,17 @@ class Workbench {
       openEditor: async (uri) => {
         const path = posix.relative(ROOT.path, uri.path);
         script.opened.push(path);
+        if (script.openFailure !== null) {
+          const message = script.openFailure;
+          script.openFailure = null;
+          throw new Error(message);
+        }
+        const held = script.openHold;
+        if (held !== null) {
+          script.openHold = null;
+          held.start();
+          await held.wait;
+        }
         await this.focusOrOpen(path);
       },
       autoSaveDelayMs: () => host.autoSaveDelayMs ?? null,
@@ -743,6 +754,23 @@ class ScriptedWorkbench {
   readonly picks: (string | undefined)[] = [];
   readonly asked: string[] = [];
   readonly pickLists: { readonly placeholder: string; readonly labels: readonly string[] }[] = [];
+  /** Fail the next editor open after the provider asks the workbench to open it. */
+  openFailure: string | null = null;
+  /** Hold the next editor open at the workbench boundary so a concurrent operation can be exercised deterministically. */
+  openHold: { readonly wait: Promise<void>; start(): void } | null = null;
+
+  deferNextOpen(): { readonly whenStarted: Promise<void>; release(): void } {
+    if (this.openHold !== null) throw new Error("an editor open is already held");
+    let release!: () => void;
+    let markStarted!: () => void;
+    const whenStarted = new Promise<void>((resolve) => { markStarted = resolve; });
+    this.openHold = {
+      wait: new Promise<void>((resolve) => { release = resolve; }),
+      start: () => markStarted(),
+    };
+    return { whenStarted, release };
+  }
+
   /** The project-relative paths the provider asked the workbench to open, in order. */
   readonly opened: string[] = [];
 }

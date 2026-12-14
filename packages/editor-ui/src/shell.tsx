@@ -37,6 +37,7 @@ interface SplitPaneSource {
   subscribe(listener: () => void): () => void;
 }
 interface ShellCommandContext {
+  readonly canReturn: true | string;
   returnToBoard(): void;
 }
 interface OutputCommandContext {
@@ -45,7 +46,7 @@ interface OutputCommandContext {
 
 const SHELL_COMMANDS = defineCommands<ShellCommandContext>([
   { id: "shell.returnToBoard", label: "Return to board", description: "Go back from the visited board to the board that opened it, and say if it could not be remembered.", category: "Go",
-    run: (context) => context.returnToBoard() },
+    enabled: (context) => context.canReturn, run: (context) => context.returnToBoard() },
 ]);
 const OUTPUT_COMMANDS = defineCommands<OutputCommandContext>([
   { id: "view.clearOutput", label: "Clear output", description: "Remove the messages shown in Output for this page session. This does not change project files.", category: "View",
@@ -218,7 +219,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
   const visitSnapshot = useDocumentSnapshot(visits ?? EMPTY_VISITS);
-  const canReturnFromVisit = onReturnFromVisit !== undefined && (visits === undefined || visitSnapshot.canReturn);
+  const canReturnFromVisit = onReturnFromVisit !== undefined && visitSnapshot.canReturn;
   const [splitDocumentId] = useState(() => `tkr-split-document-${globalThis.crypto.randomUUID()}`);
   const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
   const splitUnavailableReason = splitPane !== null
@@ -282,11 +283,17 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       }))
       : [],
   ), [splitAvailable, splitPane !== null, tabsSnapshot.tabs, onSelectSplitDocument]);
-  const paletteSources = contextCommands === undefined ? [projectCommands, splitCommands, outputCommands] : [projectCommands, splitCommands, outputCommands, contextCommands];
   const returnCommands = useMemo(() => bindCommands(SHELL_COMMANDS, () => ({
-    returnToBoard: () => { if (onReturnFromVisit !== undefined) void onReturnFromVisit().then(setReturnMessage); },
-  })), [onReturnFromVisit]);
-  const hostCommands = useMemo(() => createCommandRegistry([...(workbenchExtraCommands ?? []), ...(canReturnFromVisit ? returnCommands : [])]), [workbenchExtraCommands, returnCommands, canReturnFromVisit]);
+    canReturn: visits?.getSnapshot().canReturn === true ? true as const : "There is no linked-board visit to return from.",
+    returnToBoard: () => {
+      if (visits?.getSnapshot().canReturn === true && onReturnFromVisit !== undefined) void onReturnFromVisit().then(setReturnMessage);
+    },
+  })), [onReturnFromVisit, visits, visitSnapshot.canReturn]);
+  const returnPaletteCommands = useMemo(() => createCommandRegistry(returnCommands), [returnCommands]);
+  const paletteSources = contextCommands === undefined
+    ? [projectCommands, splitCommands, outputCommands, ...(onReturnFromVisit === undefined ? [] : [returnPaletteCommands])]
+    : [projectCommands, splitCommands, outputCommands, contextCommands, ...(onReturnFromVisit === undefined ? [] : [returnPaletteCommands])];
+  const hostCommands = useMemo(() => createCommandRegistry([...(workbenchExtraCommands ?? []), ...(onReturnFromVisit === undefined ? [] : returnCommands)]), [workbenchExtraCommands, returnCommands, onReturnFromVisit]);
   return (
     <CommandProvider commands={projectCommands}>
     <CommandProvider commands={hostCommands}>
