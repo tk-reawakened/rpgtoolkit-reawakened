@@ -511,6 +511,17 @@ covers = ["CAP-13"]
 after = []
 hitl = false
 risk = "low"
+[[entry]]
+id = 44
+tracker_id = "#5176"
+type = "bug"
+title = "Clean up Electron after a failed first-window launch"
+description = "Ensure Electron started by the desktop test helper is closed and awaited when its first-window wait fails. Preserve the original launch error and bounded cleanup diagnostics. This is a focused child issue under #5098."
+verify = "Focused: `pnpm editor:lifecycle --grep \"failed first-window launch\"`; stress proof: `pnpm editor:lifecycle --repeat-each=10` at one worker. Local macOS arm64 result: 180/180; Windows CI `49370776185` at `239b800783`: 160 passed, 20 platform skips, one worker. macOS CI repeat in that run reached 125 passing instances before its 10-minute step timeout; no test failure preceded timeout. No teardown timeout or gate/timeout changes."
+covers = ["CAP-13"]
+after = []
+hitl = false
+risk = "low"
 
 
 

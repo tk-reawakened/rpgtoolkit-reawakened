@@ -1,6 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,6 +59,84 @@ async function dropPaths(page: Page, paths: readonly string[]): Promise<void> {
     await cdp.detach();
   }
 }
+
+async function exerciseFirstWindowFailureCleanup(failRemoval: boolean): Promise<void> {
+  const base = mkdtempSync(join(tmpdir(), "tkr-editor-first-window-"));
+  const userData = join(base, "user-data");
+  mkdirSync(userData);
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1_000)"], { stdio: "ignore" });
+  let app: ElectronApplication | null = null;
+  let primaryFailure: unknown;
+  let cleanupStarted = false;
+  let releaseShutdown!: () => void;
+  let cleanupAttempts = 0;
+  let childExitedWhenRemovalCalled = false;
+  const shutdownGate = new Promise<void>((resolve) => { releaseShutdown = resolve; });
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      child.once("spawn", () => resolve());
+      child.once("error", reject);
+    });
+    const launchError = new Error("first window unavailable");
+    app = {
+      firstWindow: async () => { throw launchError; },
+      process: () => child,
+      evaluate: async () => {
+        cleanupStarted = true;
+        await shutdownGate;
+        child.kill();
+      },
+      close: async () => { child.kill(); },
+    } as unknown as ElectronApplication;
+    const launch = async () => app!;
+    const removeTemp: typeof rmSync = () => {
+      cleanupAttempts++;
+      childExitedWhenRemovalCalled = child.exitCode !== null || child.signalCode !== null;
+      throw new Error("synthetic cleanup failure");
+    };
+    const overrides = failRemoval ? { launch, removeTemp } : { launch };
+    let launchSettled = false;
+    const launchPromise = launchEditor(null, userData, undefined, overrides);
+    void launchPromise.then(
+      () => { launchSettled = true; },
+      () => { launchSettled = true; },
+    );
+
+    await expect.poll(() => cleanupStarted, { timeout: 2_000 }).toBe(true);
+    // Flush promise reactions, not elapsed time: a fire-and-forget rejection would now be observable.
+    await Promise.resolve();
+    expect(launchSettled).toBe(false);
+    releaseShutdown();
+    await expect(launchPromise).rejects.toBe(launchError);
+
+    expect(child.exitCode !== null || child.signalCode !== null).toBe(true);
+    if (failRemoval) {
+      expect(cleanupAttempts).toBe(1);
+      expect(childExitedWhenRemovalCalled).toBe(true);
+      expect(existsSync(userData)).toBe(true);
+    } else {
+      expect(existsSync(userData)).toBe(false);
+    }
+    primaryFailure = launchError;
+  } catch (error) {
+    primaryFailure = error;
+    throw error;
+  } finally {
+    releaseShutdown();
+    await finishEditor(app, userData, primaryFailure);
+    await finishEditor(null, base, primaryFailure);
+  }
+  expect(existsSync(base)).toBe(false);
+}
+
+test("failed first-window launch awaits successful cleanup before rejection", async () => {
+  await exerciseFirstWindowFailureCleanup(false);
+});
+
+test("failed first-window launch preserves its error when cleanup fails", async () => {
+  await exerciseFirstWindowFailureCleanup(true);
+});
 
 test("desktop runs freeze saved game and RPGCode fixture revisions", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-run-preview-")));
