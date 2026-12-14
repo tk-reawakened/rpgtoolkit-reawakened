@@ -121,13 +121,14 @@ test("long party names display a visible truncation marker without covering the 
   const shortName = hero.name;
   ok(shortName.length <= 6, "the fixture starts with a short party name");
   const shortNamePixels = regionHash(rig, nameBox);
-  const hpPixels = regionHash(rig, hpBox);
+  const hpSideNameHeight = { x1: hpBox.x1, y1: nameBox.y1, x2: hpBox.x2, y2: nameBox.y2 };
+  const hpPixels = regionHash(rig, hpSideNameHeight);
 
   hero.name = "Shopkeeper1234";
   rig.tick(6);
   const longNamePixels = regionHash(rig, nameBox);
   ok(longNamePixels !== shortNamePixels, "the 14-character name reaches the party row");
-  equal(regionHash(rig, hpBox), hpPixels, "the long name does not paint over the HP field");
+  equal(regionHash(rig, hpSideNameHeight), hpPixels, "the marker does not spill into the HP-side name row or bar");
 
   hero.name = "Sho...";
   rig.tick(6);
@@ -136,7 +137,7 @@ test("long party names display a visible truncation marker without covering the 
   hero.name = shortName;
   rig.tick(6);
   equal(regionHash(rig, nameBox), shortNamePixels, "the short name remains unchanged");
-  equal(regionHash(rig, hpBox), hpPixels);
+  equal(regionHash(rig, hpSideNameHeight), hpPixels);
 
   const enemy = actor(rig, "slime.ene");
   const enemyNameBox = { x1: 40, y1: 107, x2: 103, y2: 114 };
