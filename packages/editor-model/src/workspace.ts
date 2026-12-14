@@ -398,6 +398,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const views = new Map<AnyDocument, Set<DocumentViewLease>>();
   const pendingByDocument = new Map<AnyDocument, PendingEdits>();
   const pendingSaveAsByDocument = new Map<AnyDocument, number>();
+  const releaseAfterSaveAsByDocument = new Set<AnyDocument>();
   let watch: Promise<Disposable | null> | null = null;
   let disposed = false;
 
@@ -1261,7 +1262,8 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           register(reopened.document);
           startWatching();
           // Other views still own the source. Otherwise this view replaces it with the newly opened copy (D1.3).
-          if ((views.get(document)?.size ?? 0) <= 1) releaseDocument(document);
+          // A concurrent Save As may still be writing from this clean source; release it only after all copies settle.
+          if ((views.get(document)?.size ?? 0) <= 1) releaseAfterSaveAsByDocument.add(document);
           return { ok: true, document: reopened.document };
         } finally {
           savingAs.delete(identity.key);
@@ -1271,8 +1273,14 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         return await (kindForPath(target)?.id === "tileset" ? withTilesetProjectWriteLock(projectId, copy) : copy());
       } finally {
         const pending = pendingSaveAsByDocument.get(document) ?? 0;
-        if (pending <= 1) pendingSaveAsByDocument.delete(document);
-        else pendingSaveAsByDocument.set(document, pending - 1);
+        if (pending <= 1) {
+          pendingSaveAsByDocument.delete(document);
+          if (releaseAfterSaveAsByDocument.delete(document) && (views.get(document)?.size ?? 0) <= 1) {
+            releaseDocument(document);
+          }
+        } else {
+          pendingSaveAsByDocument.set(document, pending - 1);
+        }
       }
     },
     dispose() {

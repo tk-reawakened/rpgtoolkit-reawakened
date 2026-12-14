@@ -144,7 +144,8 @@ function instrumentWorkerWithLifecycleGates(worker: string): string {
   const messageAnchor = "    const respond = (response) => port?.postMessage(response);";
   let instrumented = worker.replace(shellAnchor, `${shellAnchor}
   let tkrTestHoldCacheCleanup = false;
-  let tkrTestReleaseCacheCleanup = null;`);
+  let tkrTestReleaseCacheCleanup = null;
+  let tkrTestReleaseOldEvent = null;`);
   instrumented = instrumented.replace(cleanupAnchor, `    if (tkrTestHoldCacheCleanup) {
       for (const client of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
         client.postMessage({ type: "TST_CACHE_CLEANUP_PAUSED" });
@@ -155,6 +156,17 @@ function instrumentWorkerWithLifecycleGates(worker: string): string {
     }
 ${cleanupAnchor}`);
   instrumented = instrumented.replace(messageAnchor, `${messageAnchor}
+    if (type === "TST_HOLD_OLD_EVENT") {
+      event.waitUntil(new Promise((resolve) => { tkrTestReleaseOldEvent = resolve; }));
+      respond({ type: "TST_OLD_EVENT_HELD" });
+      return;
+    }
+    if (type === "TST_RELEASE_OLD_EVENT") {
+      tkrTestReleaseOldEvent?.();
+      tkrTestReleaseOldEvent = null;
+      respond({ type: "TST_OLD_EVENT_RELEASED" });
+      return;
+    }
     if (type === "TST_HOLD_CACHE_CLEANUP") {
       tkrTestHoldCacheCleanup = true;
       respond({ type: "TST_CACHE_CLEANUP_HELD" });
@@ -169,6 +181,9 @@ ${cleanupAnchor}`);
 `);
   if (!instrumented.includes("TST_CACHE_CLEANUP_PAUSED")) {
     throw new Error("The built editor worker did not match the lifecycle-test injection anchors.");
+  }
+  if (!instrumented.includes("TST_HOLD_OLD_EVENT")) {
+    throw new Error("The built editor worker did not match the old-event test injection anchors.");
   }
   return instrumented;
 }
@@ -460,6 +475,41 @@ test("an installing worker cannot have its cache deleted by an older worker's cl
     expect(await page.evaluate((name) => caches.keys().then((keys) => keys.includes(name)), update.newCache)).toBe(true);
   } finally {
     await askActiveWorker(page, "TST_RELEASE_CACHE_CLEANUP").catch(() => undefined);
+    writeFileSync(workerPath, originalWorker);
+  }
+});
+
+test("an immediately reopened old shell explains how to retry while the previous worker finishes its event", async ({ page, context }) => {
+  const originalWorker = readFileSync(workerPath, "utf8");
+  const instrumentedWorker = instrumentWorkerWithLifecycleGates(originalWorker);
+  let observer: Page | null = null;
+  let reopened: Page | null = null;
+  try {
+    writeFileSync(workerPath, instrumentedWorker);
+    await openControlledEditor(page);
+    const { oldCache, newCache } = await stageUpdate(page, instrumentedWorker);
+    expect((await askActiveWorker(page, "TST_HOLD_OLD_EVENT")).type).toBe("TST_OLD_EVENT_HELD");
+    await page.close();
+
+    observer = await context.newPage();
+    await observer.goto("/");
+    expect(await getWorkerCacheVersion(observer, "active")).toBe(oldCache);
+    expect(await getWorkerCacheVersion(observer, "waiting")).toBe(newCache);
+
+    reopened = await openSecondEditor(context);
+    expect(await getWorkerCacheVersion(reopened, "active")).toBe(oldCache);
+    expect(await getWorkerCacheVersion(reopened, "waiting")).toBe(newCache);
+    await expect(reopened.getByText(/this tab still runs the old shell.*close all editor tabs.*reopen.*notice returns.*close the editor again and retry/i)).toBeVisible();
+    await reopened.getByRole("button", { name: "Prepare editor update" }).click();
+    await expect(reopened.getByText(/if the old-shell update notice returns, close all editor tabs and reopen again after activation finishes/i)).toBeVisible();
+
+    await reopened.close();
+    reopened = null;
+    expect((await askActiveWorker(observer, "TST_RELEASE_OLD_EVENT")).type).toBe("TST_OLD_EVENT_RELEASED");
+  } finally {
+    await reopened?.close();
+    await askActiveWorker(observer ?? page, "TST_RELEASE_OLD_EVENT").catch(() => undefined);
+    await observer?.close();
     writeFileSync(workerPath, originalWorker);
   }
 });

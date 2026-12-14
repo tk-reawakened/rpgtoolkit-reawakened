@@ -414,6 +414,27 @@ test("workspace tracks a clean source while Save As is still writing its copy", 
   equal(workspace.hasPendingSaveAs(doc), false);
 });
 
+test("concurrent Save As keeps a clean source tracked until every destination write settles", HELD, async () => {
+  const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
+  host.answerSavePaths("Main/first-copy.gam", "Main/second-copy.gam");
+  const first = workspace.saveAs(doc);
+  await writing;
+  const second = await workspace.saveAs(doc);
+  ok(second.ok);
+  equal(workspace.hasPendingSaveAs(doc), true, "the first copy is still being written");
+  deepEqual(workspace.documents(), [doc, second.document], "the source stays visible to update guards while another copy is pending");
+  deepEqual(await workspace.close(doc), { closed: false, reason: "cancelled" });
+  workspace.release(doc);
+  deepEqual(workspace.documents(), [doc, second.document], "release cannot forget a source with a pending Save As");
+
+  release();
+  const firstResult = await first;
+  ok(firstResult.ok);
+  equal(workspace.hasPendingSaveAs(doc), false);
+  ok(!workspace.documents().includes(doc), "after all copy writes settle, the successful Save As can release the source");
+  equal(titleOf(host.bytesOf("Main/first-copy.gam")!), titleOf(host.bytesOf("Main/second-copy.gam")!));
+});
+
 test("Save As retains the source when its write misses a later edit (D3.4)", HELD, async () => {
   const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
   ok(doc.apply({ type: "set-game-title", title: "Copied revision" }).ok);
