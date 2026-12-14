@@ -1091,8 +1091,15 @@ test("the hidden bottom drawer offers Output, shows session messages and clears 
   await settle();
   output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
   ok(output?.textContent?.includes("Opened Main/example.gam."), "Show Output restores the retained message");
+  outputLog.append({ text: "A later save failed.", severity: "warning", source: "Browser editor" });
+  await settle();
+  output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
+  ok(output?.textContent?.includes("A later save failed."), "Output updates when a new session message arrives");
+  equal(output?.querySelector("li:last-child")?.getAttribute("data-severity"), "warning");
   await act(() => button(el, "Clear output").click());
   await settle();
+  output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
+  ok(output?.textContent?.includes("No messages yet."), "Clear output updates the visible panel");
   ok(!outputLog.getSnapshot().length, "Clear output empties this session's message log");
   ok(layout.getPanels().find((panel) => panel.id === "output")?.visible === true);
   const collapse = el.querySelector<HTMLButtonElement>(".tkr-panel-toggles button[aria-label='Collapse bottom panel']");
