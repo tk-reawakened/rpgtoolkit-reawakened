@@ -12,7 +12,7 @@ The form presents and edits the document's existing data contract. The document/
 
 This records a direction, not an API decision. It does not choose a schema or field vocabulary, a control set, plugin loading or trust, validation execution, migrations, persistence details or host-specific presentation. Those questions remain open.
 
-Implementation follow-up: [#5112](../../_bmad-output/backlog/story-build-a-shared-sectioned-form-for-built-in-and-plugin-fields.md) is an id-less backlog leaf with parent `epic-editor-foundation`, attached as a native sub-issue of [Epic 11 (#1357)](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1357). Entry 33 belongs to #5104 (PR #5105); this follow-up does not claim that slot. Its plan must not treat a plugin API or schema as approved.
+Implementation ticket: [#5112](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5112).
 
 ## In plain terms
 
