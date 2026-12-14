@@ -170,7 +170,11 @@ the end of every `advance` call; immediately before a script reads the screen (`
 `canvasgetscreen`, `savescreen`, and a canvas draw whose source is the screen); and when a saved game is restored,
 before any script runs. A rebuild is skipped when the frame it would render is the one already rebuilt — the same
 draw-list size and commands (the tick stamp is not part of the comparison) and no asset has arrived since — and a
-restore always rebuilds. In the current implementation pixels and revisions can differ between `advance` batchings and host reads do not cause rebuilds. The adopted target must additionally preserve the correct history-dependent script-visible pixels and G3 determinism: exclusion of surface 0 from the hash does not make different future screen-read results harmless. A state edit currently appears at the next `advance` or script read, never on a host read.
+restore always rebuilds. A rebuild fixes the frame: its revision, size, draw commands and decoded assets are settled at
+that moment. The core MAY put off computing the pixels until something first reads them (a script, a save, a checkpoint
+or a host read), because they depend only on what was fixed, so no reader can tell the difference. It does so only when
+the frame draws from no persistent surface, no script asked for the rebuild and no outside code holds the state; a live
+player therefore does not draw the board a second time on every frame it shows. In the current implementation pixels and revisions can differ between `advance` batchings and host reads do not cause rebuilds. The adopted target must additionally preserve the correct history-dependent script-visible pixels and G3 determinism: exclusion of surface 0 from the hash does not make different future screen-read results harmless. A state edit currently appears at the next `advance` or script read, never on a host read.
 
 **What leaves the hash and what stays:**
 The hash includes the application store: script variables and globals, script-owned canvases (`cnvX`), and game-loop
@@ -211,7 +215,7 @@ someone asks to see them. *Precisely:* every live player — the web player, the
 player), the desktop player and the mobile player — starts with diagnostics mode **off**, and:
 
 - With it off, the player shows no diagnostic text, does not put hashes in the window or page title, and computes the
-  state hash only when something reads it ([state-hash cadence](#state-hash-cadence)). A test probe such as
+  state hash and the draw hash only when something reads them ([state-hash cadence](#state-hash-cadence)). A test probe such as
   `window.__live` may still be published, but its `stateHash` is computed on first read after an `advance` and reads
   `""` once a later `advance` has started, so a hash is never paired with the wrong tick.
 - It is turned on at launch by a flag: `--diagnostics` for the desktop player, `?diagnostics` in the page address for
