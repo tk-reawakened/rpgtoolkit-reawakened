@@ -624,6 +624,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         await show(visited.document);
         return null;
       },
+      visits,
       returnFromVisit: async () => {
         const returned = await visits.returnFromVisit();
         if (!returned.ok) return returned.message;

@@ -19,6 +19,7 @@ import {
   type PickOutcome,
   type ProjectLayout,
   type ReferenceCreation,
+  type Visits,
 } from "@tk-reawakened/editor-model";
 import type { BoardDocumentSnapshot, PendingEdits, SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
@@ -28,8 +29,15 @@ import { useDocumentSnapshot } from "./use-document.ts";
 import type { AuditionPanel } from "./board-audition.ts";
 import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
+const EMPTY_VISIT_SNAPSHOT = { stack: [], canReturn: false } as const;
+const EMPTY_VISITS: Pick<Visits, "getSnapshot" | "subscribe"> = {
+  getSnapshot: () => EMPTY_VISIT_SNAPSHOT,
+  subscribe: () => () => {},
+};
+
 export interface BoardPropertiesNavigation {
   readonly layout?: ProjectLayout;
+  readonly visits?: Pick<Visits, "getSnapshot" | "subscribe">;
   open?(path: string): Promise<string | null>;
   returnFromVisit?(): Promise<string | null>;
   setInitialBoard?(path: string): Promise<string | null>;
@@ -65,7 +73,11 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
   const submitted = useRef(createEditTracker());
   useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
   const snapshot = doc.getSnapshot();
+  const visitSnapshot = useDocumentSnapshot(navigation?.visits ?? EMPTY_VISITS);
   const properties = snapshot.properties;
+  const canReturn = navigation?.returnFromVisit === undefined
+    ? "This host does not offer linked returns here"
+    : visitSnapshot.canReturn ? true : "There is no linked-board visit to return from.";
   const gate = boardSettingsEditable(snapshot.minor);
   const gated = gate !== true;
   const initialCell = pixelToCell(snapshot, properties.start.x, properties.start.y);
@@ -252,7 +264,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
   const commands = useEditorCommands(BOARD_SETTINGS_COMMANDS, {
     editable: !disabled && !saving && open !== false && !gated,
     canDiscard: dirtyDraft && !saving,
-    canReturn: navigation?.returnFromVisit !== undefined,
+    canReturn,
     canSetInitial: !disabled && !saving && navigation?.setInitialBoard !== undefined && open !== false,
     confirming: confirmInitial,
     openReferenceEnabled: navigation?.open === undefined ? "This host cannot open referenced files." : true,
@@ -272,7 +284,9 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     discard: () => { setMessage(null); setDirtyDraft(false); },
     pickStart: onChooseStart,
     applyStart: () => { void applyStart(); },
-    returnToOrigin: () => { void navigation?.returnFromVisit?.().then(setMessage); },
+    returnToOrigin: () => {
+      if (navigation?.visits?.getSnapshot().canReturn === true) void navigation.returnFromVisit?.().then(setMessage);
+    },
     confirmInitial: () => setConfirmInitial(true),
     cancelInitial: () => setConfirmInitial(false),
     setInitial: () => {
@@ -338,7 +352,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
         <CommandButton command="board.settings.applyStart">Apply player start</CommandButton>
         {link("north", "North link")}{link("south", "South link")}{link("east", "East link")}{link("west", "West link")}
         {navigation?.setInitialBoard && <CommandButton command="board.settings.setInitial">Set as initial board</CommandButton>}
-        <CommandButton command="board.settings.return">Return to board</CommandButton>
+        {canReturn === true ? <CommandButton command="board.settings.return">Return to board</CommandButton> : null}
       </fieldset>
       <fieldset disabled={disabled || saving || gated}><legend>Programs and data</legend>
         <p class="tkr-board-help">The entry program runs every time the board is entered. Background threads start when the board becomes active. They are separate stored fields.</p>
