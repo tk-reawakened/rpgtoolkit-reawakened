@@ -1,10 +1,8 @@
 ---
-id: 33
 type: story
 title: "Build a shared sectioned form for built-in and plugin fields"
 parent: epic-editor-foundation
 covers: [CAP-15, CAP-18]
-after: [6, 31]
 tracker_id: "#5112"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5112"
 hitl: true
