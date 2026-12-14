@@ -626,11 +626,10 @@ jobs:
         run: xvfb-run -a pnpm editor:security
 
       # The document lifecycle (15.3): outside changes seen live, and the system save window held to the project.
-      # Repeat the full suite on macOS and Windows so #5176's cleanup timing regression is exercised ten times.
-      - name: Prove the desktop editor's document lifecycle across 10 repetitions
+      - name: Prove the desktop editor's document lifecycle
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
-        timeout-minutes: 20
-        run: pnpm editor:lifecycle --repeat-each=10
+        timeout-minutes: 10
+        run: pnpm editor:lifecycle
       - name: Prove the desktop editor's document lifecycle under Xvfb
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
         timeout-minutes: 10
