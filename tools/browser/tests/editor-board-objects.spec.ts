@@ -95,6 +95,15 @@ test("linked-board return appears only for a visit and restores primary editor f
   const targetSettings = inspector().locator(".tkr-board-properties");
   if (await targetSettings.getAttribute("open") === null) await targetSettings.locator("summary").click();
   await expect(targetSettings.getByRole("button", { name: "Return to board", exact: true })).toBeVisible();
+  await targetSettings.getByRole("button", { name: "Return to board", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /Game\/Example\/Boards\/objects-proof\.brd/ })).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest(".tkr-editor-slot-primary") !== null)).toBe(true);
+  await expect(page.getByRole("button", { name: "Return to board", exact: true })).toBeHidden();
+  await originSettings.getByRole("button", { name: "Open North link", exact: true }).click();
+  await expect(page.getByRole("tab", { name: SECOND_BOARD, exact: true })).toHaveAttribute("aria-selected", "true");
+  const paletteTargetSettings = inspector().locator(".tkr-board-properties");
+  if (await paletteTargetSettings.getAttribute("open") === null) await paletteTargetSettings.locator("summary").click();
+  await expect(paletteTargetSettings.getByRole("button", { name: "Return to board", exact: true })).toBeVisible();
 
   await page.keyboard.press("ControlOrMeta+Shift+p");
   const returnPalette = page.getByRole("dialog", { name: "Command palette", exact: true });

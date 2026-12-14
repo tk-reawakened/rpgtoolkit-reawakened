@@ -62,6 +62,7 @@ export interface BoardPropertiesProofHost {
   expectBoard(path: string): Promise<void>;
   expectProgram(path: string, text: string): Promise<void>;
   returnToBoard(): Promise<Locator>;
+  returnToBoardFromShelf(): Promise<Locator>;
   setInitial(editor: Locator, accept: boolean): Promise<void>;
   saveMain(): Promise<void>;
   settle(): Promise<void>;
@@ -92,6 +93,7 @@ export async function runBoardPropertiesProof(host: BoardPropertiesProofHost, ex
     await expect(properties().getByLabel("North link", { exact: true })).toBeVisible();
   };
   await reveal();
+  await expect(properties().getByRole("button", { name: "Return to board", exact: true })).toHaveCount(0);
   for (const [label, value] of [
     ["North link", "properties-neighbor.brd"], ["South link", "properties-link.prg"],
     ["East link", "properties-neighbor.brd"], ["West link", "properties-link.prg"],
@@ -144,9 +146,10 @@ export async function runBoardPropertiesProof(host: BoardPropertiesProofHost, ex
   await properties().getByRole("button", { name: "Open North link", exact: true }).click();
   await host.settle();
   await host.expectBoard(PROPERTIES_NEIGHBOR);
-  editor = await host.returnToBoard();
+  editor = await host.returnToBoardFromShelf();
   await expect(editor.getByRole("button", { name: "Column 3, row 4: empty", exact: true })).toHaveAttribute("tabindex", "0");
   await reveal();
+  await expect(properties().getByRole("button", { name: "Return to board", exact: true })).toHaveCount(0);
   await properties().getByRole("button", { name: "Open South link", exact: true }).click();
   await host.expectProgram(PROPERTIES_PROGRAM, "LINKED PROGRAM");
   editor = await host.returnToBoard();
