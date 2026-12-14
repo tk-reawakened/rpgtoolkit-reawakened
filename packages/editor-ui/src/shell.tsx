@@ -213,8 +213,9 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
   const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
-  // The focused editor owns the right shelf; do not show the primary document's generic Tileset panel beside it.
-  const activeOwnsInspector = active !== null && /\.(brd|tbm|tan|tkrart)$/i.test(active);
+  const browserHeader = nativeMenu === undefined && menuIconUrl !== undefined;
+  // Browser chrome gives the focused editor the right shelf; other hosts retain their standalone Tileset dock.
+  const activeOwnsInspector = browserHeader && active !== null && /\.(brd|tbm|tan|tkrart)$/i.test(active);
   const activeIsBoard = active !== null && /\.brd$/i.test(active);
   const [boardInspectorVisible, setBoardInspectorVisible] = useState(false);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
@@ -266,7 +267,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     <CommandProvider commands={hostCommands}>
     <Workbench
       layout={layout}
-      showPanelTogglesInHeader={nativeMenu === undefined && menuIconUrl !== undefined}
+      showPanelTogglesInHeader={browserHeader}
       {...(activeIsBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
         ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: "tkr-browser-board-inspector" } }
         : {})}
