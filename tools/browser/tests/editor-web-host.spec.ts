@@ -970,6 +970,7 @@ test("a board-backed program runs its declared fixture in the real browser playe
       assets: all.filter((command) => command.kind === "blit").map((command) => command.source?.asset) };
   });
   await expect.poll(async () => (await scene()).text?.join(" ") ?? "", { timeout: 30_000 }).toContain("FIXTURE PROGRAM PROOF");
+  await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
   const result = await scene();
   expect(result.live?.board).toContain("village.brd");
   expect(result.live?.player).toEqual({ x: 16, y: 31 });

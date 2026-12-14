@@ -220,6 +220,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
               active={active}
               version={version}
               initial={editing.initial}
+              focusOwner={opener.current}
               {...(store === undefined ? {} : {
                 store,
                 onSave: async (saved: LaunchSetup, replacing: string | null) => {

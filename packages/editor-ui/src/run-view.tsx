@@ -31,6 +31,8 @@ export interface RunViewProps {
   readonly store?: RunSetupStore;
   /** The saved setup the form starts from, or `null`/absent for a new one. */
   readonly initial?: LaunchSetup | null;
+  /** The persistent control that opened the form, used to decide whether a launched game still owns focus. */
+  readonly focusOwner?: unknown;
   /** Saves (and deletes) the setup; the control that owns the setups list gives this, so it can read the file again. */
   readonly onSave?: (setup: LaunchSetup, replacing: string | null) => Promise<string | null>;
   readonly onDelete?: (name: string) => Promise<string | null>;
@@ -246,7 +248,7 @@ const startOf = (start: BoardStart | undefined) => start === undefined ? { x: 1,
  * cannot do is disabled with the host's reason. A launch saves the documents first. With a store, the setup can also be
  * named and saved in the project's `.tkr/launch.json`, run again later from the Run button.
  */
-export function RunView({ launcher, fs, layout, active = null, version, store, initial = null, onSave, onDelete, onDone }: RunViewProps) {
+export function RunView({ launcher, fs, layout, active = null, version, store, initial = null, focusOwner, onSave, onDelete, onDone }: RunViewProps) {
   const [activeTab, setActiveTab] = useState<LaunchKind>(initial?.kind ?? "game");
   const [choices, setChoices] = useState<Choices>(NO_CHOICES);
   const [name, setName] = useState(initial?.name ?? "");
@@ -294,7 +296,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const launch = (request: Launch, setup: string | null): void => {
     setBusy(true);
     setRefusal(null);
-    void launcher.launch(request).then((outcome) => {
+    void launcher.launch(request, { focusPlayer: true, focusOwner: focusOwner ?? document.activeElement }).then((outcome) => {
       if (!mounted.current) return;
       setBusy(false);
       if (!outcome.ok) {
