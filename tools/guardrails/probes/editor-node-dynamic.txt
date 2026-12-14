@@ -1,0 +1,2 @@
+const fs = await import("fs/promises");
+export const read = fs.readFile;

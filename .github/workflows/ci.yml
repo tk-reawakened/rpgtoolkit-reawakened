@@ -202,6 +202,8 @@ jobs:
       - run: pnpm provenance
       - run: pnpm graph:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - run: pnpm guardrails:probes:test
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm graph
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm release:test

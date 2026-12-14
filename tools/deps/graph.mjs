@@ -246,11 +246,23 @@ function buildRules() {
     name: "r3-render-engines-only-in-render",
     severity: "error",
     comment:
-      "third-party render engines are confined to a renderer implementation, packages/runner-*/src/render/** (G4 rule 4).",
-    from: { pathNot: "^packages/runner-[^/]+/src/render/" },
-    // `to.path` is the *resolved* path; pnpm's layout is
-    // node_modules/.pnpm/<pkg>@<version>/node_modules/<pkg>/….
-    to: { path: "node_modules/(\\.pnpm/)?((phaser|pixi\\.js|excalibur)[@/]|@pixi/)" },
+      "third-party render engines are confined to a renderer implementation, packages/runner-*/src/render/** or packages/render-*/src/** (G4 rule 4).",
+    from: { pathNot: "^packages/(?:runner-[^/]+/src/render/|render-[^/]+/src/)" },
+    // `to.path` is the resolved path for installed packages; `couldNotResolve`
+    // plus the stripped specifier catches a known engine even when it is not
+    // installed. Keep the matcher narrow so unrelated unresolved imports remain
+    // the package manager/type checker’s responsibility.
+    to: {
+      path: "(?:node_modules/(?:\\.pnpm/)?(?:phaser|pixi\\.js|excalibur)(?:[@/])|node_modules/(?:\\.pnpm/)?@pixi/|^(?:phaser|pixi\\.js|excalibur)(?:/|$)|^@pixi/)",
+    },
+  });
+  rules.push({
+    name: "r7-editor-no-node",
+    severity: "error",
+    comment:
+      "packages/editor-ui/ and packages/editor-model/ import no Node built-in; host I/O belongs behind platform-services (G2 rule 4).",
+    from: { path: "^packages/editor-(?:ui|model)/src/" },
+    to: { dependencyTypes: ["core"] },
   });
   rules.push({
     name: "r5-lsp-no-node",
