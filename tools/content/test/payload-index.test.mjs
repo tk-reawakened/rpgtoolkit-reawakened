@@ -9,7 +9,7 @@ import { copyPayloads, payloadSourcePath, readPayloadIndex } from "../payloads.m
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const TITLE_MP4 = "basic-demo-title/Media/movies/basic-demo-classic.mp4";
-const TITLE_SHA256 = "7e191e9835753bd96379d9d28a0b3d4b52b59b189737bae2dea7c4edf1d5489a";
+const TITLE_SHA256 = "c6de4af1e787a54280c1a889f920ea527c27a2511d4651cb8571b295f606b1bd";
 
 test("the committed payload index names the title MP4 and its committed bytes", () => {
   const index = readPayloadIndex(root);
@@ -19,6 +19,15 @@ test("the committed payload index names the title MP4 and its committed bytes", 
   if (createHash("sha256").update(readFileSync(payloadSourcePath(root, entry))).digest("hex") !== entry.sha256) throw new Error("the payload source is not the recorded bytes");
 });
 
+// Every visitor to the browser editor downloads these files once, so it works offline (#5072, ADR 0036). Raising this limit
+// is deliberate: say in the pull request why the first visit should get bigger.
+const PAYLOAD_LIMIT_BYTES = 15_000_000;
+
+test("the deferred content stays within the first-visit download limit", () => {
+  const total = readPayloadIndex(root).files.reduce((sum, file) => sum + file.bytes, 0);
+  if (total > PAYLOAD_LIMIT_BYTES) throw new Error(`the deferred content is ${total} bytes; the limit is ${PAYLOAD_LIMIT_BYTES}`);
+});
+
 test("a host copy writes the exact payload and refuses a payload the index does not match", () => {
   const destination = mkdtempSync(join(tmpdir(), "tkr-payload-"));
   try {
@@ -26,7 +35,7 @@ test("a host copy writes the exact payload and refuses a payload the index does 
     if (!copied.includes(TITLE_MP4)) throw new Error("the title MP4 was not copied");
     const target = join(destination, ...TITLE_MP4.split("/"));
     if (!existsSync(target)) throw new Error("the copied asset is missing");
-    if (statSync(target).size !== 43961967) throw new Error("the copied asset is the wrong size");
+    if (statSync(target).size !== 14169457) throw new Error("the copied asset is the wrong size");
     if (createHash("sha256").update(readFileSync(target)).digest("hex") !== TITLE_SHA256) throw new Error("the copied asset is not the committed bytes");
 
     // A changed index stops the copy instead of shipping a payload that would fail installation.
@@ -147,7 +156,7 @@ test("an existing hard link at the target is replaced, not written through", { s
     if (existsSync(stale)) throw new Error("a stale temporary payload was left behind");
     if (existsSync(orphan)) throw new Error("an orphan temporary payload was left behind");
     if (readFileSync(outsideFile, "utf8") !== "outside") throw new Error("the copy wrote through the hard link into the outside file");
-    if (statSync(target).size !== 43961967) throw new Error("the target is not the copied payload");
+    if (statSync(target).size !== 14169457) throw new Error("the target is not the copied payload");
     if (readdirSync(join(destination, "basic-demo-title", "Media", "movies")).some((name) => name.includes("tkr-temp"))) throw new Error("a temporary file was left behind");
   } finally {
     rmSync(destination, { recursive: true, force: true });
@@ -205,7 +214,7 @@ test("a child directory whose name starts with dots is not mistaken for a parent
   try {
     mkdirSync(destination);
     copyPayloads(root, destination, build);
-    if (statSync(join(destination, "basic-demo-title", "Media", "movies", "basic-demo-classic.mp4")).size !== 43961967) throw new Error("the payload was not copied into the dotted child directory");
+    if (statSync(join(destination, "basic-demo-title", "Media", "movies", "basic-demo-classic.mp4")).size !== 14169457) throw new Error("the payload was not copied into the dotted child directory");
   } finally {
     rmSync(build, { recursive: true, force: true });
   }

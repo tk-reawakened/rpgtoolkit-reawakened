@@ -17,7 +17,8 @@ export const INPUTS = {
   midi: { file: "Neon-Classic-Rebalanced.mid", sha256: "e6a77e08651b40dc761a5ad3e6f1a8707bfaf3cf493e1c754212da26cfd0dfe4" },
 };
 
-// The same source-pixel rectangle as backdropVideo in Prg/title.prg; no new scale or paint.
+// The rainbow square in the supplied still and video: both are trimmed to it, with no new scale or paint. It leaves out the
+// title bar and the menu painted into the supplied picture, because Prg/title.prg draws the real menu.
 export const CROP = { x: 13, y: 83, w: 1228, h: 832 };
 
 export function verifyInputs() {
@@ -47,8 +48,16 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     mkdirSync(join(FILES_DIRECTORY, "Media/movies"), { recursive: true });
     mkdirSync(join(FILES_DIRECTORY, "Media/music"), { recursive: true });
     writeFileSync(join(FILES_DIRECTORY, "Media/movies/basic-demo-poster.png"), poster);
-    copyFileSync(join(SOURCE_DIRECTORY, INPUTS.video.file), join(FILES_DIRECTORY, "Media/movies/basic-demo-classic.mp4"));
+    // Trimmed and re-encoded so a first visit to the editor does not download 44 MB (#5072): the full 2:03 at 30 fps, with
+    // its sound. Cropping at full chroma keeps the odd crop offset from shifting colour. `aac_at` needs macOS.
+    execFileSync("ffmpeg", [
+      "-nostdin", "-v", "error", "-y", "-i", join(SOURCE_DIRECTORY, INPUTS.video.file),
+      "-vf", `format=yuv444p,crop=${CROP.w}:${CROP.h}:${CROP.x}:${CROP.y}:exact=1,format=yuv420p`,
+      "-c:v", "libx264", "-preset", "slower", "-crf", "29", "-profile:v", "high", "-colorspace", "bt709", "-color_range", "tv", "-g", "120",
+      "-c:a", "aac_at", "-b:a", "160k", "-map_metadata", "-1", "-movflags", "+faststart",
+      join(FILES_DIRECTORY, "Media/movies/basic-demo-classic.mp4"),
+    ]);
     copyFileSync(join(SOURCE_DIRECTORY, INPUTS.midi.file), join(FILES_DIRECTORY, "Media/music/neon-classic-rebalanced.mid"));
-    console.log("wrote the native-size poster and unchanged MP4 and MIDI");
+    console.log("wrote the native-size poster, the trimmed MP4 and the unchanged MIDI");
   }
 }

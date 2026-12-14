@@ -1,10 +1,10 @@
 // Manual check, not part of the unit tests: re-run `derive.mjs` into a scratch directory and confirm it reproduces the
-// approved title outputs (the poster's pinned emitted hash in `author.mjs`, and the MP4 and MIDI source pins in `derive.mjs`).
+// approved title outputs (the poster's and MP4's pinned emitted hashes in `author.mjs`, and the MIDI source pin in `derive.mjs`).
 //
 //   node tools/content/basic-demo-title/verify-derive.mjs
 //
-// Needs FFmpeg on PATH, as `derive.mjs` does. A poster mismatch can mean a different FFmpeg encoder, not a changed input;
-// the committed poster stays the approved output either way.
+// Needs FFmpeg on PATH, as `derive.mjs` does, and macOS for its AAC encoder. A poster or MP4 mismatch can mean a different
+// FFmpeg encoder, not a changed input; the committed files stay the approved outputs either way.
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,10 +18,10 @@ import { INPUTS } from "./derive.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 export const SCRATCH_PREFIX = "tkr-title-derive-";
 
-/** The approved pins: the poster's reviewed output and the MP4 and MIDI source hashes. */
+/** The approved pins: the reviewed poster and MP4 outputs and the MIDI source hash. */
 export const PINNED = {
   [OUTPUTS.poster.path]: OUTPUTS.poster.sha256,
-  [OUTPUTS.video.path]: INPUTS.video.sha256,
+  [OUTPUTS.video.path]: OUTPUTS.video.sha256,
   [OUTPUTS.midi.path]: INPUTS.midi.sha256,
 };
 

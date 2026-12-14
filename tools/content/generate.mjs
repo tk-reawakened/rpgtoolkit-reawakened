@@ -43,12 +43,12 @@ const modulePath = join(root, "packages", "editor-model", "src", "bundled-conten
 const payloadIndexPath = join(contentRoot, "payload-index.json");
 
 /** The label of the whole released set; raised when the released set changes. */
-export const RELEASE = "basic-demo-0.5.0";
+export const RELEASE = "basic-demo-0.6.0";
 
 /**
  * A pack file at or above this size ships as a host asset instead of startup JavaScript. The crossing must stay
  * deliberate: a big file costs every editor host at startup, so only content that a host loads on demand belongs there.
- * Nothing in the released set is near it except the title screen's 44 MB MP4.
+ * Nothing in the released set is near it except the title screen's MP4.
  */
 export const DEFERRED_BYTES = 2 * 1024 * 1024;
 

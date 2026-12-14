@@ -553,7 +553,7 @@ after = [36]
 hitl = false
 risk = "medium"
 references = ["code - tools/browser/build.mjs (editorShell, deferredPayloads precache)", "code - tools/content/generate.mjs (bundled-content.generated.ts)", "code - tools/browser/bundles.mjs (editor bundles)", "adr - docs/adr/0036-performance-budgets.md"]
-notes = ["Found while building the editor canary (#5070): measurements for build 64a1164 are in #5072.", "P2 performance. Raise it to P1 if a slow first visit counts as a Tier 1 first-launch dead end."]
+notes = ["Found while building the editor canary (#5070): measurements for build 64a1164 are in #5072.", "P2 performance. Raise it to P1 if a slow first visit counts as a Tier 1 first-launch dead end.", "First part: the title movie ships trimmed to the rainbow square, 44 MB to 14 MB (owner approved 2026-12-14), and the offline download has byte limits. Still open: load the built-in artwork and sounds on demand instead of inlining them in editor-web.js."]
 
 [[entry]]
 id = 38

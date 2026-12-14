@@ -7,7 +7,7 @@
 // service workers and manifests, which only a release needs.
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertContentCurrent } from "@tk-reawakened/content-tools/gate";
@@ -65,6 +65,14 @@ const editorShell = [
   "./dist/program-view.css", "./dist/visual-events.css", "./dist/skin-view.css", "./dist/favicon.ico", "./dist/tkr-32.png", "./dist/tkr-128.png",
   "./dist/tkr-192.png", "./dist/tkr-512.png",
 ];
+// Everything in this list is downloaded on a first visit, before the editor works offline. Uncompressed bytes, counted at
+// build time (ADR 0036, #5072). Raising the limit is deliberate: say in the pull request why the download should grow.
+const EDITOR_SHELL_LIMIT_BYTES = 52_000_000;
+const editorShellBytes = editorShell.reduce((sum, path) => sum + statSync(join(here, "editor-web", path)).size, 0);
+if (editorShellBytes > EDITOR_SHELL_LIMIT_BYTES) {
+  throw new Error(`the editor's offline download is ${editorShellBytes} bytes; the limit is ${EDITOR_SHELL_LIMIT_BYTES}`);
+}
+console.log(`editor offline download: ${editorShellBytes} of ${EDITOR_SHELL_LIMIT_BYTES} bytes`);
 const editorHash = createHash("sha256");
 for (const path of editorShell) {
   editorHash.update(path);

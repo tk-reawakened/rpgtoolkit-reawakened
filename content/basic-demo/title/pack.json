@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "basic-demo-title",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "kind": "library",
   "title": "BASIC DEMO! title screen and music",
   "summary": "The owner's chosen title picture with its rainbow rim and wave animating, a stationary New Game, Continue, Settings and Quit menu, and the chosen title music.",
@@ -40,12 +40,12 @@
     {
       "id": "title-animation",
       "method": "ai-assisted",
-      "tool": "ChatGPT, run by Jensen Chappell, who supplied the result as BASIC-DEMO-Classic.mp4",
+      "tool": "ChatGPT, run by Jensen Chappell, who supplied the result as BASIC-DEMO-Classic.mp4; trimmed and re-encoded with FFmpeg",
       "terms": "The title design record (docs/design/basic-demo-title/README.md) describes the video as combining the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. That description is the project's record of the approved design; the project has not independently verified the MP4's composition. The owner confirms (2026-12-06) that ChatGPT created the MP4 and that the applicable terms permit his CC0 dedication; the prompts, model and generation date were not supplied.",
       "inputs": [
         "docs/design/basic-demo-title/BASIC-DEMO-Classic.mp4 (SHA-256 7e191e9835753bd96379d9d28a0b3d4b52b59b189737bae2dea7c4edf1d5489a)"
       ],
-      "modifications": "None. The pack carries the whole original MP4 byte for byte; the player crops and scales the display only.",
+      "modifications": "The supplied MP4 is trimmed to the rainbow-framed artwork, which leaves out its painted title bar and menu, and re-encoded at the same picture scale, frame rate and length (H.264 and 160 kbps AAC) to make it a smaller download. The owner approved this version on 2026-12-14. Nothing is repainted.",
       "licence": "owner-dedication"
     },
     {
@@ -72,9 +72,9 @@
   "files": [
     {
       "path": "Media/movies/basic-demo-classic.mp4",
-      "bytes": 43961967,
-      "sha256": "7e191e9835753bd96379d9d28a0b3d4b52b59b189737bae2dea7c4edf1d5489a",
-      "purpose": "The full approved animation and original audio mix, byte-identical to the supplied MP4.",
+      "bytes": 14169457,
+      "sha256": "c6de4af1e787a54280c1a889f920ea527c27a2511d4651cb8571b295f606b1bd",
+      "purpose": "The full-length approved animation and audio mix, trimmed to the rainbow frame and re-encoded from the supplied MP4.",
       "source": "title-animation"
     },
     {
@@ -93,15 +93,15 @@
     },
     {
       "path": "Notices/basic-demo-title.md",
-      "bytes": 7180,
-      "sha256": "7b4b16770dba0f3c842a00139ed52674cd2ab263763dcc2de9ddc826d096fbfb",
+      "bytes": 7406,
+      "sha256": "0bc8669f20ac2a42d6384f70a861f2025652943355e4a67a3a3479f9d905dd6e",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "title-program"
     },
     {
       "path": "Prg/title.prg",
-      "bytes": 8802,
-      "sha256": "76d5453d79579f60ee3fa8670c22377b422c6e188f3f5e7be8669d9e51ca324f",
+      "bytes": 8746,
+      "sha256": "0ff2c0ac5bd06dcfc1b74f9fdcd84bd964cc89f4af1504aa0e43c74d6a29528e",
       "purpose": "The start-up program: the native video and its mix, the live title menu and shared Settings.",
       "source": "title-program"
     }

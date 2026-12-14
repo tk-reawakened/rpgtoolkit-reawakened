@@ -9,7 +9,10 @@ import { createTitleProject, exportTitleProject } from "@tk-reawakened/editor-vs
 const VIEWPORT = { width: 640, height: 480 };
 const BUTTONS = [16, 169, 322, 475].map((x) => ({ x, y: 431, width: x === 322 ? 77 : 148, height: 19 }));
 const CONTINUE_BUTTON = BUTTONS[1]!;
-const OWNER_CLIP = fileURLToPath(new URL("../../../docs/design/basic-demo-title/BASIC-DEMO-Classic.mp4", import.meta.url));
+/** The movie the pack ships, already trimmed to the rainbow. */
+const SHIPPED_CLIP = { path: fileURLToPath(new URL("../../../content/basic-demo/title/files/Media/movies/basic-demo-classic.mp4", import.meta.url)), width: 1228, height: 832, x: 0, y: 0 };
+/** The owner's supplied movie, and where its rainbow square starts. */
+const OWNER_CLIP = { path: fileURLToPath(new URL("../../../docs/design/basic-demo-title/BASIC-DEMO-Classic.mp4", import.meta.url)), width: 1254, height: 1254, x: 13, y: 83 };
 const STARTUP_BUDGET_MS = 25_000;
 
 type ProofWindow = Window & {
@@ -127,30 +130,30 @@ async function seekFrame(video: Locator, seconds: number): Promise<void> {
   }, seconds);
 }
 
-/** Native reference for the specified source crop, at the same device scale and without game drawing. */
-async function sourceFrame(page: Page): Promise<Buffer> {
+/** Native reference for a clip's rainbow square, at the same device scale and without game drawing. */
+async function sourceFrame(page: Page, clip: typeof OWNER_CLIP): Promise<Buffer> {
   const reference = await page.context().newPage();
   try {
-    const src = new URL("/approved-title-original.mp4", page.url()).href;
-    await reference.route(src, (route) => route.fulfill({ path: OWNER_CLIP, contentType: "video/mp4" }));
+    const src = new URL("/approved-title-reference.mp4", page.url()).href;
+    await reference.route(src, (route) => route.fulfill({ path: clip.path, contentType: "video/mp4" }));
     await reference.goto(new URL("/health", page.url()).href);
     await reference.setContent(`<style>body{background:black}</style>
       <div id="crop" style="position:fixed;inset:23px auto auto 0;
       width:640px;height:434px;overflow:hidden;background:black"></div>`);
-    await reference.evaluate(async (source) => {
+    await reference.evaluate(async ({ source, width, height, left, top }) => {
       const original = await fetch(source);
       if (!original.ok) throw new Error(`could not read the approved clip (${original.status})`);
       const video = document.createElement("video");
       video.muted = true;
-      video.width = 1254;
-      video.height = 1254;
+      video.width = width;
+      video.height = height;
       const scale = 640 / 1228;
-      const y = (434 - 832 * scale) / 2 - 83 * scale;
+      const y = (434 - 832 * scale) / 2 - top * scale;
       video.style.cssText = `position:absolute;left:0;top:0;transform-origin:0 0;
-        transform:translate(${-13 * scale}px,${y}px) scale(${scale})`;
+        transform:translate(${-left * scale}px,${y}px) scale(${scale})`;
       video.src = URL.createObjectURL(await original.blob());
       document.querySelector("#crop")!.append(video);
-    }, src);
+    }, { source: src, width: clip.width, height: clip.height, left: clip.x, top: clip.y });
     const video = reference.locator("video");
     await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState)).toBeGreaterThan(0);
     await seekFrame(video, 46);
@@ -171,7 +174,7 @@ async function audioPlaying() {
 
 test.use({ viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: "no-preference" });
 
-test("the exact owner clip and mix play beneath the usable draft Demo title", async ({ page }, info) => {
+test("the approved clip and mix play beneath the usable draft Demo title", async ({ page }, info) => {
   // Browser integration proof: test the wizard's ordinary export in the shipping player, not a standalone video tag.
   const exported = await exportTitleProject(await createTitleProject());
   await page.setViewportSize({ width: 320, height: 240 });
@@ -190,8 +193,8 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     window.fetch = async (input, init) => {
       if (typeof input === "string" && input === `/${archiveName}` && document.querySelector("#stage video") !== null) {
         const range = /^bytes=(\d+)-(\d+)$/.exec(new Headers(init?.headers).get("range") ?? "");
-        // In streaming mode the native backdrop reads the original 44 MB movie as one entry after mounting.
-        if (range !== null && Number(range[2]) - Number(range[1]) > 16 * 1024 * 1024) {
+        // In streaming mode the native backdrop reads the whole movie as one entry after mounting.
+        if (range !== null && Number(range[2]) - Number(range[1]) > 8 * 1024 * 1024) {
           proof.held = true;
           await gate.promise;
         }
@@ -322,7 +325,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
     .some((surface) => surface.children.some((item) => item.label === "Quit" && item.focused)));
   await page.setViewportSize(VIEWPORT);
   const disabledContinue = await page.screenshot({ clip: CONTINUE_BUTTON });
-  expect(await video.evaluate((el: HTMLVideoElement) => [el.videoWidth, el.videoHeight, el.loop, el.controls])).toEqual([1254, 1254, true, false]);
+  expect(await video.evaluate((el: HTMLVideoElement) => [el.videoWidth, el.videoHeight, el.loop, el.controls])).toEqual([1228, 832, true, false]);
   expect(await video.evaluate((el: HTMLVideoElement) => el.duration)).toBeCloseTo(123.17, 1);
   expect(await page.evaluate(() => (window as ProofWindow).__session?.audioState().scheduled)).toEqual([]);
 
@@ -405,7 +408,7 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   const framePath = info.outputPath("live-title-screen-46s.png");
   const composedPng = await page.screenshot({ path: framePath });
   await info.attach("live-title-screen-46s", { path: framePath, contentType: "image/png" });
-  const sourcePng = await sourceFrame(page);
+  const sourcePng = await sourceFrame(page, SHIPPED_CLIP);
   const expected = pixels(sourcePng);
   const actual = pixels(composedPng);
   const ep = info.outputPath("approved-frame-46s.png");
@@ -413,6 +416,14 @@ test("the exact owner clip and mix play beneath the usable draft Demo title", as
   await info.attach("approved-frame-46s", { path: ep, contentType: "image/png" });
   // Compare every uncovered pixel, including the complete rim, the text and the gaps between buttons.
   expectUncoveredPixels(actual, expected, VIEWPORT.width, BUTTONS);
+  // The shipped movie is a re-encode, so it is close to the owner's picture rather than equal to it: about 2.7 here.
+  // Chrome snaps the scaled movie to whole screen pixels, so this catches a trim off by one screen pixel, about two
+  // source pixels. `derive.mjs` fixes the exact source rectangle.
+  const owner = pixels(await sourceFrame(page, OWNER_CLIP));
+  let difference = 0;
+  for (let index = 0; index < owner.length; index += 1) difference += Math.abs(owner[index]! - expected[index]!);
+  console.log(`title movie difference from the owner's clip: ${(difference / owner.length).toFixed(3)} per channel`);
+  expect(difference / owner.length).toBeLessThan(3.5);
   expect(await page.screenshot({ clip: CONTINUE_BUTTON })).toEqual(disabledContinue);
   expect(await page.evaluate(() => document.elementFromPoint(320, 150)?.id)).toBe("screen");
 

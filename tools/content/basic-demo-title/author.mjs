@@ -5,8 +5,8 @@
 // The media under `content/basic-demo/title/files/` comes from `derive.mjs` (supplied inputs, never edited) and the program
 // `Prg/title.prg` is written by hand. This tool lists every file with its size, hash, purpose and source, writes the
 // notice that travels with the game, and writes `pack.json`. Before it writes or checks anything it requires every approved
-// output: the MP4 and MIDI byte-identical to the pinned supplied inputs, the poster equal to its reviewed crop of the supplied
-// still, the program present, and nothing else. A missing or replaced output fails the run, in either mode, without changing a
+// output: the MIDI byte-identical to the pinned supplied input, the poster and the MP4 equal to their reviewed trims of the
+// supplied still and video, the program present, and nothing else. A missing or replaced output fails the run, in either mode, without changing a
 // file, so the manifest can never bless a different animation than the one the owner approved. The pack directory, `files`,
 // `files/Notices` and both generated destinations (`pack.json`, the notice) must be plain: a symlink or wrong destination
 // type is refused before any write, and both destinations are checked before either is written. `--check` also fails when
@@ -23,7 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
 export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content", "basic-demo", "title");
 export const PACK_ID = "basic-demo-title";
-export const PACK_VERSION = "1.0.1";
+export const PACK_VERSION = "1.1.0";
 
 const SUPPLIED = "docs/design/basic-demo-title";
 const input = (name) => `${SUPPLIED}/${INPUTS[name].file} (SHA-256 ${INPUTS[name].sha256})`;
@@ -57,12 +57,12 @@ export const SOURCES = [
   {
     id: "title-animation",
     method: "ai-assisted",
-    tool: "ChatGPT, run by Jensen Chappell, who supplied the result as BASIC-DEMO-Classic.mp4",
+    tool: "ChatGPT, run by Jensen Chappell, who supplied the result as BASIC-DEMO-Classic.mp4; trimmed and re-encoded with FFmpeg",
     terms:
       "The title design record (docs/design/basic-demo-title/README.md) describes the video as combining the animated still, the starter concept's scroller and a TinySoundFont render of the MIDI with the CC0 TK-16 bank, with no Flow recording or CORE footage. That description is the project's record of the approved design; the project has not independently verified the MP4's composition. The owner confirms (2026-12-06) that ChatGPT created the MP4 and that the applicable terms permit his CC0 dedication; the prompts, model and generation date were not supplied.",
     inputs: [input("video")],
     modifications:
-      "None. The pack carries the whole original MP4 byte for byte; the player crops and scales the display only.",
+      "The supplied MP4 is trimmed to the rainbow-framed artwork, which leaves out its painted title bar and menu, and re-encoded at the same picture scale, frame rate and length (H.264 and 160 kbps AAC) to make it a smaller download. The owner approved this version on 2026-12-14. Nothing is repainted.",
     licence: "owner-dedication",
   },
   {
@@ -89,7 +89,7 @@ export const SOURCES = [
 /** Purpose and source for a path; the paths are listed so a new file must be described here before it can ship. */
 function describe(path) {
   if (path === "Media/movies/basic-demo-poster.png") return ["The full rainbow-framed upper artwork from the supplied still, shown before playback and when motion is reduced.", "title-still"];
-  if (path === "Media/movies/basic-demo-classic.mp4") return ["The full approved animation and original audio mix, byte-identical to the supplied MP4.", "title-animation"];
+  if (path === "Media/movies/basic-demo-classic.mp4") return ["The full-length approved animation and audio mix, trimmed to the rainbow frame and re-encoded from the supplied MP4.", "title-animation"];
   if (path === "Media/music/neon-classic-rebalanced.mid") return ["The chosen title music, byte-identical to the supplied MIDI.", "title-music"];
   if (path === "Prg/title.prg") return ["The start-up program: the native video and its mix, the live title menu and shared Settings.", "title-program"];
   if (path === `Notices/${PACK_ID}.md`) return ["Licence and provenance notice that travels with the game.", "title-program"];
@@ -129,8 +129,9 @@ function notice() {
 }
 
 /**
- * The approved outputs of the title pack, under `files/`. The MP4 and MIDI are the supplied originals copied byte for byte,
- * so they are pinned by the input they come from. The poster's pinned SHA-256 is the approved exact raster output: the
+ * The approved outputs of the title pack, under `files/`. The MIDI is the supplied original copied byte for byte, so it is
+ * pinned by the input it comes from. The video's pinned SHA-256 is the trimmed encode the owner approved on 2026-12-14
+ * (#5072), made by `derive.mjs` with FFmpeg 9.1; like the poster it is a fixed artefact. The poster's pinned SHA-256 is the approved exact raster output: the
  * 1228x832 PNG the owner's review accepted, committed as `Media/movies/basic-demo-poster.png`. It is a fixed artefact, not
  * something this tool regenerates, so a different but valid poster (or a different PNG encoder's bytes) is refused. It was
  * made by `derive.mjs` (an FFmpeg crop at `CROP` of the supplied still, FFmpeg 9.1); `verify-derive.mjs` re-runs that by hand
@@ -138,7 +139,7 @@ function notice() {
  */
 export const OUTPUTS = {
   poster: { path: "Media/movies/basic-demo-poster.png", sha256: "85d96244b83853d68d941b74dca4dca19578fec258f26737c708875d446bbf21", width: 1228, height: 832 },
-  video: { path: "Media/movies/basic-demo-classic.mp4", copyOf: "video" },
+  video: { path: "Media/movies/basic-demo-classic.mp4", sha256: "c6de4af1e787a54280c1a889f920ea527c27a2511d4651cb8571b295f606b1bd", width: 1228, height: 832 },
   midi: { path: "Media/music/neon-classic-rebalanced.mid", copyOf: "midi" },
 };
 /** The hand-written start-up program: it must exist, but it is not derived from an input. */
@@ -223,8 +224,8 @@ export function verifyPackPaths(directory = PACK_DIRECTORY) {
 /**
  * The reasons the title pack's outputs are not exactly the approved ones; empty when they are. First checks the pack
  * directory's shape (no symlinked root, `files`, `Notices`, notice or `pack.json`, and no wrong destination type), then that
- * every expected output exists, that the MP4 and MIDI are byte-identical to the pinned supplied inputs they claim to be, that
- * the poster is the approved exact raster, and that nothing unexpected (including a name with a literal backslash) ships
+ * every expected output exists, that the MIDI is byte-identical to the pinned supplied input it claims to be, that the poster
+ * and the MP4 are the approved exact files, and that nothing unexpected (including a name with a literal backslash) ships
  * beside them. Reads only, never through a link; the caller writes nothing until this is empty.
  */
 export function verifyOutputs(directory = PACK_DIRECTORY) {
@@ -260,7 +261,12 @@ export function verifyOutputs(directory = PACK_DIRECTORY) {
     if (actual !== OUTPUTS.poster.sha256) problems.push(`${OUTPUTS.poster.path} is ${actual}; the reviewed crop of the supplied still is ${OUTPUTS.poster.sha256}.`);
   }
 
-  for (const output of [OUTPUTS.video, OUTPUTS.midi]) {
+  const video = read(OUTPUTS.video.path);
+  if (video !== null && sha256(video) !== OUTPUTS.video.sha256) {
+    problems.push(`${OUTPUTS.video.path} is ${sha256(video)}; the reviewed trim of the supplied video is ${OUTPUTS.video.sha256}.`);
+  }
+
+  for (const output of [OUTPUTS.midi]) {
     const bytes = read(output.path);
     if (bytes === null) continue;
     const input = INPUTS[output.copyOf];

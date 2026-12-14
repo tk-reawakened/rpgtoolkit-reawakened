@@ -2,9 +2,9 @@
 //
 // The title picture, its animation (made with ChatGPT) and its music (Flow Music Plus) are Jensen's chosen creative work.
 // He confirmed on 2026-12-06 that he made them with his own AI tooling and that the applicable terms permit his CC0
-// dedication. These checks keep the pack honest about that: the supplied inputs and unchanged clip match the manifests,
+// dedication. These checks keep the pack honest about that: the supplied inputs and the approved trim of the clip match the manifests,
 // each file names a source, the CC0 dedication is recorded as the owner's confirmation (not as reproduced provider terms),
-// and the released pack's 44 MB MP4 ships as a deferred payload instead of startup JavaScript
+// and the released pack's MP4 ships as a deferred payload instead of startup JavaScript
 // (release-manifest.md, "Large payloads and deferred delivery").
 
 import { test } from "node:test";
@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { parsePackManifest } from "@tk-reawakened/editor-model";
-import { PACK_DIRECTORY, PACK_ID, PACK_VERSION, build } from "../basic-demo-title/author.mjs";
+import { OUTPUTS, PACK_DIRECTORY, PACK_ID, PACK_VERSION, build } from "../basic-demo-title/author.mjs";
 import { INPUTS, SOURCE_DIRECTORY, verifyInputs } from "../basic-demo-title/derive.mjs";
 
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -34,13 +34,13 @@ test("the supplied inputs are the ones the pack was derived from, and none of th
   const midi = pack.get("Media/music/neon-classic-rebalanced.mid");
   ok(midi !== undefined);
   deepEqual(Buffer.from(midi), Buffer.from(readFileSync(join(SOURCE_DIRECTORY, INPUTS.midi.file))), "the chosen MIDI is a byte-for-byte copy");
-  equal(sha256(pack.get("Media/movies/basic-demo-classic.mp4")), INPUTS.video.sha256, "the draft uses the entire approved MP4, not extracted frames");
+  equal(sha256(pack.get("Media/movies/basic-demo-classic.mp4")), OUTPUTS.video.sha256, "the pack uses the trimmed MP4 the owner approved");
   ok(![...pack.keys()].some((path) => path.includes("rainbow-rim") || path.includes("rainbow-wave")), "the superseded short loops are not present");
   ok(!pack.has("Media/music/title.mid"), "no substitute title cue is shipped");
   ok(![...pack.keys()].some((path) => path.includes("title-elements")), "no procedural title-element study is shipped");
 });
 
-test("the title is released with its 44 MB MP4 deferred out of the startup bundle", () => {
+test("the title is released with its MP4 deferred out of the startup bundle", () => {
   const catalog = JSON.parse(readFileSync(new URL("../../../content/catalog.json", import.meta.url), "utf8"));
   const entry = catalog.packs.find((pack) => pack.id === PACK_ID);
   ok(entry !== undefined, "the release catalog lists the title pack");
@@ -49,7 +49,7 @@ test("the title is released with its 44 MB MP4 deferred out of the startup bundl
   const index = JSON.parse(readFileSync(new URL("../../../content/payload-index.json", import.meta.url), "utf8"));
   const payload = index.files.find((file) => file.pack === PACK_ID && file.path === "Media/movies/basic-demo-classic.mp4");
   ok(payload !== undefined, "the payload index names the MP4");
-  equal(payload.sha256, INPUTS.video.sha256);
+  equal(payload.sha256, OUTPUTS.video.sha256);
   equal(payload.asset, `${PACK_ID}/Media/movies/basic-demo-classic.mp4`);
   const moduleText = readFileSync(new URL("../../../packages/editor-model/src/bundled-content.generated.ts", import.meta.url), "utf8");
   ok(moduleText.includes('deferred: {"Media/movies/basic-demo-classic.mp4"'), "the bundle carries the deferred index entry");
