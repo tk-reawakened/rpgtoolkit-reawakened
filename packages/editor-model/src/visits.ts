@@ -28,6 +28,12 @@ export type VisitResult =
   | { readonly ok: true; readonly document: AnyDocument }
   | { readonly ok: false; readonly error: WorkspaceOpenError };
 
+export type VisitReturnOpenResult =
+  | { readonly ok: true; readonly document: AnyDocument }
+  | { readonly ok: false; readonly message: string };
+
+export type VisitReturnOpener = (originPath: string, openDocument: AnyDocument | null) => Promise<VisitReturnOpenResult>;
+
 export type ReturnResult =
   /** The origin is open again in front. `reopened` is true when it had been closed and was read from its file. */
   | { readonly ok: true; readonly document: AnyDocument; readonly reopened: boolean; readonly message: string | null; readonly originViewKey: string | null }
@@ -42,8 +48,8 @@ export interface Visits {
    * not recorded twice. Hosts with multiple views pass the view that initiated the visit.
    */
   visit(origin: AnyDocument, targetPath: string, originViewKey?: string): Promise<VisitResult>;
-  /** Go back to the origin of the latest visit. */
-  returnFromVisit(): Promise<ReturnResult>;
+  /** Go back to the origin of the latest visit. Hosts that open documents themselves may supply their opener. */
+  returnFromVisit(openOrigin?: VisitReturnOpener): Promise<ReturnResult>;
   /**
    * Record a visit without opening anything, for a host that opens documents itself (VS Code's workbench opens its own
    * editors). The same rules as `visit` apply to repeats; a visit to the origin itself is not recorded.
@@ -56,11 +62,12 @@ export interface Visits {
 export function createVisits(workspace: DocumentWorkspace): Visits {
   const listeners = new Set<() => void>();
   let stack: readonly VisitEntry[] = [];
+  let returning = false;
   let snapshot: VisitSnapshot = { stack, canReturn: false };
 
   const publish = (next: readonly VisitEntry[]): void => {
     stack = next;
-    snapshot = { stack, canReturn: stack.length > 0 };
+    snapshot = { stack, canReturn: stack.length > 0 && !returning };
     for (const listener of [...listeners]) {
       try {
         listener();
@@ -103,38 +110,70 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
       record({ originPath, targetPath, originViewKey: originViewKey ?? null });
     },
     end() {
+      if (returning) return null;
       const entry = stack.at(-1);
       if (entry === undefined) return null;
       publish(stack.slice(0, -1));
       return entry;
     },
-    async returnFromVisit() {
+    async returnFromVisit(openOrigin) {
+      if (returning) return { ok: false, reason: "nothing-to-return-to", message: "A linked-board return is already in progress." };
       const entry = stack.at(-1);
       if (entry === undefined) return { ok: false, reason: "nothing-to-return-to", message: "There is no visit to return from." };
-      const open = workspace.documents().find((document) => foldPath(document.identity.path) === foldPath(entry.originPath));
-      if (open !== undefined) {
+      returning = true;
+      publish(stack);
+      try {
+        const open = workspace.documents().find((document) => foldPath(document.identity.path) === foldPath(entry.originPath));
+        if (openOrigin !== undefined) {
+          let result: VisitReturnOpenResult;
+          try {
+            result = await openOrigin(entry.originPath, open ?? null);
+          } catch (error) {
+            result = { ok: false, message: error instanceof Error ? error.message : String(error) };
+          }
+          if (!result.ok) {
+            consume(entry);
+            return { ok: false, reason: "origin-lost", message: `${entry.originPath} could not be returned to (${result.message}). Nothing was changed.` };
+          }
+          consume(entry);
+          const reopened = open === undefined;
+          return {
+            ok: true,
+            document: result.document,
+            reopened,
+            message: reopened
+              ? `${entry.originPath} had been closed, so it was opened again from its file. Edits that were not saved before it closed are not in it.`
+              : null,
+            originViewKey: entry.originViewKey,
+          };
+        }
+        if (open !== undefined) {
+          consume(entry);
+          return { ok: true, document: open, reopened: false, message: null, originViewKey: entry.originViewKey };
+        }
+        // The origin was closed while the visit was open. Reopen it from its file: this reads, and changes nothing.
+        const reopened = await workspace.open(entry.originPath);
+        if (!reopened.ok) {
+          consume(entry);
+          const why = reopened.error.kind === "read" ? reopened.error.error.message : reopened.error.kind === "format" ? reopened.error.error.message : reopened.error.message;
+          return {
+            ok: false,
+            reason: "origin-lost",
+            message: `${entry.originPath} is no longer open and could not be opened again (${why}). Nothing was changed.`,
+          };
+        }
         consume(entry);
-        return { ok: true, document: open, reopened: false, message: null, originViewKey: entry.originViewKey };
-      }
-      // The origin was closed while the visit was open. Reopen it from its file: this reads, and changes nothing.
-      const reopened = await workspace.open(entry.originPath);
-      if (!reopened.ok) {
-        consume(entry);
-        const why = reopened.error.kind === "read" ? reopened.error.error.message : reopened.error.kind === "format" ? reopened.error.error.message : reopened.error.message;
         return {
-          ok: false,
-          reason: "origin-lost",
-          message: `${entry.originPath} is no longer open and could not be opened again (${why}). Nothing was changed.`,
+          ok: true,
+          document: reopened.document,
+          reopened: true,
+          message: `${entry.originPath} had been closed, so it was opened again from its file. Edits that were not saved before it closed are not in it.`,
+          originViewKey: entry.originViewKey,
         };
+      } finally {
+        returning = false;
+        publish(stack);
       }
-      consume(entry);
-      return {
-        ok: true,
-        document: reopened.document,
-        reopened: true,
-        message: `${entry.originPath} had been closed, so it was opened again from its file. Edits that were not saved before it closed are not in it.`,
-        originViewKey: entry.originViewKey,
-      };
     },
   };
 }

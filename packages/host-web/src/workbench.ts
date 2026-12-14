@@ -785,7 +785,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       splitSlot?.focus({ preventScroll: true });
       return null;
     }
-    return show(document);
+    const problem = await show(document);
+    if (problem === null) slot?.focus({ preventScroll: true });
+    return problem;
   };
   const openDocument = async (document: AnyDocument): Promise<string | null> => {
     try {

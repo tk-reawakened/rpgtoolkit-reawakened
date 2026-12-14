@@ -1,4 +1,5 @@
 import { BOARD_GUIDE_GROUPS, sameStoredValue } from "@tk-reawakened/editor-model";
+import type { VisitSnapshot } from "@tk-reawakened/editor-model";
 import type { BoardCanvasBookmark, BoardInspectorAction, BoardInspectorResult, BoardInspectorState } from "@tk-reawakened/editor-ui";
 import type { BridgeMessage, EditorHostRequest } from "./document-bridge.ts";
 
@@ -22,7 +23,7 @@ export type BoardShelfRequest = { readonly session: string } & (
 
 export type BoardShelfMessage = { readonly session: string } & BoardShelfPayload;
 export type BoardShelfPayload =
-  | { readonly type: "board-shelf-context"; readonly view: number | null; readonly state: BoardInspectorState | null; readonly refresh?: true }
+  | { readonly type: "board-shelf-context"; readonly view: number | null; readonly state: BoardInspectorState | null; readonly visits: VisitSnapshot; readonly refresh?: true }
   | { readonly type: "board-shelf-document"; readonly view: number; readonly packet: BridgeMessage }
   | { readonly type: "board-shelf-disposed"; readonly view: number }
   | { readonly type: "board-shelf-result"; readonly view: number; readonly requestId: number; readonly result: BoardInspectorResult }
