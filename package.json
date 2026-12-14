@@ -58,6 +58,7 @@
     "editor-ui-toolchain:test": "node --test tools/editor-ui-toolchain/test/*.test.mjs",
     "editor-ui-toolchain:check": "node tools/editor-ui-toolchain/check-bundles.mjs && node tools/editor-ui-toolchain/generate-help-content.mjs --check",
     "no-skips:test": "node --test tools/no-skips/test/*.test.mjs tools/guardrails/test/check-exceptions.test.mjs",
+    "guardrails:probes:test": "node --test tools/guardrails/test/probes.test.mjs",
     "help-content:generate": "node tools/editor-ui-toolchain/generate-help-content.mjs",
     "audio-protocol:check": "node tools/fixtures/audio-protocol/generate.mjs --check",
     "runner-protocol:check": "node tools/fixtures/runner-protocol/generate.mjs --check && node tools/fixtures/runner-protocol/generate-v2.mjs --check && node tools/fixtures/runner-protocol/generate-v3.mjs --check",
@@ -152,6 +153,7 @@
     "ovsx": "0.7.0",
     "preact": "11.2.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "8.71.1"
+    "typescript-eslint": "8.71.1",
+    "yaml": "2.9.1"
   }
 }

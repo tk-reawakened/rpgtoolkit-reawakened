@@ -1,0 +1,2 @@
+import missing from "unrelated-missing-package";
+export const value = missing;

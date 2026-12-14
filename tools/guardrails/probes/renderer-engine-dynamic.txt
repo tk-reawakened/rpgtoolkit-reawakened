@@ -1,0 +1,2 @@
+const engine = await import("pixi.js");
+export const game = engine;

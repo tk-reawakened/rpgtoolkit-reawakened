@@ -16,8 +16,11 @@ import tseslint from "typescript-eslint";
 const sourceFiles = ["**/*.{ts,tsx,mts,cts}"];
 const coreSourceFiles = ["packages/core/src/**/*.{ts,tsx,mts,cts}"];
 const scriptSourceFiles = ["packages/core/src/script/**/*.{ts,tsx,mts,cts}"];
-// The editor reaches a host only through platform-services (G2 rule 4): `editor-ui` and the `editor-model` it stands on.
+// The editor reaches a host only through platform-services (G2 rule 4): guard the whole packages.
 const editorFiles = ["packages/editor-ui/**/*.{ts,tsx,mts,cts}", "packages/editor-model/**/*.{ts,tsx,mts,cts}"];
+const editorSourceFiles = ["packages/editor-ui/src/**/*.{ts,tsx,mts,cts}", "packages/editor-model/src/**/*.{ts,tsx,mts,cts}"];
+const renderFiles = ["packages/render-*/src/**/*.{ts,tsx,mts,cts}", "packages/runner-*/src/render/**/*.{ts,tsx,mts,cts}"];
+const rendererPackageFiles = ["packages/render-*/src/**/*.{ts,tsx,mts,cts}"];
 
 // Host environments `core` must never touch (G2 rule 1) plus the sources of
 // non-determinism (G3 rule 1/4) and console logging (AD-24).
@@ -105,20 +108,17 @@ const scriptVmSyntax = [
   { selector: "ForOfStatement[await=true]", message: "G1.4: the VM never uses `for await`." },
 ];
 
-// Node's own built-in module list (includes `domain`, `sys`, `fs/promises`, …).
+// Node's built-in module list includes subpath modules such as `fs/promises`
+// and explicit `node:` names (including modules without a bare-name alias).
 const bareBuiltins = builtinModules.filter((name) => !name.startsWith("node:"));
-const topLevelBuiltins = bareBuiltins.filter((name) => !name.includes("/"));
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const alternation = (names) => names.map(escapeRegExp).join("|");
 
-// Anchored so relative imports (`./stream/index.ts`) and package subpaths
-// (`some-lib/util`) are never matched.
-const nodeBuiltinSource = `^(?:node:.*|(?:${alternation(bareBuiltins)})(?:/.*)?)$`;
-// The dynamic-import selector lives inside an esquery `/…/` literal, so it must
-// not contain an unescaped slash; top-level names plus a lookahead cover
-// subpaths such as `fs/promises`.
-const nodeBuiltinDynamic = `^(?:node:|(?:${alternation(topLevelBuiltins)}))(?![a-zA-Z0-9_-])`;
+// Match exact bare built-ins and the complete explicit `node:` namespace.
+// The identical anchored matcher is used for static and dynamic imports.
+const nodeBuiltinSource = `^(?:${alternation(bareBuiltins)}|node:.+)$`;
+const nodeBuiltinDynamic = nodeBuiltinSource.replaceAll("/", "\\/");
 
 // AD-6: core imports `fflate/browser` and only its synchronous APIs.
 const fflateAsyncExports = [
@@ -212,12 +212,118 @@ const restrictedImports = [
 const hostModuleSource = "^(?:electron|vscode|@tauri-apps/.+|@capacitor/.+|@tk-reawakened/host-[^/]+)(?:/.*)?$";
 const hostModuleMessage =
   "G2.4: editor-ui and editor-model reach the host only through platform-services; they never import vscode, Electron, Tauri, Capacitor or a host-* package.";
-const editorRestrictedImports = ["error", { patterns: [{ regex: hostModuleSource, message: hostModuleMessage }] }];
-// `no-restricted-imports` does not visit an ImportExpression, so `await import("electron")` needs a selector of its own.
-const editorRestrictedSyntax = [
+const editorHostRestrictedImports = [
   "error",
-  { selector: `ImportExpression[source.value=/${hostModuleSource.replaceAll("/", "\\/")}/]`, message: hostModuleMessage },
+  {
+    patterns: [{ regex: hostModuleSource, message: hostModuleMessage }],
+  },
 ];
+const editorNodeRestrictedImports = [
+  "error",
+  {
+    patterns: [
+      { regex: nodeBuiltinSource, message: "G2.4: editor-ui and editor-model source must not import Node built-ins." },
+    ],
+  },
+];
+// `no-restricted-imports` does not visit an ImportExpression, so dynamic host/Node imports need selectors of their own.
+const editorHostRestrictedSyntax = [
+  {
+    selector: `ImportExpression[source.value=/${hostModuleSource.replaceAll("/", "\\/")}/]`,
+    message: hostModuleMessage,
+  },
+];
+const editorNodeRestrictedSyntax = [
+  {
+    selector: `ImportExpression[source.value=/${nodeBuiltinDynamic}/]`,
+    message: "G2.4: editor-ui and editor-model source must not import Node built-ins.",
+  },
+];
+const renderRestrictedImports = [
+  "error",
+  {
+    paths: [
+      {
+        name: "@tk-reawakened/core",
+        importNames: ["GameState", "TickReport"],
+        message: "G4.2: renderer implementations consume draw-list inputs, not core game state or engine reports.",
+      },
+    ],
+  },
+];
+const engineModuleSource = "^(?:phaser|pixi[.]js|excalibur|@pixi)(?:/.*)?$";
+const engineModuleDynamic = engineModuleSource.replaceAll("/", "\\/");
+const engineRestrictedImports = [
+  "error",
+  {
+    patterns: [
+      {
+        regex: engineModuleSource,
+        message: "G4.4: third-party render engines are allowed only inside runner-*/src/render/**.",
+      },
+    ],
+  },
+];
+const engineRestrictedSyntax = [
+  {
+    selector: `ImportExpression[source.value=/${engineModuleDynamic}/]`,
+    message: "G4.4: third-party render engines are allowed only inside runner-*/src/render/**.",
+  },
+];
+const editorPackageRestrictedImports = [
+  "error",
+  {
+    patterns: [...editorHostRestrictedImports[1].patterns, ...engineRestrictedImports[1].patterns],
+  },
+];
+const editorPackageRestrictedSyntax = [
+  "error",
+  ...editorHostRestrictedSyntax,
+  ...engineRestrictedSyntax,
+];
+const editorSourceRestrictedImports = [
+  "error",
+  {
+    patterns: [
+      ...editorPackageRestrictedImports[1].patterns,
+      ...editorNodeRestrictedImports[1].patterns,
+    ],
+  },
+];
+const editorSourceRestrictedSyntax = [
+  "error",
+  ...editorPackageRestrictedSyntax.slice(1),
+  ...editorNodeRestrictedSyntax,
+];
+
+const coreEngineRestrictedImports = [
+  "error",
+  {
+    paths: restrictedImports[1].paths,
+    patterns: [...restrictedImports[1].patterns, ...engineRestrictedImports[1].patterns],
+  },
+];
+const coreEngineRestrictedSyntax = ["error", ...g2Syntax, ...engineRestrictedSyntax];
+
+const renderRestrictedSyntax = [
+  {
+    selector: ":matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind='let']",
+    message: "G4.2: renderer implementations must not keep mutable module-level bindings; keep state in the runner and caches in the renderer factory.",
+  },
+  {
+    selector: "TSImportType[source.value='@tk-reawakened/core'][qualifier.name=/^(GameState|TickReport)$/]",
+    message: "G4.2: renderer implementations consume draw-list inputs, not core game state or engine reports.",
+  },
+];
+const renderPackageRestrictedImports = [
+  "error",
+  {
+    paths: renderRestrictedImports[1].paths,
+    patterns: engineRestrictedImports[1].patterns,
+  },
+];
+const renderPackageRestrictedSyntax = ["error", ...renderRestrictedSyntax, ...engineRestrictedSyntax];
+
 
 const restrictedMath = [
   "error",
@@ -279,23 +385,58 @@ export default [
     files: coreSourceFiles,
     rules: {
       "no-restricted-globals": restrictedGlobals(bannedGlobals),
-      "no-restricted-imports": restrictedImports,
+      "no-restricted-imports": coreEngineRestrictedImports,
       "no-restricted-properties": restrictedMath,
-      "no-restricted-syntax": ["error", ...g2Syntax],
+      "no-restricted-syntax": coreEngineRestrictedSyntax,
     },
   },
   {
     files: scriptSourceFiles,
     rules: {
       "no-restricted-globals": restrictedGlobals([...bannedGlobals, ...scriptVmGlobals]),
-      "no-restricted-syntax": ["error", ...g2Syntax, ...scriptVmSyntax],
+      "no-restricted-syntax": ["error", ...g2Syntax, ...scriptVmSyntax, ...engineRestrictedSyntax],
     },
   },
   {
     files: editorFiles,
     rules: {
-      "no-restricted-imports": editorRestrictedImports,
-      "no-restricted-syntax": editorRestrictedSyntax,
+      "no-restricted-imports": editorPackageRestrictedImports,
+      "no-restricted-syntax": editorPackageRestrictedSyntax,
+    },
+  },
+  {
+    files: editorSourceFiles,
+    rules: {
+      "no-restricted-imports": editorSourceRestrictedImports,
+      "no-restricted-syntax": editorSourceRestrictedSyntax,
+    },
+  },
+    {
+      files: ["packages/*/**/*.{ts,tsx,mts,cts}"],
+      ignores: [
+      "packages/core/src/**/*.{ts,tsx,mts,cts}",
+      "packages/editor-ui/**/*.{ts,tsx,mts,cts}",
+      "packages/editor-model/**/*.{ts,tsx,mts,cts}",
+      "packages/runner-*/src/render/**/*.{ts,tsx,mts,cts}",
+    ],
+    rules: {
+      "no-restricted-imports": engineRestrictedImports,
+      "no-restricted-syntax": ["error", ...engineRestrictedSyntax],
+    },
+  },
+  {
+    files: renderFiles,
+    rules: {
+      "guardrails/no-renderer-module-var": "error",
+      "no-restricted-imports": renderRestrictedImports,
+      "no-restricted-syntax": ["error", ...renderRestrictedSyntax],
+    },
+  },
+  {
+    files: rendererPackageFiles,
+    rules: {
+      "no-restricted-imports": renderPackageRestrictedImports,
+      "no-restricted-syntax": renderPackageRestrictedSyntax,
     },
   },
   {
