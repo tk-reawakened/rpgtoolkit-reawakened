@@ -1,7 +1,7 @@
 ---
 title: 'Clean up Electron after a failed first-window launch'
 type: 'bugfix'
-ticket: '28.44'
+ticket: '44'
 created: '2026-12-14'
 status: 'in-progress'
 baseline_revision: 'a520523b746c000e60893a439f454246060f0262'
