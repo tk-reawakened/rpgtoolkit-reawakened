@@ -41,9 +41,12 @@ const playerOptions = {
 };
 const status = document.querySelector<HTMLElement>("#host-status")!;
 const outputLog = createSessionMessageLog();
+function recordOutputMessage(message: string, severity: "info" | "warning" | "error"): void {
+  outputLog.append({ text: message, severity, source: "Browser editor" });
+}
 function reportMessage(message: string, severity: "info" | "warning" | "error" = "info"): void {
   status.textContent = message;
-  outputLog.append({ text: message, severity, source: "Browser editor" });
+  recordOutputMessage(message, severity);
 }
 const openingControls = document.querySelector<HTMLFieldSetElement>("#project-open-controls")!;
 const settings = document.querySelector<HTMLElement>("#settings")!;
@@ -971,6 +974,7 @@ mirrorButton.addEventListener("click", () => { pageCommands.execute("view.second
 const documentActions = createDocumentActions({
   current: () => shown,
   report: (message, severity) => reportMessage(message, severity),
+  recordOutput: (message, severity) => recordOutputMessage(message, severity),
   failed: showFailure,
   closed: () => { if (shown !== null) updateActions(shown); },
 });

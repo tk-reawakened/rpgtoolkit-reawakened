@@ -38,9 +38,12 @@ const openGameButton = document.querySelector<HTMLButtonElement>("#open-selected
 const cancelGameChoiceButton = document.querySelector<HTMLButtonElement>("#cancel-game-choice")!;
 const status = document.querySelector<HTMLElement>("#host-status")!;
 const outputLog = createSessionMessageLog();
+function recordOutputMessage(message: string, severity: "info" | "warning" | "error"): void {
+  outputLog.append({ text: message, severity, source: "Desktop editor" });
+}
 function reportMessage(message: string, severity: "info" | "warning" | "error" = "info"): void {
   status.textContent = message;
-  outputLog.append({ text: message, severity, source: "Desktop editor" });
+  recordOutputMessage(message, severity);
 }
 const recentSelect = document.querySelector<HTMLSelectElement>("#recent-project")!;
 const reopenButton = document.querySelector<HTMLButtonElement>("#reopen-project")!;
@@ -106,6 +109,7 @@ const hasBlockingModal = (allowCommandPalette = false): boolean => document.quer
 const documentActions = createDocumentActions({
   current: () => shown,
   report: (message, severity) => reportMessage(message, severity),
+  recordOutput: (message, severity) => recordOutputMessage(message, severity),
   failed: report,
 });
 

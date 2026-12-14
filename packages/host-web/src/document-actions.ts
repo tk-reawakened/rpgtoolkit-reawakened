@@ -14,6 +14,7 @@ export interface DocumentActionsHost {
   /** The workbench on screen. An action that finishes after another has replaced it says nothing. */
   current(): ShownWorkbench | null;
   report(message: string, severity: MessageSeverity): void;
+  recordOutput(message: string, severity: MessageSeverity): void;
   failed(error: unknown): void;
   /** Runs once a tab has closed, for a page that keeps its own controls in step. */
   closed?(shown: ShownWorkbench): void;
@@ -89,9 +90,22 @@ export function createDocumentActions(host: DocumentActionsHost): DocumentAction
         host.report("Nothing to save.", "warning");
         return;
       }
+      let failedCount = 0;
       for (const { document, result } of results) {
-        host.report(result.ok ? `Saved ${document}.` : result.failure.message, result.ok ? "info" : "error");
+        if (result.ok) {
+          host.recordOutput(`Saved ${document}.`, "info");
+        } else {
+          failedCount++;
+          host.recordOutput(result.failure.message, "error");
+        }
       }
+      const savedCount = results.length - failedCount;
+      host.report(
+        failedCount === 0
+          ? `Saved ${savedCount} ${savedCount === 1 ? "file" : "files"}.`
+          : `Save All: ${failedCount} failed, ${savedCount} saved.`,
+        failedCount === 0 ? "info" : "error",
+      );
     }).catch(failed(shown));
   };
   const revert = activeCommand(async (shown, active) => {
