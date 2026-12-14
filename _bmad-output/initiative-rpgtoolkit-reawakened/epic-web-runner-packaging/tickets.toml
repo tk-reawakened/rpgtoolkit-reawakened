@@ -623,4 +623,4 @@ after = []
 hitl = false
 risk = "medium"
 references = ["code - packages/core/src/script/waits.ts (prompt resolves with key.char)", "code - stock/stock_menu/startup.prg (Save name)", "code - packages/runner-web/app/main.ts (key events)", "related - #5162"]
-notes = ["Found 2026-12-14 while building the demo page. Proposed P1 (Tier 1: save in a shipped host); the owner sets the priority."]
+notes = ["Found 2026-12-14 while building the demo page. Proposed P1 (Tier 1: save in a shipped host); the owner sets the priority.", "Fixed for the web runner in the PR for #5162: the page shows a native text field for an active prompt and answers with the text as the confirm key's char (packages/runner-web/src/text-prompt.ts, Engine.activeTextPrompt), and the engine clears a prompt or message box when its wait resolves, so a save no longer restores it. The desktop, mobile and VS Code players have no field yet: file separately if they need one."]

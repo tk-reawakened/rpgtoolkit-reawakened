@@ -258,6 +258,9 @@ export function createTestEngine(): Engine {
     customTouchControlsDeclared() {
       return false;
     },
+    activeTextPrompt() {
+      return null;
+    },
     hostFeatures() {
       return { touch: false, pointer: "none", keyboard: false, gamepad: false, haptics: false, orientation: null };
     },
