@@ -149,6 +149,8 @@ export interface DocumentWorkspace {
    * work here; Save All, close, revert and Save As wait for those requests before acting on the whole document.
    */
   pendingEdits(document: AnyDocument): PendingEdits;
+  /** Whether a Save As workflow for this source document is still in progress, including its destination write. */
+  hasPendingSaveAs(document: AnyDocument): boolean;
   /** Undo the latest edit this host heard of that is still in force, by its `editId`. */
   undo(document: AnyDocument): HistoryResult;
   /** Redo the latest undone edit, by its `editId`. */
@@ -178,7 +180,7 @@ export interface DocumentWorkspace {
   /** Track a mounted view; close its lease to close that view without releasing models used by other views. */
   attachView(document: AnyDocument): DocumentViewLease;
   /** Forget a document without asking: the host has already asked (VS Code's workbench), or nothing can be lost. */
-  release(document: AnyDocument): void;
+  release(document: AnyDocument, hostWorkflow?: PromiseLike<void>): void;
   /** Go back to the file on disk, asking first when that discards unsaved work (D3.6). */
   revert(document: AnyDocument, confirmation?: "ask" | "confirmed"): Promise<RevertOutcome>;
   /** Save a copy under a new name chosen through `dialogs`, open it as a new identity, and close the source (D1.3, D3.4). */
@@ -395,6 +397,12 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   const histories = new Map<string, HostHistory>();
   const views = new Map<AnyDocument, Set<DocumentViewLease>>();
   const pendingByDocument = new Map<AnyDocument, PendingEdits>();
+  const pendingSaveAsByDocument = new Map<AnyDocument, number>();
+  const releaseAfterSaveAsByDocument = new Map<AnyDocument, DocumentSnapshot>();
+  const releaseAfterWriteByDocument = new Map<AnyDocument, {
+    unsubscribe: () => void;
+    readonly hostWorkflows: Set<PromiseLike<void>>;
+  }>();
   let watch: Promise<Disposable | null> | null = null;
   let disposed = false;
 
@@ -498,7 +506,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     return reading;
   };
 
-  const release = (document: AnyDocument): void => {
+  const releaseDocument = (document: AnyDocument): void => {
     const key = document.identity.key;
     if (documents.get(key) !== document) return;
     documents.delete(key);
@@ -506,9 +514,49 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     const pendingCurationEntry = pendingCuration.get(key);
     if (pendingCurationEntry?.document === document) pendingCuration.delete(key);
     pendingByDocument.delete(document);
+    releaseAfterWriteByDocument.get(document)?.unsubscribe();
+    releaseAfterWriteByDocument.delete(document);
+  };
+
+  const releaseWhenWritesSettle = (document: AnyDocument): void => {
+    const deferred = releaseAfterWriteByDocument.get(document);
+    if (deferred === undefined
+      || deferred.hostWorkflows.size > 0
+      || pendingSaveAsByDocument.has(document)
+      || document.getSnapshot().saving) return;
+    releaseDocument(document);
+  };
+
+  const deferReleaseUntilWritesSettle = (document: AnyDocument, hostWorkflow?: PromiseLike<void>): void => {
+    let deferred = releaseAfterWriteByDocument.get(document);
+    if (deferred === undefined) {
+      deferred = { unsubscribe: () => {}, hostWorkflows: new Set() };
+      releaseAfterWriteByDocument.set(document, deferred);
+      deferred.unsubscribe = document.subscribe(() => releaseWhenWritesSettle(document));
+    }
+    if (hostWorkflow !== undefined && !deferred.hostWorkflows.has(hostWorkflow)) {
+      deferred.hostWorkflows.add(hostWorkflow);
+      const settled = (): void => {
+        deferred!.hostWorkflows.delete(hostWorkflow);
+        releaseWhenWritesSettle(document);
+      };
+      void Promise.resolve(hostWorkflow).then(settled, settled);
+    }
+    releaseWhenWritesSettle(document);
+  };
+
+  const release = (document: AnyDocument, hostWorkflow?: PromiseLike<void>): void => {
+    // Native hosts may have a wider save workflow than the model's `saving` snapshot (e.g. VS Code's
+    // repeated workbench writes). Keep the registration until both that workflow and workspace writes settle.
+    if (hostWorkflow !== undefined || pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) {
+      deferReleaseUntilWritesSettle(document, hostWorkflow);
+      return;
+    }
+    releaseDocument(document);
   };
 
   const closeDocument = async (document: AnyDocument, view?: DocumentViewLease): Promise<CloseResult> => {
+    if (pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) return { closed: false, reason: "cancelled" };
     const attached = views.get(document);
     if (view !== undefined && !attached?.has(view)) return { closed: true };
     if (view !== undefined && attached !== undefined && attached.size > 1) {
@@ -551,6 +599,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       }
     }
     // Another view may have opened while a dialog or save was pending.
+    if (pendingSaveAsByDocument.has(document) || document.getSnapshot().saving) return { closed: false, reason: "cancelled" };
     const currentViews = views.get(document);
     if (view !== undefined) currentViews?.delete(view);
     if (currentViews !== undefined && currentViews.size > 0) {
@@ -1029,6 +1078,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     },
     documents: () => [...documents.values()],
     pendingEdits: pendingEditsOf,
+    hasPendingSaveAs(document) { return (pendingSaveAsByDocument.get(document) ?? 0) > 0; },
     curationPending(path) {
       return pendingCuration.get(createDocumentIdentity(projectId, path).key)?.state ?? null;
     },
@@ -1171,7 +1221,9 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     },
     saveCopy,
     async saveAs(document) {
-      const refused = copyRefusal(document);
+      pendingSaveAsByDocument.set(document, (pendingSaveAsByDocument.get(document) ?? 0) + 1);
+      try {
+        const refused = copyRefusal(document);
       if (refused !== null) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: refused } };
       const settled = await pendingEditsOf(document).settle("explicit");
       if (!settled.ok) return { ok: false, reason: "failed", failure: { document: document.identity.path, message: settled.message } };
@@ -1247,18 +1299,42 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           register(reopened.document);
           startWatching();
           // Other views still own the source. Otherwise this view replaces it with the newly opened copy (D1.3).
-          if ((views.get(document)?.size ?? 0) <= 1) release(document);
+          // A concurrent Save As may still be writing from this clean source; release it only after all copies settle.
+          if ((views.get(document)?.size ?? 0) <= 1) releaseAfterSaveAsByDocument.set(document, copied);
           return { ok: true, document: reopened.document };
         } finally {
           savingAs.delete(identity.key);
           finishCopy();
         }
       };
-      return kindForPath(target)?.id === "tileset" ? withTilesetProjectWriteLock(projectId, copy) : copy();
+        return await (kindForPath(target)?.id === "tileset" ? withTilesetProjectWriteLock(projectId, copy) : copy());
+      } finally {
+        const pending = pendingSaveAsByDocument.get(document) ?? 0;
+        if (pending <= 1) {
+          pendingSaveAsByDocument.delete(document);
+          const releaseSnapshot = releaseAfterSaveAsByDocument.get(document);
+          releaseAfterSaveAsByDocument.delete(document);
+          const current = document.getSnapshot();
+          const pendingEdits = pendingEditsOf(document);
+          if (releaseSnapshot !== undefined
+            && (views.get(document)?.size ?? 0) <= 1
+            && !current.saving
+            && sameRevision(current, releaseSnapshot)
+            && !pendingEdits.busy()
+            && !pendingEdits.holdsDraft()) {
+            releaseDocument(document);
+          }
+        } else {
+          pendingSaveAsByDocument.set(document, pending - 1);
+        }
+        releaseWhenWritesSettle(document);
+      }
     },
     dispose() {
       disposed = true;
       void watch?.then((handle) => handle?.dispose());
+      for (const deferred of releaseAfterWriteByDocument.values()) deferred.unsubscribe();
+      releaseAfterWriteByDocument.clear();
       documents.clear();
       histories.clear();
       views.clear();

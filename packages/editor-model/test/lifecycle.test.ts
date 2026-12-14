@@ -396,6 +396,124 @@ test("save then close keeps edits accepted during the write open and dirty (D3.3
   equal(reopened.document, doc);
 });
 
+test("workspace tracks a clean source while Save As is still writing its copy", HELD, async () => {
+  const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
+  equal(doc.getSnapshot().dirty, false);
+  equal(workspace.hasPendingSaveAs(doc), false);
+  host.answerSavePaths("Main/copy.gam");
+  const saving = workspace.saveAs(doc);
+  await writing;
+  equal(doc.getSnapshot().dirty, false);
+  equal(workspace.hasPendingSaveAs(doc), true, "the active copy write is unsaved work even though its source is clean");
+  deepEqual(await workspace.close(doc), { closed: false, reason: "cancelled" }, "a pending copy keeps the source open");
+  workspace.release(doc);
+  deepEqual(workspace.documents(), [doc], "a direct release cannot forget a source during its copy");
+  release();
+  const result = await saving;
+  ok(result.ok);
+  equal(workspace.hasPendingSaveAs(doc), false);
+});
+
+test("concurrent Save As keeps a clean source tracked until every destination write settles", HELD, async () => {
+  const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
+  host.answerSavePaths("Main/first-copy.gam", "Main/second-copy.gam");
+  const first = workspace.saveAs(doc);
+  await writing;
+  const second = await workspace.saveAs(doc);
+  ok(second.ok);
+  equal(workspace.hasPendingSaveAs(doc), true, "the first copy is still being written");
+  deepEqual(workspace.documents(), [doc, second.document], "the source stays visible to update guards while another copy is pending");
+  deepEqual(await workspace.close(doc), { closed: false, reason: "cancelled" });
+  workspace.release(doc);
+  deepEqual(workspace.documents(), [doc, second.document], "release cannot forget a source with a pending Save As");
+
+  release();
+  const firstResult = await first;
+  ok(firstResult.ok);
+  equal(workspace.hasPendingSaveAs(doc), false);
+  ok(!workspace.documents().includes(doc), "after all copy writes settle, the successful Save As can release the source");
+  equal(titleOf(host.bytesOf("Main/first-copy.gam")!), titleOf(host.bytesOf("Main/second-copy.gam")!));
+});
+
+async function workspaceWithHeldSaveAsAndSourceWrite() {
+  const host = createMemoryPlatformServices({ files: { [PATH]: exampleMain(9) }, capabilities: [] });
+  let firstWriteStarted!: () => void;
+  let releaseFirstWrite!: () => void;
+  let sourceWriteStarted!: () => void;
+  let releaseSourceWrite!: () => void;
+  const firstWriting = new Promise<void>((resolve) => { firstWriteStarted = resolve; });
+  const sourceWriting = new Promise<void>((resolve) => { sourceWriteStarted = resolve; });
+  const firstGate = new Promise<void>((resolve) => { releaseFirstWrite = resolve; });
+  const sourceGate = new Promise<void>((resolve) => { releaseSourceWrite = resolve; });
+  let writeCount = 0;
+  const fs = {
+    ...host.fs,
+    async writeProject(projectId: string, path: string, bytes: Uint8Array) {
+      writeCount += 1;
+      if (writeCount === 1) {
+        firstWriteStarted();
+        await firstGate;
+      } else if (writeCount === 3) {
+        sourceWriteStarted();
+        await sourceGate;
+      }
+      return host.fs.writeProject(projectId, path, bytes);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: identity.projectId, services: { fs, dialogs: host.dialogs, capabilities: host.capabilities } });
+  const opened = await workspace.open(PATH);
+  ok(opened.ok);
+  return { host, workspace, doc: opened.document, firstWriting, releaseFirstWrite, sourceWriting, releaseSourceWrite };
+}
+
+test("a pending original-path write keeps the source tracked through Save As completion and close (D1.3, D3.4)", HELD, async () => {
+  const { host, workspace, doc, firstWriting, releaseFirstWrite, sourceWriting, releaseSourceWrite } = await workspaceWithHeldSaveAsAndSourceWrite();
+  host.answerSavePaths("Main/first-copy.gam", "Main/second-copy.gam");
+  ok(doc.apply({ type: "set-game-title", title: "Copied and saved" }).ok);
+  const sourceView = workspace.attachView(doc);
+  const savingAsA = workspace.saveAs(doc);
+  await firstWriting;
+
+  const savingAsB = await workspace.saveAs(doc);
+  ok(savingAsB.ok);
+  const savingSource = doc.save();
+  await sourceWriting;
+
+  releaseFirstWrite();
+  const savedAsA = await savingAsA;
+  ok(savedAsA.ok);
+  equal(doc.getSnapshot().saving, true);
+  deepEqual(workspace.documents(), [doc, savingAsB.document, savedAsA.document], "the in-flight source write keeps its model registered");
+
+  const closedDuringWrite = await sourceView.close();
+  deepEqual(closedDuringWrite, { closed: false, reason: "cancelled" }, "the Save As caller cannot close over an ordinary source write");
+  deepEqual(workspace.documents(), [doc, savingAsB.document, savedAsA.document]);
+
+  releaseSourceWrite();
+  ok((await savingSource).ok);
+
+  deepEqual(await sourceView.close(), { closed: true });
+  deepEqual(workspace.documents(), [savingAsB.document, savedAsA.document]);
+});
+test("a concurrent Save As cannot release its source after the last copy detects a newer edit", HELD, async () => {
+  const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
+  host.answerSavePaths("Main/first-copy.gam", "Main/second-copy.gam");
+  const first = workspace.saveAs(doc);
+  await writing;
+
+  const second = await workspace.saveAs(doc);
+  ok(second.ok);
+  ok(doc.apply({ type: "set-game-title", title: "Edited after second copy" }).ok);
+  release();
+
+  const firstResult = await first;
+  ok(!firstResult.ok);
+  equal(firstResult.reason, "failed");
+  deepEqual(workspace.documents(), [doc, second.document], "the edited source stays tracked after the older copy fails its revision check");
+  equal(titleOfDocument(doc), "Edited after second copy");
+  equal(doc.getSnapshot().dirty, true);
+});
+
 test("Save As retains the source when its write misses a later edit (D3.4)", HELD, async () => {
   const { host, workspace, doc, writing, release } = await workspaceWithHeldWrite();
   ok(doc.apply({ type: "set-game-title", title: "Copied revision" }).ok);

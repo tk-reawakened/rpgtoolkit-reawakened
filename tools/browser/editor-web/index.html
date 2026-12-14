@@ -61,6 +61,10 @@
     <title>RPG Toolkit editor</title>
   </head>
   <body class="tkr-web-body">
+  <section id="editor-update-notice" class="tkr-web-update-notice" aria-label="Editor update" hidden>
+    <p id="editor-update-message" class="tkr-web-update-message" role="status" aria-live="polite"></p>
+    <button id="editor-update-button" class="tkr-web-update-button" type="button" hidden>Prepare editor update</button>
+  </section>
     <div id="editor-host-layout" class="tkr-web-host-layout">
       <main class="tkr-web-shell">
       <h1 class="tkr-visually-hidden">RPG Toolkit editor</h1>
@@ -114,6 +118,7 @@
           <button id="close" type="button">Close</button>
         </div>
         <span id="build-badge" class="tkr-web-build"></span>
+        <div id="host-notifications" class="tkr-web-notifications"></div>
       </footer>
     </main>
       <aside id="first-board-tutorial" class="tkr-first-board-host-panel" aria-label="First board help" hidden>

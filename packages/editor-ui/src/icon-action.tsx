@@ -46,6 +46,7 @@ const PATHS = {
   file: "M6 3h8l4 4v14H6Z M14 3v5h5",
   music: "M9 18V5l10-2v13 M9 18a3 2 0 1 1-6 0 3 2 0 0 1 6 0Z M19 16a3 2 0 1 1-6 0 3 2 0 0 1 6 0Z",
   video: "M3 5h13v14H3Z M16 10l5-3v10l-5-3Z",
+  bell: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4",
 } as const;
 
 /** The icon names this set can draw. */

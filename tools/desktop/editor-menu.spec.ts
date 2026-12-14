@@ -729,6 +729,14 @@ test("native application menu follows the command registry and saves through the
           const state = globalThis as typeof globalThis & { menuBeforeQuitCount?: number };
           return state.menuBeforeQuitCount ?? 0;
         })).toBe(beforeWindowCloseQuitCount);
+        await expect.poll(() => app.evaluate(({ Menu }) => {
+          const menu = Menu.getApplicationMenu();
+          return {
+            aboutRole: menu?.getMenuItemById("tkr:app:about")?.role ?? null,
+            aboutEnabled: menu?.getMenuItemById("tkr:app:about")?.enabled ?? false,
+            helpAboutEnabled: menu?.getMenuItemById("tkr:command:help.about")?.enabled ?? true,
+          };
+        })).toEqual({ aboutRole: "about", aboutEnabled: true, helpAboutEnabled: false });
       }
     } finally {
       await app.evaluate(({ app }) => {

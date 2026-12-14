@@ -1,8 +1,9 @@
 import { canStoreBrowserProjects, createBrowserProjectStore, createDocumentActions, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
-import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, createSessionMessageLog, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
-import { aboutCommands, firstBoardHelpCommands, mountAboutDialog, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, createSessionMessageLog, createSessionNotificationCenter, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
+import { aboutCommands, createNotificationCommands, createOpenOutputCommand, firstBoardHelpCommands, mountAboutDialog, mountFirstBoardTutorial, mountNotifications, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type NotificationFocusReturn, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
+import { registerEditorUpdateLifecycle } from "./update-lifecycle.ts";
 
 const persistentUserSettings: Storage | null = (() => {
   try {
@@ -41,6 +42,8 @@ const playerOptions = {
 };
 const status = document.querySelector<HTMLElement>("#host-status")!;
 const outputLog = createSessionMessageLog();
+const notificationCenter = createSessionNotificationCenter(outputLog);
+const notificationsElement = document.querySelector<HTMLElement>("#host-notifications")!;
 function recordOutputMessage(message: string, severity: "info" | "warning" | "error"): void {
   outputLog.append({ text: message, severity, source: "Browser editor" });
 }
@@ -175,6 +178,24 @@ function openAbout(): void {
 }
 
 const pageCommands = createCommandRegistry([...firstBoardHelpCommands(openFirstBoardHelp), ...aboutCommands(openAbout)]);
+const getNotificationLayout = () => shown?.workbench.layout ?? null;
+const getNotificationWorkbenchElement = () => shown?.element ?? null;
+const notificationFocusReturn: NotificationFocusReturn = { current: null, focusPopover: null, focusOutput: null };
+pageCommands.registerMany(createNotificationCommands(notificationCenter, getNotificationLayout, notificationFocusReturn, getNotificationWorkbenchElement));
+let notificationOutputAvailable = getNotificationLayout() !== null;
+function refreshNotificationCommands(): void {
+  const available = getNotificationLayout() !== null;
+  if (available === notificationOutputAvailable) return;
+  notificationOutputAvailable = available;
+  pageCommands.registerMany([createOpenOutputCommand(getNotificationLayout, notificationCenter, notificationFocusReturn, getNotificationWorkbenchElement)]);
+}
+mountNotifications(notificationsElement, { center: notificationCenter, commands: pageCommands, focusReturn: notificationFocusReturn });
+registerEditorUpdateLifecycle({
+  hasUnsavedWork,
+  waitForPendingWrites: async () => { await commitQueue; },
+  registerCommand: (command) => pageCommands.register(command),
+  executeCommand: (id) => { pageCommands.execute(id); },
+});
 tutorialGuideButton?.addEventListener("click", () => { pageCommands.execute("help.firstBoard"); });
 dailyTipButton?.addEventListener("click", () => { pageCommands.execute("help.dailyTip"); });
 document.querySelector<HTMLButtonElement>("#about")?.addEventListener("click", () => { pageCommands.execute("help.about"); });
@@ -409,6 +430,7 @@ function publishPageCommands(): void {
   pageCommands.registerMany(bindCommands(STORED_PROJECT_COMMANDS, storeContext));
   pageCommands.registerMany(bindCommands(PROJECT_OPEN_COMMANDS, projectOpenContext));
   pageCommands.registerMany(bindCommands(PAGE_COMMANDS, pageCommandContext));
+  refreshNotificationCommands();
 }
 publishPageCommands();
 importButton.addEventListener("click", () => { pageCommands.execute("project.importArchive"); });
@@ -994,9 +1016,18 @@ document.querySelector<HTMLButtonElement>("#revert")!.addEventListener("click", 
 document.querySelector<HTMLButtonElement>("#close")!.addEventListener("click", () => { pageCommands.execute("file.close"); });
 
 // Leaving the page closes the document too: the browser asks first while there is unsaved work (D3.6).
+  function hasUnsavedWork(): boolean {
+    const current = shown;
+    return current !== null && current.project.workspace.documents().some((document) => {
+      const snapshot = document.getSnapshot();
+      const pending = current.project.workspace.pendingEdits(document);
+      return snapshot.dirty || snapshot.saving || current.project.workspace.hasPendingSaveAs(document)
+        || pending.busy() || pending.holdsDraft();
+    });
+  }
+
 window.addEventListener("beforeunload", (event) => {
-  // Text a field holds and its document does not is unsaved work too, even when the document itself is clean.
-  if (shown?.project.workspace.documents().some((document) => document.getSnapshot().dirty || shown?.project.workspace.pendingEdits(document).holdsDraft())) event.preventDefault();
+  if (hasUnsavedWork()) event.preventDefault();
 });
 
 function showFailure(error: unknown): void {

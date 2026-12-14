@@ -36,7 +36,7 @@ The board's tools, history and view controls use compact icons in one wrapping s
 
 ### Reawakened rules for the editor frame (story 11.30)
 
-The browser editor's frame follows the [design language](design/editor-design-language.md#where-things-live). The status bar names the project and reports what just happened (opened, saved, a problem); a session copy says that its changes stay in memory. The File menu includes project actions such as **Package Game…** and **Project Recovery…**.
+The browser editor's frame follows the [design language](design/editor-design-language.md#where-things-live). The status bar names the project and reports what just happened (opened, saved, a problem); a session copy says that its changes stay in memory. Its notification bell surfaces unread warnings and errors. Clearing notifications does not clear the Output log; **Clear output** clears that separate session history. The File menu includes project actions such as **Package Game…** and **Project Recovery…**.
 
 #### Workbench toolbar
 

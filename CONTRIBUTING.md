@@ -38,6 +38,7 @@ Code and contributions are licensed under the [MIT license](LICENSE).
 3. **Cite the spec.** Each behaviour PR names the `docs/spec/<path>#<anchor>` sections or capability IDs (T-xx) it implements. `docs/spec/` is the normative specification ([ADR 0007](docs/adr/0007-docs-spec-is-the-normative-specification.md)).
 4. **Dependencies (G6).** Direct production dependencies must be rated Blue Oak Bronze or better. Transitive dependencies may use known non-copyleft licences outside Blue Oak when their terms permit our actual use and redistribution; copyleft, restricted, unknown and unlicensed terms remain blocked. Keep `THIRD_PARTY_NOTICES` complete.
 5. **Architecture changes** go through an ADR in `docs/adr/`.
+6. **Log rule exceptions.** If code or a test breaks an owner rule, add one row to [`tools/guardrails/exceptions.json`](tools/guardrails/exceptions.json): the exact file/test, a plain-language reason, and a resolution. For a measurable rule, include a hard budget. Use a labelled `enhancement` issue when the fix cannot be part of the current change; create that focused issue before merging, and link it back to the ledger location. A permanent exception needs an ADR; guard-rail exceptions also need the inline marker and approving ADR. Remove the row when the break is gone. The checks are warning-only during the initial observation period; they do not replace existing required gates.
 
 Also see [docs/architecture-options.md](docs/architecture-options.md) and the [editor feature list](docs/editor-features.md) for background.
 
@@ -450,6 +451,7 @@ pnpm fixtures:test               # the fixture tools' own tests [checks]
 pnpm catalogue:check             # the generated catalogue stubs match the catalogue [checks]
 pnpm command-docs:test && pnpm command-docs:check  # command documentation tool tests, then the check [checks]
 pnpm no-skips:test               # the no-skips guard's own tests [checks]
+node tools/guardrails/check-exceptions.mjs  # validate the exception ledger and guard-rail marker links [unit]
 pnpm icons:test                  # the icon builder's own tests [checks]
 pnpm editor-ui-toolchain:test && pnpm editor-ui-toolchain:check  # the Preact/TSX toolchain's tests (JSX options, .tsx in lint, graph and the DOM shim), then the check that no editor bundle contains `eval(` or `new Function` (ADR 0025) [checks]
 pnpm golden:bun                  # replay the golden and closing suites under Bun against the committed output; needs Bun and fixtures:fetch [golden-bun]
@@ -557,7 +559,7 @@ pnpm test                                                   # all package tests
 
 Use `pnpm test:affected` for local feedback: it compares against the merge base with `origin/main` and includes committed, staged, unstaged, deleted, renamed and untracked changes. Pass `--base <ref>` to choose another base. It builds first, then runs changed packages and their downstream dependents through the no-skips guard. Core, shared configuration, tooling, fixtures, and unknown paths select all package tests. If Git or dependency information cannot be trusted, it explains why and selects all tests. An empty change set or selection with no test files exits successfully without running tests. CI continues to run the full suite.
 
-Run `pnpm build` first because packages import each other's built output. Only `synth` has per-package `build`, `typecheck`, `lint` and `test` scripts. `core`, `plugin-tk2-compat`, `runner-harness` and `runner-headless` expose `typecheck:tests` only, and their tests run through the root `pnpm test`. Some tests skip their sample-game cases until you run `pnpm fixtures:fetch`; run `pnpm test:strict` before you push so that none of them silently skip.
+Run `pnpm build` first because packages import each other's built output. Only `synth` has per-package `build`, `typecheck`, `lint` and `test` scripts. `core`, `plugin-tk2-compat`, `runner-harness` and `runner-headless` expose `typecheck:tests` only; their runtime tests run through the root `pnpm test`. `pnpm test:strict` checks runtime tests and skips, not test-source types; `pnpm typecheck` compiles test sources, including compile-time contract fixtures such as `packages/core/test/contracts.types.ts`. Some runtime tests skip sample-game cases until you run `pnpm fixtures:fetch`; run `pnpm test:strict` before you push so that none of them silently skip.
 
 ## Open the pull request, review and merge
 
