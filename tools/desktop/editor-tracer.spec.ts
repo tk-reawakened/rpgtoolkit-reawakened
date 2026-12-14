@@ -169,7 +169,7 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await title.fill("copied");
     await page.getByLabel("Game title").press("Tab");
     await command("Save All");
-    await expect(page.locator("#host-status")).toHaveText("Saved Main/copy.gam.");
+    await expect(page.locator("#host-status")).toHaveText("Saved 1 file.");
     expect(readMainFile(new BinaryReader(new Uint8Array(readFileSync(join(project, "Main", "copy.gam"))), "copy.gam"))).toMatchObject({ ok: true, value: { gameTitle: "copied" } });
 
     // The page may use the clipboard, as the board's copy and paste do.

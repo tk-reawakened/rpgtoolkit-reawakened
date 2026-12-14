@@ -61,9 +61,11 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   await runMenuCommand(page, /^Redo\b/, "Edit");
   await expect(title).toHaveValue("First");
 
-  // Save all writes what is dirty, and each document reports on its own.
+  // Save All summarizes the footer; Output retains one line for each document.
   await runMenuCommand(page, /Save All Open Documents/i, "File");
-  await expect(page.locator("#host-status")).toContainText("Saved Main/one.gam.");
+  await expect(page.locator("#host-status")).toHaveText("Saved 1 file.");
+  await page.getByRole("button", { name: "Expand bottom panel" }).click();
+  await expect(page.getByLabel("Output messages")).toContainText("Saved Main/one.gam.");
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
 
   // Revert returns to the file on disk; backing out of it first keeps the work.

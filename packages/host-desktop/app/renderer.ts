@@ -6,6 +6,7 @@ import {
   createCommandRegistry,
   createDocumentIdentity,
   defineCommands,
+  createSessionMessageLog,
   PAGE_COMMANDS,
   PROJECT_OPEN_COMMANDS,
   declaredProjectLayoutOfMainFromBytes,
@@ -36,6 +37,14 @@ const gameSelect = document.querySelector<HTMLSelectElement>("#project-game")!;
 const openGameButton = document.querySelector<HTMLButtonElement>("#open-selected-game")!;
 const cancelGameChoiceButton = document.querySelector<HTMLButtonElement>("#cancel-game-choice")!;
 const status = document.querySelector<HTMLElement>("#host-status")!;
+const outputLog = createSessionMessageLog();
+function recordOutputMessage(message: string, severity: "info" | "warning" | "error"): void {
+  outputLog.append({ text: message, severity, source: "Desktop editor" });
+}
+function reportMessage(message: string, severity: "info" | "warning" | "error" = "info"): void {
+  status.textContent = message;
+  recordOutputMessage(message, severity);
+}
 const recentSelect = document.querySelector<HTMLSelectElement>("#recent-project")!;
 const reopenButton = document.querySelector<HTMLButtonElement>("#reopen-project")!;
 
@@ -89,7 +98,7 @@ function hasUnsavedWork(): boolean {
   return workspace.documents().some((document) => document.getSnapshot().dirty || workspace.pendingEdits(document).holdsDraft());
 }
 
-const report = (error: unknown): void => { status.textContent = error instanceof Error ? error.message : String(error); };
+const report = (error: unknown): void => reportMessage(error instanceof Error ? error.message : String(error), "error");
 const hasBlockingModal = (allowCommandPalette = false): boolean => document.querySelector(
   allowCommandPalette
     ? '[role="dialog"][aria-modal="true"]:not(.tkr-command-palette-overlay), dialog[open]'
@@ -99,7 +108,8 @@ const hasBlockingModal = (allowCommandPalette = false): boolean => document.quer
 // The document actions are the browser editor's own: they follow the focused pane and say what happened.
 const documentActions = createDocumentActions({
   current: () => shown,
-  report: (message) => { status.textContent = message; },
+  report: (message, severity) => reportMessage(message, severity),
+  recordOutput: (message, severity) => recordOutputMessage(message, severity),
   failed: report,
 });
 
@@ -181,7 +191,7 @@ function offerGames(paths: readonly string[]): Promise<string | null> {
   const visible = paths.length > 1;
   gameLabel.hidden = gameSelect.hidden = openGameButton.hidden = cancelGameChoiceButton.hidden = !visible;
   if (!visible) return Promise.resolve(paths[0] ?? null);
-  status.textContent = `This project has ${paths.length} games. Choose one to open.`;
+  reportMessage(`This project has ${paths.length} games. Choose one to open.`);
   return new Promise((resolve) => {
     pendingGameChoice = resolve;
     refreshDocumentCommands();
@@ -190,7 +200,7 @@ function offerGames(paths: readonly string[]): Promise<string | null> {
 
 function openSelectedGame(): void {
   if (pendingGameChoice === null) {
-    status.textContent = "Choose a project game before opening one.";
+    reportMessage("Choose a project game before opening one.", "warning");
     return;
   }
   const finish = pendingGameChoice;
@@ -211,7 +221,7 @@ function cancelGameChoice(): void {
 
 async function showAssociationGuidance(): Promise<void> {
   const guidance = await bridge.associationGuidance();
-  status.textContent = guidance.ok ? guidance.value.message : guidance.error.message;
+  reportMessage(guidance.ok ? guidance.value.message : guidance.error.message, guidance.ok ? "info" : "error");
 }
 
 async function digestBytes(bytes: Uint8Array): Promise<string> {
@@ -254,7 +264,7 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
     candidateWorkbench?.dispose();
     deactivate();
     await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
-    status.textContent = message;
+    reportMessage(message, "error");
     return null;
   };
 
@@ -277,6 +287,7 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
       projectLayout,
       main: mainPath,
       helpCommands: commands,
+      outputLog,
       onActiveBoardView: ({ viewKey }) => {
         activeViewKey = viewKey;
         if (shown?.workbench !== candidateWorkbench || candidateWorkbench === null) return;
@@ -303,14 +314,14 @@ async function prepareProject(candidate: ProjectEntryCandidate, mainPath: string
 async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
   if (candidate.mainPaths.length === 0) {
     await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
-    status.textContent = `${candidate.project.name} has no readable main (.gam) file.`;
+    reportMessage(`${candidate.project.name} has no readable main (.gam) file.`, "error");
     return;
   }
   let mainPath = candidate.requestedMainPath;
   if (mainPath === null) mainPath = await offerGames(candidate.mainPaths);
   if (mainPath === null) {
     await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
-    status.textContent = "Project opening cancelled; the current project is unchanged.";
+    reportMessage("Project opening cancelled; the current project is unchanged.");
     return;
   }
 
@@ -342,7 +353,7 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
       prepared.workbench.dispose();
       prepared.deactivate();
       await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
-      status.textContent = "Kept editing; the staged project was not opened.";
+      reportMessage("Kept editing; the staged project was not opened.");
       return;
     }
   }
@@ -367,7 +378,7 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
     prepared.workbench.dispose();
     prepared.deactivate();
     await bridge.discardProjectEntry({ candidateId: candidate.candidateId });
-    status.textContent = activated.error.message;
+    reportMessage(activated.error.message, "error");
     return;
   }
 
@@ -384,7 +395,7 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
   opening.stopWatchingTabs = opening.workbench.tabs.subscribe(refreshDocumentCommands);
   refreshDocumentCommands();
   prepared.activateNativeMenu();
-  status.textContent = watchWarning ?? `Opened ${prepared.mainPath}.`;
+  reportMessage(watchWarning ?? `Opened ${prepared.mainPath}.`, watchWarning === null ? "info" : "warning");
   switchingProject = false;
   workbenchRoot.inert = false;
   void refreshRecentProjects().catch(report);
@@ -392,7 +403,7 @@ async function showCandidate(candidate: ProjectEntryCandidate): Promise<void> {
 
 async function showEntryNotice(notice: ProjectEntryNotice): Promise<void> {
   if (notice.kind === "rejected") {
-    status.textContent = notice.message;
+    reportMessage(notice.message, "error");
     return;
   }
   await showCandidate(notice.candidate);
@@ -433,7 +444,7 @@ async function refreshRecentProjects(): Promise<void> {
   try {
     const result = await bridge.recentProjects();
     if (!result.ok) {
-      status.textContent = result.error.message;
+      reportMessage(result.error.message, "error");
       recentProjects = [];
       recentSelect.replaceChildren(new Option("Choose a recent project…", ""));
       reopenButton.disabled = true;
@@ -456,14 +467,14 @@ async function reopenRecentProject(): Promise<void> {
   if (switchingProject || projectSwitchPromptOpen || openingProject || hasBlockingModal(true)) return;
   const projectId = recentSelect.value;
   if (!recentProjects.some(({ project }) => project.id === projectId)) {
-    status.textContent = "Choose a recent project first.";
+    reportMessage("Choose a recent project first.", "warning");
     return;
   }
   openingProject = true;
   try {
     const result = await bridge.reopenProject({ projectId });
     if (result.ok) await enqueueEntryNotice({ kind: "candidate", candidate: result.value });
-    else status.textContent = result.error.message;
+    else reportMessage(result.error.message, "error");
   } finally {
     openingProject = false;
   }
@@ -476,7 +487,7 @@ async function openFolder(): Promise<void> {
   try {
     const chosen = await bridge.openProject();
     if (chosen.ok) await enqueueEntryNotice({ kind: "candidate", candidate: chosen.value });
-    else if (chosen.error.code !== "unavailable") status.textContent = chosen.error.message;
+    else if (chosen.error.code !== "unavailable") reportMessage(chosen.error.message, "error");
   } finally {
     openingProject = false;
   }
@@ -514,7 +525,7 @@ void refreshRecentProjects().catch(report);
 void bridge.initialProject().then((initial) => {
   if (initial !== null) {
     if (initial.ok) void enqueueEntryNotice({ kind: "candidate", candidate: initial.value }).catch(report);
-    else status.textContent = initial.error.message;
+    else reportMessage(initial.error.message, "error");
   }
 }).catch(report).finally(() => {
   initialEntryResolved = true;

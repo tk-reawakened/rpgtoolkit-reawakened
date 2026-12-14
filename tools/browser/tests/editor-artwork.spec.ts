@@ -1787,7 +1787,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await firstLayer.getByLabel("Opacity").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: "Save All Open Documents", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: `Saved ${fixture.path}.` })).toHaveText(`Saved ${fixture.path}.`);
+  await expect(page.getByRole("status").filter({ hasText: "Saved 1 file." })).toHaveText("Saved 1 file.");
   const afterSaveAll = afterNormalSave.replace("opacity: 255}", "opacity: 200}");
   await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterSaveAll)));
   await expect(editor).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);

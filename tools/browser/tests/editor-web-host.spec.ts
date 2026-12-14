@@ -359,7 +359,7 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await expect(authoring.getByRole("button", { name: "Open special-move file", exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
-  await expect(page.locator("#host-status")).toContainText(`Saved ${characterPath}.`);
+  await expect(page.locator("#host-status")).toContainText("Saved 1 file.");
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
   await character.dblclick();
@@ -383,7 +383,7 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await itemAnimation.fill("Misc/chest_walk_s.anm");
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
-  await expect(page.locator("#host-status")).toContainText(`Saved ${itemPath}.`);
+  await expect(page.locator("#host-status")).toContainText("Saved 1 file.");
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
   await item.dblclick();

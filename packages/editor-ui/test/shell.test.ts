@@ -15,6 +15,7 @@ import {
   openProgramDocument,
   createDocumentWorkspace,
   createLayoutModel,
+  createSessionMessageLog,
   DEFAULT_WORKBENCH_PANELS,
   prepareGamePackage,
   createProjectTree,
@@ -1057,25 +1058,50 @@ test("the command palette restores focus to an SVG invoker on Escape", async () 
 });
 
 
-test("a hidden bottom panel takes no room and the header's toggle brings it back, so a restored layout cannot make it unreachable (#2849)", async () => {
+test("the hidden bottom drawer offers Output, shows session messages and clears them through its command", async () => {
   const host = createMemoryPlatformServices({ files: FILES });
   const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
   const tree = createProjectTree({ services: host, workspace });
   const tabs = createTabs(workspace);
-  const layout = createLayoutModel([...DEFAULT_WORKBENCH_PANELS, { id: "history", title: "History", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640 }]);
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  const outputLog = createSessionMessageLog(() => 1234);
+  outputLog.append({ text: "Opened Main/example.gam.", severity: "info", source: "Browser editor" });
   const el = document.createElement("div");
   document.body.append(el);
-  await act(() => { const mounted = mountShell(el, { layout, tabs, tree, projectLayout: { projectFolder: "" }, fs: host.fs, workspace: Object.assign({}, workspace, { historyPanel: { files: host.fs } }), onOpened: () => {}, onOpenPath: () => {}, onPackage: async () => ({ ok: false, message: "not used" }), onDownload: async () => ({ ok: true }), onEditorElement: () => {} }); shellDisposers.push(() => mounted.dispose()); });
+  await act(() => { const mounted = mountShell(el, { layout, tabs, tree, projectLayout: { projectFolder: "" }, fs: host.fs, workspace: Object.assign({}, workspace, { historyPanel: { files: host.fs } }), outputLog, onOpened: () => {}, onOpenPath: () => {}, onPackage: async () => ({ ok: false, message: "not used" }), onDownload: async () => ({ ok: true }), onEditorElement: () => {} }); shellDisposers.push(() => mounted.dispose()); });
   await settle();
   equal(el.querySelector(".tkr-dock-bottom"), null, "a collapsed bottom drawer leaves no strip behind");
   const toggle = el.querySelector<HTMLButtonElement>(".tkr-panel-toggles button[aria-label='Expand bottom panel']");
   ok(toggle !== null, "the header keeps a toggle for the hidden bottom drawer");
   equal(toggle!.getAttribute("aria-pressed"), "false");
-  match(toggle!.title, /History/, "the toggle names what the drawer holds");
+  match(toggle!.title, /History, Output/, "the toggle names what the drawer holds");
   await act(() => toggle!.click());
   await settle();
-  ok(el.querySelector("[aria-label='Document history']") !== null, "pressing it shows the panel");
+  ok(el.querySelector("[aria-label='Document history']") !== null, "pressing it restores the existing History panel");
   ok(layout.getPanels().find((panel) => panel.id === "history")?.visible === true);
+  let output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
+  ok(output?.textContent?.includes("Opened Main/example.gam."), "expanding the drawer shows Output's session messages");
+  equal(output?.querySelector("li")?.getAttribute("data-severity"), "info");
+  const outputSeparator = el.querySelector<HTMLElement>("[role='separator'][aria-label='Resize Output']");
+  ok(outputSeparator !== null, "Output uses the workbench's standard resizable panel");
+  await key(outputSeparator!, "Enter");
+  const showOutput = button(el, "Show Output panel");
+  ok(showOutput !== null, "the workbench offers its generated Show Output panel command");
+  await act(() => showOutput!.click());
+  await settle();
+  output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
+  ok(output?.textContent?.includes("Opened Main/example.gam."), "Show Output restores the retained message");
+  outputLog.append({ text: "A later save failed.", severity: "warning", source: "Browser editor" });
+  await settle();
+  output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
+  ok(output?.textContent?.includes("A later save failed."), "Output updates when a new session message arrives");
+  equal(output?.querySelector("li:last-child")?.getAttribute("data-severity"), "warning");
+  await act(() => button(el, "Clear output").click());
+  await settle();
+  output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
+  ok(output?.textContent?.includes("No messages yet."), "Clear output updates the visible panel");
+  ok(!outputLog.getSnapshot().length, "Clear output empties this session's message log");
+  ok(layout.getPanels().find((panel) => panel.id === "output")?.visible === true);
   const collapse = el.querySelector<HTMLButtonElement>(".tkr-panel-toggles button[aria-label='Collapse bottom panel']");
   equal(collapse?.getAttribute("aria-pressed"), "true");
   await act(() => collapse!.click());

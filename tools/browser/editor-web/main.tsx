@@ -1,5 +1,5 @@
 import { canStoreBrowserProjects, createBrowserProjectStore, createDocumentActions, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
-import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
+import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, createSessionMessageLog, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
 import { aboutCommands, firstBoardHelpCommands, mountAboutDialog, mountFirstBoardTutorial, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
@@ -40,6 +40,14 @@ const playerOptions = {
   ...(codeEditor === undefined ? {} : { codeEditor }),
 };
 const status = document.querySelector<HTMLElement>("#host-status")!;
+const outputLog = createSessionMessageLog();
+function recordOutputMessage(message: string, severity: "info" | "warning" | "error"): void {
+  outputLog.append({ text: message, severity, source: "Browser editor" });
+}
+function reportMessage(message: string, severity: "info" | "warning" | "error" = "info"): void {
+  status.textContent = message;
+  recordOutputMessage(message, severity);
+}
 const openingControls = document.querySelector<HTMLFieldSetElement>("#project-open-controls")!;
 const settings = document.querySelector<HTMLElement>("#settings")!;
 const welcomeHelp = document.querySelector<HTMLElement>("#welcome-help");
@@ -277,7 +285,7 @@ function beginProjectOpen(message: string): number {
   const request = ++openRequest;
   openingControls.disabled = true;
   openingControls.ariaBusy = "true";
-  status.textContent = message;
+  reportMessage(message);
   publishPageCommands();
   return request;
 }
@@ -299,7 +307,7 @@ function runOpenProjectFolder(): void {
       return;
     }
     if (!project) {
-      status.textContent = "A persistent project folder could not be registered. Open a .gam session copy instead; folder changes will not be saved.";
+      reportMessage("A persistent project folder could not be registered. Open a .gam session copy instead; folder changes will not be saved.", "warning");
       return;
     }
     await openProjectGame(project, request);
@@ -317,7 +325,7 @@ function runNewProject(): void {
       return;
     }
     if (!result.ok) {
-      status.textContent = result.message;
+      reportMessage(result.message, "error");
       return;
     }
     await openCreatedProject(result.project, result.mainPath, request);
@@ -336,7 +344,7 @@ function runReopenProject(): void {
       return;
     }
     if (!project) {
-      status.textContent = "This project could not be reopened. Select its folder again or open a .gam session copy.";
+      reportMessage("This project could not be reopened. Select its folder again or open a .gam session copy.", "error");
       return;
     }
     await openProjectGame(project, request);
@@ -417,12 +425,12 @@ importInput.addEventListener("change", () => {
     await refreshRecentProjects();
     if (request !== openRequest) return;
     if (!imported.ok) {
-      status.textContent = imported.message;
+      reportMessage(imported.message, "error");
       return;
     }
     const project = await reopenWebProject(imported.project.id, playerOptions);
     if (!project) {
-      status.textContent = `${imported.project.name} was imported but could not be opened. Reopen it from Recent project.`;
+      reportMessage(`${imported.project.name} was imported but could not be opened. Reopen it from Recent project.`, "error");
       return;
     }
     await openProjectGame(project, request);
@@ -436,13 +444,13 @@ async function deleteStoredProject(): Promise<void> {
   const store = createBrowserProjectStore();
   const listed = await store.list();
   if (!listed.ok) {
-    status.textContent = listed.error.message;
+    reportMessage(listed.error.message, "error");
     return;
   }
   const openId = shown?.project.project.id ?? projectWithChoices?.project.id;
   const others = listed.value.filter((project) => project.id !== openId);
   if (others.length === 0) {
-    status.textContent = "The only project in browser storage is the open one. Reload the page, then delete it.";
+    reportMessage("The only project in browser storage is the open one. Reload the page, then delete it.", "warning");
     return;
   }
   const dialogs = createPageDialogs(document);
@@ -467,7 +475,7 @@ async function deleteStoredProject(): Promise<void> {
   if (answer !== "delete") return;
   const removed = await store.remove(target.id);
   await refreshRecentProjects();
-  status.textContent = removed.ok ? `Deleted ${target.name}.` : removed.error.message;
+  reportMessage(removed.ok ? `Deleted ${target.name}.` : removed.error.message, removed.ok ? "info" : "error");
 }
 
 /**
@@ -478,7 +486,7 @@ async function keepStoredProject(project: WebProject): Promise<void> {
   if (!isBrowserProjectId(project.project.id)) return;
   const kept = await createBrowserProjectStore().keep();
   if (shown?.project !== project || (kept.ok && kept.value)) return;
-  status.textContent = `This browser may delete ${project.project.name} from its storage. Download a project ZIP (menu › File) to keep a copy.`;
+  reportMessage(`This browser may delete ${project.project.name} from its storage. Download a project ZIP (menu › File) to keep a copy.`, "warning");
 }
 
 void refreshRecentProjects().catch(showFailure);
@@ -544,7 +552,7 @@ async function openProjectGame(project: WebProject, request: number): Promise<vo
     const paths = await projectGames(project);
     if (request !== openRequest) return;
     if (paths.length === 0) {
-      status.textContent = "The selected folder has no .gam files.";
+      reportMessage("The selected folder has no .gam files.", "warning");
       return;
     }
     if (paths.length > 1) {
@@ -558,7 +566,7 @@ async function openProjectGame(project: WebProject, request: number): Promise<vo
       gameLabel.hidden = false;
       gameSelect.hidden = false;
       openSelectedGame.hidden = false;
-      status.textContent = `${paths.length} games found; select the game to open.`;
+      reportMessage(`${paths.length} games found; select the game to open.`);
       return;
     }
     await show(project, paths[0]!, request);
@@ -634,6 +642,7 @@ async function showProject(project: WebProject, path: string, request: number): 
     projectLayout,
     main: path,
     helpCommands: pageCommands,
+    outputLog,
     menuIconUrl: "./dist/tkr-32.png",
     onActiveBoardView: () => {
       if (shown?.project.workspace === project.workspace) updateActions(shown);
@@ -687,9 +696,9 @@ async function showProject(project: WebProject, path: string, request: number): 
               await restoreClosedTabs(previous, closedPaths);
               if (request === openRequest && !closed.closed) {
                 const previousPath = previous.workbench.tabs.getSnapshot().tabs[0]?.path ?? tab.path;
-                status.textContent = closed.reason === "cancelled"
+                reportMessage(closed.reason === "cancelled"
                   ? `${previousPath} is still open; ${path} was not opened.`
-                  : `${previousPath} is still open: ${closed.failure.message}`;
+                  : `${previousPath} is still open: ${closed.failure.message}`, closed.reason === "cancelled" ? "info" : "error");
               }
               return;
             }
@@ -699,9 +708,9 @@ async function showProject(project: WebProject, path: string, request: number): 
           if (!splitClosed.closed || request !== openRequest) {
             await restoreClosedTabs(previous, closedPaths);
             if (request === openRequest && !splitClosed.closed) {
-              status.textContent = splitClosed.reason === "cancelled"
+              reportMessage(splitClosed.reason === "cancelled"
                 ? `${splitPath} is still open; ${path} was not opened.`
-                : `${splitPath} is still open: ${splitClosed.failure.message}`;
+                : `${splitPath} is still open: ${splitClosed.failure.message}`, splitClosed.reason === "cancelled" ? "info" : "error");
             }
             return;
           }
@@ -712,7 +721,7 @@ async function showProject(project: WebProject, path: string, request: number): 
       }
       if (request !== openRequest) return;
       replaceShown(candidate);
-      status.textContent = projectStatus(project, path);
+      reportMessage(projectStatus(project, path), project.sessionCopy ? "warning" : "info");
       committed = true;
     });
   } catch (error) {
@@ -752,7 +761,7 @@ async function showInShownWorkbench(
     }
     pending.retainedKeys.add(identityKey);
     pending.restoreActive = identityKey;
-    status.textContent = projectStatus(project, path);
+    reportMessage(projectStatus(project, path), project.sessionCopy ? "warning" : "info");
   } catch (error) {
     openedDocument ??= workspace.documents().find((item) => item.identity.key === identityKey);
     if (await rollbackShownOpen(current, identityKey, pending) && openedDocument !== undefined) {
@@ -964,7 +973,8 @@ mirrorButton.addEventListener("click", () => { pageCommands.execute("view.second
 
 const documentActions = createDocumentActions({
   current: () => shown,
-  report: (message) => { status.textContent = message; },
+  report: (message, severity) => reportMessage(message, severity),
+  recordOutput: (message, severity) => recordOutputMessage(message, severity),
   failed: showFailure,
   closed: () => { if (shown !== null) updateActions(shown); },
 });
@@ -990,7 +1000,7 @@ window.addEventListener("beforeunload", (event) => {
 });
 
 function showFailure(error: unknown): void {
-  status.textContent = error instanceof Error ? error.message : String(error);
+  reportMessage(error instanceof Error ? error.message : String(error), "error");
 }
 
 window.addEventListener("pagehide", () => {
