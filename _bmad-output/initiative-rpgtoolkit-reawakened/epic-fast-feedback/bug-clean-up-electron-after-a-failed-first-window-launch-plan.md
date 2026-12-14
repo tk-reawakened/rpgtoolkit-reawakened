@@ -42,7 +42,8 @@ context:
 - Fixed: the regression's finalizer delegates to `finishEditor`, whose process waits and signal escalation are bounded; the old unbounded `await exited` is removed.
 - Fixed: `electronBinary()` is called only by the default Electron launcher, so the injected launcher does not trigger an install or stale-lock wait.
 - Deferred as a separate follow-up: other desktop test callers with `finally { finishEditor(...); }` and no captured primary error can still mask an earlier assertion/startup error if their second cleanup also fails. #5098 covers broader process/exit sequencing but does not name this case; the follow-up still needs a dedicated leaf before a broader caller migration.
-- Pending: the requested ten-repeat Windows run is unavailable from this macOS worktree. The full one-worker lifecycle lane passed ten repetitions locally on macOS; do not mark Windows as complete.
+- Fixed: exact-head CI run `49370776185` on `239b800783` completed the Windows `--repeat-each=10` lane successfully (160 passed, 20 platform skips, one worker). The macOS lane reached 125 passing test instances before the original 10-minute step timeout; no test failure preceded the timeout. The repeat step now has a 20-minute timeout, based on that measured run. The updated macOS lane and required gate remain pending.
+- Blocked on infra: the same run's required gate reported a desktop GPU/WebGL2 environment failure after two attempts (`GPU state invalid after WaitForGetOffsetInRange`); it must pass on the updated run before merge.
 
 ## Verification
 
@@ -51,5 +52,7 @@ context:
 - `pnpm lint` -- PASS.
 - `pnpm editor:lifecycle --grep "failed first-window launch"` -- PASS, 2 tests.
 - `pnpm editor:lifecycle` -- PASS, 18 tests.
-- `pnpm editor:lifecycle --repeat-each=10` -- PASS, 180 tests, one worker, 5.1 minutes.
-- `pnpm editor:lifecycle --repeat-each=10` on `windows-2022` -- NOT RUN; requires a Windows runner. This remains pending and is not represented as passing.
+- `pnpm editor:lifecycle --repeat-each=10` -- PASS, 180 tests, one worker, 6.1 minutes.
+- Exact-head CI `49370776185` on `windows-2022`: `pnpm editor:lifecycle --repeat-each=10` -- PASS, 160 passed, 20 skipped, one worker (the skipped tests are platform-specific).
+- Exact-head CI `49370776185` on `macos-15`: 125 test instances passed before the 10-minute step limit timed out; no test failure was reported before timeout. The updated 20-minute macOS repeat lane is pending; no passing result is claimed yet.
+- Exact-head gate in `49370776185`: FAIL, desktop GPU/WebGL2 infrastructure error after two attempts (`GPU state invalid after WaitForGetOffsetInRange`). Retry the required checks on the updated head; do not merge until gate passes.
