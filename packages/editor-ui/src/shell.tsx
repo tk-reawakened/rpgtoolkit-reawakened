@@ -1,4 +1,4 @@
-import { bindCommands, createCommandRegistry, defineCommands, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type SessionMessageLog, type Tabs, type TreeOpenResult, type TreeRow, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { bindCommands, createCommandRegistry, defineCommands, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type SessionMessageLog, type Tabs, type TreeOpenResult, type TreeRow, type Visits, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { FileSystemService, NativeMenuService, RunHandle } from "@tk-reawakened/platform-services";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
@@ -53,6 +53,11 @@ const OUTPUT_COMMANDS = defineCommands<OutputCommandContext>([
 ]);
 
 const EMPTY_SPLIT_PANE: SplitPaneSource = { getSnapshot: () => null, subscribe: () => () => {} };
+const EMPTY_VISIT_SNAPSHOT = { stack: [], canReturn: false } as const;
+const EMPTY_VISITS: Pick<Visits, "getSnapshot" | "subscribe"> = {
+  getSnapshot: () => EMPTY_VISIT_SNAPSHOT,
+  subscribe: () => () => {},
+};
 
 export interface ShellProps {
   readonly layout: LayoutModel;
@@ -128,6 +133,8 @@ export interface ShellProps {
   readonly runSetups?: RunSetupStore;
   /** Which setup the Run button runs, remembered per user. */
   readonly runMemory?: RunSetupMemory;
+  /** The live visit stack, which gates the Return to board action. */
+  readonly visits?: Pick<Visits, "getSnapshot" | "subscribe">;
   /** Return to the origin board from a linked document. */
   readonly onReturnFromVisit?: () => Promise<string | null>;
   /** Told about each run the Run button starts. */
@@ -148,7 +155,8 @@ function EditorSlot({ onElement, className = "tkr-editor-slot", onFocus }: {
   return <div ref={element} class={className} tabIndex={-1} onFocusCapture={onFocus} />;
 }
 
-function InspectorSlot({ onElement, onVisibilityChange }: {
+function InspectorSlot({ id, onElement, onVisibilityChange }: {
+  readonly id: string;
   readonly onElement?: (element: HTMLElement | null) => void;
   readonly onVisibilityChange?: (visible: boolean) => void;
 }) {
@@ -166,7 +174,7 @@ function InspectorSlot({ onElement, onVisibilityChange }: {
       onVisibilityChange?.(false);
     };
   }, [onElement, onVisibilityChange]);
-  return <aside id="tkr-browser-board-inspector" ref={element} class="tkr-workbench-inspector" aria-label="Board inspector" />;
+  return <aside id={id} ref={element} class="tkr-workbench-inspector" aria-label="Board inspector" />;
 }
 
 /**
@@ -203,20 +211,32 @@ const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "f
  * one navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so
  * the New menu, the application menu's File list and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, onToggleBoardInspector, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, onToggleBoardInspector, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, visits, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
+  const visitSnapshot = useDocumentSnapshot(visits ?? EMPTY_VISITS);
+  const canReturnFromVisit = onReturnFromVisit !== undefined && (visits === undefined || visitSnapshot.canReturn);
   const [splitDocumentId] = useState(() => `tkr-split-document-${globalThis.crypto.randomUUID()}`);
-  const hasSplitCommand = extraCommands?.some((command) => command.id === "browser.splitView") === true;
-  const hasCloseSplitCommand = extraCommands?.some((command) => command.id === "browser.closeSplitView") === true;
-  const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
   const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
+  const splitUnavailableReason = splitPane !== null
+    ? "A second editor pane is already open."
+    : primary === null ? "Open an editor before splitting." : null;
+  const workbenchExtraCommands = useMemo(() => extraCommands?.map((command) =>
+    command.id === "browser.splitView" && splitUnavailableReason !== null
+      ? { ...command, disabled: true, disabledReason: splitUnavailableReason }
+      : command,
+  ), [extraCommands, splitUnavailableReason]);
+  const hasSplitCommand = workbenchExtraCommands?.some((command) => command.id === "browser.splitView") === true;
+  const hasCloseSplitCommand = workbenchExtraCommands?.some((command) => command.id === "browser.closeSplitView") === true;
+  const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
   const browserHeader = nativeMenu === undefined && menuIconUrl !== undefined;
-  // Browser chrome gives the focused editor the right shelf; other hosts retain their standalone Tileset dock.
-  const activeOwnsInspector = browserHeader && active !== null && /\.(brd|tbm|tan|tkrart)$/i.test(active);
-  const activeIsBoard = active !== null && /\.brd$/i.test(active);
+  // The primary document owns the generic Tileset shelf; any visible board pane owns the browser Board Inspector.
+  const primaryOwnsInspector = primary !== null && /\.(brd|tbm|tan|tkrart)$/i.test(primary);
+  const splitDocumentPath = splitAvailable ? splitPane?.documentPath ?? null : null;
+  const hasVisibleBoard = (primary !== null && /\.brd$/i.test(primary)) || (splitDocumentPath !== null && /\.brd$/i.test(splitDocumentPath));
+  const [boardInspectorId] = useState(() => `tkr-browser-board-inspector-${crypto.randomUUID()}`);
   const [boardInspectorVisible, setBoardInspectorVisible] = useState(false);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
@@ -261,15 +281,15 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const returnCommands = useMemo(() => bindCommands(SHELL_COMMANDS, () => ({
     returnToBoard: () => { if (onReturnFromVisit !== undefined) void onReturnFromVisit().then(setReturnMessage); },
   })), [onReturnFromVisit]);
-  const hostCommands = useMemo(() => createCommandRegistry([...(extraCommands ?? []), ...returnCommands]), [extraCommands, returnCommands]);
+  const hostCommands = useMemo(() => createCommandRegistry([...(workbenchExtraCommands ?? []), ...(canReturnFromVisit ? returnCommands : [])]), [workbenchExtraCommands, returnCommands, canReturnFromVisit]);
   return (
     <CommandProvider commands={projectCommands}>
     <CommandProvider commands={hostCommands}>
     <Workbench
       layout={layout}
       showPanelTogglesInHeader={browserHeader}
-      {...(activeIsBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
-        ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: "tkr-browser-board-inspector" } }
+      {...(browserHeader && hasVisibleBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
+        ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: boardInspectorId } }
         : {})}
       tabs={
         <div class="tkr-workbench-tabs">
@@ -296,7 +316,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           {...(workspace === undefined ? {} : { workspace })}
           {...(commands === undefined ? {} : { commands })}
           {...(nativeMenu === undefined ? {} : { nativeMenu })}
-          {...(extraCommands === undefined ? {} : { extraCommands })}
+          {...(workbenchExtraCommands === undefined ? {} : { extraCommands: workbenchExtraCommands })}
           contextCommands={paletteSources}
           {...(menuIconUrl === undefined ? {} : { menuIconUrl })}
           {...(projectName === undefined ? {} : { menuTitle: projectName })}
@@ -319,13 +339,13 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
             {...(onRun === undefined ? {} : { onRun })}
           />
         )}
-        {onReturnFromVisit === undefined ? null : <CommandButton command="shell.returnToBoard" class="tkr-return-to-board" aria-label="Return to board">Return to board</CommandButton>}
+        {canReturnFromVisit ? <CommandButton command="shell.returnToBoard" class="tkr-return-to-board" aria-label="Return to board">Return to board</CommandButton> : null}
         </>
       }
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onUseAsGameSoundFont === undefined ? {} : { onUseAsGameSoundFont })} />,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
-        ...(browserForPrimary === undefined ? {} : { tileset: activeOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
+        ...(browserForPrimary === undefined ? {} : { tileset: primaryOwnsInspector ? null : <TilesetBrowser context={browserForPrimary} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
         ...(outputLog === undefined ? {} : { output: <CommandScope commands={outputCommands} as="section" class="tkr-output-panel"><OutputView log={outputLog} /><CommandButton command="view.clearOutput">Clear output</CommandButton></CommandScope> }),
@@ -355,7 +375,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           </section>
         ) : null}
       </div>
-      {onInspectorElement === undefined ? null : <InspectorSlot onElement={onInspectorElement} onVisibilityChange={setBoardInspectorVisible} />}
+      {onInspectorElement === undefined ? null : <InspectorSlot id={boardInspectorId} onElement={onInspectorElement} onVisibilityChange={setBoardInspectorVisible} />}
       </div>
     </Workbench>
     </CommandProvider>

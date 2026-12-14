@@ -35,9 +35,8 @@ test("hiding the inspector returns focus to the active non-board editor pane", a
   const mounted = mountBoardInspectorDock(dock);
   mounted.setTarget(null, true); // A board remains visible in a different pane.
   mounted.reveal();
-  const hide = dock.querySelector<HTMLElement>("[data-command='board.hideInspector']");
-  ok(hide);
-  await act(() => hide.click());
+  equal(dock.querySelector("[data-command='board.hideInspector']"), null, "the dock has no competing Hide control");
+  await act(() => mounted.toggle());
   equal(document.activeElement, editorControl);
   mounted.reveal();
   mounted.setTarget(null, false);

@@ -460,7 +460,7 @@ test("browser host reviews recovery and preserves references through deduplicati
   await confirmSaved(reopenedPanel);
   await reopenedPanel.getByRole("button", { name: "Cancel", exact: true }).click();
   const beforeRecoveryReview = await readPickedFile(page, `Game/Example/${CURATION_A}`);
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).hover();
   await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
   const recoveryDialog = page.getByRole("dialog", { name: "Project recovery", exact: true });

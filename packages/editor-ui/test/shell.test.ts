@@ -101,6 +101,9 @@ interface ShellOverrides {
   readonly browserCurationPort?: NonNullable<ShellProps["browser"]>["curationPort"];
   readonly browserCurationPortForPath?: ShellProps["browserCurationPortForPath"];
   readonly menuIconUrl?: ShellProps["menuIconUrl"];
+  readonly onInspectorElement?: ShellProps["onInspectorElement"];
+  readonly onToggleBoardInspector?: ShellProps["onToggleBoardInspector"];
+  readonly appendToBody?: boolean;
 }
 
 async function setup(
@@ -108,7 +111,7 @@ async function setup(
   files: Readonly<Record<string, Uint8Array>> = FILES,
   overrides: ShellOverrides = {},
 ): Promise<Setup> {
-  document.body.replaceChildren();
+  if (overrides.appendToBody !== true) document.body.replaceChildren();
   const host = createMemoryPlatformServices({ files, capabilities });
   const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
   const tree = createProjectTree({ services: host, workspace });
@@ -194,6 +197,8 @@ async function setup(
         downloadCalls.push(artifact.fileName);
         return { ok: true };
       },
+      ...(overrides.onInspectorElement === undefined ? {} : { onInspectorElement: overrides.onInspectorElement }),
+      ...(overrides.onToggleBoardInspector === undefined ? {} : { onToggleBoardInspector: overrides.onToggleBoardInspector }),
       onEditorElement: (element) => { slot = element; },
     });
     disposeShell = () => shellHandle.dispose();
@@ -250,9 +255,15 @@ test("hosts without split commands do not render split chrome", async () => {
 });
 test("the browser header brands the application menu and groups available dock controls", async () => {
   const s = await setup(["folderWrite", "openExternal"], FILES, { menuIconUrl: "/dist/tkr-32.png" });
-  const menu = button(s.el, "Reawakened Editor");
-  equal(menu.getAttribute("aria-labelledby"), menu.querySelector(".tkr-app-menu-label")?.id);
+  const menu = s.el.querySelector<HTMLButtonElement>(".tkr-app-menu-button");
+  ok(menu);
+  const labelId = menu.querySelector(".tkr-app-menu-label")?.id;
+  const purposeId = menu.getAttribute("aria-labelledby")?.split(" ")[1];
+  ok(labelId);
+  ok(purposeId);
+  equal(menu.getAttribute("aria-labelledby"), `${labelId} ${purposeId}`);
   equal(menu.querySelector(".tkr-app-menu-label")?.textContent, "Reawakened Editor");
+  equal(menu.querySelector(`[id="${purposeId}"]`)?.textContent, "Application menu");
   equal(menu.querySelector(".tkr-app-menu-indicator")?.getAttribute("aria-hidden"), "true");
   equal(menu.querySelector(".tkr-app-menu-brand")?.getAttribute("alt"), "");
 
@@ -269,6 +280,33 @@ test("the browser header brands the application menu and groups available dock c
   equal(left.getAttribute("aria-pressed"), "false");
   await click(left);
   equal(left.getAttribute("aria-pressed"), "true");
+});
+
+test("browser inspector controls reference unique slots per shell", async () => {
+  const mountBoardShell = async (appendToBody: boolean): Promise<Setup> => {
+    const s = await setup(["folderWrite", "openExternal"], FILES, {
+      menuIconUrl: "/dist/tkr-32.png",
+      onInspectorElement: () => {},
+      onToggleBoardInspector: () => {},
+      appendToBody,
+    });
+    const opened = await s.tree.open("Boards/village.brd");
+    if (!opened.ok || opened.via !== "document") throw new Error("could not open the board fixture");
+    await act(() => { s.tabs.open(opened.document); });
+    await settle();
+    return s;
+  };
+  const first = await mountBoardShell(false);
+  const second = await mountBoardShell(true);
+  const controlsId = (s: Setup): string => {
+    const button = s.el.querySelector<HTMLButtonElement>('[data-command="workbench.collapseSide.right"]');
+    ok(button, "browser right toggle is rendered for an open board");
+    const id = button.getAttribute("aria-controls");
+    ok(id);
+    equal(s.el.querySelector<HTMLElement>(".tkr-workbench-inspector")?.id, id);
+    return id;
+  };
+  notEqual(controlsId(first), controlsId(second));
 });
 
 test("non-browser workbench keeps collapse controls in dock headers", async () => {

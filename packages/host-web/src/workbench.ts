@@ -557,9 +557,10 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       ? { viewKey: splitEntry.viewKey, document: splitEntry.document }
       : { viewKey: views.get(tabs.getSnapshot().active ?? "")?.viewKey ?? `browser-tab:${tabs.getSnapshot().active ?? "none"}`, document: primary };
     activeBoardViewKey = active.document?.kind === "board" ? active.viewKey : null;
+    const boardVisible = primary?.kind === "board" || splitEntry?.document.kind === "board";
     boardInspectorDock?.setTarget(
       activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null,
-      activeBoardViewKey !== null,
+      boardVisible,
     );
     options.onActiveBoardView?.(active);
   };
@@ -1536,13 +1537,12 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       run: async () => {
         if (splitState.getSnapshot() !== null) return;
         const current = activeDocument();
-        const document = current ?? workspace.documents().find((candidate) => candidate.kind === "board");
-        if (document === undefined) {
+        if (current === null) {
           await tell("Open a document before splitting the editor.");
           return;
         }
         focusedPane = "primary";
-        splitState.open(document.identity.key, document.identity.path);
+        splitState.open(current.identity.key, current.identity.path);
       },
     },
     {
@@ -1609,6 +1609,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     ...(options.helpCommands === undefined ? {} : { contextCommands: options.helpCommands }),
     ...(options.menuIconUrl === undefined ? {} : { menuIconUrl: options.menuIconUrl }),
     splitState,
+    visits,
     onSelectSplitDocument: selectSplitDocument,
     onEditorFocus: setFocusedPane,
     creatorTests,

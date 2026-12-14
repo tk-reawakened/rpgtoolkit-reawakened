@@ -1815,7 +1815,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   const damagedPath = [...fixture.payloads.keys()][0]!;
   await writeProjectFile(page, folder, damagedPath, [1, 2, 3]);
   await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…" }).click();
   const recovery = page.getByRole("dialog");
@@ -3816,7 +3816,7 @@ start: {x: 16, y: 31, floor: ground}
         await editor.getByRole("button", { name: "Cell 0, 0: base", exact: true }).click();
         await expect(editor.getByRole("button", { name: `Cell 0, 0: tile ${rightPath}`, exact: true })).toHaveText("T");
         if (undoEdit) {
-          await page.getByRole("button", { name: "Application menu", exact: true }).click();
+          await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
           await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
           await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
           await expect(editor.getByRole("button", { name: "Cell 0, 0: base", exact: true })).toBeVisible();
@@ -4142,14 +4142,14 @@ start: {x: 16, y: 31, floor: ground}
   await editor.getByRole("button", { name: "Stamp brush", exact: true }).press("Enter");
   await expect(editor.getByRole("button", { name: "Cell 1, 0: tile Tiles/Roof/cell-1-1.tkrtle", exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Cell 2, 0: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
   await expect(editor.getByRole("button", { name: "Cell 1, 0: base", exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Cell 2, 0: base", exact: true })).toBeVisible();
   expect(await storedBytes(page, folder, tilesetPath)).toEqual(savedTileset);
   expect(await storedBytes(page, folder, derivedPath)).toEqual(savedDerived);
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Redo(?:\b|$)/ }).click();
   await expect(editor.getByRole("button", { name: "Cell 2, 0: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
@@ -5371,7 +5371,7 @@ retired: {layers: [], frames: [], regions: []}
   for (const path of ["Tiles/RetryRoof/cell-1-1.tkrtle", "Tiles/RetryRoof/cell-2-1.tkrtle", "Tiles/RetryRoof.tkrtst"]) {
     await expect(storedBytes(page, folder, path)).rejects.toThrow();
   }
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
   const recovery = page.getByRole("dialog");
@@ -5409,7 +5409,7 @@ retired: {layers: [], frames: [], regions: []}
   expect(partialDerived.length).toBeGreaterThan(0);
   await expect(storedBytes(page, folder, "Tiles/PartialRoof/cell-2-1.tkrtle")).rejects.toThrow();
   await expect(storedBytes(page, folder, "Tiles/PartialRoof.tkrtst")).rejects.toThrow();
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
   const uncertainGroup = recovery.getByRole("article").filter({ hasText: "Tiles/PartialRoof/source.tkrart" });

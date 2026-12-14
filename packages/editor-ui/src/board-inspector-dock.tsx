@@ -1,7 +1,7 @@
 import { BOARD_INSPECTOR_DOCK_COMMANDS } from "@tk-reawakened/editor-model";
 import { render } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 interface DockProps {
   readonly target: HTMLElement | null;
@@ -19,9 +19,6 @@ function Dock({ target, hide, notice }: DockProps) {
     return () => { if (target.parentNode === slot) target.remove(); };
   }, [target]);
   return <CommandScope commands={commands} class="tkr-board-inspector-dock">
-    <div class="tkr-board-inspector-dock-bar">
-      <CommandButton command="board.hideInspector" display="icon" />
-    </div>
     {notice === null ? null : <p class="tkr-board-inspector-hint" role="alert">{notice}</p>}
     <div ref={outlet} />
     {target === null ? <p class="tkr-board-inspector-hint" role="status">Focus a board to inspect it.</p> : null}
