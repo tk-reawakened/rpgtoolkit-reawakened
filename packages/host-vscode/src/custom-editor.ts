@@ -1212,7 +1212,6 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
    */
   const openVisited = async (origin: GameDocument<Uri>, project: Project, folder: WorkspaceFolderLike<Uri>, path: string, tile: number | null): Promise<VisitOutcome> => {
     const key = createDocumentIdentity(folder.key, path).key;
-    project.visits.begin(origin.model.identity.path, path);
     const liveFor = (): GameDocument<Uri> | undefined => {
       const opened = project.workspace.documents().find((document) => document.identity.key === key);
       return opened === undefined ? undefined : hostDocuments.get(opened);
@@ -1225,11 +1224,11 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     try {
       await port.openEditor(port.uriFor(folder, path));
     } catch (error) {
-      // The editor did not open: forget the visit, so a later return does not go back from a place never reached.
-      project.visits.end();
+      // No visit is recorded until the workbench confirms the target editor opened.
       pendingSourceTiles.delete(key);
       return { ok: false, message: `${path} could not be opened: ${error instanceof Error ? error.message : String(error)}` };
     }
+    project.visits.begin(origin.model.identity.path, path);
     // Whatever happened, the tile is for this visit only; a later ordinary open must not inherit it.
     const pending = pendingSourceTiles.get(key);
     pendingSourceTiles.delete(key);

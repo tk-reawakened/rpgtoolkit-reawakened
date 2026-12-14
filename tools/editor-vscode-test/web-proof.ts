@@ -3224,6 +3224,18 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
       shelf = await showVscodeBoardInspector(page, expect);
       return editor;
     },
+    returnToBoardFromShelf: async () => {
+      const targetShelf = await showVscodeBoardInspector(page, expect);
+      const targetProperties = targetShelf.locator(".tkr-board-properties");
+      if (await targetProperties.getAttribute("open") === null) await targetProperties.locator("summary").click();
+      const returnButton = targetProperties.getByRole("button", { name: "Return to board", exact: true });
+      await expect(returnButton).toBeVisible();
+      await returnButton.click();
+      await page.waitForTimeout(150);
+      const editor = await nativeBoardForPath(page, PROPERTIES_BOARD);
+      shelf = await showVscodeBoardInspector(page, expect);
+      return editor;
+    },
     setInitial: async (_editor, accept) => {
       if (shelf === undefined) throw new Error("The contributed board inspector was not opened");
       await shelf.getByRole("button", { name: "Set as initial board", exact: true }).click();

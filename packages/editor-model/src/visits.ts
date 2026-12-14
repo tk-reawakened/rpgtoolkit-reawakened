@@ -33,6 +33,7 @@ export type VisitReturnOpenResult =
   | { readonly ok: false; readonly message: string };
 
 export type VisitReturnOpener = (originPath: string, openDocument: AnyDocument | null) => Promise<VisitReturnOpenResult>;
+export type VisitReturnActivator = (document: AnyDocument, originViewKey: string | null) => void | Promise<void>;
 
 export type ReturnResult =
   /** The origin is open again in front. `reopened` is true when it had been closed and was read from its file. */
@@ -48,8 +49,8 @@ export interface Visits {
    * not recorded twice. Hosts with multiple views pass the view that initiated the visit.
    */
   visit(origin: AnyDocument, targetPath: string, originViewKey?: string): Promise<VisitResult>;
-  /** Go back to the origin of the latest visit. Hosts that open documents themselves may supply their opener. */
-  returnFromVisit(openOrigin?: VisitReturnOpener): Promise<ReturnResult>;
+  /** Go back to the origin of the latest visit. Hosts may supply an opener and activate the returned view before another return can start. */
+  returnFromVisit(openOrigin?: VisitReturnOpener, activateOrigin?: VisitReturnActivator): Promise<ReturnResult>;
   /**
    * Record a visit without opening anything, for a host that opens documents itself (VS Code's workbench opens its own
    * editors). The same rules as `visit` apply to repeats; a visit to the origin itself is not recorded.
@@ -116,7 +117,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
       publish(stack.slice(0, -1));
       return entry;
     },
-    async returnFromVisit(openOrigin) {
+    async returnFromVisit(openOrigin, activateOrigin) {
       if (returning) return { ok: false, reason: "nothing-to-return-to", message: "A linked-board return is already in progress." };
       const entry = stack.at(-1);
       if (entry === undefined) return { ok: false, reason: "nothing-to-return-to", message: "There is no visit to return from." };
@@ -135,6 +136,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
             consume(entry);
             return { ok: false, reason: "origin-lost", message: `${entry.originPath} could not be returned to (${result.message}). Nothing was changed.` };
           }
+          await activateOrigin?.(result.document, entry.originViewKey);
           consume(entry);
           const reopened = open === undefined;
           return {
@@ -148,6 +150,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
           };
         }
         if (open !== undefined) {
+          await activateOrigin?.(open, entry.originViewKey);
           consume(entry);
           return { ok: true, document: open, reopened: false, message: null, originViewKey: entry.originViewKey };
         }
@@ -162,6 +165,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
             message: `${entry.originPath} is no longer open and could not be opened again (${why}). Nothing was changed.`,
           };
         }
+        await activateOrigin?.(reopened.document, entry.originViewKey);
         consume(entry);
         return {
           ok: true,
