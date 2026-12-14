@@ -12,7 +12,7 @@ The form presents and edits the document's existing data contract. The document/
 
 This records a direction, not an API decision. It does not choose a schema or field vocabulary, a control set, plugin loading or trust, validation execution, migrations, persistence details or host-specific presentation. Those questions remain open.
 
-Implementation follow-up: [Epic 11.33 (#5112)](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5112) owns the shared-form work; its plan must not treat a plugin API or schema as approved.
+Implementation ticket: [#5112](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5112).
 
 ## In plain terms
 
