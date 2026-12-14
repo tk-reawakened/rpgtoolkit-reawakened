@@ -813,10 +813,12 @@ export function readSurfacePixels(state: SurfacesSection, id: SurfaceId, rev: nu
   return { w: current.bitmap.w, h: current.bitmap.h, rgba: new Uint8Array(rgba) };
 }
 
-export function surfaceTextures(state: SurfacesSection, cache: SurfacePixelCache = new Map()): ReadonlyMap<SurfaceId, DecodedTexture> {
+/** Owned copies of the pixels of the live surfaces in `ids`. Others are not decoded: that would compute a presented frame nothing reads. */
+export function surfaceTextures(state: SurfacesSection, ids: ReadonlySet<SurfaceId>, cache: SurfacePixelCache = new Map()): ReadonlyMap<SurfaceId, DecodedTexture> {
   const textures = new Map<SurfaceId, DecodedTexture>();
-  for (const raw of Object.keys(state.entries)) {
-    const current = state.entries[raw]!;
+  for (const id of ids) {
+    const current = entry(state, id);
+    if (current === null) continue;
     textures.set(current.id, { w: current.bitmap.w, h: current.bitmap.h, rgba: new Uint8Array(decode(current, cache)) });
   }
   return textures;

@@ -363,10 +363,9 @@ const SCRIPT_ASSET_AREAS: Readonly<Record<string, { readonly folder: string; rea
   backgrounds: { folder: "bkrounds", kind: "script-asset" },
 };
 
-/** Whether a frame's pixels depend only on its commands and decoded assets, not on surfaces a script can still draw on. */
+/** Whether a frame has a size the rasteriser can draw, so its pixels can be put off without hiding an error. */
 function frameCanWait(list: DrawList): boolean {
-  return Number.isInteger(list.width) && list.width > 0 && Number.isInteger(list.height) && list.height > 0
-    && !list.commands.some((command) => command.kind === "blit" && "surface" in command.source);
+  return Number.isInteger(list.width) && list.width > 0 && Number.isInteger(list.height) && list.height > 0;
 }
 
 /** Copy plain draw data, so a later change to the state it was composed from cannot reach it. */
@@ -1089,11 +1088,14 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     if (state.world.board !== null) refreshFrame(false);
   }
 
-  function currentSurfaceTextures(): ReadonlyMap<SurfaceId, DecodedTexture> {
-    const textures = new Map<SurfaceId, DecodedTexture>(surfaceTextures(state.surfaces, surfaceCache));
+  /** Owned copies of the surfaces `commands` draw from, as they are now. */
+  function currentSurfaceTextures(commands: readonly DrawCommand[]): ReadonlyMap<SurfaceId, DecodedTexture> {
+    const ids = new Set<SurfaceId>();
+    for (const command of commands) if (command.kind === "blit" && "surface" in command.source) ids.add(command.source.surface);
+    const textures = new Map<SurfaceId, DecodedTexture>(surfaceTextures(state.surfaces, ids, surfaceCache));
     if (activeProgramForCompose() && programOverlayPixels !== null) {
       const rnId = renderNowCanvas(state.surfaces);
-      if (rnId !== null) {
+      if (rnId !== null && ids.has(rnId)) {
         textures.set(rnId, { w: programOverlayPixels.w, h: programOverlayPixels.h, rgba: new Uint8Array(programOverlayPixels.rgba) });
       }
     }
@@ -5285,7 +5287,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     const rendered = rasterizeAuthorMargin(
       { protocolVersion: 3, tick: state.time.tick, width, height, commands: shifted, marginCommands: [] },
       rasterAssets(),
-      currentSurfaceTextures(),
+      currentSurfaceTextures(shifted),
     );
     if (rendered.error !== null) return [...commands];
     const id = state.surfaces.nextId as SurfaceId;
@@ -5499,13 +5501,14 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     // A font the game does not ship (a legacy family name such as "Comic Sans MS") draws in the default bitmap font.
     const fallbackFont = assets.get(defaultFontAsset);
     if (fallbackFont !== undefined) for (const command of list.commands) if (command.kind === "text" && !assets.has(command.font.asset)) assets.set(command.font.asset, fallbackFont);
+    const surfaces = currentSurfaceTextures(list.commands);
     if (!report && mode === "present" && !externalStateExposed && frameCanWait(list)) {
-      presentDeferredFrame(copyDrawList(list), assets, nextHash);
+      presentDeferredFrame(copyDrawList(list), assets, surfaces, nextHash);
       frameHash = nextHash;
       return;
     }
     settleFrame = null;
-    const rendered = rasterize(list, assets, currentSurfaceTextures());
+    const rendered = rasterize(list, assets, surfaces);
     // A frame that could not be replayed is never left as a silently blank or partial image.
     frameFailure = rendered.error === null ? null : { hash: nextHash, message: rendered.error };
     if (report && frameFailure !== null) reportRenderFailure(frameFailure.message);
@@ -5519,14 +5522,14 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
 
   /**
    * Commit a frame whose pixels are computed only if something reads them (docs/spec/engine/runners.md#surface-read-and-state-hash).
-   * Everything the rasteriser needs is fixed here: `list` is a private copy and `assets` a private map of decoded textures,
-   * which are replaced rather than edited when an asset changes.
+   * Everything the rasteriser needs is fixed here: `list` is a private copy, `assets` a private map of decoded textures,
+   * which are replaced rather than edited when an asset changes, and `surfaces` holds private copies of the pixels.
    */
-  function presentDeferredFrame(list: DrawList, assets: ReadonlyMap<AssetKey, RasterAsset>, hash: string): void {
+  function presentDeferredFrame(list: DrawList, assets: ReadonlyMap<AssetKey, RasterAsset>, surfaces: ReadonlyMap<SurfaceId, DecodedTexture>, hash: string): void {
     let pixels: Uint8Array | null = null;
     const settle = (): Uint8Array => {
       if (pixels !== null) return pixels;
-      const rendered = rasterize(list, assets);
+      const rendered = rasterize(list, assets, surfaces);
       pixels = rendered.rgba;
       if (rendered.error !== null && frameHash === hash) frameFailure = { hash, message: rendered.error };
       return pixels;

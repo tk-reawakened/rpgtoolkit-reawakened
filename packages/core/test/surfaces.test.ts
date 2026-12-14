@@ -135,14 +135,14 @@ test("surface textures remain independent across revisions", () => {
   const state = createSurfacesSection(2, 1);
   const id = createSurface(state, 2, 1);
   const cache = new Map<string, Uint8Array>();
-  const first = surfaceTextures(state, cache).get(id)!;
+  const first = surfaceTextures(state, new Set([id]), cache).get(id)!;
   editSurface(state, id, (rgba) => { rgba[0] = 9; });
   editSurface(state, id, (rgba) => { rgba[1] = 9; });
-  const current = surfaceTextures(state, cache).get(id)!;
+  const current = surfaceTextures(state, new Set([id]), cache).get(id)!;
   deepEqual([...first.rgba], [0, 0, 0, 0, 0, 0, 0, 0]);
   deepEqual([...current.rgba], [9, 9, 0, 0, 0, 0, 0, 0]);
   current.rgba[0] = 77;
-  equal(surfaceTextures(state, cache).get(id)!.rgba[0], 9);
+  equal(surfaceTextures(state, new Set([id]), cache).get(id)!.rgba[0], 9);
 });
 
 test("base64 is byte-identical for all remainder lengths", () => {
@@ -174,7 +174,7 @@ test("standalone edits preserve snapshots, cache ownership, clones and direct bi
   clone.entries["0"]!.bitmap = { ...clonedBitmap, b64: encodeSurfaceBytes(new Uint8Array([7, 8, 9, 255, 0, 0, 0, 0])) };
   equal(getPixel(clone, id, 0, 0, cache)?.r, 7);
   equal(getPixel(state, id, 0, 0, cache)?.r, 1);
-  const owned = surfaceTextures(state, cache).get(id)!;
+  const owned = surfaceTextures(state, new Set([id]), cache).get(id)!;
   owned.rgba[0] = 55;
   equal(getPixel(state, id, 0, 0)?.r, 1);
   throws(() => editSurface(state, id, (rgba) => { rgba[0] = 99; throw new Error("abort"); }), /abort/);

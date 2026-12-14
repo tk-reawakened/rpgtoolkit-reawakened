@@ -209,6 +209,27 @@ re-encoding, and the hash covers a draw list rather than encoded bytes.
 Reproduce with `pnpm build && pnpm browser:build && pnpm perf:player --headed`. The numbers are advisory and never
 gate CI; the gating checks remain the deterministic work-count budgets in `packages/*/test/perf-budget-*.test.ts`.
 
+## Stock menu redraws (#5187, #5188)
+
+Apple M1 Pro, macOS 27.2, Node 26.13.1, headless Chromium on the real GPU (ANGLE Metal), BASIC DEMO, main menu open,
+Down or Up pressed repeatedly. "Compiler off" starts Chromium with `--js-flags=--no-opt --no-maglev --no-sparkplug`, a
+stand-in for Edge's "Enhance your security on the web", which turns JavaScript compilation off. One run each, with a
+one-off script; "before" is `176ad960e`.
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Compiler on: frame p50 / p90 / max | 16.7 / 16.8 / 66.7 ms | 16.7 / 16.7 / 50.0 ms |
+| Compiler on: `rasterize` inclusive time | 554 of 6,724 ms | 0 of 6,411 ms |
+| Compiler off: frame p50 / p90 / max | 33.3 / 883.3 / 1,066.7 ms | 33.3 / 83.2 / 166.7 ms |
+| Compiler off: `rasterize` inclusive time | 13,956 of 19,672 ms | 0 of 7,199 ms |
+
+Cost per tick: a committed frame copies the pixels of each persistent surface it draws from (a 640x480 overlay is
+1.2 MB) and replays nothing until something reads it. Before, it decoded every live surface and replayed the whole
+frame. With the compiler off, most of what is left is `hashDrawList` (4,288 ms, #1873) and encoding drawn surfaces.
+
+Walking does not use a menu and is unchanged. `perf:player --package BASIC-DEMO`, default headless GL, two runs each:
+27.3 and 29.3 fps before, 24.7 and 30.3 fps after; p90 116.6 and 100.1 ms before, 116.6 and 100.0 ms after.
+
 ## Walking animation continuity (#3914)
 
 Apple M1 Pro, 16 GiB, Darwin 27.2.0 arm64, Node 26.13.1, headless Chromium with default GPU.
