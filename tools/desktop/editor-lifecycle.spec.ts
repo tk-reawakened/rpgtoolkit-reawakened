@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
+import { expect, test, type ElectronApplication, type FrameLocator, type Page } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -138,23 +138,36 @@ test("failed first-window launch preserves its error when cleanup fails", async 
   await exerciseFirstWindowFailureCleanup(true);
 });
 
-test("desktop runs freeze saved game and RPGCode fixture revisions", async () => {
-  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-run-preview-")));
+// Run-preview proofs (#5098). Each flow gets its own small project and a fresh editor, so a stall fails the one flow that
+// stalled, close to where it stalled, instead of a single long test that only reports its overall timeout. Every Electron
+// process, including the second editor window, is shut down through `finishEditor`, which is bounded.
+//
+// fast-test exception (AGENTS.md "Tests stay fast"): each boots the real desktop editor, which no pure-function test covers,
+// so each takes about 2-5 s, mostly Electron start-up. Splitting the former 11-18 s test is what keeps them this short.
+type RunProject = {
+  base: string;
+  program: string;
+  programFixture: string;
+  page: Page;
+  playerErrors: string[];
+};
+
+/** A copy of the spec example game with a startup program, a fixture program and the creator test files, open in an editor. */
+async function withRunProject(name: string, body: (run: RunProject) => Promise<void>): Promise<void> {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), `tkr-editor-${name}-`)));
   const project = join(base, "project");
   cpSync(fileURLToPath(new URL("../../docs/spec/examples/game/", import.meta.url)), project, { recursive: true });
-  const game = join(project, "Main", "example.gam");
   const program = join(project, "Game", "Example", "Prg", "start.prg");
   const programFixture = join(project, "Game", "Example", "Prg", "fixture.prg");
   writeFileSync(program, 'mwin("Program fixture before edit")\nwait()\nmwincls()\n');
   writeFileSync(programFixture, 'mwin("Distinct program fixture result")\nwait()\nmwincls()\n');
-  const creatorFiles = createCreatorTestFiles();
-  for (const file of creatorFiles) {
+  for (const file of createCreatorTestFiles()) {
     const path = join(project, ...file.path.split("/"));
     mkdirSync(join(path, ".."), { recursive: true });
     writeFileSync(path, file.bytes);
   }
   let running: ElectronApplication | null = null;
-  let editingWindow: ElectronApplication | null = null;
+  let primaryFailure: unknown;
   try {
     const { app, page } = await launchEditor(project, join(base, "user-data"));
     running = app;
@@ -163,13 +176,37 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     page.on("pageerror", (error) => playerErrors.push(error.message));
     page.on("requestfailed", (request) => playerErrors.push(`${request.url()}: ${request.failure()?.errorText ?? "request failed"}`));
     await expect(page.getByLabel("Game title")).toBeVisible();
-    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await body({ base, program, programFixture, page, playerErrors });
+  } catch (error) {
+    primaryFailure = error;
+    throw error;
+  } finally {
+    await finishEditor(running, base, primaryFailure);
+  }
+}
 
+/** The text commands in the running game's current draw list. */
+async function playerText(player: FrameLocator): Promise<string> {
+  const text = await player.locator("#screen").evaluate(() => {
+    const session = Reflect.get(window, "__session") as { engine: { drawList(): { commands: Array<{ kind: string; text?: string }> } } } | undefined;
+    return session?.engine.drawList().commands.filter((command) => command.kind === "text").map((command) => command.text ?? "") ?? [];
+  });
+  return text.join(" ");
+}
+
+async function stopRun(page: Page): Promise<void> {
+  await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+}
+
+test("a desktop run keeps its captured game revision while a second editor window saves the startup program", async () => {
+  await withRunProject("run-freeze", async ({ base, program, page, playerErrors }) => {
+    await page.getByRole("button", { name: "Run", exact: true }).click();
     const player = page.frameLocator('iframe[title="Running game"]');
     try {
       await expect(player.getByLabel("Game screen")).toBeVisible();
     } catch (error) {
-      throw new Error(`${error instanceof Error ? error.message : String(error)}\\n${playerErrors.join("\\n")}`);
+      throw new Error(`${error instanceof Error ? error.message : String(error)}\n${playerErrors.join("\n")}`);
     }
     const isolatedFrame = page.frames().find((frame) => frame.url().startsWith("app://player/"));
     expect(isolatedFrame).toBeDefined();
@@ -179,44 +216,49 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     await expect(page.getByLabel("Current run")).toContainText("Running");
     const runSnapshot = page.getByLabel("Run snapshot");
     await expect(runSnapshot).toContainText("Main/example.gam");
-    const liveProgramText = async (): Promise<string[]> => player.locator("#screen").evaluate((element) => {
-      const session = Reflect.get(window, "__session") as { engine: { drawList(): { commands: Array<{ kind: string; text?: string }> } } } | undefined;
-      return session?.engine.drawList().commands.filter((command) => command.kind === "text").map((command) => command.text ?? "") ?? [];
-    });
-    await expect.poll(async () => (await liveProgramText()).join(" "), { timeout: 5_000 }).toContain("Program fixture before edit");
+    await expect.poll(() => playerText(player), { timeout: 5_000 }).toContain("Program fixture before edit");
     const gameRevision = runSnapshot.locator("dd").filter({ hasText: /^SHA-256 / });
-    const originalDigest = await gameRevision.getAttribute("title");
-    expect(originalDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(await gameRevision.getAttribute("title")).toMatch(/^[0-9a-f]{64}$/);
     const manifestRevision = runSnapshot.locator("dd").filter({ hasText: /files, manifest/ });
     const originalManifest = await manifestRevision.getAttribute("title");
     expect(originalManifest).toMatch(/^[0-9a-f]{64}$/);
 
     // The editor's run surface replaces its workbench. A second real desktop editor window saves the same startup file
     // while this player remains live, exercising the disk-backed handoff without mutating its captured run snapshot.
-    const { app: editorApp, page: editorPage } = await launchEditor(project, join(base, "editor-user-data"));
-    editingWindow = editorApp;
-    const game = editorPage.getByRole("complementary", { name: "Game", exact: true });
-    await game.getByRole("button", { name: /start\.prg$/ }).click();
-    const programTab = editorPage.getByRole("tab", { name: /start\.prg/ });
-    await expect(programTab).toBeVisible();
-    await programTab.click();
-    await expect(editorPage.locator(".monaco-editor .view-lines")).toBeVisible();
-    const programEditor = editorPage.getByRole("textbox", { name: /^Program text/ }).first();
-    await programEditor.focus();
-    await expect(programEditor).toBeFocused();
-    await editorPage.keyboard.press("ControlOrMeta+A");
-    await editorPage.keyboard.insertText('mwin("Program fixture after edit")\nwait()\nmwincls()\n');
-    await editorPage.keyboard.press("ControlOrMeta+S");
-    await expect.poll(() => readFileSync(program, "utf8")).toBe('mwin("Program fixture after edit")\nwait()\nmwincls()\n');
+    const editorUserData = join(base, "editor-user-data");
+    const { app: editorApp, page: editorPage } = await launchEditor(join(base, "project"), editorUserData);
+    let editingFailure: unknown;
+    try {
+      const game = editorPage.getByRole("complementary", { name: "Game", exact: true });
+      await game.getByRole("button", { name: /start\.prg$/ }).click();
+      const programTab = editorPage.getByRole("tab", { name: /start\.prg/ });
+      await expect(programTab).toBeVisible();
+      await programTab.click();
+      await expect(editorPage.locator(".monaco-editor .view-lines")).toBeVisible();
+      const programEditor = editorPage.getByRole("textbox", { name: /^Program text/ }).first();
+      await programEditor.focus();
+      await expect(programEditor).toBeFocused();
+      await editorPage.keyboard.press("ControlOrMeta+A");
+      await editorPage.keyboard.insertText('mwin("Program fixture after edit")\nwait()\nmwincls()\n');
+      await editorPage.keyboard.press("ControlOrMeta+S");
+      await expect.poll(() => readFileSync(program, "utf8")).toBe('mwin("Program fixture after edit")\nwait()\nmwincls()\n');
+    } catch (error) {
+      editingFailure = error;
+      throw error;
+    } finally {
+      await finishEditor(editorApp, editorUserData, editingFailure);
+    }
+
     await expect(manifestRevision).toHaveAttribute("title", originalManifest!);
     await expect(page.locator('iframe[title="Running game"]')).toHaveCount(1);
     await expect(player.getByLabel("Game screen")).toBeVisible();
-    await expect.poll(async () => (await liveProgramText()).join(" "), { timeout: 5_000 }).toContain("Program fixture before edit");
-    await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
-    await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
-    await editingWindow.close();
-    editingWindow = null;
+    await expect.poll(() => playerText(player), { timeout: 5_000 }).toContain("Program fixture before edit");
+    await stopRun(page);
+  });
+});
 
+test("a desktop test-program run records the fixture revision it ran", async () => {
+  await withRunProject("program-run", async ({ programFixture, page, playerErrors }) => {
     await page.getByRole("button", { name: "New run setup", exact: true }).click();
     const setup = page.getByRole("dialog", { name: "New run setup", exact: true });
     await setup.getByRole("tab", { name: "Test program", exact: true }).click();
@@ -226,24 +268,23 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     await setup.getByRole("button", { name: "Test program", exact: true }).click();
     const programPlayer = page.frameLocator('iframe[title="Running game"]');
     await expect(programPlayer.getByLabel("Game screen")).toBeVisible();
-    await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Prg/fixture.prg");
-    await expect(page.getByLabel("Run snapshot")).toContainText("Game/Example/Boards/village.brd");
-    const programRevision = page.getByLabel("Run snapshot").locator("dt").filter({ hasText: "Game/Example/Prg/fixture.prg" }).locator("xpath=following-sibling::dd[1]");
+    const snapshot = page.getByLabel("Run snapshot");
+    await expect(snapshot).toContainText("Game/Example/Prg/fixture.prg");
+    await expect(snapshot).toContainText("Game/Example/Boards/village.brd");
+    const programRevision = snapshot.locator("dt").filter({ hasText: "Game/Example/Prg/fixture.prg" }).locator("xpath=following-sibling::dd[1]");
     await expect(programRevision).toContainText(/^SHA-256 [0-9a-f]{12}$/);
-    const programDigest = createHash("sha256").update(readFileSync(programFixture)).digest("hex");
-    expect(await programRevision.getAttribute("title")).toBe(programDigest);
-    const programText = async (): Promise<string[]> => programPlayer.locator("#screen").evaluate((element) => {
-      const session = Reflect.get(window, "__session") as { engine: { drawList(): { commands: Array<{ kind: string; text?: string }> } } } | undefined;
-      return session?.engine.drawList().commands.filter((command) => command.kind === "text").map((command) => command.text ?? "") ?? [];
-    });
+    expect(await programRevision.getAttribute("title")).toBe(createHash("sha256").update(readFileSync(programFixture)).digest("hex"));
     try {
-      await expect.poll(async () => (await programText()).join(" "), { timeout: 5_000 }).toContain("Distinct program fixture result");
+      await expect.poll(() => playerText(programPlayer), { timeout: 5_000 }).toContain("Distinct program fixture result");
     } catch (error) {
-      throw new Error(`${error instanceof Error ? error.message : String(error)}\\nstatus=${await page.getByLabel("Current run").textContent()}\\nframe=${await programPlayer.locator("#report").textContent()}\\nerrors=${playerErrors.join("\\n")}`);
+      throw new Error(`${error instanceof Error ? error.message : String(error)}\nstatus=${await page.getByLabel("Current run").textContent()}\nframe=${await programPlayer.locator("#report").textContent()}\nerrors=${playerErrors.join("\n")}`);
     }
-    await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
-    await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+    await stopRun(page);
+  });
+});
 
+test("a saved RPGCode test report keeps the source revision it ran, and a rerun reports the edited one", async () => {
+  await withRunProject("saved-tests", async ({ page }) => {
     const testsButton = page.getByRole("button", { name: /^\W*Tests$/ });
     await expect(testsButton).toBeVisible();
     await testsButton.click();
@@ -262,8 +303,6 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     const sources = tests.locator("details").filter({ hasText: "Saved file revisions supplied to the framework" }).locator("pre");
     await expect(sources).toContainText(CREATOR_TEST_SPEC_PATH);
     const originalSources = await sources.textContent();
-    const failingSource = createCreatorTestFiles({ failWall: true }).find((file) => file.path === CREATOR_TEST_SPEC_PATH);
-    expect(failingSource).toBeDefined();
     await tests.getByRole("button", { name: CREATOR_TEST_SPEC_PATH, exact: true }).click();
     const specEditor = page.getByRole("textbox", { name: /^Program text/ }).first();
     await expect(page.locator("#settings .monaco-editor:visible .view-lines")).toBeVisible();
@@ -297,7 +336,11 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     await expect(failedResult.locator("tr[data-outcome='fail'] td").nth(3)).toHaveText("2");
     await expect(sources).toContainText(CREATOR_TEST_SPEC_PATH);
     expect(await sources.textContent()).not.toBe(originalSources);
+  });
+});
 
+test("a saved desktop board-test setup runs at its board position", async () => {
+  await withRunProject("board-run", async ({ page }) => {
     await page.getByRole("button", { name: "New run setup", exact: true }).click();
     const boardSetup = page.getByRole("dialog", { name: "New run setup", exact: true });
     await boardSetup.getByRole("tab", { name: "Test board", exact: true }).click();
@@ -312,10 +355,7 @@ test("desktop runs freeze saved game and RPGCode fixture revisions", async () =>
     const boardPlayer = page.frameLocator('iframe[title="Running game"]');
     await expect(boardPlayer.getByLabel("Game screen")).toBeVisible();
     await expect(page.getByLabel("Run snapshot")).toContainText("Board test at Game/Example/Boards/village.brd (2, 3, layer 1)");
-  } finally {
-    if (editingWindow !== null) await editingWindow.close();
-    await finishEditor(running, base);
-  }
+  });
 });
 
 test("a player without WebGL reports launch failure to the desktop editor", async () => {
