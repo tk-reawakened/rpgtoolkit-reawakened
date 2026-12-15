@@ -150,7 +150,7 @@
         "reference/hero-chibi-reference.png",
         "reference/mum-chibi-study.png"
       ],
-      "modifications": "Sliced into 32x64 cells by workbench/character-walk/build-frames.py; the last north-facing frame of each is moved 2 px right and 4 px down. Not changed by this family.",
+      "modifications": "Sliced into 32x64 cells by workbench/character-walk/build-frames.py; the last north-facing frame of each is moved 2 px right and 4 px down, and Hero's west row is mirrored from the east row because supplied west-03/04 had the body facing east. Not otherwise changed by this family.",
       "licence": "supplied-art-unrecorded",
       "provenanceComplete": false,
       "gap": "Jensen supplied the sheets. The README records that OpenAI image generation produced the Mum study from supplied references, but the generation details of the corrected walk sheets are not recorded.",
@@ -3274,8 +3274,8 @@
     },
     {
       "path": "Bitmap/characters/hero/atlas.png",
-      "bytes": 43408,
-      "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
+      "bytes": 43594,
+      "sha256": "8e98ab0eec6590848927898a1e251632e5241a25a1677e273c791d8c81c32556",
       "purpose": "Hero walking and standing frames and atlas (32x64 cells)",
       "source": "supplied-hero-mum"
     },
@@ -3365,29 +3365,29 @@
     },
     {
       "path": "Bitmap/characters/hero/west-01.png",
-      "bytes": 2632,
-      "sha256": "2eb41dc02f19023d21e694e290f28c1f5eeb2a7b3998b0952562fec10b50edf1",
+      "bytes": 2602,
+      "sha256": "f8cb78843a630f153c936de76ce1637f0a0a93a9e3eddd5fe8ed6039de87ed7b",
       "purpose": "Hero walking and standing frames and atlas (32x64 cells)",
       "source": "supplied-hero-mum"
     },
     {
       "path": "Bitmap/characters/hero/west-02.png",
-      "bytes": 2992,
-      "sha256": "3bed145f705e535a339f099fa3d51c192a261019d1ba3dff225c24449a3b5aec",
+      "bytes": 3022,
+      "sha256": "6ceb71c877d30ea60c0b6349dc4f4119bb7c20d192b97cbd4b0cca3e5aea099b",
       "purpose": "Hero walking and standing frames and atlas (32x64 cells)",
       "source": "supplied-hero-mum"
     },
     {
       "path": "Bitmap/characters/hero/west-03.png",
-      "bytes": 2615,
-      "sha256": "ee094388483c6801d4ec6d03eb678642f20881c3a9a1cd43409228fc20e737c0",
+      "bytes": 2621,
+      "sha256": "325205d4cbc76cdae9bac1f602e112e25fde5ae50c5540c72ff66d6e9447ec85",
       "purpose": "Hero walking and standing frames and atlas (32x64 cells)",
       "source": "supplied-hero-mum"
     },
     {
       "path": "Bitmap/characters/hero/west-04.png",
-      "bytes": 2890,
-      "sha256": "5253c4ce5d2d10221095b4b42971ed3facc5a22085a49966f532a87bb69e69bf",
+      "bytes": 3030,
+      "sha256": "6cd8c0f55b02bc4c431b22b77228b242138e0d23d187da2617ebc2da5c7f1940",
       "purpose": "Hero walking and standing frames and atlas (32x64 cells)",
       "source": "supplied-hero-mum"
     },
@@ -6158,8 +6158,8 @@
     },
     {
       "path": "Notices/people-creatures.md",
-      "bytes": 6656,
-      "sha256": "1b6546f2a6b9c1ed8cd5c7aff3e6e5e93080941fef75ee6c1c14689c456bb7b9",
+      "bytes": 6770,
+      "sha256": "53212850e075f201291065302240bda6b8364694e76952c15fbc0dd619ccbe14",
       "purpose": "Plain-language licence and provenance notice that travels with the family",
       "source": "clip-and-actor-writers"
     },
@@ -6193,8 +6193,8 @@
     },
     {
       "path": "workbench/character-walk/hero-atlas.json",
-      "bytes": 3733,
-      "sha256": "abb26123ac077eee678debb8eae245f8950bcb61590e3034a915fcbe46389af5",
+      "bytes": 3869,
+      "sha256": "5a80e055768888cf544f69aa4c4a963b0180bfba8db7cf650800691888e5fd1e",
       "purpose": "Frame and pivot map for the named atlas (slicing dependency)",
       "source": "supplied-hero-mum"
     },
