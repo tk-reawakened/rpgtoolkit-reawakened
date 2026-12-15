@@ -29,7 +29,7 @@ All six boards use `coordType: 0` (32 px grid, 1-based tile coordinates for `sen
 | `Boards/clubhouse.brd` | 20×15 (640×480) | `music/demo-clubhouse.mid` | South exit → `woodland.brd` `(26, 12, 1)` |
 | `Boards/display-room.brd` | 20×15 (640×480) | `music/home.mid` | South exit → `town.brd` `(22, 10, 1)` |
 
-`Tiles/home-interior.tst` holds the composed tiles for `home.brd` (preserving the opening contract's path); `Tiles/demo-world.tst` holds the deduplicated 32×32 tiles for the remaining interior and exterior boards.
+`Tiles/home-interior.tst` holds the composed tiles for `home.brd` (preserving the opening contract's path); `Tiles/demo-interiors.tst` holds the deduplicated 32×32 tiles for `shop.brd`, `clubhouse.brd`, and `display-room.brd`; and `Tiles/demo-exteriors.tst` holds the deduplicated 32×32 tiles for `town.brd` and `woodland.brd`.
 
 ## Cast, items, and progression
 
