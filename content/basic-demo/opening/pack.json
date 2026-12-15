@@ -204,29 +204,29 @@
     },
     {
       "path": "Bitmap/characters/hero/west-01.png",
-      "bytes": 2632,
-      "sha256": "2eb41dc02f19023d21e694e290f28c1f5eeb2a7b3998b0952562fec10b50edf1",
+      "bytes": 2602,
+      "sha256": "f8cb78843a630f153c936de76ce1637f0a0a93a9e3eddd5fe8ed6039de87ed7b",
       "purpose": "Hero or Mum frame from the archived artwork.",
       "source": "hero-mum-archive"
     },
     {
       "path": "Bitmap/characters/hero/west-02.png",
-      "bytes": 2992,
-      "sha256": "3bed145f705e535a339f099fa3d51c192a261019d1ba3dff225c24449a3b5aec",
+      "bytes": 3022,
+      "sha256": "6ceb71c877d30ea60c0b6349dc4f4119bb7c20d192b97cbd4b0cca3e5aea099b",
       "purpose": "Hero or Mum frame from the archived artwork.",
       "source": "hero-mum-archive"
     },
     {
       "path": "Bitmap/characters/hero/west-03.png",
-      "bytes": 2615,
-      "sha256": "ee094388483c6801d4ec6d03eb678642f20881c3a9a1cd43409228fc20e737c0",
+      "bytes": 2621,
+      "sha256": "325205d4cbc76cdae9bac1f602e112e25fde5ae50c5540c72ff66d6e9447ec85",
       "purpose": "Hero or Mum frame from the archived artwork.",
       "source": "hero-mum-archive"
     },
     {
       "path": "Bitmap/characters/hero/west-04.png",
-      "bytes": 2890,
-      "sha256": "5253c4ce5d2d10221095b4b42971ed3facc5a22085a49966f532a87bb69e69bf",
+      "bytes": 3030,
+      "sha256": "6cd8c0f55b02bc4c431b22b77228b242138e0d23d187da2617ebc2da5c7f1940",
       "purpose": "Hero or Mum frame from the archived artwork.",
       "source": "hero-mum-archive"
     },

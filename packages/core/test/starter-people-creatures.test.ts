@@ -145,28 +145,32 @@ test("the manifest names every family file once, with its real size and hash", (
   }
 });
 
+function assertAtlasSlotsMatchLoose(atlasPath: string, mapPath: string, label: string): void {
+  const map = JSON.parse(readFileSync(join(archive, mapPath), "utf8")) as {
+    readonly frames: Readonly<Record<string, { readonly rect: readonly [number, number, number, number]; readonly image: string }>>;
+  };
+  const atlas = picture(atlasPath);
+  for (const [key, entry] of Object.entries(map.frames)) {
+    const loose = picture(`Bitmap/${entry.image}`);
+    const [left, top, width, height] = entry.rect;
+    let differing = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const at = ((top + y) * atlas.w + left + x) * 4;
+        const source = (y * loose.w + x) * 4;
+        if (atlas.rgba[at + 3] !== loose.rgba[source + 3]
+          || (atlas.rgba[at + 3] === 255 && (atlas.rgba[at] !== loose.rgba[source]
+            || atlas.rgba[at + 1] !== loose.rgba[source + 1]
+            || atlas.rgba[at + 2] !== loose.rgba[source + 2]))) differing += 1;
+      }
+    }
+    equal(differing, 0, `${label} ${key}: atlas slot differs from ${entry.image} at ${differing} pixels`);
+  }
+}
+
 test("every packed battle atlas slot equals the loose frame its map names", () => {
   for (const asset of manifest.assets) {
-    const map = JSON.parse(readFileSync(join(archive, asset.atlases.battleMap), "utf8")) as {
-      readonly frames: Readonly<Record<string, { readonly rect: readonly [number, number, number, number]; readonly image: string }>>;
-    };
-    const atlas = picture(asset.atlases.battle);
-    for (const [key, entry] of Object.entries(map.frames)) {
-      const loose = picture(`Bitmap/${entry.image}`);
-      const [left, top, width, height] = entry.rect;
-      let differing = 0;
-      for (let y = 0; y < height; y += 1) {
-        for (let x = 0; x < width; x += 1) {
-          const at = ((top + y) * atlas.w + left + x) * 4;
-          const source = (y * loose.w + x) * 4;
-          if (atlas.rgba[at + 3] !== loose.rgba[source + 3]
-            || (atlas.rgba[at + 3] === 255 && (atlas.rgba[at] !== loose.rgba[source]
-              || atlas.rgba[at + 1] !== loose.rgba[source + 1]
-              || atlas.rgba[at + 2] !== loose.rgba[source + 2]))) differing += 1;
-        }
-      }
-      equal(differing, 0, `${asset.id} ${key}: atlas slot differs from ${entry.image} at ${differing} pixels`);
-    }
+    assertAtlasSlotsMatchLoose(asset.atlases.battle, asset.atlases.battleMap, asset.id);
   }
 });
 
@@ -283,22 +287,39 @@ test("reviewed Villager north/south clips keep the reviewed A/C/B/D order", () =
   }
 });
 
+function assertMirroredPair(west: Picture, east: Picture, label: string): void {
+  for (let y = 0; y < 64; y += 1) {
+    for (let x = 0; x < 32; x += 1) {
+      const a = (y * 32 + x) * 4, b = (y * 32 + (31 - x)) * 4;
+      if (west.rgba[a + 3] !== east.rgba[b + 3]
+        || (west.rgba[a + 3] === 255 && (west.rgba[a] !== east.rgba[b] || west.rgba[a + 1] !== east.rgba[b + 1] || west.rgba[a + 2] !== east.rgba[b + 2]))) {
+        throw new Error(`${label} is not the horizontal mirror at ${x},${y}`);
+      }
+    }
+  }
+}
+
 test("a new person's east clip is the exact mirror of their west clip", () => {
   for (const asset of manifest.assets.filter((entry) => (entry.kind === "creature" || !entry.existingArt) && !entry.reviewedWest)) {
     const west = clip(asset.world.clips["walk-west"]!).frames;
     const east = clip(asset.world.clips["walk-east"]!).frames;
     west.forEach((frame, index) => {
-      const other = east[index]!;
-      for (let y = 0; y < 64; y += 1) {
-        for (let x = 0; x < 32; x += 1) {
-          const a = (y * 32 + x) * 4, b = (y * 32 + (31 - x)) * 4;
-          if (frame.rgba[a + 3] !== other.rgba[b + 3] || (frame.rgba[a + 3] === 255 && (frame.rgba[a] !== other.rgba[b] || frame.rgba[a + 1] !== other.rgba[b + 1] || frame.rgba[a + 2] !== other.rgba[b + 2]))) {
-            throw new Error(`${asset.id} east frame ${index + 1} is not the mirror of west at ${x},${y}`);
-          }
-        }
-      }
+      assertMirroredPair(frame, east[index]!, `${asset.id} east frame ${index + 1} vs west`);
     });
   }
+});
+
+test("Hero's west walk and idle clips mirror the east clips, and the packed world atlas matches its loose frames", () => {
+  const hero = manifest.assets.find((entry) => entry.id === "hero")!;
+  for (const kind of ["walk", "idle"] as const) {
+    const west = clip(hero.world.clips[`${kind}-west`]!).frames;
+    const east = clip(hero.world.clips[`${kind}-east`]!).frames;
+    equal(west.length, east.length, `hero ${kind} west/east frame count`);
+    west.forEach((frame, index) => {
+      assertMirroredPair(frame, east[index]!, `hero ${kind}-west frame ${index + 1} vs ${kind}-east`);
+    });
+  }
+  assertAtlasSlotsMatchLoose(hero.atlases.world, hero.atlases.worldMap, "hero world");
 });
 
 test("every fighter has a readable five-stance battle set: distinct poses, a visible fall, nothing clipped", () => {
