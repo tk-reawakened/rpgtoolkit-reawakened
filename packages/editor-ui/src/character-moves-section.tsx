@@ -15,10 +15,10 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import type { TargetedFocusEvent, TargetedInputEvent } from "preact";
-import { useContext, useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
-import type { CharacterEditing } from "./character-editing.ts";
+import type { CharacterDrafts, CharacterEditing } from "./character-editing.ts";
 
 /**
  * The character's Moves section (story 29.4, #2965; docs/design/definition-authoring-workspace.md#character-moves-in-detail-story-294-2965).
@@ -89,14 +89,15 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
     for (const [field] of MOVE_FIELDS) editing.setError(fieldKey(field), null);
   };
 
-  const applyMove = (): void => {
+  const applyMoveSlot = (targetSlot: number, drafts: CharacterDrafts, skipPending: boolean): void => {
     const changes: MoveFieldChange[] = [];
     const clear: Array<readonly [string, string]> = [];
+    const storedMove = character.specialMoves[targetSlot] ?? { file: "", minExp: 0, minLevel: 0, condVar: "", condValue: "" };
     let invalid = false;
     for (const [field] of MOVE_FIELDS) {
-      const key = fieldKey(field);
-      const raw = editing.drafts[key];
-      if (raw === undefined) continue;
+      const key = `move:${targetSlot}:${field}`;
+      const raw = drafts[key];
+      if (raw === undefined || (skipPending && editing.isPending(key))) continue;
       const problem = characterMoveFieldProblem(field, raw);
       editing.setError(key, problem);
       if (problem !== null) {
@@ -115,15 +116,25 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
       return;
     }
     if (clear.length === 0) {
-      editing.feedback("Change a field before applying this special-move slot.");
+      if (!skipPending) editing.feedback("Change a field before applying this special-move slot.");
       return;
     }
-    if (changes.every((change) => current[change.field] === change.value) && !editing.isPending(`move:${slot}:`)) {
+    if (changes.every((change) => storedMove[change.field] === change.value) && !editing.isPending(`move:${targetSlot}:`)) {
       editing.clearDrafts(clear.map(([key]) => key));
       return;
     }
-    editing.submit({ type: "set-character-move-fields", index: slot, changes }, clear);
+    editing.submit({ type: "set-character-move-fields", index: targetSlot, changes }, clear);
   };
+  const applyMove = (): void => applyMoveSlot(slot, editing.drafts, false);
+  const flushMoveDrafts = (drafts: CharacterDrafts): void => {
+    const slots = new Set<number>();
+    for (const key of Object.keys(drafts)) {
+      const match = /^move:(\d+):(file|minExp|minLevel|condVar|condValue)$/.exec(key);
+      if (match !== null) slots.add(Number(match[1]));
+    }
+    for (const targetSlot of [...slots].sort((a, b) => a - b)) applyMoveSlot(targetSlot, drafts, true);
+  };
+  useLayoutEffect(() => editing.registerDraftFlusher("moves", flushMoveDrafts), [editing, character]);
 
   const removeMove = (): void => {
     if (!configured) return;

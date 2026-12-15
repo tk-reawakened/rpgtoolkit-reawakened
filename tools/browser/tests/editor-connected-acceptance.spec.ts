@@ -220,7 +220,8 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   // a real link: the animation document opens, its own edit is accepted, and Return to board comes back to the same
   // definition, the same section and the same stance row with the character's unsaved edits intact (AC1).
   await character.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const walkStances = character.getByRole("group", { name: "Directional walk animations", exact: true });
+  const characterInspector = page.getByRole("complementary", { name: "Character inspector", exact: true });
+  const walkStances = characterInspector.getByRole("group", { name: "Directional walk animations", exact: true });
   await walkStances.getByLabel("South animation file", { exact: true }).click();
   await walkStances.getByLabel("South animation file", { exact: true }).fill("hero/hero_wave.anm");
   await walkStances.getByLabel("South animation file", { exact: true }).blur();
@@ -235,9 +236,10 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   await expect(character.locator('[data-stance="walk:0"]')).toHaveAttribute("aria-selected", "true");
 
   // The battle stance is the animation the runner resolves for the fight stance below.
+  await character.getByRole("group", { name: "Stance families", exact: true }).getByRole("button", { name: "Battle", exact: true }).click();
   await character.locator('[data-stance="battle:0"]').click();
-  await character.getByLabel("Attack animation file", { exact: true }).fill("hero/hero_wave.anm");
-  await character.getByLabel("Attack animation file", { exact: true }).blur();
+  await characterInspector.getByLabel("Attack animation file", { exact: true }).fill("hero/hero_wave.anm");
+  await characterInspector.getByLabel("Attack animation file", { exact: true }).blur();
 
   // Save, close and reopen: the real bytes come back through a fresh document. The visit left the animation as the
   // active document, so select the character tab first and wait for its save to make the document clean (#3322).
@@ -417,6 +419,7 @@ test("undo and redo span sections, and a file changed on disk resolves without l
   await openFile(page, CHARACTER);
   const character = page.locator('.tkr-definition-workspace[aria-label="Character editor"]:visible');
   await expect(character).toBeVisible();
+  const characterInspector = page.getByRole("complementary", { name: "Character inspector", exact: true });
   const fixture = readCharacter(new BinaryReader(readFileSync(join(ROOT, CHARACTER)), CHARACTER));
   if (!fixture.ok) throw new Error(fixture.error.message);
   const originalSouth = fixture.value.movementAnimations?.[0] ?? "";
@@ -436,7 +439,7 @@ test("undo and redo span sections, and a file changed on disk resolves without l
   await retype(page, "Maximum level (0 disables progression)", "30");
   await character.getByLabel("Level-up type", { exact: true }).selectOption("1");
   await character.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const walkStances = character.getByRole("group", { name: "Directional walk animations", exact: true });
+  const walkStances = characterInspector.getByRole("group", { name: "Directional walk animations", exact: true });
   await walkStances.getByLabel("South animation file", { exact: true }).fill("hero/hero_wave.anm");
   await walkStances.getByLabel("South animation file", { exact: true }).blur();
 
@@ -487,7 +490,7 @@ test("undo and redo span sections, and a file changed on disk resolves without l
   await expect(character.locator(".tkr-definition-notices")).toContainText("changed outside the editor");
   await expect(character.getByLabel("Character name", { exact: true })).toBeDisabled();
   await character.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const conflict = character.getByRole("group", { name: "External file conflict", exact: true });
+  const conflict = characterInspector.getByRole("group", { name: "External file conflict", exact: true });
   await expect(conflict).toBeVisible();
   await conflict.getByRole("button", { name: "Reload from disk", exact: true }).click();
   await expect(conflict).toHaveCount(0);

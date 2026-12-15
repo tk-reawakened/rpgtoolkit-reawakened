@@ -97,7 +97,7 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
       const local = commandScopeRegistry(element);
       if (local === undefined) continue;
       for (const command of local.getCommands()) {
-        if (command.id === "board.save" || command.id === "tileAnimation.save") continue; // The marked Save control supplies the single workbench File → Save.
+        if (command.id === "board.save" || command.id === "tileAnimation.save" || command.id === "sprite.saveGraphics") continue; // The marked Save control supplies the single workbench File → Save.
         if (declaredIds.has(command.id)) continue;
         declaredIds.add(command.id);
         declared.push({ element, registry: local, command });

@@ -3414,6 +3414,7 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-sprite-graphics fieldset,
+.tkr-character-appearance-inspector fieldset,
 .tkr-character-authoring fieldset {
   display: flex;
   flex-direction: column;
@@ -3521,6 +3522,7 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-sprite-graphics fieldset label:not(:has(> input[type="checkbox"])),
+.tkr-character-appearance-inspector fieldset label:not(:has(> input[type="checkbox"])),
 .tkr-character-authoring fieldset label:not(:has(> input[type="checkbox"])) {
   display: flex;
   flex-direction: column;
@@ -3531,6 +3533,7 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-sprite-graphics fieldset label:has(> input[type="checkbox"]),
+.tkr-character-appearance-inspector fieldset label:has(> input[type="checkbox"]),
 .tkr-character-authoring fieldset label:has(> input[type="checkbox"]) {
   display: inline-flex;
   align-items: center;
@@ -3541,8 +3544,10 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-sprite-graphics small,
+.tkr-character-appearance-inspector small,
 .tkr-character-authoring small,
 .tkr-sprite-graphics fieldset p,
+.tkr-character-appearance-inspector fieldset p,
 .tkr-character-authoring fieldset p {
   margin: 0;
   font-size: 0.6875rem;
@@ -3604,6 +3609,27 @@ fieldset.tkr-web-project-controls {
   gap: 0.75rem;
   align-items: start;
 }
+
+.tkr-character-appearance { grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); }
+.tkr-sprite-family-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; }
+.tkr-sprite-family-tabs button[aria-pressed="true"] { color: var(--tkr-fg-primary); background: var(--tkr-accent-subtle); border-color: var(--tkr-accent); }
+.tkr-character-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-inline-size: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--tkr-border-subtle);
+  border-radius: var(--tkr-radius-sm);
+  background: var(--tkr-bg-stage);
+}
+.tkr-character-preview h3 { margin: 0; font-size: var(--tkr-text-md); }
+.tkr-character-inspector-heading { padding-block-end: 0.5rem; border-block-end: 1px solid var(--tkr-border-subtle); }
+.tkr-character-inspector-heading h2 { margin: 0; font-size: var(--tkr-text-md); }
+.tkr-character-inspector-heading p { margin: 0.25rem 0 0; color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); }
+.tkr-character-appearance-inspector-mount { min-inline-size: 0; }
+.tkr-character-appearance-inspector { overflow-x: hidden; }
+.tkr-sprite-stance-detail-outlet-external { display: none; }
 
 .tkr-sprite-stance-list {
   display: flex;
@@ -3809,6 +3835,11 @@ fieldset.tkr-web-project-controls {
   overflow-wrap: anywhere;
 }
 
+.tkr-definition-header-character .tkr-definition-identity h2 {
+  font-size: var(--tkr-text-xl);
+  font-weight: 700;
+}
+
 .tkr-definition-identity p {
   margin: 0.125rem 0 0;
   font-size: var(--tkr-text-xs);
@@ -3902,6 +3933,37 @@ fieldset.tkr-web-project-controls {
 .tkr-definition-panels { min-inline-size: 0; }
 
 .tkr-definition-panel[hidden] { display: none; }
+
+.tkr-character-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-inline-size: 13rem;
+  max-block-size: 100%;
+  overflow: auto;
+  padding: 0.875rem;
+  color: var(--tkr-fg-primary);
+  font-family: var(--tkr-font-sans);
+}
+
+.tkr-character-inspector > header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block-end: 0.625rem;
+  border-block-end: 1px solid var(--tkr-border-subtle);
+}
+
+.tkr-character-inspector h2 { margin: 0; font-size: var(--tkr-text-xl); font-weight: 700; overflow-wrap: anywhere; }
+.tkr-character-inspector p { margin: 0.25rem 0 0; color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); overflow-wrap: anywhere; }
+.tkr-character-inspector .tkr-character-inspector-context { color: var(--tkr-fg-primary); font-size: var(--tkr-text-sm); font-weight: 600; }
+.tkr-character-inspector nav { display: grid; gap: 0.375rem; }
+.tkr-character-inspector nav button { text-align: start; }
+.tkr-character-inspector nav button[aria-pressed="true"] {
+  color: var(--tkr-fg-primary);
+  background: var(--tkr-accent-subtle);
+  border-color: var(--tkr-accent);
+}
 
 /* Sectioned, the character view's groups flow inside the visible panel; its own title moves to the header. */
 .tkr-character-authoring-sectioned { display: block; padding: 0; }

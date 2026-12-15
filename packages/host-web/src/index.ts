@@ -644,6 +644,7 @@ export function mountDocumentView(
   boardWorkspace?: ViewContext["boardWorkspace"],
   projectOwner: ProjectLayoutOwner | null = null,
   resolveOwner?: (path: string) => Promise<ProjectLayoutOwner | null>,
+  characterInspector?: HTMLElement,
 ): DocumentView {
   const dialogs = project.services.dialogs;
   // A session copy can read the selected image without enabling asset copies into project folders.
@@ -747,6 +748,7 @@ export function mountDocumentView(
       ...(navigation === undefined ? {} : { navigation }),
       ...(audition === undefined ? {} : { audition }),
       ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
+      ...(characterInspector === undefined ? {} : { characterInspector }),
       ...(document.kind === "tileset" && pickOutside !== undefined ? { pickTileImage } : {}),
       ...(tileDestination === undefined ? {} : { tileDestination }),
     });

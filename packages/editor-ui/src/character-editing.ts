@@ -26,6 +26,8 @@ export interface CharacterEditing {
   readonly error: (key: string) => string | undefined;
   readonly setError: (key: string, message: string | null) => void;
   readonly isPending: (prefix: string) => boolean;
+  /** Register a section's explicit-save draft flusher; the parent owns the shared draft map. */
+  readonly registerDraftFlusher: (key: string, flush: (drafts: CharacterDrafts) => void) => () => void;
   readonly submit: (command: SpriteCommand, clear?: CharacterCleanup) => void;
   readonly commitDiscrete: (key: string, value: number, command: SpriteCommand) => void;
   /** Open the host's picker; resolves with the chosen reference, or `null` when cancelled or superseded. */

@@ -287,7 +287,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     viewsMade += 1;
     return `tkr-board-${viewsMade}`;
   });
-  const [draft, setDraft] = useState("");
+  const [, setDraft] = useState("");
+  const draftRef = useRef("");
   const [refusal, setRefusal] = useState<string | null>(null);
   const [artworkError, setArtworkError] = useState<string | null>(null);
   const [picture, setPicture] = useState<BoardPicture | null>(null);
@@ -639,7 +640,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
 
   // The text field follows the cursor cell, and a change the document made under it (undo, a reload) replaces a draft.
   useEffect(() => {
-    setDraft(tile ?? "");
+    draftRef.current = tile ?? "";
+    setDraft(draftRef.current);
     setRefusal(null);
     setArtworkError(null);
   }, [currentLayer, x, y, tile]);
@@ -666,7 +668,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
   });
 
-  const put = (tileToPut = draft): Promise<boolean> => {
+  const put = (tileToPut = draftRef.current): Promise<boolean> => {
     if (tileToPut === tile) return Promise.resolve(true);
     const failed = (message: string): boolean => {
       setRefusal(message);
@@ -1341,12 +1343,18 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           id={`${ids}-tile`}
           ref={tileField}
           type="text"
-          value={draft}
+          value={draftRef.current}
           readOnly={readOnly || layers === 0}
           aria-describedby={`${ids}-state${refusal === null ? "" : ` ${ids}-error`}`}
           aria-invalid={refusal === null ? undefined : true}
-          onInput={(event) => setDraft(event.currentTarget.value)}
-          onChange={() => commands.execute("board.paintTile")}
+          onInput={(event) => {
+            draftRef.current = event.currentTarget.value;
+            setDraft(draftRef.current);
+          }}
+          onChange={(event) => {
+            draftRef.current = event.currentTarget.value;
+            commands.execute("board.paintTile");
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter") commands.execute("board.paintTile");
           }}
