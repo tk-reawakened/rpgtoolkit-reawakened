@@ -259,6 +259,57 @@ test("characters and items share accessible stance, filename assignment and nume
     s.el.remove();
   }
 });
+
+test("empty polygon coordinates are ignored while the user clears and retypes", async () => {
+  const s = await setup("character", "Chrs/empty-point-coordinate.tem", exampleCharacter());
+  const bases = s.doc.getSnapshot().vectorBases;
+  const point = bases?.[1]?.points[0];
+  ok(point !== undefined);
+  const preparedBases = bases!.map((base, baseIndex) => ({
+    points: base.points.map((candidate, pointIndex) => baseIndex === 1 && pointIndex === 0 ? { x: 12, y: 13 } : { ...candidate }),
+  }));
+  ok((await s.doc.apply({ type: "set-sprite-bases", bases: preparedBases })).ok);
+
+  const { handle, graphics } = await showActivation(s);
+  const xLabel = [...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
+  const yLabel = [...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 Y");
+  ok(xLabel !== undefined && yLabel !== undefined);
+  const x = graphics.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
+  const y = graphics.querySelector<HTMLInputElement>(`#${yLabel.htmlFor}`);
+  ok(x !== null && y !== null);
+
+  await act(async () => {
+    x.value = "";
+    x.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  deepEqual(s.doc.getSnapshot().vectorBases?.[1]?.points[0], { x: 12, y: 13 }, "clearing X does not write zero");
+
+  await act(async () => {
+    x.value = "-12";
+    x.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  deepEqual(s.doc.getSnapshot().vectorBases?.[1]?.points[0], { x: -12, y: 13 });
+
+  await act(async () => {
+    y.value = "";
+    y.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  deepEqual(s.doc.getSnapshot().vectorBases?.[1]?.points[0], { x: -12, y: 13 }, "clearing Y does not write zero");
+
+  await act(async () => {
+    y.value = "7";
+    y.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  deepEqual(s.doc.getSnapshot().vectorBases?.[1]?.points[0], { x: -12, y: 7 });
+
+  handle.dispose();
+  s.el.remove();
+});
+
 test("custom stance drafts stay with their stance across acknowledgement and deletion", async () => {
   const s = await setup("character", "Chrs/drafts.tem", exampleCharacter());
   ok((await s.doc.apply({ type: "add-custom-stance", name: "First", file: "" })).ok);

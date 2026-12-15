@@ -275,8 +275,23 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   // The numeric table and the drawing edit the same sprite-wide polygon pair; collision stays distinct.
   await characterInspector.getByRole("button", { name: "Activation polygon", exact: true }).click();
   const activationPoints = characterInspector.getByRole("table", { name: "Activation polygon points" });
-  await activationPoints.locator("tbody tr").first().locator("input").first().fill("21");
-  await activationPoints.locator("tbody tr").first().locator("input").first().blur();
+  const pointX = activationPoints.locator("tbody tr").first().locator("input").first();
+  const pointY = activationPoints.locator("tbody tr").first().locator("input").nth(1);
+  await pointX.fill("12");
+  await pointX.blur();
+  await pointX.focus();
+  await pointX.press("ControlOrMeta+A");
+  await pointX.press("-");
+  // A concurrent accepted edit forces a rerender while X is in its incomplete negative-number state.
+  await pointY.evaluate((input) => {
+    const field = input as HTMLInputElement;
+    field.value = "14";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(pointY).toHaveValue("14");
+  await pointX.pressSequentially("12", { delay: 100 });
+  await expect(pointX).toHaveValue("-12");
+  await pointX.blur();
   await expect(characterInspector.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
   // A custom stance is created, undone, redone and deleted through the same registered commands.
   await characterGraphics.getByLabel("New custom stance name", { exact: true }).fill("Hex");
@@ -306,12 +321,13 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(characterInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
   await expect(walkStances.getByRole("option", { name: /^South / })).toHaveAttribute("aria-selected", "true");
   await characterInspector.getByRole("button", { name: "Activation polygon", exact: true }).click();
-  await expect(characterInspector.getByRole("table", { name: "Activation polygon points" }).locator("tbody tr").first().locator("input").first()).toHaveValue("21");
+  await expect(characterInspector.getByRole("table", { name: "Activation polygon points" }).locator("tbody tr").first().locator("input").first()).toHaveValue("-12");
   const character = readCharacter(new BinaryReader(bytesOf(await readProjectFile(page, folder, "Chrs/start.tem"), "Chrs/start.tem")));
   if (!character.ok) throw new Error(character.error.message);
   expect(character.value.name).toBe("Ada");
   expect(character.value.movementAnimations?.[0]).toBe(ANIMATION);
-  expect(character.value.vectorBases?.[1]?.points[0]?.x).toBe(21);
+  expect(character.value.vectorBases?.[1]?.points[0]?.x).toBe(-12);
+  expect(character.value.vectorBases?.[1]?.points[0]?.y).toBe(14);
 
   // Item graphics: the documented item document is supplied; its sprite assignment is authored here.
   await openFile(page, ITEM);

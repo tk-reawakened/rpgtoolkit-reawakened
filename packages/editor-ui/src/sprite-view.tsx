@@ -273,10 +273,45 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   const draftValues = useRef(drafts);
   draftValues.current = drafts;
   const appearanceDraftFailures = useRef(new Map<string, { readonly value: string; readonly message: string }>());
+  type PointCoordinateDraft = { readonly value: string; readonly sequence: number; readonly baseIndex: number; readonly incomplete: boolean; readonly committed: boolean };
+  const pointDrafts = useRef(new Map<string, PointCoordinateDraft>());
+  const pointDraftSequence = useRef(0);
+  const focusedPoint = useRef<string | null>(null);
+  const pointDraftKey = (baseIndex: number, pointIndex: number, axis: "x" | "y"): string => `point:${baseIndex}:${pointIndex}:${axis}`;
+  const hasUncommittedPointDrafts = (): boolean => [...pointDrafts.current.values()].some((draft) => !draft.committed);
+  const pointDraftRefusal = (): string | null => {
+    for (const [key, draft] of pointDrafts.current) {
+      if (draft.committed) continue;
+      const failure = appearanceDraftFailures.current.get(key);
+      if (failure !== undefined && failure.value === draft.value) return failure.message;
+      return "A polygon point coordinate is still incomplete. Enter a whole number before saving.";
+    }
+    return null;
+  };
+  const setPointDraft = (key: string, baseIndex: number, value: string, incomplete: boolean): number => {
+    appearanceDraftFailures.current.delete(key);
+    const sequence = ++pointDraftSequence.current;
+    pointDrafts.current.set(key, { value, sequence, baseIndex, incomplete, committed: false });
+    return sequence;
+  };
+  const finishPointDraft = (key: string, sequence: number): void => {
+    const draft = pointDrafts.current.get(key);
+    if (draft === undefined || draft.sequence !== sequence) return;
+    if (focusedPoint.current === key) pointDrafts.current.set(key, { ...draft, committed: true });
+    else pointDrafts.current.delete(key);
+  };
+  const clearPointDraftsForBase = (baseIndex: number): void => {
+    for (const [key, draft] of pointDrafts.current) {
+      if (draft.baseIndex === baseIndex) {
+        pointDrafts.current.delete(key);
+        appearanceDraftFailures.current.delete(key);
+      }
+    }
+  };
   const [saveLocked, setSaveLocked] = useState(false);
   const saveLockedRef = useRef(false);
   const applyAppearanceDrafts = useRef<() => void>(() => {});
-  const clearAllDrafts = (): void => { draftValues.current = {}; appearanceDraftFailures.current.clear(); setDrafts({}); };
+  const clearAllDrafts = (): void => { draftValues.current = {}; pointDrafts.current.clear(); appearanceDraftFailures.current.clear(); setDrafts({}); };
   const pendingAppearanceWork = useRef<PendingEditWork | null>(null);
   if (pendingAppearanceWork.current === null) {
     pendingAppearanceWork.current = {
@@ -286,7 +321,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
         else if (reason === "revert") clearAllDrafts();
         await submitted.current.idle(reason);
       },
-      holdsDraft: () => Object.keys(draftValues.current).length > 0,
+      holdsDraft: () => Object.keys(draftValues.current).length > 0 || hasUncommittedPointDrafts(),
       refusal: (reason) => {
         if (reason !== "explicit" && reason !== "guard" && reason !== "package-preflight") return null;
         const keys = Object.keys(draftValues.current);
@@ -294,6 +329,8 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
           const failure = appearanceDraftFailures.current.get(key);
           if (failure !== undefined && failure.value === draftValues.current[key]) return failure.message;
         }
+        const pointRefusal = pointDraftRefusal();
+        if (pointRefusal !== null) return pointRefusal;
         return keys.length === 0 ? null : "A sprite appearance field is still uncommitted. Correct it or wait for it to be applied before saving.";
       },
       lock: (locked) => { saveLockedRef.current = locked; setSaveLocked(locked); },
@@ -537,14 +574,26 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       },
     );
   };
-  const submitBases = (edit: BaseEdit, structural = false, removal = false): void => {
+  const submitBases = (
+    edit: BaseEdit,
+    structural = false,
+    removal = false,
+    coordinateDraft?: { readonly key: string; readonly value: string; readonly sequence: number },
+    clearDraftBase?: number,
+  ): void => {
     queuedBaseEdits.current.push(edit);
     baseDraft.current = edit(baseDraft.current);
     enqueueBaseWork(async () => {
       const operation = queuedBaseEdits.current.shift();
       if (operation === undefined) return;
       const committed = copiedBases(doc.getSnapshot().vectorBases ?? []);
-      await submit({ type: "set-sprite-bases", bases: copiedBases(operation(committed)) });
+      const success = await submit(
+        { type: "set-sprite-bases", bases: copiedBases(operation(committed)) },
+        coordinateDraft?.key,
+        coordinateDraft?.value,
+      );
+      if (coordinateDraft !== undefined && success) finishPointDraft(coordinateDraft.key, coordinateDraft.sequence);
+      if (clearDraftBase !== undefined && success) clearPointDraftsForBase(clearDraftBase);
     }, structural, removal);
   };
   const setDraft = (key: string, value: string): void => {
@@ -614,9 +663,12 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       pendingAppearanceWork.current!.lock?.(false);
     }
   };
-  const setPoint = (pointIndex: number, axis: "x" | "y", value: number): void => {
-    if (disabled || snapshot.graphicsUnavailable !== null || pendingBaseRemovalCommands.current > 0 || !Number.isInteger(value)) return;
+  const setPoint = (pointIndex: number, axis: "x" | "y", rawValue: string, value: number): void => {
+    if (saveLockedRef.current || disabled || snapshot.graphicsUnavailable !== null || pendingBaseRemovalCommands.current > 0) return;
     const baseIndex = selectedBase;
+    const key = pointDraftKey(baseIndex, pointIndex, axis);
+    const sequence = setPointDraft(key, baseIndex, rawValue, !Number.isInteger(value));
+    if (!Number.isInteger(value)) return;
     submitBases((current) => {
       const next = copiedBases(current);
       const points = [...(next[baseIndex]?.points ?? [])];
@@ -626,7 +678,13 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       const changed = [...next];
       changed[baseIndex] = { points };
       return changed;
-    });
+    }, false, false, { key, value: rawValue, sequence });
+  };
+  const pointInputValue = (baseIndex: number, pointIndex: number, axis: "x" | "y", value: number): string | number | undefined => {
+    const key = pointDraftKey(baseIndex, pointIndex, axis);
+    const draft = pointDrafts.current.get(key);
+    if (draft === undefined) return value;
+    return draft.incomplete && focusedPoint.current === key ? undefined : draft.value;
   };
   const movePoint = (pointIndex: number, point: ActorPoint): void => {
     if (disabled || snapshot.graphicsUnavailable !== null || pendingBaseRemovalCommands.current > 0) return;
@@ -647,7 +705,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       const next = [...copiedBases(current)];
       next[index] = { points: points.map((point) => ({ ...point })) };
       return next;
-    }, true);
+    }, true, false, undefined, index);
   };
   const appendBasePoint = (index: number, point: ActorPoint): void => {
     if (baseStructureDisabled) return;
@@ -657,7 +715,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       if (base === undefined) return current;
       next[index] = { points: [...base.points, { ...point }] };
       return next;
-    }, true);
+    }, true, false, undefined, index);
   };
   const removeBasePoint = (index: number, pointIndex: number): void => {
     if (baseStructureDisabled) return;
@@ -1058,8 +1116,8 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
             </svg>
             <table><caption>{selectedBase === 0 ? "Collision" : "Activation"} polygon points</caption><thead><tr><th scope="col">Point</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Action</th></tr></thead>
               <tbody>{selected.points.map((point, index) => <tr key={index}><th scope="row">{index + 1}</th>
-                <td><label class="tkr-sr-only" for={`${formId}-x-${index}`}>Point {index + 1} X</label><input id={`${formId}-x-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={point.x} disabled={baseCoordinatesDisabled} onInput={(event) => setPoint(index, "x", Number(event.currentTarget.value))} /></td>
-                <td><label class="tkr-sr-only" for={`${formId}-y-${index}`}>Point {index + 1} Y</label><input id={`${formId}-y-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={point.y} disabled={baseCoordinatesDisabled} onInput={(event) => setPoint(index, "y", Number(event.currentTarget.value))} /></td>
+                <td><label class="tkr-sr-only" for={`${formId}-x-${index}`}>Point {index + 1} X</label><input id={`${formId}-x-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "x", point.x)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "x"); }} onBlur={() => { const key = pointDraftKey(selectedBase, index, "x"); if (focusedPoint.current === key) focusedPoint.current = null; if (pointDrafts.current.get(key)?.committed) pointDrafts.current.delete(key); }} onInput={(event) => setPoint(index, "x", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
+                <td><label class="tkr-sr-only" for={`${formId}-y-${index}`}>Point {index + 1} Y</label><input id={`${formId}-y-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "y", point.y)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "y"); }} onBlur={() => { const key = pointDraftKey(selectedBase, index, "y"); if (focusedPoint.current === key) focusedPoint.current = null; if (pointDrafts.current.get(key)?.committed) pointDrafts.current.delete(key); }} onInput={(event) => setPoint(index, "y", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
                 <td><PointRemove canRemove={!baseStructureDisabled && selected.points.length > 3} remove={() => removeBasePoint(selectedBase, index)} label={`Remove point ${index + 1}`} /></td>
               </tr>)}</tbody></table>
             <div role="group" aria-label="Polygon shape presets">
