@@ -2,7 +2,7 @@
 id: 121
 tracker_id: "#5201"
 remote: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5201
-tracker_status: draft
+tracker_status: review
 type: bug
 title: "Board tile editor drops characters during keyboard typing"
 parent: none
