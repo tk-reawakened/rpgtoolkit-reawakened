@@ -3414,6 +3414,7 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-sprite-graphics fieldset,
+.tkr-character-appearance-inspector fieldset,
 .tkr-character-authoring fieldset {
   display: flex;
   flex-direction: column;
@@ -3521,6 +3522,7 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-sprite-graphics fieldset label:not(:has(> input[type="checkbox"])),
+.tkr-character-appearance-inspector fieldset label:not(:has(> input[type="checkbox"])),
 .tkr-character-authoring fieldset label:not(:has(> input[type="checkbox"])) {
   display: flex;
   flex-direction: column;
@@ -3531,6 +3533,7 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-sprite-graphics fieldset label:has(> input[type="checkbox"]),
+.tkr-character-appearance-inspector fieldset label:has(> input[type="checkbox"]),
 .tkr-character-authoring fieldset label:has(> input[type="checkbox"]) {
   display: inline-flex;
   align-items: center;
@@ -3541,8 +3544,10 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-sprite-graphics small,
+.tkr-character-appearance-inspector small,
 .tkr-character-authoring small,
 .tkr-sprite-graphics fieldset p,
+.tkr-character-appearance-inspector fieldset p,
 .tkr-character-authoring fieldset p {
   margin: 0;
   font-size: 0.6875rem;

@@ -258,6 +258,12 @@ test("character inspector follows focused view through board and split transitio
     await characterSections.getByRole("tab", { name: section, exact: true }).click();
     await expect(characterAppearance.locator(".tkr-character-inspector-context")).toHaveText(section);
   }
+  const appearanceFieldset = characterAppearance.locator("fieldset").first();
+  await expect(appearanceFieldset).toHaveCSS("display", "flex");
+  const appearanceLabel = appearanceFieldset.locator("label").first();
+  await expect(appearanceLabel).toHaveCSS("display", "flex");
+  await expect(appearanceLabel).toHaveCSS("flex-direction", "column");
+  await expect(characterAppearance.locator("small").first()).toHaveCSS("font-size", "11px");
   await page.getByRole("group", { name: "Stance families" }).getByRole("button", { name: "Idle", exact: true }).click();
   const idleStances = primaryPane.getByRole("listbox", { name: "Idle stances" });
   const idleSouth = idleStances.getByRole("option", { name: /^South / });

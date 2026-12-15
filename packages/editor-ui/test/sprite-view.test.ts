@@ -135,7 +135,7 @@ test("settlement waits for an immediately accepted sprite or character edit", { 
         ok(originalX !== undefined);
         const nextX = originalX === -13 ? -14 : -13;
         x.value = String(nextX);
-        x.dispatchEvent(new Event("change", { bubbles: true }));
+        x.dispatchEvent(new Event("input", { bubbles: true }));
         verifyDeferredEdit = () => equal(s.doc.getSnapshot().vectorBases?.[0]?.points[0]?.x, originalX);
         verifyAppliedEdit = () => equal(s.doc.getSnapshot().vectorBases?.[0]?.points[0]?.x, nextX);
       } else {
@@ -190,7 +190,12 @@ test("characters and items share accessible stance, filename assignment and nume
     const legends = [...s.el.querySelectorAll("legend")].map((legend) => legend.textContent);
     equal(legends.includes("Battle stances"), entry.kind === "character", "battle slots are specific to characters");
 
-    await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
+    await act(() => {
+      const activationPolygon = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Activation polygon");
+      ok(activationPolygon !== undefined);
+      activationPolygon.click();
+    });
+    equal([...s.el.querySelectorAll("button")].find((button) => button.textContent === "Activation polygon")?.getAttribute("aria-pressed"), "true", "Activation polygon selection is applied");
     const coordinateLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
     if (coordinateLabel === undefined) throw new Error("numeric polygon X coordinate label is missing");
     const coordinate = s.el.querySelector<HTMLInputElement>(`#${coordinateLabel.htmlFor}`);
@@ -199,11 +204,12 @@ test("characters and items share accessible stance, filename assignment and nume
     if (yLabel === undefined) throw new Error("numeric polygon Y coordinate is missing");
     const yCoordinate = s.el.querySelector<HTMLInputElement>(`#${yLabel.htmlFor}`);
     if (yCoordinate === null) throw new Error("numeric polygon Y coordinate is missing");
+    ok(!coordinate.disabled && !yCoordinate.disabled, "both polygon coordinates are editable");
     await act(async () => {
       coordinate.value = "-12";
-      coordinate.dispatchEvent(new Event("change", { bubbles: true }));
+      coordinate.dispatchEvent(new Event("input", { bubbles: true }));
       yCoordinate.value = "7";
-      yCoordinate.dispatchEvent(new Event("change", { bubbles: true }));
+      yCoordinate.dispatchEvent(new Event("input", { bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     deepEqual(s.doc.getSnapshot().vectorBases?.[1]?.points[0], { x: -12, y: 7 }, "fast X/Y edits preserve both axes");

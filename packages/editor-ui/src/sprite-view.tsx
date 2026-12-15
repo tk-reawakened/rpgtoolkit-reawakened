@@ -304,7 +304,6 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   const [wizardOpen, setWizardOpen] = useState(false);
   const [selectedStanceId, setSelectedStanceId] = useState<string | null>(null);
   const [selectedGroupId, setSelectedGroupId] = useState<SpriteStanceGroupId>("walk");
-  const [detailOutlet, setDetailOutlet] = useState<HTMLElement | null>(null);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewFrame, setPreviewFrame] = useState(0);
   const [newStanceName, setNewStanceName] = useState("");
@@ -867,7 +866,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
           <CommandButton command="sprite.createCustomStance">Add custom stance</CommandButton>
         </form>
       </nav>
-      <div class={`tkr-sprite-stance-detail-outlet${characterPresentation ? " tkr-sprite-stance-detail-outlet-external" : ""}`} ref={setDetailOutlet} />
+      {characterInspector !== undefined && <div class="tkr-sprite-stance-detail-outlet tkr-sprite-stance-detail-outlet-external" />}
       {characterPresentation && <section class="tkr-character-preview" aria-label="Selected stance preview">
         <h3>{activeStance?.label ?? activeGroup?.label ?? "No stance selected"}</h3>
         {activeStance === null
@@ -884,8 +883,9 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
               </div>
             </>}
       </section>}
-      {detailOutlet !== null && createPortal(
-        <>
+      {(() => {
+        const content = (
+          <>
           {characterPresentation && <header class="tkr-character-inspector-heading"><h2>Appearance inspector</h2><p>{activeStance?.label ?? "No stance selected"}</p></header>}
           <div class={`tkr-sprite-stance-detail${characterPresentation ? " tkr-character-appearance-inspector" : ""}`}>
         {allStanceEntries.length === 0
@@ -1082,9 +1082,12 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
         <CommandButton command="sprite.saveGraphics" data-editor-save="true">{snapshot.saving ? "Saving…" : "Save sprite"}</CommandButton>
         <p role="status" aria-live="polite">{feedback || (snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
           </div>
-        </>,
-        characterInspector ?? detailOutlet,
-      )}
+        </>
+        );
+        return characterInspector === undefined
+          ? <div class="tkr-sprite-stance-detail-outlet">{content}</div>
+          : createPortal(content, characterInspector);
+      })()}
     </div>
   </CommandScope>;
 }
