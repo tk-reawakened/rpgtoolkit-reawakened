@@ -139,7 +139,7 @@ test("the music and sound effects pack can be ticked, says what it writes and wh
   await type(field(rig, "Game name"), "Quest");
   await choose(rig);
   await act(() => { music.checked = true; music.dispatchEvent(new Event("change", { bubbles: true })); });
-  const demo = field(rig, "BASIC DEMO! opening");
+  const demo = field(rig, "BASIC DEMO! adventure");
   equal(demo.disabled, false, "ticking the music does not block the Demo: they set different parts of the game");
   await act(() => { const box = field(rig, "Start-up program"); box.checked = true; box.dispatchEvent(new Event("change", { bubbles: true })); });
   equal(demo.disabled, true, "the plain items still exclude the Demo");

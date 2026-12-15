@@ -97,10 +97,11 @@ test("the cues and effects the New Project wizard installs play in the project i
   const onDisk = new Map<string, Uint8Array>();
   walk(PACK, "", onDisk);
   for (const [path, bytes] of onDisk) deepEqual(files.get(path), bytes, `${path} was installed byte for byte`);
-  // The library's eight cues plus the Demo's own copy of one as the home's music, under its own name so neither overwrites.
-  equal([...files.keys()].filter((path) => path.startsWith("Media/music/")).length, 9);
+  // The library's eight cues plus the Demo's seven cues (home.mid and six demo-*.mid tracks), under distinct names so neither overwrites.
+  equal([...files.keys()].filter((path) => path.startsWith("Media/music/")).length, 15);
   deepEqual(files.get("Media/music/home.mid"), files.get("Media/music/interior.mid"), "the Demo's home music is the library's quiet-interior cue");
-  equal([...files.keys()].filter((path) => path.startsWith("Media/sfx/")).length, 18);
+  // The library's eighteen effects plus the Demo's six demo-*.wav effects.
+  equal([...files.keys()].filter((path) => path.startsWith("Media/sfx/")).length, 24);
   ok(!files.has("Media/music/title.mid"), "the wizard installs no composed title study");
   deepEqual(files.get("Media/music/title-theme.mid"), new Uint8Array(readFileSync(join(repoRoot, "docs", "design", "basic-demo-title", "Neon-Classic-Rebalanced.mid"))), "the wizard installs the owner's supplied title music, unchanged");
   files.set("Prg/audio-check.prg", Uint8Array.from(PROGRAM, (character) => character.charCodeAt(0)));

@@ -88,7 +88,7 @@ test("real browser wizard keeps extras unchecked and independent of Blank and De
   await proof(wizard, testInfo, "wizard-extras-selected.png");
   await wizard.getByLabel("People and creatures extras").uncheck();
   await expect(wizard.getByLabel("People and creatures extras")).not.toBeChecked();
-  await wizard.getByLabel("BASIC DEMO! opening").check();
+  await wizard.getByLabel("BASIC DEMO! adventure").check();
   await expect(wizard.getByLabel("People and creatures extras")).not.toBeChecked();
   await proof(wizard, testInfo, "wizard-demo-no-extras.png");
   await createProject(page, wizard);
