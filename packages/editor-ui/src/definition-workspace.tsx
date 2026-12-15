@@ -24,7 +24,7 @@ import {
   type ItemWorkspaceCommandContext,
   type ReferenceCreation,
 } from "@tk-reawakened/editor-model";
-import { createPortal } from "preact/compat";
+import { createPortal } from "preact";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CharacterAuthoringView, ProfilePicturePreview, type CharacterAuthoringViewProps, type CharacterPanels } from "./character-authoring-view.tsx";

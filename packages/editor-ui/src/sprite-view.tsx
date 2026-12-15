@@ -1,6 +1,6 @@
 import { SPRITE_APPEARANCE_COMMANDS, SPRITE_POINT_COMMANDS, SPRITE_STANCE_COMMANDS, createEditTracker, kindForPath, classifyImageReference, defaultSpriteStance, planSpriteWalkAssignment, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteAnimationPreview, spriteAnimationSource, spriteBasesFromFile, spriteCustomSupported, spriteGifPreview, spritePicturePreview, spriteStanceEntry, spriteStanceGroup, spriteStanceGroups, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, spriteTimingSupported, spriteWalkSupported, type ActorBase, type ActorPoint, type ApplyResult, type AssetKind, type PendingEdits, type PendingEditWork, type PickOutcome, type SaveResult, type SpriteCommand, type SpriteDocumentSnapshot, type SpritePreviewFrame, type SpriteStanceEntry, type SpriteStanceGroupId } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
-import { createPortal } from "preact/compat";
+import { createPortal } from "preact";
 import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
@@ -1058,8 +1058,8 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
             </svg>
             <table><caption>{selectedBase === 0 ? "Collision" : "Activation"} polygon points</caption><thead><tr><th scope="col">Point</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Action</th></tr></thead>
               <tbody>{selected.points.map((point, index) => <tr key={index}><th scope="row">{index + 1}</th>
-                <td><label class="tkr-sr-only" for={`${formId}-x-${index}`}>Point {index + 1} X</label><input id={`${formId}-x-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={point.x} disabled={baseCoordinatesDisabled} onChange={(event) => setPoint(index, "x", Number(event.currentTarget.value))} /></td>
-                <td><label class="tkr-sr-only" for={`${formId}-y-${index}`}>Point {index + 1} Y</label><input id={`${formId}-y-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={point.y} disabled={baseCoordinatesDisabled} onChange={(event) => setPoint(index, "y", Number(event.currentTarget.value))} /></td>
+                <td><label class="tkr-sr-only" for={`${formId}-x-${index}`}>Point {index + 1} X</label><input id={`${formId}-x-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={point.x} disabled={baseCoordinatesDisabled} onInput={(event) => setPoint(index, "x", Number(event.currentTarget.value))} /></td>
+                <td><label class="tkr-sr-only" for={`${formId}-y-${index}`}>Point {index + 1} Y</label><input id={`${formId}-y-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={point.y} disabled={baseCoordinatesDisabled} onInput={(event) => setPoint(index, "y", Number(event.currentTarget.value))} /></td>
                 <td><PointRemove canRemove={!baseStructureDisabled && selected.points.length > 3} remove={() => removeBasePoint(selectedBase, index)} label={`Remove point ${index + 1}`} /></td>
               </tr>)}</tbody></table>
             <div role="group" aria-label="Polygon shape presets">
