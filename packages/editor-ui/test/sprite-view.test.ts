@@ -1022,6 +1022,104 @@ test("sprite save waits for queued polygon edits and writes their acknowledged b
   s.el.remove();
 });
 
+test("sprite save preserves a rejected appearance field's actionable reason", async () => {
+  const s = await setup("character", "Chrs/rejected-appearance-save.tem", exampleCharacter());
+  const pendingEdits = createPendingEdits();
+  const inspector = document.createElement("aside");
+  document.body.append(inspector);
+  const rejection = s.doc.apply({ type: "set-sprite-bases", bases: [] });
+  ok(!rejection.ok);
+  const apply = s.doc.apply.bind(s.doc);
+  replaceApply(s.doc, async (command) => command.type === "set-sprite-animation" ? rejection : apply(command));
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => {
+      handle = mount(s.el, {
+        nativeRegionBrushAuthoring: null,
+        document: s.doc,
+        services: s.host,
+        pendingEdits,
+        characterInspector: inspector,
+      });
+    });
+    const appearanceTab = [...s.el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((button) => button.textContent === "Appearance");
+    ok(appearanceTab !== undefined);
+    await act(() => appearanceTab.click());
+    const animation = inspector.querySelector<HTMLInputElement>('input[aria-label$="animation file"]');
+    ok(animation !== null);
+    await act(() => {
+      animation.value = "invalid.anm";
+      animation.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const save = inspector.querySelector<HTMLButtonElement>('[data-editor-save="true"]');
+    ok(save !== null);
+    ok(!save.disabled, "the host-provided character inspector enables draft-only save");
+    const status = inspector.querySelector<HTMLElement>('p[aria-live="polite"]');
+    ok(status !== null);
+    const previousStatus = status.textContent;
+    const statusChanged = deferred<void>();
+    const observer = new MutationObserver(() => {
+      if (status.textContent !== previousStatus) {
+        observer.disconnect();
+        statusChanged.resolve();
+      }
+    });
+    observer.observe(status, { childList: true, characterData: true, subtree: true });
+    await act(() => save.click());
+    await statusChanged.promise;
+    observer.disconnect();
+    ok(status.textContent?.includes(rejection.rejection.message), `the specific apply refusal stays visible; got ${status.textContent}`);
+    ok(!status.textContent?.includes("still uncommitted"), "the generic draft refusal must not replace the actionable error");
+  } finally {
+    handle?.dispose();
+    inspector.remove();
+    s.el.remove();
+  }
+});
+
+test("sprite save refuses an incomplete shared settlement", async () => {
+  const s = await setup("character", "Chrs/incomplete-save.tem", exampleCharacter());
+  const pendingEdits = createPendingEdits();
+  const unregisterBusy = pendingEdits.register({ busy: () => true, idle: async () => {} });
+  ok((await s.doc.apply({ type: "set-sprite-timing", speed: 1.25, idleTime: 0.25 })).ok);
+  const originalBytes = s.host.bytesOf("Chrs/incomplete-save.tem");
+  let handle: ViewHandle | undefined;
+  try {
+    await act(() => {
+      handle = mount(s.el, {
+        nativeRegionBrushAuthoring: null,
+        document: s.doc,
+        services: s.host,
+        pendingEdits,
+      });
+    });
+    const save = s.el.querySelector<HTMLButtonElement>('[data-editor-save="true"]');
+    ok(save);
+    ok(!save.disabled, "a dirty character can invoke its existing save command");
+    const status = s.el.querySelector<HTMLElement>('p[aria-live="polite"]');
+    ok(status);
+    const previousStatus = status.textContent;
+    const statusChanged = deferred<void>();
+    const observer = new MutationObserver(() => {
+      if (status.textContent !== previousStatus) {
+        observer.disconnect();
+        statusChanged.resolve();
+      }
+    });
+    observer.observe(status, { childList: true, characterData: true, subtree: true });
+    await act(() => save.click());
+    await statusChanged.promise;
+    observer.disconnect();
+    equal(s.doc.getSnapshot().dirty, true, "an incomplete settlement must not write the document");
+    deepEqual(s.host.bytesOf("Chrs/incomplete-save.tem"), originalBytes);
+    ok(status.textContent?.includes("Nothing was saved:"), `the save refusal is visible; got ${status.textContent}`);
+  } finally {
+    unregisterBusy();
+    handle?.dispose();
+    s.el.remove();
+  }
+});
+
 test("a rejected polygon edit is removed before a later queued edit is applied", async () => {
   const s = await setup("character", "Chrs/rejected-queue.tem", exampleCharacter());
   const original = s.doc.getSnapshot().vectorBases?.[1]?.points[0];
@@ -1033,10 +1131,12 @@ test("a rejected polygon edit is removed before a later queued edit is applied",
   let started!: () => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const firstApply = new Promise<void>((resolve) => { started = resolve; });
+  let applyStarted = false;
   let rejectFirst = true;
   replaceApply(s.doc, async (command) => {
     if (command.type === "set-sprite-bases" && rejectFirst) {
       rejectFirst = false;
+      applyStarted = true;
       started();
       await gate;
       return rejection;
@@ -1044,6 +1144,9 @@ test("a rejected polygon edit is removed before a later queued edit is applied",
     return apply(command);
   });
   const handle = await show(s);
+  const appearanceTab = [...s.el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((button) => button.textContent === "Appearance");
+  ok(appearanceTab !== undefined);
+  await act(() => appearanceTab.click());
   await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
   const xLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
   const yLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 Y");
@@ -1051,12 +1154,14 @@ test("a rejected polygon edit is removed before a later queued edit is applied",
   const x = s.el.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
   const y = s.el.querySelector<HTMLInputElement>(`#${yLabel.htmlFor}`);
   ok(x !== null && y !== null);
+  ok(!x.disabled && !y.disabled, "polygon coordinates stay editable while no save is in progress");
   await act(() => {
     x.value = "-12";
-    x.dispatchEvent(new Event("change", { bubbles: true }));
+    x.dispatchEvent(new Event("input", { bubbles: true }));
     y.value = "7";
-    y.dispatchEvent(new Event("change", { bubbles: true }));
+    y.dispatchEvent(new Event("input", { bubbles: true }));
   });
+  ok(applyStarted, "the first polygon edit reaches document apply before the queue is released");
   await firstApply;
   release();
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });

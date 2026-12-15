@@ -222,8 +222,9 @@ test("custom stances are created, renamed and deleted through commands", async (
     const rename = view.el.querySelector<HTMLInputElement>('[data-stance="custom:1"] input[id*="-stance-name"]');
     ok(rename !== null);
     equal(rename.value, "Hex");
+    rename.focus();
     await typeInto(rename, "Curse");
-    await act(() => { rename.dispatchEvent(new Event("blur", { bubbles: true })); });
+    rename.blur();
     await settle();
     equal(view.doc.getSnapshot().customStances[1]?.handle, "Curse");
     const deleteStance = view.el.querySelector<HTMLButtonElement>('[data-stance="custom:1"] [data-command="sprite.deleteCustomStance"]');
@@ -256,19 +257,13 @@ test("the numeric table edits the chosen polygon and the collision/activation pa
     const caption = (): string | null => view.el.querySelector("table caption")?.textContent ?? null;
     equal(caption(), "Activation polygon points");
     const firstX = (): HTMLInputElement => view.el.querySelector<HTMLInputElement>("table tbody tr input[type=number]")!;
-    await act(() => {
-      firstX().value = "21";
-      firstX().dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await typeInto(firstX(), "21");
     await settle();
     equal(view.doc.getSnapshot().vectorBases?.[1]?.points[0]?.x, 21);
     const collisionX = view.doc.getSnapshot().vectorBases?.[0]?.points[0]?.x;
     await clickCommand(view.el, "sprite.selectCollisionBase");
     equal(caption(), "Collision polygon points");
-    await act(() => {
-      firstX().value = "7";
-      firstX().dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await typeInto(firstX(), "7");
     await settle();
     equal(view.doc.getSnapshot().vectorBases?.[0]?.points[0]?.x, 7);
     equal(view.doc.getSnapshot().vectorBases?.[1]?.points[0]?.x, 21);

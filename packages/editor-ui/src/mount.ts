@@ -188,6 +188,8 @@ export interface ViewContext {
   readonly pendingEdits?: PendingEdits;
   /** The board-editor preferences (flood behaviour); the defaults of the catalogue when the host gives none. */
   readonly boardPreferences?: BoardPreferencesSource;
+  /** The browser workbench's focused-character inspector target; standalone mounts keep the sprite inspector inline. */
+  readonly characterInspector?: HTMLElement;
   /** The owning host's place for this live canvas's inspector. Standalone/preview boards remain self-contained. */
   readonly boardWorkspace?: BoardWorkspacePort;
   /** The program editor's code editor, running project and preferences. */
@@ -381,7 +383,9 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       : program;
   } else if (isSpriteView(document)) {
     view = createElement(document.kind === "character" ? CharacterWorkspace : document.kind === "enemy" ? EnemyWorkspace : ItemWorkspace,
-      { doc: document, fs: fs!, capabilities, onEdited, pendingEdits, ...ctx.navigation });
+      { doc: document, fs: fs!, capabilities, onEdited, pendingEdits,
+        ...(document.kind === "character" && ctx.characterInspector !== undefined ? { characterInspector: ctx.characterInspector } : {}),
+        ...ctx.navigation });
   } else if (isAnimationView(document)) {
     view = createElement(AnimationView, {
       doc: document,

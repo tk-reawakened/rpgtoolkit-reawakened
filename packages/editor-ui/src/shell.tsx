@@ -101,6 +101,7 @@ export interface ShellProps {
   readonly onEditorElement: (element: HTMLElement | null) => void;
   readonly onSplitEditorElement?: (element: HTMLElement | null) => void;
   readonly onInspectorElement?: (element: HTMLElement | null) => void;
+  readonly onCharacterInspectorElement?: (element: HTMLElement | null) => void;
   /** Toggle the active board's host-mounted inspector shelf. */
   readonly onToggleBoardInspector?: () => void;
   /** State for the independently mounted second browser pane. */
@@ -158,8 +159,9 @@ function EditorSlot({ onElement, className = "tkr-editor-slot", onFocus }: {
   return <div ref={element} class={className} tabIndex={-1} onFocusCapture={onFocus} />;
 }
 
-function InspectorSlot({ id, onElement, onVisibilityChange }: {
+function InspectorSlot({ id, label = "Board inspector", onElement, onVisibilityChange }: {
   readonly id: string;
+  readonly label?: string;
   readonly onElement?: (element: HTMLElement | null) => void;
   readonly onVisibilityChange?: (visible: boolean) => void;
 }) {
@@ -177,7 +179,7 @@ function InspectorSlot({ id, onElement, onVisibilityChange }: {
       onVisibilityChange?.(false);
     };
   }, [onElement, onVisibilityChange]);
-  return <aside id={id} ref={element} class="tkr-workbench-inspector" aria-label="Board inspector" />;
+  return <aside id={id} ref={element} class="tkr-workbench-inspector" aria-label={label} />;
 }
 
 /**
@@ -214,7 +216,7 @@ const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "f
  * one navigator that shows Game or Files; and the document tabs. Project actions are `PROJECT_COMMANDS` (ADR 0038), so
  * the New menu, the application menu's File list and the palette all run the same commands.
  */
-export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserContextForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, onToggleBoardInspector, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, visits, onReturnFromVisit }: ShellProps) {
+export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserContextForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, onCharacterInspectorElement, onToggleBoardInspector, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, main, runSetups, runMemory, onRun, visits, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
@@ -237,9 +239,11 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
   // Browser chrome follows the focused editor for its right shelf; other hosts keep the primary editor's shelf.
   const shelfPath = browserHeader ? active : primary;
-  const shelfOwnsInspector = shelfPath !== null && /\.(brd|tbm|tan|tkrart)$/i.test(shelfPath);
+  const shelfOwnsInspector = shelfPath !== null && /\.(brd|tbm|tan|tkrart|tem)$/i.test(shelfPath);
   const shelfBoard = shelfPath !== null && /\.brd$/i.test(shelfPath);
+  const shelfCharacter = shelfPath !== null && /\.tem$/i.test(shelfPath);
   const [boardInspectorId] = useState(() => `tkr-browser-board-inspector-${crypto.randomUUID()}`);
+  const [characterInspectorId] = useState(() => `tkr-browser-character-inspector-${crypto.randomUUID()}`);
   const [boardInspectorVisible, setBoardInspectorVisible] = useState(false);
   const activeLayout = projectLayoutForPath?.(active) ?? projectLayout;
   const activeMain = mainForPath === undefined ? main ?? null : mainForPath(active);
@@ -387,7 +391,8 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           </section>
         ) : null}
       </div>
-      {onInspectorElement === undefined ? null : <InspectorSlot id={boardInspectorId} onElement={onInspectorElement} onVisibilityChange={setBoardInspectorVisible} />}
+      {onInspectorElement === undefined || !shelfBoard ? null : <InspectorSlot id={boardInspectorId} onElement={onInspectorElement} onVisibilityChange={setBoardInspectorVisible} />}
+      {onCharacterInspectorElement === undefined || !shelfCharacter ? null : <InspectorSlot id={characterInspectorId} label="Character inspector" onElement={onCharacterInspectorElement} />}
       </div>
     </Workbench>
     </CommandProvider>

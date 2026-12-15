@@ -1,5 +1,6 @@
-import { SPRITE_APPEARANCE_COMMANDS, SPRITE_POINT_COMMANDS, SPRITE_STANCE_COMMANDS, createEditTracker, kindForPath, classifyImageReference, defaultSpriteStance, planSpriteWalkAssignment, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteAnimationPreview, spriteAnimationSource, spriteBasesFromFile, spriteCustomSupported, spriteGifPreview, spritePicturePreview, spriteStanceEntry, spriteStanceGroup, spriteStanceGroups, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, spriteTimingSupported, spriteWalkSupported, type ActorBase, type ActorPoint, type ApplyResult, type AssetKind, type PendingEdits, type PickOutcome, type SaveResult, type SpriteCommand, type SpriteDocumentSnapshot, type SpritePreviewFrame, type SpriteStanceEntry, type SpriteStanceGroupId } from "@tk-reawakened/editor-model";
+import { SPRITE_APPEARANCE_COMMANDS, SPRITE_POINT_COMMANDS, SPRITE_STANCE_COMMANDS, createEditTracker, kindForPath, classifyImageReference, defaultSpriteStance, planSpriteWalkAssignment, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteAnimationPreview, spriteAnimationSource, spriteBasesFromFile, spriteCustomSupported, spriteGifPreview, spritePicturePreview, spriteStanceEntry, spriteStanceGroup, spriteStanceGroups, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, spriteTimingSupported, spriteWalkSupported, type ActorBase, type ActorPoint, type ApplyResult, type AssetKind, type PendingEdits, type PendingEditWork, type PickOutcome, type SaveResult, type SpriteCommand, type SpriteDocumentSnapshot, type SpritePreviewFrame, type SpriteStanceEntry, type SpriteStanceGroupId } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
+import { createPortal } from "preact/compat";
 import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
@@ -28,6 +29,8 @@ export interface SpriteViewProps {
   readonly open?: (path: string) => Promise<string | null>;
   /** Where this view reports edits it has accepted but not yet handed to the document, so the host's save, close and revert wait for them (#2613). */
   readonly pendingEdits?: PendingEdits;
+  /** Per-view inspector outlet supplied only while this character is the active Appearance section. */
+  readonly characterInspector?: HTMLElement;
 }
 
 type BaseEdit = (bases: readonly ActorBase[]) => readonly ActorBase[];
@@ -261,16 +264,47 @@ function PointRemove({ canRemove, remove, label }: { readonly canRemove: boolean
   </CommandScope>;
 }
 
-export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pickAsset, open }: SpriteViewProps) {
+export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pickAsset, open, characterInspector }: SpriteViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   // Counts every edit from the moment it is accepted until the document answers, queued ones included (#2613).
   const submitted = useRef(createEditTracker());
-  useLayoutEffect(() => pendingEdits?.register(submitted.current), [pendingEdits]);
   const [formId] = useState(() => { viewsMade += 1; return `sprite-${viewsMade}`; });
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const draftValues = useRef(drafts);
+  draftValues.current = drafts;
+  const appearanceDraftFailures = useRef(new Map<string, { readonly value: string; readonly message: string }>());
+  const [saveLocked, setSaveLocked] = useState(false);
+  const saveLockedRef = useRef(false);
+  const applyAppearanceDrafts = useRef<() => void>(() => {});
+  const clearAllDrafts = (): void => { draftValues.current = {}; appearanceDraftFailures.current.clear(); setDrafts({}); };
+  const pendingAppearanceWork = useRef<PendingEditWork | null>(null);
+  if (pendingAppearanceWork.current === null) {
+    pendingAppearanceWork.current = {
+      busy: () => submitted.current.busy(),
+      idle: async (reason) => {
+        if (reason === "explicit") applyAppearanceDrafts.current();
+        else if (reason === "revert") clearAllDrafts();
+        await submitted.current.idle(reason);
+      },
+      holdsDraft: () => Object.keys(draftValues.current).length > 0,
+      refusal: (reason) => {
+        if (reason !== "explicit" && reason !== "guard" && reason !== "package-preflight") return null;
+        const keys = Object.keys(draftValues.current);
+        for (const key of keys) {
+          const failure = appearanceDraftFailures.current.get(key);
+          if (failure !== undefined && failure.value === draftValues.current[key]) return failure.message;
+        }
+        return keys.length === 0 ? null : "A sprite appearance field is still uncommitted. Correct it or wait for it to be applied before saving.";
+      },
+      lock: (locked) => { saveLockedRef.current = locked; setSaveLocked(locked); },
+    };
+  }
+  useLayoutEffect(() => pendingEdits?.register(pendingAppearanceWork.current!), [pendingEdits]);
   const [template, setTemplate] = useState("");
   const [wizardOpen, setWizardOpen] = useState(false);
   const [selectedStanceId, setSelectedStanceId] = useState<string | null>(null);
+  const [selectedGroupId, setSelectedGroupId] = useState<SpriteStanceGroupId>("walk");
+  const [detailOutlet, setDetailOutlet] = useState<HTMLElement | null>(null);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const [previewFrame, setPreviewFrame] = useState(0);
   const [newStanceName, setNewStanceName] = useState("");
@@ -390,8 +424,12 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   const stanceKeySignature = customStanceKeys.current.join(",");
   const liveCustomDrafts = new Set(customStanceKeys.current.flatMap((id) => [`custom-name:${id}`, `custom-animation:${id}`]));
   useEffect(() => {
-    setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) =>
-      (!key.startsWith("custom-name:") && !key.startsWith("custom-animation:")) || liveCustomDrafts.has(key))));
+    setDrafts((current) => {
+      const next = Object.fromEntries(Object.entries(current).filter(([key]) =>
+        (!key.startsWith("custom-name:") && !key.startsWith("custom-animation:")) || liveCustomDrafts.has(key)));
+      draftValues.current = next;
+      return next;
+    });
   }, [stanceKeySignature]);
   const [pendingBaseWorkCount, setPendingBaseWorkCount] = useState(0);
   const [pendingBaseStructureCount, setPendingBaseStructureCount] = useState(0);
@@ -403,11 +441,12 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   const baseQueue = useRef<Promise<void>>(Promise.resolve());
   const layout = useMemo(() => projectLayoutForDocumentPath(snapshot.identity.path), [snapshot.identity.path]);
   const readOnly = snapshot.readOnly !== null;
-  const disabled = readOnly || snapshot.conflict !== null || snapshot.saving;
+  const disabled = readOnly || snapshot.conflict !== null || snapshot.saving || saveLocked;
   const stanceGroups = useMemo(() => spriteStanceGroups(snapshot), [snapshot]);
-  const activeStance = spriteStanceEntry(stanceGroups, selectedStanceId) ?? defaultSpriteStance(stanceGroups);
+  const activeStance = spriteStanceEntry(stanceGroups, selectedStanceId)
+    ?? (selectedGroupId === "walk" ? defaultSpriteStance(stanceGroups) : stanceGroups.find((group) => group.id === selectedGroupId)?.entries[0] ?? null);
   const activeStanceId = activeStance?.id ?? null;
-  const activeGroup = spriteStanceGroup(stanceGroups, activeStanceId);
+  const activeGroup = spriteStanceGroup(stanceGroups, activeStanceId) ?? stanceGroups.find((group) => group.id === selectedGroupId) ?? null;
   const allStanceEntries = stanceGroups.flatMap((group) => group.entries);
   const customKeyAt = (index: number): string | null => customStanceKeys.current?.[index] ?? null;
   const animationKeyFor = (entry: SpriteStanceEntry): string => entry.group === "custom"
@@ -437,19 +476,23 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   if (pendingBaseCommands.current === 0) baseDraft.current = copiedBases(bases);
   const selected = bases[selectedBase] ?? { points: [] };
   const selectedPoints = selected.points.map((point, index) => dragPreview?.index === index ? dragPreview.point : point);
-  const submit = async (command: SpriteCommand): Promise<boolean> => {
+  const submit = async (command: SpriteCommand, draftKey?: string, draftValue?: string): Promise<boolean> => {
     const finishSubmission = submitted.current.begin();
     try {
       const result = await doc.apply(command);
       if (!result.ok) {
+        if (draftKey !== undefined && draftValue !== undefined) appearanceDraftFailures.current.set(draftKey, { value: draftValue, message: result.rejection.message });
         setFeedback(result.rejection.message);
         return false;
       }
+      if (draftKey !== undefined && draftValue !== undefined && appearanceDraftFailures.current.get(draftKey)?.value === draftValue) appearanceDraftFailures.current.delete(draftKey);
       setFeedback("Graphics change recorded. Save the document to keep it.");
       onEdited({ document: doc.identity.key, editId: result.editId, label: "Edit sprite graphics" });
       return true;
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : "The graphics edit could not be applied.");
+      const message = error instanceof Error ? error.message : "The graphics edit could not be applied.";
+      if (draftKey !== undefined && draftValue !== undefined) appearanceDraftFailures.current.set(draftKey, { value: draftValue, message });
+      setFeedback(message);
       return false;
     } finally {
       finishSubmission();
@@ -505,12 +548,21 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       await submit({ type: "set-sprite-bases", bases: copiedBases(operation(committed)) });
     }, structural, removal);
   };
-  const clearDraft = (key: string, submitted: string): void => setDrafts((current) => {
-    if (current[key] !== submitted) return current;
-    const next = { ...current };
+  const setDraft = (key: string, value: string): void => {
+    if (saveLockedRef.current) return;
+    appearanceDraftFailures.current.delete(key);
+    const next = { ...draftValues.current, [key]: value };
+    draftValues.current = next;
+    setDrafts(next);
+  };
+  const clearDraft = (key: string, submitted: string): void => {
+    if (draftValues.current[key] !== submitted) return;
+    appearanceDraftFailures.current.delete(key);
+    const next = { ...draftValues.current };
     delete next[key];
-    return next;
-  });
+    draftValues.current = next;
+    setDrafts(next);
+  };
   const addCustomStance = async (name: string): Promise<void> => {
     const pending = { key: newCustomStanceKey(), index: doc.getSnapshot().customStances.length, handle: name, animation: "" };
     pendingStanceAdds.current.push(pending);
@@ -540,10 +592,28 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   };
   const saveSprite = async (): Promise<void> => {
     // Every edit this document's views have accepted, this view's and its sibling's, reaches the document before it is written.
-    if (pendingEdits !== undefined) await pendingEdits.settle();
-    else await submitted.current.idle();
-    const result = await doc.save();
-    setFeedback(result.ok ? "Sprite saved." : result.failure.message);
+    if (pendingEdits !== undefined) {
+      pendingEdits.lock(true);
+      try {
+        const settled = await pendingEdits.settle("explicit");
+        if (!settled.ok) { setFeedback(`Nothing was saved: ${settled.message}`); return; }
+        const result = await doc.save();
+        setFeedback(result.ok ? "Sprite saved." : result.failure.message);
+      } finally {
+        pendingEdits.lock(false);
+      }
+      return;
+    }
+    pendingAppearanceWork.current!.lock?.(true);
+    try {
+      await pendingAppearanceWork.current!.idle("explicit");
+      const refusal = pendingAppearanceWork.current!.refusal?.("explicit") ?? null;
+      if (refusal !== null) { setFeedback(`Nothing was saved: ${refusal}`); return; }
+      const result = await doc.save();
+      setFeedback(result.ok ? "Sprite saved." : result.failure.message);
+    } finally {
+      pendingAppearanceWork.current!.lock?.(false);
+    }
   };
   const setPoint = (pointIndex: number, axis: "x" | "y", value: number): void => {
     if (disabled || snapshot.graphicsUnavailable !== null || pendingBaseRemovalCommands.current > 0 || !Number.isInteger(value)) return;
@@ -672,8 +742,28 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
     const stance = snapshot.customStances[entry.index];
     const name = draft.trim();
     if (stance === undefined || name === "" || name === stance.handle) return;
-    const success = await submit({ type: "rename-custom-stance", index: entry.index, name });
+    const success = await submit({ type: "rename-custom-stance", index: entry.index, name }, nameKeyFor(entry), draft);
     if (success) clearDraft(nameKeyFor(entry), draft);
+  };
+  applyAppearanceDrafts.current = () => {
+    const current = draftValues.current;
+    for (const entry of allStanceEntries) {
+      const animationKey = animationKeyFor(entry);
+      const animation = current[animationKey];
+      if (animation !== undefined) {
+        if (animation === entry.file) clearDraft(animationKey, animation);
+        else void submit({ type: "set-sprite-animation", group: entry.group, index: entry.index, file: animation.trim() }, animationKey, animation).then((success) => {
+          if (success) clearDraft(animationKey, animation);
+        });
+      }
+      if (entry.group === "custom") {
+        const nameKey = nameKeyFor(entry);
+        const name = current[nameKey];
+        const stance = snapshot.customStances[entry.index];
+        if (name !== undefined && stance !== undefined && name.trim() === stance.handle) clearDraft(nameKey, name);
+        else if (name !== undefined && name.trim() !== "") void renameRow(entry, name);
+      }
+    }
   };
   const removeRow = async (entry: SpriteStanceEntry): Promise<void> => {
     await deleteCustomStance(entry.index);
@@ -704,7 +794,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
     actorType: snapshot.actorType,
     selectedStanceId: activeStanceId,
     selectedLabel: activeStance?.label ?? "",
-    selectedGroup: activeStance?.group ?? null,
+    selectedGroup: activeGroup?.id ?? null,
     playing: previewPlaying,
     frameCount: preview.frames.length,
     wizardOpen,
@@ -715,11 +805,16 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
     canOpenAnimation: open !== undefined && /\.anm$/i.test(animationValue.trim()),
     shapeAvailable: snapshot.graphicsUnavailable === null,
     shapeEditable: !disabled && snapshot.graphicsUnavailable === null,
-    canSave: !disabled && snapshot.dirty && !snapshot.saving,
+    canSave: !disabled && (snapshot.dirty || characterInspector !== undefined) && !snapshot.saving,
     conflict: snapshot.conflict !== null,
     canReload: snapshot.conflict !== null && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
     togglePlayback: () => setPreviewPlaying((playing) => !playing),
     stepFrame: (delta) => setPreviewFrame((frame) => preview.frames.length === 0 ? 0 : (frame + delta + preview.frames.length) % preview.frames.length),
+    selectGroup: (group) => {
+      setSelectedGroupId(group);
+      setSelectedStanceId(stanceGroups.find((entry) => entry.id === group)?.entries[0]?.id ?? null);
+      setPreviewFrame(0);
+    },
     openWizard: () => setWizardOpen(true),
     applyWizard,
     cancelWizard: () => setWizardOpen(false),
@@ -743,21 +838,26 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   });
 
   const animationSource = spriteAnimationSource(animationValue);
+  const characterPresentation = characterInspector !== undefined;
   return <CommandScope commands={commands} as="section" class="tkr-sprite-graphics" aria-label={`${snapshot.actorType} sprite graphics`}>
-    <header>
+    {!characterPresentation && <header>
       <h2>Sprite graphics</h2>
       <p>{snapshot.actorName || `Untitled ${snapshot.actorType}`} · {snapshot.actorType} file minor {snapshot.minor}. Choose a stance to see its animation and controls; other uses are unknown.</p>
-    </header>
+    </header>}
+    {characterPresentation && <CommandButton command="sprite.saveGraphics" hidden data-editor-save="true" aria-label="Save active character" />}
     {readOnly && <p role="status">Read-only: {snapshot.readOnly?.message}</p>}
-    <div class="tkr-sprite-appearance">
+    <div class={`tkr-sprite-appearance${characterPresentation ? " tkr-character-appearance" : ""}`}>
       <nav class="tkr-sprite-stance-list" aria-label={`${snapshot.actorType} stance list`}>
-        {stanceGroups.map((group) => <section key={group.id} class="tkr-sprite-stance-group" aria-labelledby={`${formId}-${group.id}-heading`}>
+        {characterPresentation && <div class="tkr-sprite-family-tabs" role="group" aria-label="Stance families">
+          {(["walk", "idle", "battle", "custom"] as const).map((group) => <CommandButton key={group} command={`sprite.select${group[0]!.toUpperCase()}${group.slice(1)}Stances`} aria-pressed={activeGroup?.id === group}>{group[0]!.toUpperCase()}{group.slice(1)}</CommandButton>)}
+        </div>}
+        {stanceGroups.filter((group) => !characterPresentation || group.id === activeGroup?.id).map((group) => <section key={group.id} class="tkr-sprite-stance-group" aria-labelledby={`${formId}-${group.id}-heading`}>
           <h3 id={`${formId}-${group.id}-heading`}>{group.label}</h3>
           {group.note !== null && <p role="note">{group.note}</p>}
           {group.entries.length === 0
             ? <p>No custom stances yet.</p>
             : <ul role="listbox" aria-label={`${group.label} stances`} onKeyDown={moveStanceFocus}>
-                {group.entries.map((entry) => <StanceOption key={entry.id} entry={entry} selected={entry.id === activeStanceId} onSelect={(id) => { if (id !== activeStanceId) setSelectedStanceId(id); }} />)}
+                {group.entries.map((entry) => <StanceOption key={entry.id} entry={entry} selected={entry.id === activeStanceId} onSelect={(id) => { if (id !== activeStanceId) { setSelectedGroupId(group.id); setSelectedStanceId(id); setPreviewFrame(0); } }} />)}
               </ul>}
         </section>)}
         <form class="tkr-sprite-new-stance" onSubmit={(event) => { event.preventDefault(); setNewStanceName(newStanceInput.current?.value ?? ""); commands.execute("sprite.createCustomStance"); }}>
@@ -767,7 +867,27 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
           <CommandButton command="sprite.createCustomStance">Add custom stance</CommandButton>
         </form>
       </nav>
-      <div class="tkr-sprite-stance-detail">
+      <div class={`tkr-sprite-stance-detail-outlet${characterPresentation ? " tkr-sprite-stance-detail-outlet-external" : ""}`} ref={setDetailOutlet} />
+      {characterPresentation && <section class="tkr-character-preview" aria-label="Selected stance preview">
+        <h3>{activeStance?.label ?? activeGroup?.label ?? "No stance selected"}</h3>
+        {activeStance === null
+          ? <p>Select a stance family with available entries to preview it.</p>
+          : <>
+              <AnimationPreview frames={preview.frames} frame={previewFrame} message={preview.message} sourceLabel={animationSource.label} />
+              <div class="tkr-sprite-playback" role="group" aria-label="Preview playback">
+                {previewPlaying
+                  ? <CommandButton command="sprite.pausePreview">Pause</CommandButton>
+                  : <CommandButton command="sprite.playPreview">Play</CommandButton>}
+                <CommandButton command="sprite.previousFrame" aria-label="Previous preview frame">Previous frame</CommandButton>
+                <CommandButton command="sprite.nextFrame" aria-label="Next preview frame">Next frame</CommandButton>
+                <span role="status" aria-live="polite">Frame {preview.frames.length === 0 ? 0 : previewFrame + 1} of {preview.frames.length}</span>
+              </div>
+            </>}
+      </section>}
+      {detailOutlet !== null && createPortal(
+        <>
+          {characterPresentation && <header class="tkr-character-inspector-heading"><h2>Appearance inspector</h2><p>{activeStance?.label ?? "No stance selected"}</p></header>}
+          <div class={`tkr-sprite-stance-detail${characterPresentation ? " tkr-character-appearance-inspector" : ""}`}>
         {allStanceEntries.length === 0
           ? <p role="status">This file has no stance slots.</p>
           : stanceGroups.map((group) => {
@@ -785,15 +905,15 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
                   const animationEditor = <>
                     {selected && animationSource.kind !== "empty" && <p class="tkr-sprite-source">Source: {animationSource.label}</p>}
                     <label for={`${formId}-${entry.group}-${entry.index}-animation`}>{label}
-                      <input id={`${formId}-${entry.group}-${entry.index}-animation`} type="text" value={value} placeholder="hero_walk_s.anm or hero.gif" aria-label={`${entry.label} animation file`} disabled={disabled || !entry.supported} onFocus={() => setSelectedStanceId(entry.id)} onInput={(event) => setDrafts((current) => ({ ...current, [key]: event.currentTarget.value }))} onBlur={() => {
+                      <input id={`${formId}-${entry.group}-${entry.index}-animation`} type="text" value={value} placeholder="hero_walk_s.anm or hero.gif" aria-label={`${entry.label} animation file`} disabled={disabled || !entry.supported} onFocus={() => { setSelectedGroupId(entry.group); setSelectedStanceId(entry.id); }} onInput={(event) => setDraft(key, event.currentTarget.value)} onBlur={() => {
                         if (value !== entry.file && entry.supported && !disabled) void submit({ type: "set-sprite-animation", group: entry.group, index: entry.index, file: value.trim() }).then((success) => { if (success) clearDraft(key, value); });
                       }} />
                     </label>
                     <small>Project-relative animation file (.anm or animated .gif).</small>
                     {selected && entry.supported && pickAsset !== undefined && <CommandButton command="sprite.chooseAnimation" aria-label={`Choose ${label}`}>Choose</CommandButton>}
                     {selected && entry.supported && open !== undefined && /\.anm$/i.test(value.trim()) && <CommandButton command="sprite.openAnimation" aria-label={`Open ${label}`}>Open</CommandButton>}
-                    {selected && <AnimationPreview frames={preview.frames} frame={previewFrame} message={preview.message} sourceLabel={animationSource.label} />}
-                    {selected && <div class="tkr-sprite-playback" role="group" aria-label="Preview playback">
+                    {selected && !characterPresentation && <AnimationPreview frames={preview.frames} frame={previewFrame} message={preview.message} sourceLabel={animationSource.label} />}
+                    {selected && !characterPresentation && <div class="tkr-sprite-playback" role="group" aria-label="Preview playback">
                       {previewPlaying
                         ? <CommandButton command="sprite.pausePreview">Pause</CommandButton>
                         : <CommandButton command="sprite.playPreview">Play</CommandButton>}
@@ -811,10 +931,10 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
                         name={name}
                         disabled={disabled}
                         supported={entry.supported}
-                        onInput={(next) => setDrafts((current) => ({ ...current, [`custom-name:${customKey}`]: next }))}
+                        onInput={(next) => setDraft(`custom-name:${customKey}`, next)}
                         rename={() => { void renameRow(entry, name); }}
                         remove={() => { void removeRow(entry); }}
-                        select={() => setSelectedStanceId(entry.id)}
+                        select={() => { setSelectedGroupId(entry.group); setSelectedStanceId(entry.id); }}
                       >{animationEditor}</CustomStanceRow>
                     : <div key={entry.id} class="tkr-sprite-stance-field" data-selected={selected ? "true" : undefined}>{animationEditor}</div>;
                 })}
@@ -961,7 +1081,10 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
         {snapshot.saveError !== null && <p role="alert">{snapshot.saveError.message}</p>}
         <CommandButton command="sprite.saveGraphics" data-editor-save="true">{snapshot.saving ? "Saving…" : "Save sprite"}</CommandButton>
         <p role="status" aria-live="polite">{feedback || (snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
-      </div>
+          </div>
+        </>,
+        characterInspector ?? detailOutlet,
+      )}
     </div>
   </CommandScope>;
 }
