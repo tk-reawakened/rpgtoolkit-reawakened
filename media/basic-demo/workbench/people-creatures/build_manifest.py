@@ -103,7 +103,7 @@ SOURCES = [
     {"id": "supplied-hero-mum", "method": "imported", "tool": None, "terms": None,
      "inputs": ["reference/hero-chibi-walk-corrected.png", "reference/mum-chibi-walk-corrected.png",
                 "reference/hero-chibi-reference.png", "reference/mum-chibi-study.png"],
-     "modifications": "Sliced into 32x64 cells by workbench/character-walk/build-frames.py; the last north-facing frame of each is moved 2 px right and 4 px down. Not changed by this family.",
+     "modifications": "Sliced into 32x64 cells by workbench/character-walk/build-frames.py; the last north-facing frame of each is moved 2 px right and 4 px down, and Hero's west row is mirrored from the east row because supplied west-03/04 had the body facing east. Not otherwise changed by this family.",
      "licence": "supplied-art-unrecorded", "provenanceComplete": False,
      "gap": "Jensen supplied the sheets. The README records that OpenAI image generation produced the Mum study from supplied references, but the generation details of the corrected walk sheets are not recorded.",
      "record": "workbench/people-creatures/provenance/supplied-hero-mum.json"},
