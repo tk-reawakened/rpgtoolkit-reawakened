@@ -60,7 +60,7 @@ export interface StarterContribution {
   /** Starter paths a deferred content payload supplies at install time; they are absent from `files` until verified. */
   readonly deferred?: readonly string[];
   /** Main-file fields the item sets. */
-  readonly main: Partial<Pick<MainFile, "startupPrg" | "initBoard" | "initChar" | "menuPlugin" | "fightPlugin" | "fightingDisabled">>;
+  readonly main: Partial<Pick<MainFile, "startupPrg" | "initBoard" | "initChar" | "menuPlugin" | "fightPlugin" | "gameOverPrg" | "fightingDisabled">>;
 }
 
 /** An item and, when it is available, how it contributes. */

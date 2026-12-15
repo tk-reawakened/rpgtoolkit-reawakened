@@ -12,6 +12,17 @@ if (demo_lunch_given == 0)
     end()
 }
 
+if (demo_pip_recruited == 1 && demo_mum_pip_chat == 0)
+{
+    demo_mum_pip_chat = 1
+    mwin("Pip: Wait. Your mum is THE mighty warrior?")
+    mwin("Rowan: Please don't encourage her.")
+    mwin("Mum: Finally. Someone with an education.")
+    wait()
+    mwincls()
+    end()
+}
+
 // Optional banter only once lunch has been given: the first-time exchange cannot replay (#4603).
 if (demo_lunch_given == 1)
 {

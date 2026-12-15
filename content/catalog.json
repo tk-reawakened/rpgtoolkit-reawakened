@@ -1,7 +1,7 @@
 {
   "schema": "tkr.content-catalog",
   "schemaVersion": 1,
-  "release": "basic-demo-0.7.0",
+  "release": "basic-demo-0.8.0",
   "packs": [
     {
       "id": "archived-lighting",
@@ -20,8 +20,8 @@
     },
     {
       "id": "basic-demo-opening",
-      "version": "1.1.0",
-      "manifestSha256": "8d6e95e760a6ea541f5081e992c0f654b9a4685d3af6b6517c412717b1b810b2"
+      "version": "2.0.0",
+      "manifestSha256": "fc345d422b87d37d5617c5d40031a5f7e3435e8a5ce4c0713fbab43f26cd6913"
     },
     {
       "id": "basic-demo-title",
