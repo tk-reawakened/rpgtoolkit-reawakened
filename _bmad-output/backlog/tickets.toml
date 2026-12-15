@@ -33,4 +33,5 @@
 # Their dependency chain is #5104 -> #5115 (116) -> #5116 (117).
 # ID 118 maps issue #5167 (return retry after transient origin reopen refusal).
 # ID 119 maps issue #5168 (hosted extras-rights required-CI failure proof).
-next_id = 120
+# ID 120 maps issue #5191 (character editor workspace design).
+next_id = 121
