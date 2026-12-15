@@ -788,3 +788,16 @@ after = []
 hitl = false
 risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5156", "docs/design/basic-demo/opening-contract.md"]
+
+[[entry]]
+id = 61
+tracker_id = "#5197"
+type = "story"
+title = "Add game over music to BASIC DEMO"
+description = "Add an original, play-once game over cue (game-over.mid, \"Budget exhausted\") to the starter-audio library as its eighth original cue, in the title theme's style but with none of its notes; carry it in the opening pack as Media/music/demo-game-over.mid and play it from game-over.prg. Shape agreed with the owner on 2026-12-14: womp womp womp, swell up, back down, womp womp womp."
+verify = "starter-audio ships nine cues and its tests, notice and the packaging spec say so; the cue's loudest 400 ms window sits near -22 dBFS RMS through TK-16 Classic; a Demo that loses a battle plays media/music/demo-game-over.mid once on the defeat screen."
+covers = ["E2"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5197", "docs/design/basic-demo/adventure-contract.md", "tools/content/starter-audio/README.md"]

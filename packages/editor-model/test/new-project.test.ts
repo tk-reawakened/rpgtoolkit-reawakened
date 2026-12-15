@@ -128,8 +128,8 @@ test("the music and sound effects pack is selectable, installs its whole manifes
   match(music.provenance, /Some source terms were not recorded, so the dedication holds only to the extent the project holds rights/, "the unrecorded account terms are said before the pack is chosen");
   doesNotMatch(music.provenance, /Draft content|placeholder|not for release/, "finished audio is not called a draft or a placeholder");
   const audio = diskPack(join(repoRoot, "content", "library", "starter-audio"));
-  equal(audio.files.length, 27, "eight cues, eighteen effects and the notice");
-  equal(audio.files.filter((file) => file.path.startsWith("Media/music/")).length, 8, "the contract's eight reusable cues");
+  equal(audio.files.length, 28, "nine cues, eighteen effects and the notice");
+  equal(audio.files.filter((file) => file.path.startsWith("Media/music/")).length, 9, "eight original cues and the owner's title theme");
   equal(audio.files.filter((file) => file.path.startsWith("Media/sfx/")).length, 18);
   ok(audio.files.some((file) => file.path === "Notices/starter-audio.md"));
   ok(audio.files.some((file) => file.path === "Media/music/title-theme.mid"), "the owner's title theme is one of the cues");
@@ -148,7 +148,7 @@ test("the music and sound effects pack is selectable, installs its whole manifes
   // total sized from the files that were installed, is compared with one computed here.
   const installedBytes = audio.files.reduce((sum, file) => sum + (alone.bytesOf(file.path)?.length ?? NaN), 0);
   equal(music.writes, expectedPackSentence(audio.files, installedBytes));
-  equal(music.writes.match(/^27 files \((\d+) KB\) in Media \(26\), Notices \(1\)\.$/)?.[1], String(Math.round(installedBytes / 1024)), "the size shown is the installed total, to the KB");
+  equal(music.writes.match(/^28 files \((\d+) KB\) in Media \(27\), Notices \(1\)\.$/)?.[1], String(Math.round(installedBytes / 1024)), "the size shown is the installed total, to the KB");
   const supplied = readFileSync(join(repoRoot, "docs", "design", "basic-demo-title", "Neon-Classic-Rebalanced.mid"));
   deepEqual(Buffer.from(alone.bytesOf("Media/music/title-theme.mid") ?? []), supplied, "the installed title theme is the owner's supplied MIDI, byte for byte");
   const aloneMain = mainOf(alone.bytesOf("Main/MyQuest.gam"));

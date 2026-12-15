@@ -40,7 +40,7 @@ All six boards use `coordType: 0` (32 px grid, 1-based tile coordinates for `sen
   1. `slime-patrol.itm` (`Prg/enc-woodland-1.prg`) → `FightEnemy("slime-scout.ene", "woodland-battle.bkg")`.
   2. `woodland-ambush.itm` (`Prg/enc-woodland-2.prg`) → `FightEnemy("slime-guard.ene", "bat-guard.ene", "woodland-battle.bkg")`.
   3. `darren-npc.itm` (`Prg/boss-darren.prg`) → `FightEnemy("darren.ene", "slime-attendant.ene", "boss-clubhouse.bkg")`. Darren's custom AI (`Prg/darren-ai.prg`) telegraphs his heavy Cape Slam one turn before delivering it.
-- **Outcomes:** Escaping (`runPrg`) leaves the encounter visible on the board without auto-retriggering. Winning sets the encounter flag and erases the board sprite (`enterPrg` re-erases any already-cleared pickups, chest, Pip NPC, or encounters on revisit/load). Defeat runs `Prg/game-over.prg`, warning about unsaved progress and offering Load Save (`dirsav` + `load`) or Restart (`reset()`).
+- **Outcomes:** Escaping (`runPrg`) leaves the encounter visible on the board without auto-retriggering. Winning sets the encounter flag and erases the board sprite (`enterPrg` re-erases any already-cleared pickups, chest, Pip NPC, or encounters on revisit/load). Defeat runs `Prg/game-over.prg`, which plays `music/demo-game-over.mid` once (the library's `game-over.mid`, copied byte for byte), warning about unsaved progress and offering Load Save (`dirsav` + `load`) or Restart (`reset()`).
 - **Ending (`Prg/display-case.prg`):** returning `mascot-trophy.itm` to `display-room.brd` plays `music/demo-victory.mid`, triggers the Scope Creep ending, sets `demo_ending_done = 1` and `quest_main_stage = 4`, and invites editing the game.
 
 ## Persisted state keys
