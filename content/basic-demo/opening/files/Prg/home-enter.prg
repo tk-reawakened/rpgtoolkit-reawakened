@@ -2,11 +2,15 @@
 // The opening plays once. A saved game that already has it does not play it again.
 if (demo_opening_done == 0)
 {
-    // Rowan's starting gear: ordinary items in the inventory, then equipped.
+    // Rowan's starting gear and supplies: ordinary items and gold.
     giveitem("fencing-foil.itm")
     giveitem("varsity-jacket.itm")
     equip("Rowan", 3, "fencing-foil.itm")
     equip("Rowan", 5, "varsity-jacket.itm")
+    givegp(50)
+    giveitem("health-potion.itm")
+    giveitem("health-potion.itm")
+    giveitem("health-potion.itm")
 
     mwin("Mum: Behold. A mighty warrior.")
     mwin("Rowan: Morning, Mum.")

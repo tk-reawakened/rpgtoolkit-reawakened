@@ -2,7 +2,7 @@
 type: feature
 title: "Build home town shop and the gathering quest"
 ticket: 9
-status: draft
+status: in-review
 risk: medium
 ---
 
@@ -28,7 +28,14 @@ The entry's exact `after` list is authoritative. Rebaseline providers before sta
 
 ## Verification approach
 
-Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate. No test or host proof has run for this unimplemented story.
+Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate.
+
+## Delivered & status note
+
+- Spec/contracts: [docs/design/basic-demo/adventure-contract.md](../../../docs/design/basic-demo/adventure-contract.md), [docs/design/basic-demo/release-manifest.md](../../../docs/design/basic-demo/release-manifest.md), [docs/spec/formats/packaging-and-paths.md](../../../docs/spec/formats/packaging-and-paths.md).
+- Authored under `tools/content/basic-demo-opening/` (`author.mjs`, `compose.mjs`, `scenes.mjs`, `programs.mjs`, `battle-data.mjs`, `fs-safe.mjs`) and generated into `content/basic-demo/opening/files/` (`home.brd`, `town.brd`, `shop.brd`, `woodland.brd`, `clubhouse.brd`, `display-room.brd`, `home-interior.tst`, `demo-interiors.tst`, `demo-exteriors.tst`, Destiny/Villager/Shopkeeper dialogues, `CallShop`, 3 herb pickups + one-time exchange, Pendant chest).
+- Verified end-to-end via `tools/editor-vscode-test/test/starter-adventure.test.ts` (including save/load and revisit anti-duplication) and `packages/editor-model/test/content-pack.test.ts`; fast-test exceptions logged under `#5133` in `tools/guardrails/exceptions.json`.
+- Remaining upstream dependency: Story `33.8` (`#4386`, in-game phone menu UI) — existing `phone_msg_*` / `quest_main_*` variables are already populated ready for `33.8`.
 
 ## Design authority
 

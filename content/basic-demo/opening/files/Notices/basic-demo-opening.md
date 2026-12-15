@@ -1,4 +1,4 @@
-# BASIC DEMO opening: licences and sources
+# BASIC DEMO adventure: licences and sources
 
 This notice travels with the files of the `basic-demo-opening` pack. It is copied into your project so your game keeps it when you package it.
 
@@ -10,18 +10,28 @@ This notice travels with the files of the `basic-demo-opening` pack. It is copie
 
 ## Sources
 
-- **interior-recipe** (procedural, licence cc0-art): PLACEHOLDER STUDY, not release art. Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used. Owner review (2026-12-05) found it does not visually match the Hero/Mum/Brookvale reference, so it must be replaced by reviewed interior art before the opening claims polished acceptance.
-  - Tool: tools/content/basic-demo-opening/home-scene.mjs (this repository)
-- **hero-mum-archive** (imported, licence cc0-art): None. Only the clips and frames this scene uses are included.
+- **library-scenery-composed** (procedural, licence cc0-art): Composed at 32-pixel scale with authored solid and walk-behind geometry, sliced into deduplicated 24-bit tilesets and two battle backdrops.
+  - Tool: tools/content/basic-demo-opening/scenes.mjs composing verified CC0 packs (interiors, buildings, terrain-outdoor, nature-plants, world-props-additions)
+  - Terms: All composed tiles and stamps are read and hash-verified from the CC0-1.0 library packs in content/library/.
+  - Inputs: content/library/interiors/files/Bitmap/library/scenery/terrain-interior.png, content/library/interiors/files/Bitmap/library/scenery/furniture.png, content/library/buildings/files/Bitmap/library/scenery/buildings.png, content/library/buildings/files/Bitmap/library/scenery/architecture-archive.png, content/library/terrain-outdoor/files/Bitmap/library/scenery/terrain-outdoor.png, content/library/nature-plants/files/Bitmap/library/scenery/nature.png, content/library/world-props-additions/files/Bitmap/library/props/world-props-additions.png
+- **hero-mum-archive** (imported, licence cc0-art): None. Only the clips and frames for Rowan and Mum world movement are included at their opening-contract paths.
   - Terms: Copied unchanged from media/basic-demo. That folder records Jensen's corrected Hero and Mum directional sheets and an OpenAI image-generation study for Mum (OpenAI Terms of Use); generation details for the corrected sheets are not recorded there, so tool terms are not verified here.
   - Inputs: media/basic-demo/Misc/characters/hero, media/basic-demo/Misc/characters/mum, media/basic-demo/Bitmap/characters
-- **authored-data** (procedural, licence mit-content): Layout, stats, collision and item data written from the opening contract.
-  - Tool: tools/content/basic-demo-opening/author.mjs with the repository's board, character, item and tileset writers
-- **authored-programs** (manual, licence mit-content): Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.
-- **home-music** (procedural, licence project-dedication): None: a byte-for-byte copy of the starter library's quiet-interior cue, an original written for this project.
+- **cast-creature-art** (imported, licence cc0-art): Placed under demo/ namespaces with frame references updated so library packs never collide with the Demo.
+  - Tool: Copied from media/basic-demo (CC0-1.0 project artwork; see media/basic-demo/workbench/people-creatures/README.md for per-asset generation records).
+  - Terms: Dedicated CC0-1.0 to the extent the project holds rights in it, per owner direction (2026-12-06 / 2026-12-07).
+  - Inputs: media/basic-demo/Misc/characters, media/basic-demo/Misc/creatures, media/basic-demo/Misc/battle, media/basic-demo/Bitmap
+- **library-icons-effects** (imported, licence cc0-art): Placed under demo/ namespaces with pickup animations and a procedural display-case plaque marker.
+  - Tool: Copied from verified CC0-1.0 packs content/library/item-icons and content/library/combat-effects.
+  - Terms: CC0-1.0 per the source library packs' manifests.
+  - Inputs: content/library/item-icons, content/library/combat-effects
+- **authored-data** (procedural, licence mit-content): Layout, stats, collision, encounters, items, specials, and battle backgrounds written from the opening and adventure contracts.
+  - Tool: tools/content/basic-demo-opening/author.mjs with the repository's board, character, item, enemy, special-move, and battle-background writers
+- **authored-programs** (manual, licence mit-content): Supplied lines from starter-game-concept.md are preserved alongside authored adventure, battle, shop, and defeat scripts.
+- **home-music** (procedural, licence project-dedication): Byte-for-byte copies of verified cues and sound effects from starter-audio under demo-prefixed filenames (plus home.mid).
   - Tool: tools/content/starter-audio/lib/cues.mjs and score.mjs (hand-entered note/beat strings and chord lists), run by Node.js
   - Terms: Anthropic Consumer Terms section 4, https://www.anthropic.com/legal/consumer-terms, and Commercial Terms section B, https://www.anthropic.com/legal/commercial-terms (both assign Anthropic's interest, if any, in Outputs to the user or customer; the governing account was not recorded). No generative audio model produced any note. The TK-16 SoundFont plays the MIDI and is not embedded.
-  - Inputs: content/library/starter-audio/files/Media/music/interior.mid (SHA-256 d1d8de375b5e4dfa827907dfe60334d1b49352b3cc4852f75f3a11d5555eec6b)
+  - Inputs: content/library/starter-audio/pack.json (verified CC0-1.0 music and SFX)
 
 ## Full MIT licence text (LICENSE, verbatim)
 

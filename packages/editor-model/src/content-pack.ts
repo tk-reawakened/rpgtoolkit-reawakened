@@ -49,6 +49,7 @@ export interface PackStart {
   readonly initChar?: string;
   readonly menuPlugin?: string;
   readonly fightPlugin?: string;
+  readonly gameOverPrg?: string;
   readonly fightingDisabled?: number;
 }
 
@@ -106,7 +107,7 @@ const VERSION = /^\d+\.\d+\.\d+$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const NOTICE_FOLDER = "Notices";
 const ROOT_FOLDERS: ReadonlySet<string> = new Set([...Object.values(ASSET_FOLDERS), NOTICE_FOLDER]);
-const START_FIELDS = ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin", "fightingDisabled"] as const;
+const START_FIELDS = ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin", "gameOverPrg", "fightingDisabled"] as const;
 const SOURCE_METHODS = ["procedural", "manual", "ai-assisted", "imported"];
 const TOP_LEVEL = ["schema", "schemaVersion", "id", "version", "kind", "title", "summary", "dependsOn", "compatibility", "licences", "sources", "files", "start", "state", "selection", "authoring"];
 
@@ -236,10 +237,11 @@ export function parsePackManifest(text: string): ManifestResult {
     if (!isObject(start)) problems.push("start must be an object.");
     else {
       exactKeys(start, START_FIELDS, "start", problems);
-      for (const field of ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin"] as const) if (start[field] !== undefined && typeof start[field] !== "string") problems.push(`start.${field} must be text.`);
-      const startup = start["startupPrg"];
-      if (typeof startup === "string" && startup !== "") {
-        const raw = startup.replaceAll("\\", "/");
+      for (const field of ["startupPrg", "initBoard", "initChar", "menuPlugin", "fightPlugin", "gameOverPrg"] as const) if (start[field] !== undefined && typeof start[field] !== "string") problems.push(`start.${field} must be text.`);
+      for (const programField of ["startupPrg", "gameOverPrg"] as const) {
+        const value = start[programField];
+        if (typeof value !== "string" || value === "") continue;
+        const raw = value.replaceAll("\\", "/");
         const base = foldPath(raw).startsWith("prg/") ? raw : `Prg/${raw}`;
         const parts: string[] = [];
         let escaped = false;
@@ -251,13 +253,13 @@ export function parsePackManifest(text: string): ManifestResult {
           } else parts.push(part);
         }
         const normalized = escaped ? null : foldPath(parts.join("/"));
-        const resolvedStartup = launchAssetPath("Prg", "programs", startup);
-        if (/\.spec\.prg$/i.test(startup) || normalized === null || normalized === "prg/script-spec" || normalized.startsWith("prg/script-spec/") || resolvedStartup === null) {
-          problems.push("start.startupPrg cannot be a creator test or a Prg/script-spec file: the exporter strips it, so the game would not start.");
+        const resolvedProgram = launchAssetPath("Prg", "programs", value);
+        if (/\.spec\.prg$/i.test(value) || normalized === null || normalized === "prg/script-spec" || normalized.startsWith("prg/script-spec/") || resolvedProgram === null) {
+          problems.push(`start.${programField} cannot be a creator test or a Prg/script-spec file: the exporter strips it, so the game would not start.`);
         }
       }
       if (start["fightingDisabled"] !== undefined && start["fightingDisabled"] !== 0 && start["fightingDisabled"] !== 1) problems.push("start.fightingDisabled must be 0 or 1.");
-      for (const [field, folder, kind] of [["startupPrg", ASSET_FOLDERS.programs, "programs"], ["initBoard", ASSET_FOLDERS.boards, "boards"], ["initChar", ASSET_FOLDERS.characters, "characters"]] as const) {
+      for (const [field, folder, kind] of [["startupPrg", ASSET_FOLDERS.programs, "programs"], ["gameOverPrg", ASSET_FOLDERS.programs, "programs"], ["initBoard", ASSET_FOLDERS.boards, "boards"], ["initChar", ASSET_FOLDERS.characters, "characters"]] as const) {
         const value = start[field];
         if (typeof value !== "string" || value === "") continue;
         const resolved = launchAssetPath(folder as "Prg" | "Boards" | "Chrs", kind, value);
@@ -710,6 +712,7 @@ export function describeContentInstall(plan: ContentInstallPlan): string {
     start.initBoard === undefined ? null : `first board ${start.initBoard}`,
     start.initChar === undefined ? null : `first character ${start.initChar}`,
     start.startupPrg === undefined ? null : start.startupPrg === "" ? "no start-up program" : `start-up program ${start.startupPrg}`,
+    start.gameOverPrg === undefined || start.gameOverPrg === "" ? null : `game-over program ${start.gameOverPrg}`,
     start.menuPlugin === undefined ? null : "the built-in menu and battle",
     start.fightingDisabled === 1 ? "random battles disabled" : null,
   ].filter((setting): setting is string => setting !== null);

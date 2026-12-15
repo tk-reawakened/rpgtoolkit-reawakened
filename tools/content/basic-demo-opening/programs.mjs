@@ -1,7 +1,5 @@
-// The opening's two programs, as plain RPGCode text. Each line is ASCII so it is also valid Windows-1252, the encoding a
-// program file is stored in. Supplied opening lines are kept verbatim from the starter-game concept (the owner's
-// already-made creative decisions); lines added for production (Mum's lunch wording, the objective sentence, optional
-// banter) say so in the pack record and stay ordinary editable content.
+// All RPGCode programs for BASIC DEMO! (stories 33.2, 33.9, and 33.10).
+// Every line is strictly ASCII (<= 126) so Windows-1252 storage is byte-exact.
 
 const lines = (...rows) => `${rows.join("\r\n")}\r\n`;
 
@@ -11,11 +9,15 @@ export const HOME_ENTER = lines(
   "// The opening plays once. A saved game that already has it does not play it again.",
   "if (demo_opening_done == 0)",
   "{",
-  "    // Rowan's starting gear: ordinary items in the inventory, then equipped.",
+  "    // Rowan's starting gear and supplies: ordinary items and gold.",
   '    giveitem("fencing-foil.itm")',
   '    giveitem("varsity-jacket.itm")',
   '    equip("Rowan", 3, "fencing-foil.itm")',
   '    equip("Rowan", 5, "varsity-jacket.itm")',
+  "    givegp(50)",
+  '    giveitem("health-potion.itm")',
+  '    giveitem("health-potion.itm")',
+  '    giveitem("health-potion.itm")',
   "",
   '    mwin("Mum: Behold. A mighty warrior.")',
   '    mwin("Rowan: Morning, Mum.")',
@@ -69,7 +71,7 @@ export const HOME_ENTER = lines(
   "}",
 );
 
-/** Mum's conversation: one Packed Lunch the first time, optional banter after. */
+/** Mum's conversation: one Packed Lunch the first time, Pip cameo once, optional banter otherwise. */
 export const MUM = lines(
   "// Mum, on her yoga mat. Talk to her with the activation key.",
   "if (demo_lunch_given == 0)",
@@ -80,6 +82,17 @@ export const MUM = lines(
   '    giveitem("packed-lunch.itm")',
   "    demo_lunch_given = 1",
   '    mwin("You received a Packed Lunch.")',
+  "    wait()",
+  "    mwincls()",
+  "    end()",
+  "}",
+  "",
+  "if (demo_pip_recruited == 1 && demo_mum_pip_chat == 0)",
+  "{",
+  "    demo_mum_pip_chat = 1",
+  '    mwin("Pip: Wait. Your mum is THE mighty warrior?")',
+  '    mwin("Rowan: Please don\'t encourage her.")',
+  '    mwin("Mum: Finally. Someone with an education.")',
   "    wait()",
   "    mwincls()",
   "    end()",
@@ -111,5 +124,467 @@ export const MUM = lines(
   "}",
   "wait()",
   "mwincls()",
+  "}",
+);
+
+const doorProgram = (targetBoard, x, y) => lines(
+  `// Door transition to ${targetBoard}.`,
+  'mediaplay("sfx/demo-door.wav", { track: "sfx", loop: 0 })',
+  `send("${targetBoard}", ${x}, ${y}, 1)`,
+);
+
+export const DOOR_HOME_TO_TOWN = doorProgram("town.brd", 6, 10);
+export const DOOR_TOWN_TO_HOME = doorProgram("home.brd", 10, 13);
+export const DOOR_TOWN_TO_SHOP = doorProgram("shop.brd", 10, 13);
+export const DOOR_SHOP_TO_TOWN = doorProgram("town.brd", 14, 10);
+export const DOOR_TOWN_TO_DISPLAY = doorProgram("display-room.brd", 10, 13);
+export const DOOR_DISPLAY_TO_TOWN = doorProgram("town.brd", 22, 10);
+export const DOOR_TOWN_TO_WOODLAND = lines(
+  "// Trail exit east to woodland.brd.",
+  'send("woodland.brd", 2, 11, 1)',
+);
+export const DOOR_WOODLAND_TO_TOWN = lines(
+  "// Trail exit west to town.brd.",
+  'send("town.brd", 26, 12, 1)',
+);
+export const DOOR_WOODLAND_TO_CLUBHOUSE = doorProgram("clubhouse.brd", 10, 13);
+export const DOOR_CLUBHOUSE_TO_WOODLAND = doorProgram("woodland.brd", 26, 12);
+
+export const TOWN_ENTER = lines(
+  "// Hometown plaza enter program.",
+  "if (demo_ending_done == 1)",
+  "{",
+  '    quest_main_objective$ = "Quest complete! Open this project in the TK Reawakened editor to make it yours."',
+  "}",
+);
+
+export const SHOP_ENTER = lines(
+  "// Corner shop enter program.",
+);
+
+export const DISPLAY_ROOM_ENTER = lines(
+  "// High school display room enter program.",
+);
+
+export const WOODLAND_ENTER = lines(
+  "// Woodland enter program: hide any collectibles, companion NPC, or cleared encounters from saved progress.",
+  "if (demo_herb_moonleaf == 1)",
+  "{",
+  '    eraseitem("herb-moonleaf-pickup.itm")',
+  "}",
+  "if (demo_herb_redcap == 1)",
+  "{",
+  '    eraseitem("herb-redcap-pickup.itm")',
+  "}",
+  "if (demo_herb_sunbell == 1)",
+  "{",
+  '    eraseitem("herb-sunbell-pickup.itm")',
+  "}",
+  "if (demo_chest_pendant == 1)",
+  "{",
+  '    eraseitem("pendant-chest.itm")',
+  "}",
+  "if (demo_enc_woodland_1 == 1)",
+  "{",
+  '    eraseitem("slime-patrol.itm")',
+  "}",
+  "if (demo_pip_recruited == 1)",
+  "{",
+  '    eraseitem("pip-npc.itm")',
+  "}",
+  "if (demo_enc_woodland_2 == 1)",
+  "{",
+  '    eraseitem("woodland-ambush.itm")',
+  "}",
+);
+
+export const CLUBHOUSE_ENTER = lines(
+  "// Rival clubhouse enter program: hide Darren once cleared.",
+  "if (demo_boss_darren_cleared == 1)",
+  "{",
+  '    eraseitem("darren-npc.itm")',
+  "}",
+);
+
+export const DESTINY = lines(
+  "// Destiny, outside the high school.",
+  "if (demo_ending_done == 1)",
+  "{",
+  '    mwin("Destiny: Magnificent. Ticket closed before five. Go edit the project whenever you want.")',
+  "    wait()",
+  "    mwincls()",
+  "    end()",
+  "}",
+  "if (demo_mascot_recovered == 1)",
+  "{",
+  '    mwin("Destiny: You actually got it back! Take it inside the display room right behind me.")',
+  "    wait()",
+  "    mwincls()",
+  "    end()",
+  "}",
+  "if (demo_destiny_briefed == 0)",
+  "{",
+  "    demo_destiny_briefed = 1",
+  "    quest_main_stage = 2",
+  '    quest_main_objective$ = "Head east into the Woodland to reach the rival clubhouse and recover the mascot."',
+  "    phone_msg_count = 4",
+  '    phone_msg_4_from$ = "Destiny"',
+  '    phone_msg_4_text$ = "rival school took the mascot east into the woods. branch out."',
+  '    mediaplay("sfx/demo-quest.wav", { track: "sfx", loop: 0 })',
+  '    mwin("Destiny: They\'ve taken the MacGuffin. Our proud school mascot.")',
+  '    mwin("Rowan: We used to stick chewing gum in its mouth.")',
+  '    mwin("Destiny: And now we\'re responsible adults. Go get it back.")',
+  "    wait()",
+  "    mwincls()",
+  '    mwin("Rowan: Who\'s on the response team?")',
+  '    mwin("Destiny: You. Recruitment\'s frozen.")',
+  '    mwin("Rowan: I\'m a software engineer. And I did fencing for one semester.")',
+  '    mwin("Destiny: Hardware problem. Most experienced swordsman. Head east into the woods!")',
+  "    wait()",
+  "    mwincls()",
+  "    end()",
+  "}",
+  'mwin("Destiny: The woods are east of the plaza. Watch out for slimes and check the shop first if you need potions.")',
+  "wait()",
+  "mwincls()",
+);
+
+export const VILLAGER = lines(
+  "// Friendly hometown resident.",
+  "if (demo_ending_done == 1)",
+  "{",
+  '    mwin("Villager: Nobody still knows what animal the mascot is, and honestly that feels right.")',
+  "    wait()",
+  "    mwincls()",
+  "    end()",
+  "}",
+  'mwin("Villager: The shopkeeper has been asking for three woodland herbs, and some rival kid in a cape ran east earlier.")',
+  "wait()",
+  "mwincls()",
+);
+
+export const SHOPKEEPER = lines(
+  "// Shopkeeper: first-visit line, optional 3-herb quest exchange, and stock shop.",
+  "if (demo_shop_intro == 0)",
+  "{",
+  "    demo_shop_intro = 1",
+  '    mwin("Shopkeeper: For your journey.")',
+  '    mwin("Rowan: The woods are right there.")',
+  '    mwin("Shopkeeper: Then pace yourself.")',
+  "    wait()",
+  "    mwincls()",
+  "}",
+  "if (demo_herb_quest_stage < 2)",
+  "{",
+  '    if (itemcount("herb-moonleaf.itm") >= 1 && itemcount("herb-redcap.itm") >= 1 && itemcount("herb-sunbell.itm") >= 1)',
+  "    {",
+  '        takeitem("herb-moonleaf.itm")',
+  '        takeitem("herb-redcap.itm")',
+  '        takeitem("herb-sunbell.itm")',
+  '        giveitem("health-potion.itm")',
+  '        giveitem("health-potion.itm")',
+  "        demo_herb_quest_stage = 2",
+  '        mediaplay("sfx/demo-quest.wav", { track: "sfx", loop: 0 })',
+  '        mwin("Shopkeeper: Moonleaf, Redcap, and Sunbell! Fresh sprigs. Here are two Health Potions on the house.")',
+  "        wait()",
+  "        mwincls()",
+  "    }",
+  "    else",
+  "    {",
+  "        if (demo_herb_quest_stage == 0)",
+  "        {",
+  "            demo_herb_quest_stage = 1",
+  '            mwin("Shopkeeper: Three sprigs in the woods -- Moonleaf, Redcap, and Sunbell. They\'re the plants that look collectable. Bring all three for two free Health Potions!")',
+  "            wait()",
+  "            mwincls()",
+  "        }",
+  "    }",
+  "}",
+  'CallShop("health-potion.itm", "magic-tonic.itm")',
+);
+
+const herbProgram = (flag, itemFile, label) => lines(
+  `// Pick up ${label} once.`,
+  `if (${flag} == 0)`,
+  "{",
+  `    ${flag} = 1`,
+  `    giveitem("${itemFile}")`,
+  '    mediaplay("sfx/demo-pickup.wav", { track: "sfx", loop: 0 })',
+  `    mwin("Found ${label}!")`,
+  "    wait()",
+  "    mwincls()",
+  "    eraseitem(\"source\")",
+  "}",
+);
+
+export const HERB_MOONLEAF = herbProgram("demo_herb_moonleaf", "herb-moonleaf.itm", "Moonleaf Herb");
+export const HERB_REDCAP = herbProgram("demo_herb_redcap", "herb-redcap.itm", "Redcap Herb");
+export const HERB_SUNBELL = herbProgram("demo_herb_sunbell", "herb-sunbell.itm", "Sunbell Herb");
+
+export const CHEST_PENDANT = lines(
+  "// One-time side-path treasure chest.",
+  "if (demo_chest_pendant == 0)",
+  "{",
+  "    demo_chest_pendant = 1",
+  '    giveitem("pendant-potential.itm")',
+  '    mediaplay("sfx/demo-pickup.wav", { track: "sfx", loop: 0 })',
+  '    mwin("Opened the chest! Received Pendant of Slightly More Potential (+6 SMP, +1 DP).")',
+  "    wait()",
+  "    mwincls()",
+  "    eraseitem(\"source\")",
+  "}",
+);
+
+export const PIP_RECRUIT = lines(
+  "// Pip joins the party before the clubhouse guard encounter and boss.",
+  "if (demo_pip_recruited == 0)",
+  "{",
+  "    demo_pip_recruited = 1",
+  '    addplayer("pip.tem")',
+  '    mediaplay("sfx/demo-quest.wav", { track: "sfx", loop: 0 })',
+  '    quest_main_objective$ = "Push past the clubhouse guards with Pip and confront Darren inside."',
+  '    mwin("Pip: Hi! I\'m Pip, rival school class of \'24. Look, Darren\'s cape is honestly embarrassing all of us.")',
+  '    mwin("Rowan: You want to help get our mascot back?")',
+  '    mwin("Pip: Totally! I brought healing tonics and Hotfix! Let\'s go!")',
+  "    wait()",
+  "    mwincls()",
+  '    mwin("Pip joined the party!")',
+  "    wait()",
+  "    mwincls()",
+  "    eraseitem(\"source\")",
+  "}",
+);
+
+export const ENC_WOODLAND_1 = lines(
+  "// Visible encounter 1 on the woodland trail.",
+  "if (demo_enc_woodland_1 == 0)",
+  "{",
+  '    mwin("Slime: We were told this was a non-combat role.")',
+  "    wait()",
+  "    mwincls()",
+  '    FightEnemy("slime-scout.ene", "woodland-battle.bkg")',
+  "}",
+);
+
+export const ENC_WOODLAND_1_WIN = lines(
+  "// Encounter 1 win handler.",
+  "demo_enc_woodland_1 = 1",
+  'eraseitem("slime-patrol.itm")',
+);
+
+export const ENC_WOODLAND_2 = lines(
+  "// Visible encounter 2 guarding the rival clubhouse.",
+  "if (demo_enc_woodland_2 == 0)",
+  "{",
+  '    mwin("Clubhouse Guards: None shall pass without a visitor badge!")',
+  "    wait()",
+  "    mwincls()",
+  '    FightEnemy("slime-guard.ene", "bat-guard.ene", "woodland-battle.bkg")',
+  "}",
+);
+
+export const ENC_WOODLAND_2_WIN = lines(
+  "// Encounter 2 win handler.",
+  "demo_enc_woodland_2 = 1",
+  'eraseitem("woodland-ambush.itm")',
+);
+
+export const ENC_WOODLAND_RUN = lines(
+  "// Escaping leaves the visible encounter intact and waits for a fresh interaction.",
+  'mwin("You step back down the trail. The opponent is still watching the path.")',
+  "wait()",
+  "mwincls()",
+);
+
+export const BOSS_DARREN = lines(
+  "// Boss encounter inside the rival clubhouse.",
+  "if (demo_boss_darren_cleared == 0)",
+  "{",
+  "    demo_darren_turn = 0",
+  "    demo_darren_charged = 0",
+  '    mwin("LORD SLIGHTLY INCONVENIENT: You\'ve defeated my outer defences!")',
+  '    mwin("Rowan: Two slimes and a bat.")',
+  '    mwin("Darren: We\'re a lean organisation. Still wearing your little computer sports jacket?")',
+  "    wait()",
+  "    mwincls()",
+  '    mwin("The phone buzzes -- Destiny: don\'t let him expense the cape.")',
+  "    wait()",
+  "    mwincls()",
+  '    FightEnemy("darren.ene", "slime-attendant.ene", "boss-clubhouse.bkg")',
+  "}",
+);
+
+export const DARREN_AI = lines(
+  "// Darren boss custom AI: telegraphs Executive Cape Slam one turn before delivering it.",
+  "local(caster) = stockBattle.resolveFighter(context.source)",
+  "local(victim) = stockBattle.resolveFighter(context.target)",
+  "demo_darren_turn = demo_darren_turn + 1",
+  "if (demo_darren_charged == 1)",
+  "{",
+  "    demo_darren_charged = 0",
+  '    mwin("Lord Slightly Inconvenient unleashes Executive Cape Slam!")',
+  "    wait()",
+  "    mwincls()",
+  "    special({ source: caster, target: victim, amount: 14 })",
+  "    end()",
+  "}",
+  "if (demo_darren_turn == 2 || demo_darren_turn == 4 || demo_darren_turn == 6)",
+  "{",
+  "    demo_darren_charged = 1",
+  '    mwin("Lord Slightly Inconvenient whips his cape high! A heavy Cape Slam is coming next turn!")',
+  "    wait()",
+  "    mwincls()",
+  "    end()",
+  "}",
+  "stockBattle.attack(caster, victim)",
+);
+
+export const BOSS_DARREN_WIN = lines(
+  "// Darren boss win handler.",
+  "demo_boss_darren_cleared = 1",
+  "demo_mascot_recovered = 1",
+  "quest_main_stage = 3",
+  'quest_main_objective$ = "Take the school mascot back to the High School display room in Hometown."',
+  "phone_msg_count = 5",
+  'phone_msg_5_from$ = "Destiny"',
+  'phone_msg_5_text$ = "amazing!! bring the mascot back to the school display room"',
+  'giveitem("mascot-trophy.itm")',
+  'mediaplay("sfx/demo-quest.wav", { track: "sfx", loop: 0 })',
+  'eraseitem("darren-npc.itm")',
+  'mwin("Darren: Fine! Take the trophy! The cape is non-refundable anyway.")',
+  'mwin("Recovered the Main MacGuffin!")',
+  "wait()",
+  "mwincls()",
+);
+
+export const BOSS_DARREN_RUN = lines(
+  "// Boss escape handler.",
+  'mwin("Darren: Yes, flee! Tell your school board of my cape!")',
+  "wait()",
+  "mwincls()",
+);
+
+export const DISPLAY_CASE = lines(
+  "// Mascot display case inside the High School display room.",
+  "if (demo_ending_done == 1)",
+  "{",
+  '    mwin("The Main MacGuffin sits proudly in its display case. Open this project in the TK Reawakened editor to change the world, dialogue, items, or battles!")',
+  "    wait()",
+  "    mwincls()",
+  "    end()",
+  "}",
+  "if (demo_mascot_recovered == 1)",
+  "{",
+  '    takeitem("mascot-trophy.itm")',
+  "    demo_mascot_recovered = 0",
+  "    demo_ending_done = 1",
+  "    quest_main_stage = 4",
+  '    quest_main_objective$ = "Quest complete! Open this project in the TK Reawakened editor to make it yours."',
+  '    mediaplay("music/demo-victory.mid", { track: "music", loop: 1 })',
+  '    mediaplay("sfx/demo-quest.wav", { track: "sfx", loop: 0 })',
+  '    mwin("You return the Main MacGuffin to the display case. Nothing happens.")',
+  '    mwin("Destiny: Magnificent. Working perfectly.")',
+  "    wait()",
+  "    mwincls()",
+  '    mwin("The phone buzzes -- Destiny: Great job! The council also approved 47 side quests and a fishing minigame.")',
+  '    mwin("Rowan: Declined. Scope creep rejected. Returning to annual leave.")',
+  "    wait()",
+  "    mwincls()",
+  '    mwin("THE END -- Thanks for playing BASIC DEMO! Open this project in the editor to make it your own game.")',
+  "    wait()",
+  "    mwincls()",
+  "    end()",
+  "}",
+  'mwin("An empty glass display case. Plaque: THE MAIN MACGUFFIN (Missing).")',
+  "wait()",
+  "mwincls()",
+);
+
+export const SPECIAL_THUNDERSTORM = lines(
+  "// Budget Thunderstorm: deals 9 HP to every living enemy.",
+  "local(caster) = stockBattle.resolveFighter(context.source)",
+  "local(size) = battle.partySize(0)",
+  "local(index) = 0",
+  "local(foe)",
+  "while (index < size)",
+  "{",
+  "    foe = battle.fighter(0, index)",
+  "    if (foe != null && foe.hp > 0)",
+  "    {",
+  '        special({ source: caster, target: foe, amount: 9 })',
+  "    }",
+  "    index = index + 1",
+  "}",
+);
+
+export const GAME_OVER = lines(
+  "// Defeat handler (`start.gameOverPrg`): warns clearly about unsaved progress and offers Load Save or Restart.",
+  "local(file)",
+  "local(act)",
+  "local(note) = \"\"",
+  "local(redraw) = 1",
+  "local(done) = 0",
+  "local(loadBtn) = { x: 150, y: 268, w: 150, h: 32 }",
+  "local(restartBtn) = { x: 340, y: 268, w: 150, h: 32 }",
+  "while (done == 0)",
+  "{",
+  "    if (redraw == 1)",
+  "    {",
+  "        clear()",
+  "        colorrgb(16, 18, 28)",
+  "        fillrect(0, 0, 639, 479)",
+  "        colorrgb(245, 224, 150)",
+  "        fontsize(20)",
+  '        pixeltext(230, 148, "PARTY DEFEATED")',
+  "        colorrgb(235, 238, 250)",
+  "        fontsize(12)",
+  '        pixeltext(122, 196, "Unsaved progress since your last save will be lost.")',
+  "        if (note != \"\")",
+  "        {",
+  "            colorrgb(255, 196, 130)",
+  "            pixeltext(170, 228, note)",
+  "        }",
+  "    }",
+  '    uiBegin("gameover", "menu", 150, 268, 340, 32)',
+  '    uiItem("Load Save", { id: "load", enabled: 1, value: "", bounds: loadBtn })',
+  '    uiItem("Restart Game", { id: "restart", enabled: 1, value: "", bounds: restartBtn })',
+  "    if (redraw == 1)",
+  "    {",
+  "        colorrgb(34, 40, 64)",
+  "        fillrect(150, 268, 299, 299)",
+  "        fillrect(340, 268, 489, 299)",
+  "        colorrgb(184, 192, 220)",
+  "        drawrect(150, 268, 299, 299)",
+  "        drawrect(340, 268, 489, 299)",
+  "        colorrgb(248, 250, 255)",
+  "        fontsize(14)",
+  '        pixeltext(182, 276, "Load Save")',
+  '        pixeltext(358, 276, "Restart Game")',
+  "    }",
+  "    uiEnd()",
+  "    redraw = 0",
+  "    act = uiActivated()",
+  "    if (act == 0)",
+  "    {",
+  "        clear()",
+  "        colorrgb(0, 0, 0)",
+  "        fillrect(0, 0, 639, 479)",
+  '        file = dirsav("Load Save", false, 15, 0, "")',
+  '        if (file != "CANCEL")',
+  "        {",
+  "            if (load(file) == 1)",
+  "            {",
+  "                end()",
+  "            }",
+  '            note = "That save could not be loaded."',
+  "        }",
+  "        redraw = 1",
+  "    }",
+  "    if (act == 1)",
+  "    {",
+  "        reset()",
+  "        done = 1",
+  "    }",
+  "    delay(0.016)",
   "}",
 );

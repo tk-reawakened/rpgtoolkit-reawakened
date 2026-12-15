@@ -519,7 +519,7 @@ test("the editor ships exactly the committed content: every embedded file is its
   }
   const catalog = JSON.parse(readFileSync(join(repoRoot, "content", "catalog.json"), "utf8")) as { packs: { id: string; version: string }[] };
   deepEqual(catalog.packs.map((entry) => entry.id), BUNDLED_CATALOG.packs.map((pack) => pack.manifest.id));
-  equal(BUNDLED_CATALOG.release, "basic-demo-0.7.0");
+  equal(BUNDLED_CATALOG.release, "basic-demo-0.8.0");
   ok(utf8Decode(OPENING.read(`Notices/${OPENING.manifest.id}.md`) ?? new Uint8Array()).includes("Permission is hereby granted"), "the notice carries the full MIT text");
   deepEqual(Buffer.from(decodeBase64("aGVsbG8gd29ybGQ=")), Buffer.from("hello world"));
   deepEqual(Buffer.from(decodeBase64("")), Buffer.from(""));
@@ -546,8 +546,8 @@ test("the Demo item is exclusive with the plain items it replaces, and the wizar
   ok(demo !== undefined && demo.unavailable === null);
   if (demo === undefined) return;
   deepEqual([...(demo.excludes ?? [])], ["start-program", "start-board", "start-character"]);
-  match(demo.writes, /^43 files \(\d+ KB\) in Bitmap/);
-  match(demo.writes, /first board home\.brd, first character rowan\.tem, no start-up program, the built-in menu and battle, random battles disabled/);
+  match(demo.writes, new RegExp(`^${OPENING.manifest.files.length} files \\((?:\\d+ KB|[\\d.]+ MB)\\) in Bitmap`));
+  match(demo.writes, /first board home\.brd, first character rowan\.tem, no start-up program, game-over program game-over\.prg, the built-in menu and battle, random battles disabled/);
   match(demo.provenance, /CC0-1\.0 and MIT/);
   match(demo.provenance, /Draft content: some art is a placeholder study and some source terms are not verified/);
   equal(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo", "start-board"] }).length, 1);
@@ -576,7 +576,7 @@ test("creating the Demo writes its board, character and items, sets the start in
   ok(main.ok);
   if (main.ok) {
     equal(main.value.gameTitle, "BASIC DEMO");
-    deepEqual([main.value.initBoard, main.value.initChar, main.value.startupPrg, main.value.menuPlugin, main.value.fightPlugin], ["home.brd", "rowan.tem", "", "tk3menu.dll", "tk3fight.dll"]);
+    deepEqual([main.value.initBoard, main.value.initChar, main.value.startupPrg, main.value.menuPlugin, main.value.fightPlugin, main.value.gameOverPrg], ["home.brd", "rowan.tem", "", "tk3menu.dll", "tk3fight.dll", "game-over.prg"]);
     equal(main.value.fightingDisabled, 1, "random battles are disabled for the whole game");
   }
   const board = readBoard(new BinaryReader(host.bytesOf("Boards/home.brd") ?? new Uint8Array(), "Boards/home.brd"));
@@ -587,7 +587,11 @@ test("creating the Demo writes its board, character and items, sets the start in
     deepEqual(board.value.properties.start, { x: 320, y: 400, layer: 1 });
     equal(board.value.properties.enterPrg, "home-enter.prg");
     equal(board.value.properties.allowBattles, 0);
-    deepEqual(board.value.vectors.filter((vector) => vector.type === 1).map((vector) => vector.handle), ["North wall", "West wall", "East wall", "South wall", "Stairs", "Sofa", "Bookshelf", "Fridge and counter", "Plant pot", "Side table", "Fencing bag and mask"]);
+    deepEqual(board.value.vectors.filter((vector) => vector.type === 1).map((vector) => vector.handle), [
+      "North wall", "West wall", "East wall", "South wall west", "South wall east",
+      "plant-monstera Footprint", "sofa-teal Footprint", "table-coffee Footprint",
+      "bookcase-low Footprint", "counter-kitchen-sink Footprint", "fridge-green Footprint",
+    ]);
     deepEqual(board.value.vectors.filter((vector) => vector.type === 2).map((vector) => vector.handle), [], "no under-vector promotes floor over a sprite (#4606)");
   }
   const character = readCharacter(new BinaryReader(host.bytesOf("Chrs/rowan.tem") ?? new Uint8Array(), "Chrs/rowan.tem"));
@@ -624,13 +628,13 @@ test("the contents summary before writing is the plan's own numbers, and the pla
   ok(planned.ok);
   if (!planned.ok) return;
   const text = describeContentInstall(planned.plan);
-  match(text, new RegExp(`^${planned.plan.files.length} files \\(\\d+ KB\\)`));
+  match(text, new RegExp(`^${planned.plan.files.length} files \\((?:\\d+ KB|[\\d.]+ MB)\\)`));
   match(text, /random battles disabled/);
   const checked = await verifyContentInstall(planned.plan);
   ok(checked.ok);
   const contribution = contentContribution(planned.plan, checked.files);
   deepEqual(contribution.files.map((file) => file.path), planned.plan.files.map((file) => file.path));
-  deepEqual(contribution.main, { initBoard: "home.brd", initChar: "rowan.tem", startupPrg: "", menuPlugin: "tk3menu.dll", fightPlugin: "tk3fight.dll", fightingDisabled: 1 });
+  deepEqual(contribution.main, { initBoard: "home.brd", initChar: "rowan.tem", startupPrg: "", menuPlugin: "tk3menu.dll", fightPlugin: "tk3fight.dll", gameOverPrg: "game-over.prg", fightingDisabled: 1 });
   const project = planNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] });
   ok(project.ok);
   if (project.ok) deepEqual(project.plan.files.at(-1)?.role, "main", "the main file is still written last");
@@ -1261,5 +1265,47 @@ test("the traditional extras ship separately and stay out of the Demo theme", as
     const lower = await lowerScenePackImages(scene, "Boards/extras.tkrscn", async (path) => path === stampPath ? stamp.assetPack : null, async (path) => path === atlasPath ? atlas : null);
     ok(lower.ok, lower.ok ? "" : lower.problems.map((problem) => problem.message).join("; "));
     if (lower.ok) equal(lower.images.length, 1, `${asset.id} places one image from the extras atlas`);
+  }
+});
+
+test("start.gameOverPrg validates, propagates into the created main file, and leaves Blank empty", async () => {
+  const missing = parsePackManifest(manifest({ start: { ...OPENING.manifest.start, gameOverPrg: "missing-gameover.prg" } }));
+  equal(missing.ok, false);
+  if (!missing.ok) match(missing.problems.join(" "), /start\.gameOverPrg.*not a Prg file/);
+
+  const stripped = parsePackManifest(manifest({ start: { ...OPENING.manifest.start, gameOverPrg: "test.spec.prg" } }));
+  equal(stripped.ok, false);
+  if (!stripped.ok) match(stripped.problems.join(" "), /start\.gameOverPrg.*exporter strips/);
+
+  const baseFiles: Record<string, Uint8Array> = Object.fromEntries(OPENING.manifest.files.map((file) => [file.path, OPENING.read(file.path)!]));
+  const gameOverBytes = utf8Encode("// defeat\nreset()\n");
+  baseFiles["Prg/game-over.prg"] = gameOverBytes;
+  const extendedManifest = manifest({
+    files: [
+      ...OPENING.manifest.files.filter((file) => file.path !== "Prg/game-over.prg"),
+      { path: "Prg/game-over.prg", bytes: gameOverBytes.byteLength, sha256: createHash("sha256").update(gameOverBytes).digest("hex"), purpose: "defeat handler", source: OPENING.manifest.sources[0]!.id },
+    ].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)),
+    start: { ...OPENING.manifest.start, gameOverPrg: "game-over.prg" },
+  });
+  const demoPack = pack("basic-demo-opening", extendedManifest, baseFiles);
+  const catalog: ContentCatalog = { release: "test", packs: [demoPack] };
+  const starter = packStarter(catalog, "basic-demo-opening", { id: "demo", excludes: [] });
+  equal(starter.unavailable, null);
+  const host = createMemoryPlatformServices({ files: {} });
+  const created = await createNewProject(host.fs, { gameName: "Demo", mainFile: "Demo.gam", starters: ["demo"] }, [starter]);
+  ok(created.ok, created.ok ? "" : created.message);
+  if (created.ok) {
+    const main = readMainFile(new BinaryReader(host.bytesOf(created.mainPath)!, created.mainPath));
+    ok(main.ok);
+    if (main.ok) equal(main.value.gameOverPrg, "game-over.prg");
+  }
+
+  const blankHost = createMemoryPlatformServices({ files: {} });
+  const blank = await createNewProject(blankHost.fs, { gameName: "Blank", mainFile: "Blank.gam", starters: [] }, [starter]);
+  ok(blank.ok);
+  if (blank.ok) {
+    const main = readMainFile(new BinaryReader(blankHost.bytesOf(blank.mainPath)!, blank.mainPath));
+    ok(main.ok);
+    if (main.ok) equal(main.value.gameOverPrg, "");
   }
 });

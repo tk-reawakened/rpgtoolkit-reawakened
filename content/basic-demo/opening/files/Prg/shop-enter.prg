@@ -1,0 +1,1 @@
+// Corner shop enter program.

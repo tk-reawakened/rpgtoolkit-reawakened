@@ -147,7 +147,10 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await page.keyboard.press("Enter");
     await expect(page.getByRole("tab", { name: "Boards/home.brd" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("20 × 15 cells · 2 layers")).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Source" })).toHaveValue(/home-interior/);
+    const source = page.getByRole("combobox", { name: "Source" });
+    await expect(source).toHaveValue(/\.tst$/);
+    await source.selectOption("Tiles/home-interior.tst");
+    await expect(source).toHaveValue(/home-interior/);
     await expect(page.locator(".tkr-editor-slot canvas").first()).toBeVisible();
     const boardInspector = page.getByRole("complementary", { name: "Board inspector", exact: true });
     await expect(boardInspector).toBeVisible();
