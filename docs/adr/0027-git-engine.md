@@ -21,6 +21,7 @@ ADR 0022 says the editor must show which game files changed, preview the change,
 | Candidate | Where it runs | Licence | G6 result |
 |---|---|---|---|
 | isomorphic-git 1.44.13, with `@isomorphic-git/lightning-fs` 4.10.5 and `diff` 8.0.2 | Browser/desktop candidate; adapter and runtime claims unverified | Package metadata: MIT, MIT, BSD-3-Clause | **Blocked:** published isomorphic-git includes LGPL-3.0-or-later code (finding 3). Metadata alone was a false pass |
+| isomorphic-git 1.45.12 | Browser candidate; LightningFS proof only, existing project filesystem adapter unverified | Package metadata: MIT | **Unresolved:** preliminary inventory and Chromium proof are recorded below; complete G6 notices, production dependency closure and existing-host integration remain open |
 | simple-git 4.0.2 | Desktop only; drives a `git` binary the user has installed | MIT (direct package) | Direct package metadata passes; transitive closure is not inventoried, so candidate G6 status is unverified. Not usable in the browser |
 | nodegit 0.27.0 | Desktop, native | MIT (wrapper) | Fails on its libgit2 component (finding 1) |
 | wasm-git 0.0.17 | Browser, WebAssembly build of libgit2 | None declared | Blocked: licence unknown (finding 2) |
@@ -61,6 +62,16 @@ Direct-package evidence:
 | isomorphic-git | 1.44.13 | MIT | `LICENSE.md`, SHA-256 `b916888fb16893c3a1df138543f994b96bb6892d74b6777c3a080d9cd2520c48`; published bundle includes LGPL code | **fail** |
 | @isomorphic-git/lightning-fs | 4.10.5 | MIT | `LICENSE`, SHA-256 `df563bf6740c35bef4afefe212b1227499bddd83c39283bbe8a07b4d89c17cf1` | pass |
 | diff | 8.0.2 | BSD-3-Clause | `LICENSE`, SHA-256 `eda81a415869e67809f6a9f3fd6056062cb83a462118e07eec5e92b2e0c40ce9` | pass |
+
+## Follow-up evidence (2026-12-14; not an approval)
+
+The current published release is `isomorphic-git@1.45.12`, not the 1.44.13 release originally assessed. Its npm tarball integrity matched the registry metadata (`sha512-6vlUvw9atv92S/QpI8e8cjpPOr0BRJR3xkZeAbAepvUxNVCdjRFJ4swFRsEJrfccr6eJgOZKGr3AZt5mywNftw==`). The tarball contains 37 distributed files. A fresh inventory of its resolved production package tree reported 23 packages and no identified package-metadata or root-bundle licence failures; the same checker against the existing 1.44.13 fixture still reports the expected two LGPL root-bundle failures. The distributed 1.45.12 tree's SPDX marker scan found MIT markers only. Source-map review identified seven bundled dependency packages with non-copyleft licence declarations. This is candidate evidence, **not G6 clearance**: the fresh inventory was generated in a scratch copy, three package entries still lack a discovered root licence file (`clean-git-ref`, `diff3`, `minimisted`), notice completeness was not established, and the checker scans only the root `index.js`/`index.cjs` SPDX markers. No production dependency or committed licence inventory was changed.
+
+A disposable Chromium run under the editor's restrictive policy (`script-src 'self'; connect-src 'self'`, no `unsafe-eval` or network access) bundled 1.45.12 and exercised `init`, status, text-diff input, binary blob reads, stage, commit, and read-only log against LightningFS's IndexedDB-backed filesystem. It also verified an unstaged edit survived a commit. This establishes browser execution for that adapter, not integration with the editor's existing File System Access-backed project filesystem: the repository has no concrete `scm` service contract/host implementation, and this run did not operate on a user-selected project's `.git` directory. A separate OPFS-backed filesystem attempt did not pass, so that route remains unverified. The bundle also needed a browser `Buffer` polyfill in the scratch harness; its production dependency and G6 treatment were not settled.
+
+A disposable working tree using the installed desktop `git` binary completed status, diff, stage, commit, and read-only log. This verifies the CLI itself, not a desktop-host adapter or the proposed simple-git dependency closure. Both tests were scratch-only; they did not change project dependencies or select an engine.
+
+These results narrow the open questions but do not satisfy the proposed ADR's host-integration, full G6 inventory/notices, performance, or owner-decision gates. ADR 0027 remains Proposed; no owner acceptance or implementation authorization is implied.
 
 ## Decision (proposed)
 
