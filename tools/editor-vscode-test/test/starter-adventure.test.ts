@@ -772,6 +772,10 @@ test("Story 33.10: losing all party HP runs game-over.prg explicitly without sil
   const gameOverSurface = session.state().ui.actionSurfaces.find((s) => s.id === "gameover");
   ok(gameOverSurface, `game-over surface rendered: ${JSON.stringify(session.state().ui.actionSurfaces)}`);
   deepEqual(gameOverSurface.items.map((item) => item.label), ["Load Save", "Restart Game"], "offers Load Save and Restart Game");
+  const music = session.state().audio.tracks.find((entry) => entry.name === "music");
+  equal(music?.file, "media/music/demo-game-over.mid", "the defeat screen plays the game over cue (#5197)");
+  equal(music?.state, "playing");
+  equal(music?.voices[0]?.loop, false, "the game over cue plays once");
   deepEqual((await session.blobs.list?.("saves", session.gameId)) ?? [], ["saved/prebattle.sav"], "defeat does not silently overwrite saves");
 
   // Activate Restart Game (second uiItem: ArrowDown + Enter) and confirm game restarts cleanly from opening.

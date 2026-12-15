@@ -2107,6 +2107,13 @@
       "source": "home-music"
     },
     {
+      "path": "Media/music/demo-game-over.mid",
+      "bytes": 3602,
+      "sha256": "e298c1415fc9d523466c3f13d22f4ecc86fda501ca7616036dccd3a8ad0554d8",
+      "purpose": "Game over cue for the defeat screen, played once.",
+      "source": "home-music"
+    },
+    {
       "path": "Media/music/demo-town.mid",
       "bytes": 5519,
       "sha256": "d7c3966e2547a25381db2415bb911f5fa269d2417a33e967a2ea15f56171ab09",
@@ -3088,8 +3095,8 @@
     },
     {
       "path": "Prg/game-over.prg",
-      "bytes": 1938,
-      "sha256": "77528e2de62b58902a7b2bbc9a90fbfa938fa923b9dab6d71efe68422922ac97",
+      "bytes": 2114,
+      "sha256": "16e275d7cbd04252f0f07c453f32ca1e0cadb53a126413811fb197ccbe5067b8",
       "purpose": "Defeat screen with unsaved-progress warning and Load Save / Restart.",
       "source": "authored-programs"
     },

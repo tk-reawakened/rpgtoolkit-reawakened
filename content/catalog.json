@@ -21,7 +21,7 @@
     {
       "id": "basic-demo-opening",
       "version": "2.0.0",
-      "manifestSha256": "ddd1d9ee82642176f6a77639a599bb98b6e75932063508acd85bfd729e184bd2"
+      "manifestSha256": "c2648fbe7ab5a2d8f17c80a292fbe33e3b15ac0e5d1c88b7a3a8607b194dcb2f"
     },
     {
       "id": "basic-demo-title",
@@ -70,8 +70,8 @@
     },
     {
       "id": "starter-audio",
-      "version": "1.1.0",
-      "manifestSha256": "e577f6687bbf5d9384981fbf68e907b1e87e2e4b60b426e2509b943eaf570eee"
+      "version": "1.2.0",
+      "manifestSha256": "05e76a6396f21641ae82c031433afffa0eea0474718b38f55fbedb5d46f516c5"
     },
     {
       "id": "terrain-cave",

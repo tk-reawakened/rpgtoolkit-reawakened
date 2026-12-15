@@ -2,7 +2,7 @@
 
 This notice travels with the files of the `starter-audio` pack. It is copied into your project so your game keeps it when you package it.
 
-Seven of the eight music cues and all eighteen sound effects are original work written for this project and dedicated under CC0 1.0 to the extent the project holds rights. The eighth cue, `title-theme.mid`, is the owner's supplied title music, copied byte for byte, and is dedicated under CC0 1.0 by the owner himself, to the extent he holds rights in it; the Demo's title pack carries the same file.
+Eight of the nine music cues and all eighteen sound effects are original work written for this project and dedicated under CC0 1.0 to the extent the project holds rights. The ninth cue, `title-theme.mid`, is the owner's supplied title music, copied byte for byte, and is dedicated under CC0 1.0 by the owner himself, to the extent he holds rights in it; the Demo's title pack carries the same file.
 
 ## Licences
 
@@ -12,7 +12,7 @@ Seven of the eight music cues and all eighteen sound effects are original work w
 
 ## Sources
 
-- **composed-cues** (procedural, licence project-dedication): None: every cue is an original written for this project. Levels were set by channel volume (CC 7) and velocity from measurements; see gains.mjs.
+- **composed-cues** (procedural, licence project-dedication): None: every cue is an original written for this project. At the owner's request (2026-12-14) game-over.mid takes the title theme's key, tempo, instruments and gestures, but copies none of its notes. Levels were set by channel volume (CC 7) and velocity from measurements; see gains.mjs.
   - Tool: tools/content/starter-audio/lib/cues.mjs and score.mjs (hand-entered note/beat strings and chord lists), run by Node.js
   - Terms: Anthropic Consumer Terms section 4, https://www.anthropic.com/legal/consumer-terms, and Commercial Terms section B, https://www.anthropic.com/legal/commercial-terms (both assign Anthropic's interest, if any, in Outputs to the user or customer; the governing account was not recorded). No generative audio model produced any note. The TK-16 SoundFont plays the MIDI and is not embedded.
 - **synthesised-effects** (procedural, licence project-dedication): None: every effect is an original rendered to mono 16-bit PCM at 44.1 kHz.

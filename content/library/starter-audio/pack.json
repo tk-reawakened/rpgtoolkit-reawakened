@@ -2,10 +2,10 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "starter-audio",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "kind": "library",
   "title": "BASIC DEMO! music and sound effects",
-  "summary": "Eight music cues (seven original ones and the owner's supplied title theme) and eighteen original sound effects for ordinary games, playable with the stock audio commands and the bundled TK-16 SoundFont.",
+  "summary": "Nine music cues (eight original ones and the owner's supplied title theme) and eighteen original sound effects for ordinary games, playable with the stock audio commands and the bundled TK-16 SoundFont.",
   "dependsOn": [],
   "compatibility": {
     "tileSize": null,
@@ -37,7 +37,7 @@
       "tool": "tools/content/starter-audio/lib/cues.mjs and score.mjs (hand-entered note/beat strings and chord lists), run by Node.js",
       "terms": "Anthropic Consumer Terms section 4, https://www.anthropic.com/legal/consumer-terms, and Commercial Terms section B, https://www.anthropic.com/legal/commercial-terms (both assign Anthropic's interest, if any, in Outputs to the user or customer; the governing account was not recorded). No generative audio model produced any note. The TK-16 SoundFont plays the MIDI and is not embedded.",
       "inputs": [],
-      "modifications": "None: every cue is an original written for this project. Levels were set by channel volume (CC 7) and velocity from measurements; see gains.mjs.",
+      "modifications": "None: every cue is an original written for this project. At the owner's request (2026-12-14) game-over.mid takes the title theme's key, tempo, instruments and gestures, but copies none of its notes. Levels were set by channel volume (CC 7) and velocity from measurements; see gains.mjs.",
       "licence": "project-dedication"
     },
     {
@@ -90,6 +90,13 @@
       "bytes": 1864,
       "sha256": "6b1dda7aa7778d6afbf99441ae29b743a10d08d9be2faebaf1c68a37fa33bacb",
       "purpose": "Clubhouse, caves and dungeon, looping.",
+      "source": "composed-cues"
+    },
+    {
+      "path": "Media/music/game-over.mid",
+      "bytes": 3602,
+      "sha256": "e298c1415fc9d523466c3f13d22f4ecc86fda501ca7616036dccd3a8ad0554d8",
+      "purpose": "Game over: a deflating trombone, a swell and the trombone again, played once.",
       "source": "composed-cues"
     },
     {
@@ -255,8 +262,8 @@
     },
     {
       "path": "Notices/starter-audio.md",
-      "bytes": 6367,
-      "sha256": "0d63e378acc936eb8167aface9abfaf92f63d1a76d3f25615ad0a843def1e8d3",
+      "bytes": 6507,
+      "sha256": "1588a21bf0fe58c3e134b6d2a80de44d1e715cad8a2fa9a03d8f71a4c33a016d",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "documents"
     }
