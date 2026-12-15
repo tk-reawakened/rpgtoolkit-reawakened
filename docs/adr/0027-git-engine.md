@@ -21,6 +21,7 @@ ADR 0022 says the editor must show which game files changed, preview the change,
 | Candidate | Where it runs | Licence | G6 result |
 |---|---|---|---|
 | isomorphic-git 1.44.13, with `@isomorphic-git/lightning-fs` 4.10.5 and `diff` 8.0.2 | Browser/desktop candidate; adapter and runtime claims unverified | Package metadata: MIT, MIT, BSD-3-Clause | **Blocked:** published isomorphic-git includes LGPL-3.0-or-later code (finding 3). Metadata alone was a false pass |
+| isomorphic-git 1.45.12, with `@isomorphic-git/lightning-fs` 4.10.5 and `diff` 8.0.2 | Browser/desktop candidate; same-root host adapters not yet proven | MIT, MIT, BSD-3-Clause | **License classification passes** in the 23-package fixture; product notices and host integration remain gated |
 | simple-git 4.0.2 | Desktop only; drives a `git` binary the user has installed | MIT (direct package) | Direct package metadata passes; transitive closure is not inventoried, so candidate G6 status is unverified. Not usable in the browser |
 | nodegit 0.27.0 | Desktop, native | MIT (wrapper) | Fails on its libgit2 component (finding 1) |
 | wasm-git 0.0.17 | Browser, WebAssembly build of libgit2 | None declared | Blocked: licence unknown (finding 2) |
@@ -46,15 +47,16 @@ node tools/licences/inventory-git-engine.mjs --check
 
 `--check` compares the generated inventory with the committed result without
 rewriting it and exits nonzero if any identified licence fails. For this pinned
-fixture it is expected to fail: the ESM and CommonJS root bundles both identify
-the LGPL component. The scanner examines explicit SPDX identifiers in root
-`index.js` and `index.cjs` only; a clean result is not a complete licence audit.
-Run `node tools/licences/inventory-git-engine.mjs --write` separately only when
+1.45.12 fixture it should report 23 packages and zero identified failures. The
+scanner examines explicit SPDX identifiers in root `index.js` and `index.cjs`
+only; a clean result is not a complete licence audit. The source-map and
+third-party notice checks in this ADR are additional manual evidence. Run
+`node tools/licences/inventory-git-engine.mjs --write` separately only when
 intentionally regenerating the committed inventory.
 
-The committed [`inventory.json`](../findings/git-engine-g6-inventory/inventory.json) records 53 locked package entries and two identified failures, one for each published isomorphic-git root bundle. Its previous zero-failure result described package metadata, not the actual bundled-component licence; finding 3 disproves the candidate-level pass. Three entries have no discovered root licence file (`clean-git-ref@2.0.1`, `diff3@0.0.3`, and `minimisted@2.0.1`); their declared terms and actual embedded notices must be documented accurately.
+The original committed inventory recorded the 1.44.13 package tree and two identified LGPL failures in its published root bundles. The fixture and inventory are now pinned to the 1.45.12 candidate; its complete package list and integrity hashes are recorded in [`inventory.json`](../findings/git-engine-g6-inventory/inventory.json). The candidate closure contains 23 locked package entries with identified SPDX terms; the 1.45.12 root-bundle scan reports MIT only. The three packages lacking separate licence files are resolved by the exact release package manifests and source evidence described below; an absent file is not being treated as unknown licence evidence. This establishes candidate licence classification, not full G6 notice closure: ADR 0034 requires every shipped package and bundled third-party file to appear with its applicable licence text, attribution and source/release identification. `tools/licences/check.mjs` currently checks that production dependency names occur in `THIRD_PARTY_NOTICES`; it does not verify full licence text or attribution completeness.
 
-Direct-package evidence:
+Historical direct-package evidence for the blocked release:
 
 | Package | Locked version | Declared SPDX | Licence-file evidence | G6 |
 |---|---|---|---|---|
@@ -62,26 +64,41 @@ Direct-package evidence:
 | @isomorphic-git/lightning-fs | 4.10.5 | MIT | `LICENSE`, SHA-256 `df563bf6740c35bef4afefe212b1227499bddd83c39283bbe8a07b4d89c17cf1` | pass |
 | diff | 8.0.2 | BSD-3-Clause | `LICENSE`, SHA-256 `eda81a415869e67809f6a9f3fd6056062cb83a462118e07eec5e92b2e0c40ce9` | pass |
 
+## Follow-up evidence (2026-12-15; not an approval)
+
+The candidate fixture is now pinned to `isomorphic-git@1.45.12`, `@isomorphic-git/lightning-fs@4.10.5`, and `diff@8.0.2`. The npm tarball integrity for isomorphic-git matches registry metadata (`sha512-6vlUvw9atv92S/QpI8e8cjpPOr0BRJR3xkZeAbAepvUxNVCdjRFJ4swFRsEJrfccr6eJgOZKGr3AZt5mywNftw==`); the lockfile resolves 23 packages. `node tools/licences/inventory-git-engine.mjs --write` generated `inventory.json` with zero identified licence failures. The three direct packages rate MIT (Silver), MIT (Silver), and BSD-3-Clause (Bronze), respectively. Every package in the locked closure has an SPDX declaration accepted by the configured G6 policy. The published isomorphic-git root ESM and CJS bundles identify MIT only; this distinguishes 1.45.12 from the prior 1.44.13 artifact, whose published root bundles identify LGPL-3.0-or-later and remain blocked.
+
+Three package tarballs have no separate licence file: `clean-git-ref@2.0.1`, `diff3@0.0.3`, and `minimisted@2.0.1`. Their exact package manifests declare Apache-2.0, MIT, and MIT, so their declared licence terms are known.
+
+The npm registry metadata pins the releases to these upstream source commits: [`clean-git-ref` `bf3c8af`](https://github.com/TheSavior/clean-git-ref/tree/bf3c8afc8032bcdc6a53634c18b601dc6df478fb), [`diff3` `4223f1d`](https://github.com/axosoft/diff3/tree/4223f1d38a04a68d4f888f37e6b9ccd9ef201995), and [`minimisted` `95fdfb8`](https://github.com/kt3k/minimisted/tree/95fdfb8d6efb9546c1117854fe3a58105f6332ce). The distributed `diff3.js` source carries the complete MIT grant and notices for Tony Garnock-Jones and LShift Ltd. The other two source trees have no separate LICENSE/NOTICE file or copyright header; npm metadata names Eli White and Yoshiya Hinosawa as authors. Those names establish upstream author attribution, not independent proof of distinct copyright holders. No alternative licence or copyleft condition was found. If selected, `THIRD_PARTY_NOTICES` must include the canonical Apache-2.0 and MIT texts plus the known `diff3` attribution; do not infer a waiver from the absent files.
+
+The `index.umd.min.js.map` contains 305 source entries and identifies seven bundled dependency packages (`async-lock`, `clean-git-ref`, `crc-32`, `diff3`, `ignore`, `pako`, `pify`). All seven are in the 23-package closure with known non-copyleft SPDX terms. The distributed UMD `.LICENSE.txt` preserves path-browserify/Node and crc-32 notices; other applicable package attributions and licence texts still have to be carried into the product notice if those bytes are redistributed. This review, together with the package-level lock inventory and root-bundle scan, is the candidate's full licence classification evidence; the automated checker itself still scans only root bundle SPDX markers, not arbitrary source-map content.
+
+The existing browser proof used LightningFS, an IndexedDB-backed virtual filesystem. It exercised repository init, status, text/binary blob reads, stage, commit, and log and verified that an unstaged edit survived a commit. It did not access the user-selected folder or its `.git`. The web host already owns the selected `FileSystemDirectoryHandle`; `createWebFileSystem` adapts it to `FileSystemService`, which provides list/read/write/create-folder/stat/delete and maps browser permission failures. Isomorphic-git's documented promise-based interface requires read/write/list/create/delete/stat/lstat operations, so a narrow adapter over this existing service is feasible for ordinary files; `rename` is not in the documented minimum. The browser service currently does not surface links, while isomorphic-git documents readlink/symlink as optional for repositories containing symlinks, so link handling remains an explicit compatibility question. [Isomorphic-git filesystem contract](https://isomorphic-git.org/docs/en/fs). LightningFS or OPFS stores a separate virtual tree, not the selected project folder, and would require import/export reconciliation to change the user's actual project. The attempted OPFS probe did not launch: Playwright's Chromium download timed out at 150 seconds. This is not evidence that an OPFS adapter works or fails. No same-root adapter has been exercised; acceptance must cover permissions, `.git` visibility, binary blobs, staged-only commits and repository symlinks.
+
+Desktop's `ProjectFiles` root is selected and held by the main process; the renderer's `EditorBridge.fs` request includes a project ID. The inspected bridge exposes filesystem operations but no SCM/Git request, Git subprocess, or repository adapter. The documented Node path can pass native `fs` directly to isomorphic-git, so the smallest shared-engine design is a new project-ID-bound, allowlisted SCM bridge implemented in the main process against the current project root, rather than arbitrary renderer file/process access. That is feasible from existing host ownership but remains unimplemented and untested; it must prove the selected-project binding, project-close behavior, and only-staged commit semantics. [Isomorphic-git filesystem contract](https://isomorphic-git.org/docs/en/fs).
+
+
+**Decision remains gated; no engine is selected.** Candidate 1.45.12 passes the dependency-license classification in the reproducible 23-package fixture, unlike 1.44.13, but acceptance of this ADR would still claim too much: complete production notices are not yet in `THIRD_PARTY_NOTICES`, the `scm` contract and host adapters do not exist, and the same-root browser adapter and desktop bridge have not been exercised. No production dependency was added. The fixture inventory is candidate audit evidence, not a production release gate result.
+
 ## Decision (proposed)
 
-1. **No published isomorphic-git candidate is approved.** The pinned 1.44.13 package fails G6 (finding 3). Any replacement must first establish actual licence and notice closure and demonstrate D13.3 status, stage, commit, read-only log and text-diff preview, plus D13.4 binary preview, using the target desktop and browser adapters. Until those gates pass and this ADR is accepted, no engine is selected and no implementation is approved.
-2. **No libgit2-based engine** (`nodegit`, `wasm-git`). Choosing one would need an ADR exception for GPL-2.0 with a linking exception, or a verified licence for `wasm-git`. Neither is proposed here.
-3. **Desktop may use the same engine, reading the working tree through Node's filesystem.** This would change the wording of ADR 0022 D13.3. The alternative is simple-git, which is MIT as a direct package and needs the user's `git`; its dependency closure has not been inventoried. An owner decision and the spike are still required. The recommendation remains one engine on both hosts, subject to those gates.
-4. **Scope is unchanged.** Push, pull, remotes and credentials stay out of scope (ADR 0022 D13.3).
+1. **Prefer isomorphic-git 1.45.12 for a shared browser/desktop engine, subject to closing the gates below.** It is the only assessed candidate whose dependency-license classification passes G6. This is a recommendation, not an owner acceptance or an implementation authorization; 1.44.13 remains rejected, and simple-git's closure remains unverified.
+2. **Use the selected project's real filesystem in both hosts.** In the browser, adapt the existing user-selected `FileSystemDirectoryHandle`; do not put `.git` in a separate LightningFS/OPFS tree. In desktop, provide a project-bound, allowlisted main-process adapter rather than arbitrary renderer filesystem access. This keeps the project folder authoritative and does not change ADR 0022's scope. If either host cannot support this seam safely, return to the engine/host decision instead of adding hidden synchronization.
+3. **Keep the current API and scope.** Push, pull, remotes and credentials remain out of scope (ADR 0022 D13.3).
 
 ## Consequences
 
-- If accepted, browser and desktop would share one code path and the desktop would not need a `git` binary.
-- An accepted implementation would still provide only a subset of Git; repositories that depend on unsupported features would not work.
-- Performance on large binary game repositories is unmeasured. The spike must verify the D13.4 binary-preview behavior and measure relevant repository performance before acceptance.
-- Fixture closure: 53 packages. The actual production dependency delta is deferred to the implementation lockfile; every version bump must pass the G6 gate in CI.
+- One isomorphic-git engine avoids two implementations of status/diff/stage/commit semantics; each host still needs a deliberately narrow filesystem adapter.
+- LightningFS remains a useful disposable browser test backend, but not the production project's Git store.
+- Git support is a subset, not a full clone of Git; unsupported repositories/operations must be reported rather than silently approximated.
+- Large-repository performance and conflict behavior remain unmeasured and need targeted acceptance tests.
 
-## Owed before acceptance
+## Exact blockers before acceptance / implementation
 
-Stated as unverified in this ADR:
-
-1. A spike that exercises status, stage, commit and read-only log on a fixture repository in Node and through the lightning-fs browser adapter, and separately verifies D13.3 text-diff preview and D13.4 binary preview.
-2. Confirmation of isomorphic-git's browser support from its own documentation. It has not been read in this session.
-3. Owner confirmation of decision 3 and of the resulting D13.3 wording change.
-4. Owner decision on whether `wasm-git`'s licence should be pursued. Not needed for the proposed option.
-5. `pnpm run licence` in the implementation PR that adds the dependencies.
+1. Implement or spike the new `scm` service contract and prove `init`/discovery/status, text and binary previews, stage, commit, and read-only log on a real fixture repository through the **same selected-folder root** in Chromium and through the **project-authorized Electron bridge**. Include permission failure and prove a commit contains only staged content.
+2. Add the candidate's complete 23-package production closure and every bundled file that reaches the shipped artifact to `THIRD_PARTY_NOTICES`, with exact sources, complete applicable licence texts and attribution. In particular include Apache-2.0 and MIT texts/attributions for the two metadata-only packages. `tools/licences/check.mjs` only checks for package-name mentions, so independently verify text and attribution coverage; then run the production G6 gate against the package that actually ships the feature.
+3. Read and cite isomorphic-git's browser-support documentation; measure a representative repository for status/commit latency and memory before accepting large-binary behavior.
+4. Owner acceptance of this ADR is still required before adding a production dependency or implementing the feature. Issue #1829's existing hitl gate remains in force.
+5. The `wasm-git` licence question is irrelevant to this recommendation; do not pursue it unless the owner reopens that candidate.
+6. Verify the normal project verification commands in the PR that implements the accepted decision; this audit did not run the project suite.
