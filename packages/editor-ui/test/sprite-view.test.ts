@@ -90,6 +90,25 @@ async function show(s: Setup, navigation?: ViewContext["navigation"]): Promise<V
   return handle;
 }
 
+async function showAppearance(s: Setup): Promise<{ handle: ViewHandle; graphics: HTMLElement }> {
+  const handle = await show(s);
+  const tab = [...s.el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((candidate) => candidate.textContent === "Appearance");
+  ok(tab !== undefined);
+  await act(() => tab.click());
+  const graphics = s.el.querySelector<HTMLElement>(".tkr-sprite-graphics");
+  ok(graphics !== null);
+  return { handle, graphics };
+}
+
+async function showActivation(s: Setup): Promise<{ handle: ViewHandle; graphics: HTMLElement }> {
+  const view = await showAppearance(s);
+  const activation = [...view.graphics.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Activation polygon");
+  ok(activation !== undefined);
+  await act(() => activation.click());
+  equal(activation.getAttribute("aria-pressed"), "true");
+  return view;
+}
+
 async function input(el: HTMLElement, selector: string, value: string): Promise<void> {
   await act(() => {
     const field = el.querySelector<HTMLInputElement>(selector);
@@ -174,35 +193,35 @@ test("settlement waits for an immediately accepted sprite or character edit", { 
 test("characters and items share accessible stance, filename assignment and numeric polygon editing", async () => {
   for (const entry of CASES) {
     const s = await setup(entry.kind, entry.path, entry.bytes);
-    const handle = await show(s);
-    equal(s.el.querySelector(".tkr-sprite-graphics")?.getAttribute("aria-label"), `${entry.kind} sprite graphics`);
-    equal(s.el.querySelectorAll('input[aria-label$="animation file"]').length >= 16, true, "walk and idle directions are independently named inputs");
-    equal(s.el.querySelector("fieldset legend")?.textContent, "Directional walk animations");
-    const assign = [...s.el.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Assign all walk directions"));
+    const { handle, graphics } = await showAppearance(s);
+    equal(graphics.getAttribute("aria-label"), `${entry.kind} sprite graphics`);
+    equal(graphics.querySelectorAll('input[aria-label$="animation file"]').length >= 16, true, "walk and idle directions are independently named inputs");
+    equal(graphics.querySelector("fieldset legend")?.textContent, "Directional walk animations");
+    const assign = [...graphics.querySelectorAll("button")].find((button) => button.textContent?.startsWith("Assign all walk directions"));
     ok(assign !== undefined, "filename wizard is available");
     await act(async () => { assign?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-    await input(s.el, 'input[placeholder="hero_walk_*.anm"]', "Misc/hero_walk_*.anm");
-    const apply = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Apply eight assignments");
+    await input(graphics, 'input[placeholder="hero_walk_*.anm"]', "Misc/hero_walk_*.anm");
+    const apply = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Apply eight assignments");
     ok(apply !== undefined, "filename wizard previews its assignments before applying");
     await act(async () => { apply?.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
     deepEqual(s.doc.getSnapshot().movementAnimations, ["Misc/hero_walk_S.anm", "Misc/hero_walk_N.anm", "Misc/hero_walk_E.anm", "Misc/hero_walk_W.anm", "Misc/hero_walk_NW.anm", "Misc/hero_walk_NE.anm", "Misc/hero_walk_SW.anm", "Misc/hero_walk_SE.anm"]);
-    const legends = [...s.el.querySelectorAll("legend")].map((legend) => legend.textContent);
+    const legends = [...graphics.querySelectorAll("legend")].map((legend) => legend.textContent);
     equal(legends.includes("Battle stances"), entry.kind === "character", "battle slots are specific to characters");
 
     await act(() => {
-      const activationPolygon = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Activation polygon");
+      const activationPolygon = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Activation polygon");
       ok(activationPolygon !== undefined);
       activationPolygon.click();
     });
-    equal([...s.el.querySelectorAll("button")].find((button) => button.textContent === "Activation polygon")?.getAttribute("aria-pressed"), "true", "Activation polygon selection is applied");
-    const coordinateLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
+    equal([...graphics.querySelectorAll("button")].find((button) => button.textContent === "Activation polygon")?.getAttribute("aria-pressed"), "true", "Activation polygon selection is applied");
+    const coordinateLabel = [...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
     if (coordinateLabel === undefined) throw new Error("numeric polygon X coordinate label is missing");
-    const coordinate = s.el.querySelector<HTMLInputElement>(`#${coordinateLabel.htmlFor}`);
+    const coordinate = graphics.querySelector<HTMLInputElement>(`#${coordinateLabel.htmlFor}`);
     if (coordinate === null) throw new Error("numeric polygon coordinate is missing");
-    const yLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 Y");
+    const yLabel = [...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 Y");
     if (yLabel === undefined) throw new Error("numeric polygon Y coordinate is missing");
-    const yCoordinate = s.el.querySelector<HTMLInputElement>(`#${yLabel.htmlFor}`);
+    const yCoordinate = graphics.querySelector<HTMLInputElement>(`#${yLabel.htmlFor}`);
     if (yCoordinate === null) throw new Error("numeric polygon Y coordinate is missing");
     ok(!coordinate.disabled && !yCoordinate.disabled, "both polygon coordinates are editable");
     await act(async () => {
@@ -215,14 +234,14 @@ test("characters and items share accessible stance, filename assignment and nume
     deepEqual(s.doc.getSnapshot().vectorBases?.[1]?.points[0], { x: -12, y: 7 }, "fast X/Y edits preserve both axes");
     const pointCount = s.doc.getSnapshot().vectorBases?.[1]?.points.length ?? 0;
     await act(async () => {
-      const svg = s.el.querySelector<SVGSVGElement>(".tkr-sprite-base-canvas");
+      const svg = graphics.querySelector<SVGSVGElement>(".tkr-sprite-base-canvas");
       ok(svg !== null);
       svg.dispatchEvent(new Event("pointerdown", { bubbles: true }));
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
     equal(s.doc.getSnapshot().vectorBases?.[1]?.points.length, pointCount, "a background pointer down does not drag vertex zero");
     await act(async () => {
-      const add = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Add polygon point at origin");
+      const add = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Add polygon point at origin");
       ok(add !== undefined);
       add.click();
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -230,7 +249,7 @@ test("characters and items share accessible stance, filename assignment and nume
     equal(s.doc.getSnapshot().vectorBases?.[1]?.points.length, pointCount + 1, "polygon points can be added with the keyboard-accessible button");
 
     await act(async () => {
-      const save = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Save sprite");
+      const save = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Save sprite");
       if (save === undefined) throw new Error("Save sprite button is missing");
       save.click();
       await s.doc.save();
@@ -335,16 +354,15 @@ test("Add point queued behind a rejected coordinate rebases on acknowledged geom
     }
     return apply(command);
   });
-  const handle = await show(s);
-  await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
-  const xLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
+  const { handle, graphics } = await showActivation(s);
+  const xLabel = [...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
   ok(xLabel !== undefined);
-  const x = s.el.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
+  const x = graphics.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
   ok(x !== null);
-  await act(() => { x.value = "-12"; x.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(() => { x.value = "-12"; x.dispatchEvent(new Event("input", { bubbles: true })); });
   await firstApply;
   await act(() => {
-    const add = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Add polygon point at origin");
+    const add = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Add polygon point at origin");
     ok(add !== undefined);
     add.click();
   });
@@ -588,13 +606,12 @@ test("Remove point rebases on the acknowledged coordinate edit", async () => {
     }
     return apply(command);
   });
-  const handle = await show(s);
-  await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
+  const { handle } = await showActivation(s);
   const xLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
   if (xLabel === undefined) throw new Error("activation point X input is missing");
   const x = s.el.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
   if (x === null) throw new Error("activation point X input is missing");
-  await act(() => { x.value = "-12"; x.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(() => { x.value = "-12"; x.dispatchEvent(new Event("input", { bubbles: true })); });
   await firstStarted;
   await act(() => {
     const remove = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Remove point 2");
@@ -638,8 +655,7 @@ test("deferred double removal waits for fresh point indices", async () => {
     }
     return apply(command);
   });
-  const handle = await show(s);
-  await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
+  const { handle } = await showActivation(s);
   const removePoint1 = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Remove point 1");
   ok(removePoint1 !== undefined);
   await act(() => removePoint1.click());
@@ -680,8 +696,7 @@ test("blocked pointer release outside does not poison the next drag", async () =
     }
     return apply(command);
   });
-  const handle = await show(s);
-  await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
+  const { handle } = await showActivation(s);
   const removeFirst = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Remove point 1");
   ok(removeFirst !== undefined);
   await act(() => removeFirst.click());
@@ -738,8 +753,7 @@ test("blocked pointer release inside suppresses the following click", async () =
     }
     return apply(command);
   });
-  const handle = await show(s);
-  await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
+  const { handle } = await showActivation(s);
   const removeFirst = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Remove point 1");
   ok(removeFirst !== undefined);
   await act(() => removeFirst.click());
@@ -791,8 +805,7 @@ test("blocked pointer cancellation clears the gesture before the next drag", asy
     }
     return apply(command);
   });
-  const handle = await show(s);
-  await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
+  const { handle } = await showActivation(s);
   const removeFirst = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Remove point 1");
   ok(removeFirst !== undefined);
   await act(() => removeFirst.click());
@@ -853,8 +866,7 @@ test("coordinate input cannot retarget a shifted vertex during pending removal",
     }
     return apply(command);
   });
-  const handle = await show(s);
-  await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
+  const { handle } = await showActivation(s);
   const removeFirst = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Remove point 1");
   ok(removeFirst !== undefined);
   await act(() => removeFirst.click());
@@ -921,22 +933,21 @@ test("base import shares the polygon queue and blocks save until queued edits fi
     return readProject(projectId, assetPath);
   };
 
-  const handle = await show(s);
-  await input(s.el, 'input[placeholder="Chrs/hero.tem or Item/key.itm"]', sourcePath);
+  const { handle, graphics } = await showActivation(s);
+  await input(graphics, 'input[placeholder="Chrs/hero.tem or Item/key.itm"]', sourcePath);
   await act(() => {
-    const importButton = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Import both bases");
+    const importButton = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Import both bases");
     ok(importButton !== undefined);
     importButton.click();
   });
   await readStarted;
-  await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
-  const xLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
+  const xLabel = [...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
   if (xLabel === undefined) throw new Error("activation point X input is missing");
-  const x = s.el.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
+  const x = graphics.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
   if (x === null) throw new Error("activation point X input is missing");
-  await act(() => { x.value = "99"; x.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(() => { x.value = "99"; x.dispatchEvent(new Event("input", { bubbles: true })); });
   await act(() => {
-    const saveButton = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Save sprite");
+    const saveButton = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Save sprite");
     ok(saveButton !== undefined);
     saveButton.click();
   });
@@ -1005,12 +1016,12 @@ test("sprite save waits for queued polygon edits and writes their acknowledged b
     return apply(command);
   });
   s.doc.save = async () => { order.push("save"); return save(); };
-  const handle = await show(s);
-  const xLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
+  const { handle, graphics } = await showActivation(s);
+  const xLabel = [...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
   ok(xLabel !== undefined);
-  const x = s.el.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
+  const x = graphics.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
   ok(x !== null);
-  await act(() => { x.value = "-13"; x.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(() => { x.value = "-13"; x.dispatchEvent(new Event("input", { bubbles: true })); });
   await firstApply;
   await act(async () => {
     const saveButton = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Save sprite");
@@ -1149,16 +1160,12 @@ test("a rejected polygon edit is removed before a later queued edit is applied",
     }
     return apply(command);
   });
-  const handle = await show(s);
-  const appearanceTab = [...s.el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((button) => button.textContent === "Appearance");
-  ok(appearanceTab !== undefined);
-  await act(() => appearanceTab.click());
-  await act(() => s.el.querySelector<HTMLButtonElement>('button[aria-pressed="false"]')?.click());
-  const xLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
-  const yLabel = [...s.el.querySelectorAll("label")].find((label) => label.textContent === "Point 1 Y");
+  const { handle, graphics } = await showActivation(s);
+  const xLabel = [...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X");
+  const yLabel = [...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 Y");
   ok(xLabel !== undefined && yLabel !== undefined);
-  const x = s.el.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
-  const y = s.el.querySelector<HTMLInputElement>(`#${yLabel.htmlFor}`);
+  const x = graphics.querySelector<HTMLInputElement>(`#${xLabel.htmlFor}`);
+  const y = graphics.querySelector<HTMLInputElement>(`#${yLabel.htmlFor}`);
   ok(x !== null && y !== null);
   ok(!x.disabled && !y.disabled, "polygon coordinates stay editable while no save is in progress");
   await act(() => {
