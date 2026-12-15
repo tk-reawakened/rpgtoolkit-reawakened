@@ -279,6 +279,15 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
   };
   const nextSequences = progressSequences.get(fs) ?? new Map<string, bigint>();
   progressSequences.set(fs, nextSequences);
+  interface CachedRegisterGroup {
+    readonly manifestBytes: Uint8Array;
+    readonly capturedFiles: CheckpointFile[];
+    readonly capturedIndices: Map<string, number>;
+    readonly group: CheckpointGroup;
+    readonly appliedNames: Set<string>;
+    readonly maxSequence: bigint;
+  }
+  const registerCache = new Map<string, CachedRegisterGroup>();
   const ensureHistory = async (path: string): Promise<void> => { unwrap(await history.createFolder(path)); };
   const captureManifest = async (group: CheckpointGroup, isCurrent?: (() => boolean) | null): Promise<void> => {
     requireCurrentProject(isCurrent);
@@ -286,7 +295,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     requireCurrentProject(isCurrent);
     unwrap(await history.write(manifestPath(group.id), utf8Encode(JSON.stringify(checkpointRecord(group)))));
   };
-  const persist = async (group: CheckpointGroup, changed: CheckpointFile): Promise<void> => {
+  const persist = async (group: CheckpointGroup, changed: CheckpointFile): Promise<bigint> => {
     const directory = `${ROOT}/progress/${group.id}`;
     const sequenceKey = JSON.stringify([projectId, group.id]);
     await ensureHistory(directory);
@@ -312,6 +321,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     // Advance before awaiting: a provider may persist the append and still report failure.
     nextSequences.set(sequenceKey, next + 1n);
     unwrap(await history.write(`${directory}/${next}.json`, utf8Encode(JSON.stringify(record))));
+    return next;
   };
   const store = async (bytes: Uint8Array, isCurrent?: (() => boolean) | null): Promise<string> => {
     const key = await hash(bytes);
@@ -436,9 +446,23 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     }
     return read.value.byteLength === expected.byteLength && sameBytes(read.value, expected);
   };
-  const load = async (id: string): Promise<CheckpointGroup> => {
-    if (!idPattern.test(id)) throw new Error("Invalid recovery group identity.");
-    const value: unknown = JSON.parse(utf8Decode(unwrap(await history.read(manifestPath(id)))));
+  const cloneCheckpointFile = (file: CheckpointFile): CheckpointFile => ({
+    ...file,
+    ...(file.dependsOn === undefined ? {} : { dependsOn: [...file.dependsOn] }),
+    ...(file.retainedSlots === undefined ? {} : { retainedSlots: [file.retainedSlots[0], file.retainedSlots[1]] as RetainedSlots }),
+  });
+  const cloneCheckpointGroup = (group: CheckpointGroup): CheckpointGroup => ({
+    ...group,
+    files: group.files.map(cloneCheckpointFile),
+    uncovered: group.uncovered.map((entry) => ({ ...entry })),
+    curationOwner: group.curationOwner === null ? null : { ...group.curationOwner },
+  });
+  const parseManifest = (id: string, manifestBytes: Uint8Array): {
+    readonly group: CheckpointGroup;
+    readonly capturedFiles: CheckpointFile[];
+    readonly capturedIndices: Map<string, number>;
+  } => {
+    const value: unknown = JSON.parse(utf8Decode(manifestBytes));
     if (typeof value !== "object" || value === null) throw new Error("Invalid recovery manifest.");
     const raw = value as Partial<CheckpointGroup>;
     const group: CheckpointGroup = {
@@ -497,113 +521,172 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
       if (typeof file !== "object" || file === null || typeof file.path !== "string" || !validPath(file.path)
         || !["type", "size"].includes(file.reason) || !Number.isSafeInteger(file.size) || file.size < 0) throw new Error("Invalid uncovered checkpoint entry.");
     }
-    const capturedFiles = group.files.map((file) => ({
-      ...file,
-      ...(file.dependsOn === undefined ? {} : { dependsOn: [...file.dependsOn] }),
-    }));
+    const capturedFiles = group.files.map(cloneCheckpointFile);
     const capturedIndices = new Map(capturedFiles.map((file, index) => [file.path, index]));
+    return { group, capturedFiles, capturedIndices };
+  };
+  type ProgressUpdate = { readonly kind: "event"; readonly index: number; readonly file: CheckpointFile }
+    | { readonly kind: "snapshot"; readonly files: CheckpointFile[] };
+  const parseProgressRecord = (
+    bytes: Uint8Array,
+    id: string,
+    group: CheckpointGroup,
+    capturedFiles: readonly CheckpointFile[],
+    capturedIndices: ReadonlyMap<string, number>,
+  ): ProgressUpdate | null => {
+    const decoded: unknown = JSON.parse(utf8Decode(bytes));
+    if (typeof decoded !== "object" || decoded === null) return null;
+    const value = decoded as Record<string, unknown>;
+    if (value.recordType === "file-progress") {
+      const candidate = value.file;
+      if (value.version !== 1 || value.id !== id || value.schema !== group.schema
+        || value.writeMode !== group.writeMode || value.creationPolicy !== group.creationPolicy
+        || typeof candidate !== "object" || candidate === null) return null;
+      const file = {
+        ...(candidate as CheckpointFile),
+        writeReceipt: typeof (candidate as CheckpointFile).writeReceipt === "boolean"
+          ? (candidate as CheckpointFile).writeReceipt
+          : group.schema !== 4 && group.reason !== "named" && (candidate as CheckpointFile).status === "written",
+      };
+      if (typeof file.path !== "string" || !validPath(file.path)
+        || ![file.before, file.after].every((key) => key === null || typeof key === "string" && digestPattern.test(key))
+        || typeof file.writeReceipt !== "boolean"
+        || (file.retainedSlots !== undefined && !describesSlots(file.retainedSlots))
+        || (file.dependsOn !== undefined && (!Array.isArray(file.dependsOn) || file.dependsOn.some((path) => typeof path !== "string" || !validPath(path))))
+        || !["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
+        || !(file.message === null || typeof file.message === "string")) return null;
+      const index = capturedIndices.get(file.path);
+      if (index === undefined) return null;
+      const base = capturedFiles[index]!;
+      const afterAllowed = group.writeMode !== "create-only" && group.reason === "before-wizard" || file.after === base.after;
+      if (file.before !== base.before || !afterAllowed
+        || (group.schema === 1 && "dependsOn" in file)
+        || JSON.stringify(file.dependsOn ?? []) !== JSON.stringify(base.dependsOn ?? [])
+        || file.retainedSlots?.[0] !== base.retainedSlots?.[0] || file.retainedSlots?.[1] !== base.retainedSlots?.[1]
+        || group.reason === "before-restore" && notRestored(base) && file.status !== base.status) return null;
+      return { kind: "event", index, file };
+    }
+    const rawUpdate = decoded as Partial<CheckpointGroup>;
+    const update = {
+      ...rawUpdate,
+      files: Array.isArray(rawUpdate.files) ? rawUpdate.files.map((candidate) => {
+        const file = candidate as CheckpointFile;
+        return {
+          ...file,
+          writeReceipt: typeof file.writeReceipt === "boolean"
+            ? file.writeReceipt
+            : rawUpdate.schema !== 4 && rawUpdate.reason !== "named" && file.status === "written",
+        };
+      }) : rawUpdate.files,
+      writeMode: rawUpdate.schema === 3 ? rawUpdate.writeMode : "replace",
+      creationPolicy: rawUpdate.schema === 3 ? rawUpdate.creationPolicy : null,
+    } as CheckpointGroup;
+    if (update.schema !== group.schema || update.id !== id || update.writeMode !== group.writeMode
+      || update.creationPolicy !== group.creationPolicy || !Array.isArray(update.files) || update.files.length !== capturedFiles.length) return null;
+    if (!update.files.every((file, index) => (group.schema !== 1 || !("dependsOn" in file))
+      && file.path === capturedFiles[index]!.path && file.before === capturedFiles[index]!.before
+      && (file.after === null || digestPattern.test(file.after))
+      && (group.writeMode === "create-only" ? file.before === null && file.after === capturedFiles[index]!.after
+        : group.reason === "before-wizard" || file.after === capturedFiles[index]!.after)
+      && JSON.stringify(file.dependsOn ?? []) === JSON.stringify(capturedFiles[index]!.dependsOn ?? [])
+      && typeof file.writeReceipt === "boolean"
+      && file.retainedSlots?.[0] === capturedFiles[index]!.retainedSlots?.[0]
+      && file.retainedSlots?.[1] === capturedFiles[index]!.retainedSlots?.[1]
+      && ["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
+      && (group.reason !== "before-restore" || !notRestored(capturedFiles[index]!) || file.status === capturedFiles[index]!.status)
+      && (file.message === null || typeof file.message === "string"))) return null;
+    return { kind: "snapshot", files: update.files };
+  };
+  const listProgressRecords = async (id: string): Promise<{ readonly name: string; readonly sequence: bigint }[]> => {
     const progress = await history.list(`${ROOT}/progress/${id}`);
     if (!progress.ok && progress.error.code !== "not-found") throw new Error(progress.error.message);
-    if (progress.ok) {
-      const records = progress.value.filter((entry) => entry.kind === "file" && /^\d+\.json$/.test(entry.name));
-      const sequenceKey = JSON.stringify([projectId, id]);
-      const observedNext = records.reduce((largest, entry) => {
-        const sequence = BigInt(entry.name.slice(0, -5));
-        return sequence > largest ? sequence : largest;
-      }, 0n) + 1n;
-      if (observedNext > (nextSequences.get(sequenceKey) ?? 1n)) nextSequences.set(sequenceKey, observedNext);
-      records.sort((a, b) => {
-        const left = BigInt(a.name.slice(0, -5));
-        const right = BigInt(b.name.slice(0, -5));
-        return left < right ? -1 : left > right ? 1 : 0;
-      });
-      type ProgressUpdate = { readonly kind: "event"; readonly index: number; readonly file: CheckpointFile }
-        | { readonly kind: "snapshot"; readonly files: CheckpointFile[] };
-      const parseProgress = (bytes: Uint8Array): ProgressUpdate | null => {
-        const decoded: unknown = JSON.parse(utf8Decode(bytes));
-        if (typeof decoded !== "object" || decoded === null) return null;
-        const value = decoded as Record<string, unknown>;
-        if (value.recordType === "file-progress") {
-          const candidate = value.file;
-          if (value.version !== 1 || value.id !== id || value.schema !== group.schema
-            || value.writeMode !== group.writeMode || value.creationPolicy !== group.creationPolicy
-            || typeof candidate !== "object" || candidate === null) return null;
-          const file = {
-            ...(candidate as CheckpointFile),
-            writeReceipt: typeof (candidate as CheckpointFile).writeReceipt === "boolean"
-              ? (candidate as CheckpointFile).writeReceipt
-              : group.schema !== 4 && group.reason !== "named" && (candidate as CheckpointFile).status === "written",
-          };
-          if (typeof file.path !== "string" || !validPath(file.path)
-            || ![file.before, file.after].every((key) => key === null || typeof key === "string" && digestPattern.test(key))
-            || typeof file.writeReceipt !== "boolean"
-            || (file.retainedSlots !== undefined && !describesSlots(file.retainedSlots))
-            || (file.dependsOn !== undefined && (!Array.isArray(file.dependsOn) || file.dependsOn.some((path) => typeof path !== "string" || !validPath(path))))
-            || !["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
-            || !(file.message === null || typeof file.message === "string")) return null;
-          const index = capturedIndices.get(file.path);
-          if (index === undefined) return null;
-          const base = capturedFiles[index]!;
-          const afterAllowed = group.writeMode !== "create-only" && group.reason === "before-wizard" || file.after === base.after;
-          if (file.before !== base.before || !afterAllowed
-            || (group.schema === 1 && "dependsOn" in file)
-            || JSON.stringify(file.dependsOn ?? []) !== JSON.stringify(base.dependsOn ?? [])
-            || file.retainedSlots?.[0] !== base.retainedSlots?.[0] || file.retainedSlots?.[1] !== base.retainedSlots?.[1]
-            || group.reason === "before-restore" && notRestored(base) && file.status !== base.status) return null;
-          return { kind: "event", index, file };
+    if (!progress.ok) return [];
+    const records = progress.value
+      .filter((entry) => entry.kind === "file" && /^\d+\.json$/.test(entry.name))
+      .map((entry) => ({ name: entry.name, sequence: BigInt(entry.name.slice(0, -5)) }));
+    const sequenceKey = JSON.stringify([projectId, id]);
+    const observedNext = records.reduce((largest, entry) => (entry.sequence > largest ? entry.sequence : largest), 0n) + 1n;
+    if (observedNext > (nextSequences.get(sequenceKey) ?? 1n)) nextSequences.set(sequenceKey, observedNext);
+    records.sort((a, b) => (a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0));
+    return records;
+  };
+  const replayRecords = async (
+    id: string,
+    records: readonly { readonly name: string }[],
+    group: CheckpointGroup,
+    capturedFiles: readonly CheckpointFile[],
+    capturedIndices: ReadonlyMap<string, number>,
+  ): Promise<void> => {
+    const newerEvents: { readonly index: number; readonly file: CheckpointFile }[] = [];
+    for (let recordIndex = records.length - 1; recordIndex >= 0; recordIndex--) {
+      const record = records[recordIndex]!;
+      const bytes = await history.read(`${ROOT}/progress/${id}/${record.name}`);
+      if (!bytes.ok) continue;
+      try {
+        const update = parseProgressRecord(bytes.value, id, group, capturedFiles, capturedIndices);
+        if (update === null) continue;
+        if (update.kind === "snapshot") {
+          group.files = update.files;
+          break;
         }
-        const rawUpdate = decoded as Partial<CheckpointGroup>;
-        const update = {
-          ...rawUpdate,
-          files: Array.isArray(rawUpdate.files) ? rawUpdate.files.map((candidate) => {
-            const file = candidate as CheckpointFile;
-            return {
-              ...file,
-              writeReceipt: typeof file.writeReceipt === "boolean"
-                ? file.writeReceipt
-                : rawUpdate.schema !== 4 && rawUpdate.reason !== "named" && file.status === "written",
-            };
-          }) : rawUpdate.files,
-          writeMode: rawUpdate.schema === 3 ? rawUpdate.writeMode : "replace",
-          creationPolicy: rawUpdate.schema === 3 ? rawUpdate.creationPolicy : null,
-        } as CheckpointGroup;
-        if (update.schema !== group.schema || update.id !== id || update.writeMode !== group.writeMode
-          || update.creationPolicy !== group.creationPolicy || !Array.isArray(update.files) || update.files.length !== capturedFiles.length) return null;
-        if (!update.files.every((file, index) => (group.schema !== 1 || !("dependsOn" in file))
-          && file.path === capturedFiles[index]!.path && file.before === capturedFiles[index]!.before
-          && (file.after === null || digestPattern.test(file.after))
-          && (group.writeMode === "create-only" ? file.before === null && file.after === capturedFiles[index]!.after
-            : group.reason === "before-wizard" || file.after === capturedFiles[index]!.after)
-          && JSON.stringify(file.dependsOn ?? []) === JSON.stringify(capturedFiles[index]!.dependsOn ?? [])
-          && typeof file.writeReceipt === "boolean"
-          && file.retainedSlots?.[0] === capturedFiles[index]!.retainedSlots?.[0]
-          && file.retainedSlots?.[1] === capturedFiles[index]!.retainedSlots?.[1]
-          && ["pending", "writing", "written", "failed", "already-as-wanted", "kept-uncertain", "kept-changed", "uncovered"].includes(file.status)
-          && (group.reason !== "before-restore" || !notRestored(capturedFiles[index]!) || file.status === capturedFiles[index]!.status)
-          && (file.message === null || typeof file.message === "string"))) return null;
-        return { kind: "snapshot", files: update.files };
-      };
-      const newerEvents: { readonly index: number; readonly file: CheckpointFile }[] = [];
-      for (let recordIndex = records.length - 1; recordIndex >= 0; recordIndex--) {
-        const record = records[recordIndex]!;
-        const bytes = await history.read(`${ROOT}/progress/${id}/${record.name}`);
-        if (!bytes.ok) continue;
-        try {
-          const update = parseProgress(bytes.value);
-          if (update === null) continue;
-          if (update.kind === "snapshot") {
-            group.files = update.files;
-            break;
-          }
-          newerEvents.push(update);
-        } catch { /* A partial progress record leaves the preceding durable record authoritative. */ }
-      }
-      for (let eventIndex = newerEvents.length - 1; eventIndex >= 0; eventIndex--) {
-        const event = newerEvents[eventIndex]!;
-        group.files[event.index] = event.file;
-      }
+        newerEvents.push(update);
+      } catch { /* A partial progress record leaves the preceding durable record authoritative. */ }
     }
+    for (let eventIndex = newerEvents.length - 1; eventIndex >= 0; eventIndex--) {
+      const event = newerEvents[eventIndex]!;
+      group.files[event.index] = event.file;
+    }
+  };
+  const load = async (id: string): Promise<CheckpointGroup> => {
+    if (!idPattern.test(id)) throw new Error("Invalid recovery group identity.");
+    const manifestBytes = unwrap(await history.read(manifestPath(id)));
+    const { group, capturedFiles, capturedIndices } = parseManifest(id, manifestBytes);
+    const records = await listProgressRecords(id);
+    if (records.length > 0) await replayRecords(id, records, group, capturedFiles, capturedIndices);
     return group;
+  };
+  const loadForRegisterWritten = async (id: string) => {
+    if (!idPattern.test(id)) throw new Error("Invalid recovery group identity.");
+    const manifestBytes = unwrap(await history.read(manifestPath(id)));
+    const records = await listProgressRecords(id);
+    const cached = registerCache.get(id);
+    const recordNames = new Set(records.map((entry) => entry.name));
+    const cacheValid = cached !== undefined
+      && sameBytes(manifestBytes, cached.manifestBytes)
+      && [...cached.appliedNames].every((name) => recordNames.has(name))
+      && records.every((entry) => cached.appliedNames.has(entry.name) || entry.sequence > cached.maxSequence);
+    let group: CheckpointGroup;
+    let capturedFiles: CheckpointFile[];
+    let capturedIndices: Map<string, number>;
+    if (cacheValid) {
+      group = cloneCheckpointGroup(cached.group);
+      capturedFiles = cached.capturedFiles;
+      capturedIndices = cached.capturedIndices;
+      const unapplied = records.filter((entry) => !cached.appliedNames.has(entry.name));
+      if (unapplied.length > 0) await replayRecords(id, unapplied, group, capturedFiles, capturedIndices);
+    } else {
+      const parsed = parseManifest(id, manifestBytes);
+      group = parsed.group;
+      capturedFiles = parsed.capturedFiles;
+      capturedIndices = parsed.capturedIndices;
+      if (records.length > 0) await replayRecords(id, records, group, capturedFiles, capturedIndices);
+    }
+    const maxObservedSeq = records.length === 0 ? 0n : records[records.length - 1]!.sequence;
+    return {
+      group,
+      commit: (writtenSeq: bigint, updatedGroup: CheckpointGroup): void => {
+        const appliedNames = new Set(records.map((entry) => entry.name));
+        appliedNames.add(`${writtenSeq}.json`);
+        registerCache.set(id, {
+          manifestBytes,
+          capturedFiles,
+          capturedIndices,
+          group: cloneCheckpointGroup(updatedGroup),
+          appliedNames,
+          maxSequence: writtenSeq > maxObservedSeq ? writtenSeq : maxObservedSeq,
+        });
+      },
+    };
   };
   const capture = async (targets: readonly CaptureTarget[], reason: CheckpointGroup["reason"], options: {
     readonly name?: string | null;
@@ -1312,7 +1395,8 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     },
     async registerWritten(id: string, path: string, bytes: Uint8Array | null): Promise<PlatformResult<CheckpointGroup>> {
       try {
-        const group = await load(id);
+        const loaded = await loadForRegisterWritten(id);
+        const { group } = loaded;
         if (group.writeMode === "create-only" || group.reason !== "before-wizard" && group.reason !== "before-script") throw new Error(`Checkpoint group ${id} does not accept wizard writes.`);
         const canonicalPath = await canonical(path);
         const file = group.files.find((entry) => group.reason === "before-script"
@@ -1327,9 +1411,13 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
         file.status = "written";
         file.writeReceipt = true;
         file.message = "Written";
-        await persist(group, file);
-        return platformOk(group);
-      } catch (error) { return platformError("io-error", message(error)); }
+        const writtenSeq = await persist(group, file);
+        loaded.commit(writtenSeq, group);
+        return platformOk(cloneCheckpointGroup(group));
+      } catch (error) {
+        registerCache.delete(id);
+        return platformError("io-error", message(error));
+      }
     },
     async apply(id: string): Promise<PlatformResult<CheckpointGroup>> {
       try { return platformOk(await execute(await load(id))); } catch (error) { return platformError("io-error", message(error)); }
@@ -1461,6 +1549,7 @@ export function createCheckpointGroups(env: CheckpointEnvironment) {
     },
     async deleteGroup(id: string): Promise<PlatformResult<void>> {
       curationSessions.delete(id);
+      registerCache.delete(id);
       try {
         if (!idPattern.test(id)) return platformError("invalid-path", "Invalid recovery group identity.");
         return await history.delete(manifestPath(id));
