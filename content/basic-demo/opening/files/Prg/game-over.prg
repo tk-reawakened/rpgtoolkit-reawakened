@@ -1,4 +1,6 @@
 // Defeat handler (`start.gameOverPrg`): warns clearly about unsaved progress and offers Load Save or Restart.
+// The game-over cue plays once over the menu; loading a save or restarting starts that board's own music.
+mediaplay("music/demo-game-over.mid", { track: "music", loop: 0 })
 local(file)
 local(act)
 local(note) = ""

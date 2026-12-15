@@ -11,4 +11,5 @@ export const GAINS = {
   battle: { volumeScale: 1, velocityScale: 1 },
   boss: { volumeScale: 0.88, velocityScale: 1 },
   victory: { volumeScale: 1, velocityScale: 1 },
+  "game-over": { volumeScale: 0.89, velocityScale: 1 }, // set here (not in music-sound-title): loudest 400 ms window -21.9 dBFS RMS, peak -10.2 dBFS through TK-16 Classic
 };

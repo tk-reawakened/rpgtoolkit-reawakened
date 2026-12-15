@@ -101,6 +101,7 @@ const AUDIO_COPIES = [
   ["Media/music/demo-battle.mid", "Media/music/battle.mid", "Ordinary battle music, looping."],
   ["Media/music/demo-boss.mid", "Media/music/boss.mid", "Darren boss battle music, looping."],
   ["Media/music/demo-victory.mid", "Media/music/victory.mid", "Victory fanfare cue for the ending."],
+  ["Media/music/demo-game-over.mid", "Media/music/game-over.mid", "Game over cue for the defeat screen, played once."],
   ["Media/sfx/demo-door.wav", "Media/sfx/door-close.wav", "Door transition sound effect."],
   ["Media/sfx/demo-pickup.wav", "Media/sfx/item-pickup.wav", "Herb and chest pickup sound effect."],
   ["Media/sfx/demo-quest.wav", "Media/sfx/quest-update.wav", "Quest, companion, and victory reward sound effect."],

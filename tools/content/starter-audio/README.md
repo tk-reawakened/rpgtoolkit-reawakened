@@ -7,10 +7,11 @@
 > for their own contribution. It does not record the applicable provider account terms, which stay as
 > cited below. The owner question named the *title* music, so this pack cites its own project dedication and the recorded provider terms rather than a fresh grant. Anthropic's consumer and commercial terms both assign Anthropic's interest, if any, to the user; the exact account route is unverified and is recorded as such. Unknown route alone is not a restriction.
 
-Source and regeneration for the released `starter-audio` pack (`content/library/starter-audio`): seven original music cues and
+Source and regeneration for the released `starter-audio` pack (`content/library/starter-audio`): eight original music cues and
 eighteen sound effects, original work written for BASIC DEMO and dedicated under CC0 1.0 to the extent the project holds
 rights ([story 33.6](../../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/story-06-plan.md)), plus the owner's
-supplied title theme as the eighth cue, copied byte for byte.
+supplied title theme as the ninth cue, copied byte for byte. Seven of the original cues come from draft PR #4553 (below);
+the eighth, the game-over cue, was added later (below).
 
 ```bash
 node tools/content/starter-audio/author.mjs            # write the released pack (manifest, files, notice)
@@ -35,7 +36,17 @@ creative decisions (docs/design/basic-demo/title-contract.md), so:
 location and the pack metadata are new. `gains.mjs` levels come from the measurements recorded in that draft. The
 TK-16 SoundFont plays the MIDI and is not embedded.
 
-## The title theme (eighth cue)
+## The game-over cue
+
+`Media/music/game-over.mid` ("Budget exhausted", `gameOver()` in `lib/cues.mjs`) was written on 2026-12-14 for the Demo's
+defeat screen and shaped with the owner: it opens on a deflating trombone (a G major stab, then D, C#, C onto a held B),
+swells up a lament bass to a full-band B minor, sinks back down and ends on the same trombone and a held B minor. It plays
+once. At the owner's request it takes the title theme's manner (B harmonic minor at 136 BPM, square-wave lead with a dotted
+echo, upper runs, the octave-pumping synth bass, a chromatic bass climb) but copies none of its notes, so it sits under the
+same `composed-cues` source and project dedication as the other originals. Its level in `gains.mjs` was measured through
+TK-16 Classic: loudest 400 ms window -21.9 dBFS RMS, peak -10.2 dBFS.
+
+## The title theme (ninth cue)
 
 `Media/music/title-theme.mid` is the owner's supplied `docs/design/basic-demo-title/Neon-Classic-Rebalanced.mid`, copied
 unchanged (27,091 bytes, SHA-256 `e6a77e08651b40dc761a5ad3e6f1a8707bfaf3cf493e1c754212da26cfd0dfe4`). It is the same bytes the
