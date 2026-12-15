@@ -24,6 +24,7 @@ import {
   type ItemWorkspaceCommandContext,
   type ReferenceCreation,
 } from "@tk-reawakened/editor-model";
+import { createPortal } from "preact/compat";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CharacterAuthoringView, ProfilePicturePreview, type CharacterAuthoringViewProps, type CharacterPanels } from "./character-authoring-view.tsx";
@@ -64,7 +65,7 @@ function useWorkspaceIds(): string {
 function DefinitionHeader({ doc, kind, children }: { readonly doc: SpriteViewDocument; readonly kind: string; readonly children?: ComponentChildren }) {
   const snapshot = useDocumentSnapshot(doc);
   const name = snapshot.character?.name ?? snapshot.actorName;
-  return <header class="tkr-definition-header">
+  return <header class={`tkr-definition-header${kind === "character" ? " tkr-definition-header-character" : ""}`}>
     {children}
     <div class="tkr-definition-identity">
       <h2>{name.trim() === "" ? `Untitled ${kind}` : name}</h2>
@@ -158,12 +159,28 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   };
   const snapshot = useDocumentSnapshot(doc);
   const portrait = snapshot.character?.profilePicture ?? "";
+  const selectedSection = CHARACTER_SECTIONS.find((entry) => entry.id === section)!;
+  const [appearanceTarget, setAppearanceTarget] = useState<HTMLElement | null>(null);
+  const inspector = props.characterInspector === undefined ? null : createPortal(
+    <section class="tkr-character-inspector" aria-label="Character inspector actions">
+      <header>
+        {portrait.trim() !== "" && <ProfilePicturePreview compact reference={portrait} fs={props.fs} projectId={doc.identity.projectId} documentPath={doc.identity.path} />}
+        <div><h2>{snapshot.character?.name || snapshot.actorName || "Untitled character"}</h2><p class="tkr-character-inspector-context">{selectedSection.label}</p><p class="tkr-character-inspector-path">{doc.identity.path}</p></div>
+      </header>
+      <nav aria-label="Character section actions">
+        {CHARACTER_SECTIONS.map((entry) => <CommandButton key={entry.id} command={entry.command} aria-pressed={entry.id === section}>{entry.label}</CommandButton>)}
+      </nav>
+      <div class="tkr-character-appearance-inspector-mount" hidden={section !== "appearance"} ref={setAppearanceTarget} />
+    </section>,
+    props.characterInspector,
+  );
 
   return <CommandScope commands={commands} as="div" class="tkr-definition-workspace" aria-label="Character editor">
     <DefinitionHeader doc={doc} kind="character">
       {portrait.trim() !== "" && <ProfilePicturePreview compact reference={portrait} fs={props.fs} projectId={doc.identity.projectId} documentPath={doc.identity.path} />}
     </DefinitionHeader>
     <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="character.showAppearance" />
+    {inspector}
     <div class="tkr-definition-body">
       <nav class="tkr-definition-sections" aria-label="Character sections">
         <div ref={tablist} role="tablist" aria-label="Character sections" aria-orientation="vertical" onKeyDown={move}>
@@ -181,7 +198,7 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
       </nav>
       <div ref={panelArea} class="tkr-definition-panels">
         <div class="tkr-definition-panel tkr-definition-panel-appearance" role="tabpanel" id={panelId("appearance")} aria-labelledby={tabId("appearance")} hidden={section !== "appearance"}>
-          <SpriteView {...props} />
+          <SpriteView {...props} {...(appearanceTarget === null ? {} : { characterInspector: appearanceTarget })} />
         </div>
         <CharacterAuthoringView {...characterProps} />
       </div>

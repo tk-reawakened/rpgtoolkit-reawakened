@@ -39,6 +39,7 @@ function sampleProjectFiles(): PickerInput[] {
 }
 const validCharacter = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/character/character_minor8.tem", import.meta.url)));
 const validItem = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/item/item_minor7.itm", import.meta.url)));
+const characterWorkspaceGif = Array.from(readFileSync(new URL("../../../packages/core/test/fixtures/authored/gif-anim89a.gif", import.meta.url)));
 
 // Keep the action timeline when this intermittently stalls in CI (#2550).
 test.use({ trace: "retain-on-failure" });
@@ -197,8 +198,168 @@ test("a character's name and stats are edited, left and returned to, saved and r
   await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
   await expect(name).toHaveValue("Keyboard Ada");
   await expect(health).toHaveValue("88");
-  await expect(page.getByRole("heading", { name: "Keyboard Ada", exact: true })).toBeVisible();
+  await expect(page.locator(".tkr-definition-header").getByRole("heading", { name: "Keyboard Ada", exact: true })).toBeVisible();
 });
+
+test("character inspector follows focused view through board and split transitions (#5191)", async ({ page }) => {
+  const characterPath = "Chrs/ada.tem";
+  const files = sampleProjectFiles();
+  const board = files.find(({ path }) => path.toLowerCase().endsWith(".brd"));
+  if (board === undefined) throw new Error("The sample project must include a board.");
+  await installFolderPicker(page, [
+    ...files,
+    { path: characterPath, bytes: validCharacter },
+    { path: "Bitmap/character-workspace.gif", bytes: characterWorkspaceGif },
+    { path: "Misc/character-workspace.gif", bytes: characterWorkspaceGif },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const expand = async (path: string): Promise<void> => {
+    for (const segment of path.split("/").slice(0, -1)) {
+      const row = page.getByRole("treeitem", { name: new RegExp(`^${escapeRegex(segment)}, folder,`) });
+      if (await row.getAttribute("aria-expanded") === "false") await row.press("ArrowRight");
+    }
+  };
+  await expand(characterPath);
+  const characterRow = page.getByRole("treeitem", { name: /^ada\.tem, character editor/ });
+  await characterRow.press("Enter");
+  const characterTab = page.getByRole("tab", { name: characterPath, exact: true });
+  const characterInspector = page.getByRole("complementary", { name: "Character inspector", exact: true });
+  await expect(characterInspector).toBeVisible();
+
+  await expand(board.path);
+  const boardName = board.path.split("/").at(-1)!;
+  const boardRow = page.getByRole("treeitem", { name: new RegExp(`^${escapeRegex(boardName)}, board editor`) });
+  await boardRow.press("Enter");
+  const boardInspector = page.getByRole("complementary", { name: "Board inspector", exact: true });
+  await expect(boardInspector).toBeVisible();
+  await expect(characterInspector).toHaveCount(0);
+
+  await characterTab.click();
+  const primaryPane = page.locator(".tkr-editor-slot-primary");
+  const characterSections = primaryPane.getByRole("tablist", { name: "Character sections" });
+  const characterAppearance = page.getByRole("complementary", { name: "Character inspector", exact: true });
+  const characterAuthoring = primaryPane.getByRole("region", { name: "Character authoring" });
+  const profilePicture = characterAuthoring.getByLabel("Profile picture reference", { exact: true });
+  await profilePicture.fill("character-workspace.gif");
+  await profilePicture.blur();
+  await expect(characterAppearance.getByRole("img", { name: "Profile picture", exact: true })).toBeVisible();
+  await expect(page.locator(".tkr-definition-header-character").getByRole("img", { name: "Profile picture", exact: true })).toBeVisible();
+  await expect(characterAppearance.locator(".tkr-character-inspector-context")).toHaveText("Overview");
+  await expect(characterAppearance.locator(".tkr-character-inspector-path")).toHaveText(characterPath);
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect(characterSections).toHaveCSS("flex-direction", "row");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const section of ["Moves", "Equipment", "Progression", "Advanced", "Appearance"]) {
+    await characterSections.getByRole("tab", { name: section, exact: true }).click();
+    await expect(characterAppearance.locator(".tkr-character-inspector-context")).toHaveText(section);
+  }
+  await page.getByRole("group", { name: "Stance families" }).getByRole("button", { name: "Idle", exact: true }).click();
+  const idleStances = primaryPane.getByRole("listbox", { name: "Idle stances" });
+  const idleSouth = idleStances.getByRole("option", { name: /^South / });
+  await idleSouth.click();
+  const idleAssignment = characterAppearance.getByRole("group", { name: "Directional idle animations" }).getByLabel("South animation file");
+  await idleAssignment.fill("character-workspace.gif");
+  await idleAssignment.blur();
+  const preview = primaryPane.getByRole("group", { name: "Preview playback" });
+  await expect(page.getByRole("img", { name: /frame 1 of 3/ })).toBeVisible();
+  await preview.getByRole("button", { name: "Next preview frame" }).click();
+  await expect(page.getByRole("img", { name: /frame 2 of 3/ })).toBeVisible();
+  const polygonChoices = characterAppearance.getByRole("group", { name: "Choose a polygon to edit" });
+  await polygonChoices.getByRole("button", { name: "Activation polygon", exact: true }).click();
+  const customNameDraft = primaryPane.getByLabel("New custom stance name", { exact: true });
+  await customNameDraft.fill("Primary stance draft");
+  await characterSections.getByRole("tab", { name: "Overview" }).click();
+  await characterSections.getByRole("tab", { name: "Appearance" }).click();
+  await expect(idleSouth).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("img", { name: /frame 2 of 3/ })).toBeVisible();
+  await expect(customNameDraft).toHaveValue("Primary stance draft");
+  await expect(polygonChoices.getByRole("button", { name: "Activation polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(characterAppearance.locator(".tkr-character-inspector-context")).toHaveText("Appearance");
+  await preview.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+
+  await page.locator('[data-command="browser.splitView"]').click();
+  const splitDocument = page.getByRole("combobox", { name: "Document in second pane", exact: true });
+  const splitPane = page.locator(".tkr-editor-slot-split");
+  await splitDocument.selectOption({ label: board.path });
+  await splitPane.click({ position: { x: 200, y: 160 } });
+  await expect(splitPane).toHaveAttribute("data-active-editor-pane", "true");
+  await expect(boardInspector).toBeVisible();
+
+  await splitDocument.selectOption({ label: characterPath });
+  await splitPane.click({ position: { x: 200, y: 160 } });
+  await expect(characterInspector).toBeVisible();
+  await expect(boardInspector).toHaveCount(0);
+  const splitSections = splitPane.getByRole("tablist", { name: "Character sections" });
+  await splitSections.getByRole("tab", { name: "Appearance" }).click();
+  const splitWalk = splitPane.getByRole("listbox", { name: "Walk stances" }).getByRole("option", { name: /^South / });
+  await expect(splitWalk).toHaveAttribute("aria-selected", "true");
+  await expect(splitPane.getByLabel("New custom stance name", { exact: true })).toHaveValue("");
+  await expect(splitPane.getByRole("group", { name: "Preview playback" }).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await expect(characterAppearance.getByRole("group", { name: "Choose a polygon to edit" }).getByRole("button", { name: "Collision polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await splitSections.getByRole("tab", { name: "Overview" }).click();
+  const splitName = splitPane.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true });
+  await splitName.fill("Split view Ada");
+  await splitName.press("Tab");
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
+  const savedName = async (): Promise<string> => {
+    const bytes = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path: characterPath });
+    if (bytes === null) throw new Error("The saved character is missing.");
+    const parsed = readCharacter(new BinaryReader(Uint8Array.from(bytes), characterPath));
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    return parsed.value.name;
+  };
+  await expect.poll(savedName).toBe("Split view Ada");
+  await characterTab.click();
+  await expect(idleSouth).toHaveAttribute("aria-selected", "true");
+  await expect(customNameDraft).toHaveValue("Primary stance draft");
+  await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await expect(polygonChoices.getByRole("button", { name: "Activation polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await splitDocument.selectOption({ label: board.path });
+
+  await splitPane.click({ position: { x: 200, y: 160 } });
+  await expect(boardInspector).toBeVisible();
+
+  await characterTab.click();
+  await expect(characterInspector).toBeVisible();
+  await characterSections.getByRole("tab", { name: "Progression" }).click();
+  await expect(characterAppearance.locator(".tkr-character-inspector-context")).toHaveText("Progression");
+  const levelUpProgram = page.getByRole("region", { name: "Character authoring" }).getByLabel("Level-up program", { exact: true });
+  await levelUpProgram.fill("fireball.prg");
+  await levelUpProgram.blur();
+  const openProgram = page.getByRole("region", { name: "Character authoring" }).getByRole("button", { name: "Open level-up program", exact: true });
+  await expect(openProgram).toBeEnabled();
+  await openProgram.click();
+  await expect(page.locator(".tkr-editor-pane:not([hidden]) .monaco-editor")).toContainText("Battle program for the Fireball special move.");
+  await page.getByRole("button", { name: "Return to board", exact: true }).click();
+  await expect(characterInspector).toBeVisible();
+  await expect(characterSections.getByRole("tab", { name: "Progression" })).toHaveAttribute("aria-selected", "true");
+  await characterSections.getByRole("tab", { name: "Appearance" }).click();
+  await expect(idleSouth).toHaveAttribute("aria-selected", "true");
+  await expect(customNameDraft).toHaveValue("Primary stance draft");
+  await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await expect(polygonChoices.getByRole("button", { name: "Activation polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await characterSections.getByRole("tab", { name: "Overview" }).click();
+  const name = page.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true });
+  await name.fill("Primary view Ada");
+  await name.press("Tab");
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
+  await expect.poll(savedName).toBe("Primary view Ada");
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await expect(characterTab).toHaveCount(0);
+  await characterRow.press("Enter");
+  await expect(page.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true })).toHaveValue("Primary view Ada");
+  await expect(page.getByRole("complementary", { name: "Character inspector", exact: true }).getByRole("img", { name: "Profile picture", exact: true })).toBeVisible();
+});
+
 
 test("moves and equipment are edited beside their summaries, undone, and saved with sparse slot identity (#2965)", async ({ page }) => {
   const characterPath = "Chrs/ada.tem";
@@ -366,7 +527,7 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await expect(sections.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
   await expect(authoring.getByLabel("Character name", { exact: true })).toHaveValue("Ada");
   await expect(authoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("123");
-  await expect(page.getByRole("heading", { name: "Ada", exact: true })).toBeVisible();
+  await expect(page.locator(".tkr-definition-header").getByRole("heading", { name: "Ada", exact: true })).toBeVisible();
   await sections.getByRole("tab", { name: "Appearance" }).click();
   await expect(page.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue("Misc/ada_walk_s.anm");
   await sections.getByRole("tab", { name: "Advanced" }).click();

@@ -30,6 +30,7 @@ export interface SpriteAppearanceCommandContext {
   readonly canReload: boolean;
   togglePlayback(): void;
   stepFrame(delta: number): void;
+  selectGroup(group: SpriteStanceGroupId): void;
   openWizard(): void;
   applyWizard(): void | Promise<void>;
   cancelWizard(): void;
@@ -50,6 +51,14 @@ function allow(enabled: boolean, reason: string): true | string {
 }
 
 export const SPRITE_APPEARANCE_COMMANDS = defineCommands<SpriteAppearanceCommandContext>([
+  ...(["walk", "idle", "battle", "custom"] as const).map((group) => ({
+    id: `sprite.select${group[0]!.toUpperCase()}${group.slice(1)}Stances`,
+    label: `Show ${group} stances`,
+    description: `Selects the ${group} stance family without changing the document.`,
+    category: "View" as const,
+    enabled: (context: SpriteAppearanceCommandContext) => allow(context.selectedGroup !== group, `The ${group} stances are already selected.`),
+    run: (context: SpriteAppearanceCommandContext) => context.selectGroup(group),
+  })),
   {
     id: "sprite.playPreview",
     label: "Play the stance preview",

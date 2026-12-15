@@ -114,6 +114,7 @@ export interface WorkbenchOptions {
   readonly menuIconUrl?: string;
   /** The shared browser workbench's focus-following inspector slot. */
   readonly onInspectorElement?: (element: HTMLElement | null) => void;
+  readonly onCharacterInspectorElement?: (element: HTMLElement | null) => void;
   /** The active mounted browser editor, or its non-board document, follows actual pane focus. */
   readonly onActiveBoardView?: (view: { readonly viewKey: string; readonly document: AnyDocument | null }) => void;
   /** Creates a per-pane board workspace port; forwarded as the final argument of that pane's mount. */
@@ -288,7 +289,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
   const mountView = options.mountDocumentView ?? mountDocumentView;
   const boardInspectorElements = new Map<string, HTMLElement>();
+  const characterInspectorElements = new Map<string, HTMLElement>();
   let boardInspectorDock: BoardInspectorDock | null = null;
+  let characterInspectorSlot: HTMLElement | null = null;
   let activeBoardViewKey: string | null = null;
   const boardWorkspaceFor = (key: string, document: AnyDocument): BoardWorkspacePort | undefined => {
     if (document.kind !== "board") return undefined;
@@ -546,11 +549,19 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null,
       boardVisible,
     );
+    const characterInspector = active.document?.kind === "character" ? characterInspectorElements.get(active.viewKey) ?? null : null;
+    if (characterInspectorSlot !== null && characterInspectorSlot.firstElementChild !== characterInspector) {
+      characterInspectorSlot.replaceChildren(...(characterInspector === null ? [] : [characterInspector]));
+    }
     options.onActiveBoardView?.(active);
   };
 
   const mountLiveView = (document: AnyDocument, container: HTMLElement, owner: ProjectLayoutOwner, viewKey: string): DocumentView => {
     const boardWorkspace = boardWorkspaceFor(viewKey, document);
+    const characterInspector = document.kind === "character"
+      ? element.ownerDocument.createElement("div")
+      : undefined;
+    if (characterInspector !== undefined) characterInspectorElements.set(viewKey, characterInspector);
     return mountView(project, document, container, owner.layout, async (visit) => {
       const result = await visits.visit(document, visit.path, viewKey);
       if (!result.ok) return "message" in result.error ? result.error.message : result.error.error.message;
@@ -660,7 +671,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const command = boardUpgradeCommands.find(({ id }) => id === `board.upgrade.${operation}`);
       if (command !== undefined) void command.run();
     }, auditionFor(document), () => freshOwnerForPath(document.identity.path).then((current) => current.layout), boardWorkspace, owner,
-    resolveCurationOwner);
+    resolveCurationOwner, characterInspector);
   };
 
   /** Bring the editors in line with the tabs: the active tab's editor is in the slot, the others are hidden, a closed tab's is gone. */
@@ -676,6 +687,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       if (!open.has(key)) {
         entry.view.dispose();
         boardInspectorElements.delete(entry.viewKey);
+        characterInspectorElements.delete(entry.viewKey);
         views.delete(key);
       }
     }
@@ -718,6 +730,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     if (splitEntry !== null && splitEntry.viewKey !== split?.viewKey) {
       splitEntry.view.dispose();
       boardInspectorElements.delete(splitEntry.viewKey);
+      characterInspectorElements.delete(splitEntry.viewKey);
       splitEntry.lease.dispose();
       splitEntry.container.remove();
       splitEntry = null;
@@ -1687,6 +1700,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       });
       if (editorElement !== null) publishActiveView();
       options.onInspectorElement?.(editorElement);
+    },
+    onCharacterInspectorElement: (editorElement) => {
+      characterInspectorSlot = editorElement;
+      if (editorElement !== null) publishActiveView();
+      options.onCharacterInspectorElement?.(editorElement);
     },
     onToggleBoardInspector: () => boardInspectorDock?.toggle(),
   });

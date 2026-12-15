@@ -214,7 +214,8 @@ export function WorkbenchCommandBar({
         event.stopPropagation();
         if (paletteOpen) closePalette();
         else openPalette("");
-      } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing && event.key.toLowerCase() === "s") {
+      } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing
+        && event.key.toLowerCase() === "s" && registry.getCommand("file.save")?.disabled !== true) {
         event.preventDefault();
         event.stopPropagation();
         registry.execute("file.save");
