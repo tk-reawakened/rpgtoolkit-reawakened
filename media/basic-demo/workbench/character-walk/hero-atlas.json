@@ -76,7 +76,8 @@
         64
       ],
       "facing": "west",
-      "image": "characters/hero/west-01.png"
+      "image": "characters/hero/west-01.png",
+      "mirrored_from": "east-01"
     },
     "west-02": {
       "rect": [
@@ -90,7 +91,8 @@
         64
       ],
       "facing": "west",
-      "image": "characters/hero/west-02.png"
+      "image": "characters/hero/west-02.png",
+      "mirrored_from": "east-02"
     },
     "west-03": {
       "rect": [
@@ -104,7 +106,8 @@
         64
       ],
       "facing": "west",
-      "image": "characters/hero/west-03.png"
+      "image": "characters/hero/west-03.png",
+      "mirrored_from": "east-03"
     },
     "west-04": {
       "rect": [
@@ -118,7 +121,8 @@
         64
       ],
       "facing": "west",
-      "image": "characters/hero/west-04.png"
+      "image": "characters/hero/west-04.png",
+      "mirrored_from": "east-04"
     },
     "east-01": {
       "rect": [

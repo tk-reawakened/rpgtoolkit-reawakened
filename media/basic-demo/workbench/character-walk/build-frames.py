@@ -1,4 +1,4 @@
-"""Slice the supplied Epic 33 chibi sheets and describe their walk and rest clips."""
+"""Slice the supplied Epic 33 chibi sheets, mirror Hero's broken west row from east, and describe walk/rest clips."""
 from argparse import ArgumentParser
 import json
 from pathlib import Path
@@ -13,6 +13,7 @@ WALK_SECONDS = 0.15
 ANCHOR = [16, 64]
 CHARACTERS = ("hero", "mum")
 FRAME_OFFSETS = {"north-04": (2, 4)}
+MIRROR_ROWS = {("hero", "west"): "east"}
 
 
 def write_json(dest, data):
@@ -31,15 +32,22 @@ def build(sources, archive):
             sheet = image.convert("RGBA")
         assert sheet.size == (STEPS * CEL_WIDTH, len(DIRECTIONS) * CEL_HEIGHT), source.name
 
-        # Keep native pixels and register the shifted north stride to the shared baseline.
+        # Keep native pixels, register the shifted north stride to the shared baseline,
+        # and mirror Hero's west row from its clean east row.
         atlas = sheet.copy()
         frames = {}
         for row, facing in enumerate(DIRECTIONS):
             names = []
+            mirror_source = MIRROR_ROWS.get((character, facing))
+            source_row = row if mirror_source is None else DIRECTIONS.index(mirror_source)
             for column in range(STEPS):
                 x, y = column * CEL_WIDTH, row * CEL_HEIGHT
                 key = f"{facing}-{column + 1:02d}"
-                cel = sheet.crop((x, y, x + CEL_WIDTH, y + CEL_HEIGHT))
+                sx, sy = column * CEL_WIDTH, source_row * CEL_HEIGHT
+                cel = sheet.crop((sx, sy, sx + CEL_WIDTH, sy + CEL_HEIGHT))
+                if mirror_source is not None:
+                    cel = cel.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+                    atlas.paste(cel, (x, y))
                 offset = FRAME_OFFSETS.get(key)
                 if offset is not None:
                     left, top, right, bottom = cel.getchannel("A").getbbox()
@@ -60,6 +68,8 @@ def build(sources, archive):
                     "facing": facing,
                     "image": f"characters/{character}/{key}.png",
                 }
+                if mirror_source is not None:
+                    frames[key]["mirrored_from"] = f"{mirror_source}-{column + 1:02d}"
                 if offset is not None:
                     frames[key]["source_offset"] = list(offset)
                 names.append(frames[key]["image"])
