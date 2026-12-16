@@ -138,6 +138,7 @@ export function createDesktopStorage(
   return {
     files,
     capabilities: ["fileWatch"],
+    symlinkTargetStyle: bridge.windowsPathSemantics ? "windows" : "posix",
     // The question stays the page's own; the save destination is the system's window.
     dialogs: (page: DialogService): DialogService => ({
       ask: (question) => page.ask(question),

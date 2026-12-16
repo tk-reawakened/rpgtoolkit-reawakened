@@ -64,6 +64,8 @@ export interface ProjectFileChange {
 }
 
 export interface EditorBridge {
+  /** Whether native filesystem paths use Windows separators. */
+  readonly windowsPathSemantics: boolean;
   /** Stage the command-line project or game without changing the active project. */
   initialProject(): Promise<PlatformResult<ProjectEntryCandidate> | null>;
   /** Show the folder picker and stage its result without changing the active project. */

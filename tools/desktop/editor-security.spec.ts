@@ -168,7 +168,12 @@ test.describe("the desktop editor's process boundary", () => {
       process: "undefined",
       module: "undefined",
       buffer: "undefined",
-      bridge: ["aboutVersion", "activateProject", "associationGuidance", "discardProjectEntry", "fs", "initialProject", "onFileChange", "onProjectEntryNotice", "openAboutLink", "openProject", "pickSavePath", "recentProjects", "reopenProject", "unwatch", "verifyProjectEntry", "watch"],
+      bridge: [
+        "aboutVersion", "activateProject", "associationGuidance", "discardProjectEntry", "fs",
+        "initialProject", "onFileChange", "onProjectEntryNotice", "openAboutLink", "openProject",
+        "pickSavePath", "recentProjects", "reopenProject", "unwatch", "verifyProjectEntry", "watch",
+        "windowsPathSemantics",
+      ],
       origin: "app://editor",
     });
     const recent = await page.evaluate(async () => {

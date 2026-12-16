@@ -322,6 +322,92 @@ test("SCM refresh hides stale diff and disables commit until the new preview is 
   }
 });
 
+test("a remounted source-control panel waits for an in-flight stage before reading Git state", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.workspace.dispose(); fixture.el.remove(); });
+
+  const stagedBytes = new TextEncoder().encode("staged B");
+  let stagePending = false;
+  let staged = false;
+  let commitCount = 0;
+  let finishStage!: () => void;
+  let stageEnteredResolve!: () => void;
+  let releaseStage!: () => void;
+  let stageDone = Promise.resolve();
+  const stageGate = new Promise<void>((resolve) => { releaseStage = resolve; });
+  const stageEntered = new Promise<void>((resolve) => { stageEnteredResolve = resolve; });
+  const scm: ScmService = {
+    async status() {
+      if (stagePending) await stageDone;
+      return platformOk([{ path: PATH, staged, unstaged: !staged }]);
+    },
+    async diff(path) {
+      if (stagePending) await stageDone;
+      const change = { before: null, after: stagedBytes, binary: false, mode: null };
+      return platformOk({
+        path,
+        staged: staged ? change : null,
+        unstaged: staged ? null : change,
+        before: null,
+        after: stagedBytes,
+        binary: false,
+      });
+    },
+    async stage() {
+      stagePending = true;
+      stageDone = new Promise<void>((resolve) => { finishStage = resolve; });
+      stageEnteredResolve();
+      await stageGate;
+      staged = true;
+      stagePending = false;
+      finishStage();
+      return platformOk(undefined);
+    },
+    async commit(message) {
+      commitCount += 1;
+      return platformOk({ oid: "commit", message, author: { name: "Toolkit", email: "toolkit@example.invalid" }, timestamp: 0 });
+    },
+    async log() {
+      if (stagePending) await stageDone;
+      return platformOk([]);
+    },
+  };
+  show(fixture, scm);
+  await click(fixture.el, "Source Control", () => fixture.el.querySelector("section[aria-label='Source control']") !== null);
+  await settleUntil(() => buttonWithOrNull(fixture.el, PATH) !== null, "the tracked file");
+  await settleUntil(() => buttonWithOrNull(fixture.el, "Stage")?.disabled === false, "the file's Stage action");
+  await act(() => { buttonWith(fixture.el, "Stage").click(); });
+  try {
+    await stageEntered;
+    const oldPanel = fixture.el.querySelector("section[aria-label='Source control']")!;
+    await click(fixture.el, "Checkpoints", () => oldPanel.isConnected === false);
+    await click(fixture.el, "Source Control", () => {
+      const current = fixture.el.querySelector("section[aria-label='Source control']");
+      return current !== null && current !== oldPanel;
+    });
+    await settleUntil(() => buttonWithOrNull(fixture.el, "Commit staged changes") !== null, "the remounted commit control");
+    const message = fixture.el.querySelector<HTMLInputElement>("input[required]")!;
+    await act(() => { message.value = "after stage"; message.dispatchEvent(new Event("input", { bubbles: true })); });
+    equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "the remounted panel cannot enable Commit from the pre-stage index");
+    equal(commitCount, 0, "clicking the disabled control does not queue a commit");
+    await act(() => { buttonWith(fixture.el, "Commit staged changes").click(); });
+    equal(commitCount, 0, "a commit cannot begin while Stage is pending");
+
+    releaseStage();
+    await settleUntil(() => buttonWithOrNull(fixture.el, PATH) !== null, "the post-stage status");
+    await act(() => { buttonWith(fixture.el, PATH).click(); });
+    await settleUntil(
+      () => fixture.el.querySelector("[aria-label='Staged text diff for Main/example.gam']")?.textContent?.includes("staged B") === true,
+      "the replacement staged preview",
+    );
+    equal(buttonWith(fixture.el, "Commit staged changes").disabled, false, "the fresh staged index enables Commit");
+    await act(() => { buttonWith(fixture.el, "Commit staged changes").click(); });
+    await settleUntil(() => commitCount === 1, "the single explicit commit");
+  } finally {
+    releaseStage();
+  }
+});
+
 test("the ignore offer asks before writing .gitignore and records nothing when declined", async () => {
   const fixture = await setUp();
   await fixture.host.fs.createFolder(".git");

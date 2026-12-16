@@ -225,6 +225,8 @@ export interface ProjectFolderStorage {
   readonly dialogs?: (page: DialogService) => DialogService;
   /** Native application-menu service, when the folder is hosted in an Electron shell. */
   readonly nativeMenu?: NativeMenuService;
+  /** The host's native path convention for symbolic-link targets read by the confined filesystem. */
+  readonly symlinkTargetStyle?: "posix" | "windows";
 }
 
 /** A project over a folder handle the host has already registered under `project` (or a test's own handle). */
@@ -331,7 +333,7 @@ export function createStoredFolderProject(storage: ProjectFolderStorage, project
     ...(audioOutput === null ? {} : { audioOutput }),
     ...(options.playerUrl === undefined ? {} : { run: createWebRunService(fs, project.id, options.playerUrl, () => runPresenter, options.playerOrigin) }),
     ...(language === undefined ? {} : { language }),
-    scm: createGitScmService(fs),
+    scm: createGitScmService(fs, { symlinkTargetStyle: storage.symlinkTargetStyle ?? "posix" }),
     ...(storage.nativeMenu === undefined ? {} : { nativeMenu: storage.nativeMenu }),
   };
   const browserSession = createBrowserSession();

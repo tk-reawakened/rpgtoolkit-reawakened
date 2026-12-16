@@ -48,6 +48,63 @@ test("Git status, read-only preview, staging, commit and log use the bound proje
   deepEqual(remaining.value.map(({ path }) => path), ["Main/game.prg", "Main/other.prg"]);
 });
 
+test("SCM status, diff and log wait behind a pending stage", async () => {
+  const host = createMemoryPlatformServices({ files: { "Main/game.prg": bytes("old\n") } });
+  const fs = createGitFileSystem(host.fs);
+  const repo = { fs, dir: "/" };
+  await git.init({ ...repo, defaultBranch: "main" });
+  await git.add({ ...repo, filepath: "Main/game.prg" });
+  await git.commit({ ...repo, message: "initial", author: { name: "Toolkit", email: "toolkit@example.invalid" } });
+  await host.fs.write("Main/game.prg", bytes("new\n"));
+
+  let holdNextRead = false;
+  let repoProbes = 0;
+  let signalReadStarted!: () => void;
+  const readStarted = new Promise<void>((resolve) => { signalReadStarted = resolve; });
+  let releaseRead!: () => void;
+  const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+  const project = {
+    ...host.fs,
+    async stat(path: string) {
+      if (path === ".git") repoProbes += 1;
+      return host.fs.stat(path);
+    },
+    async read(path: string) {
+      if (holdNextRead && path === "Main/game.prg") {
+        holdNextRead = false;
+        signalReadStarted();
+        await readGate;
+      }
+      return host.fs.read(path);
+    },
+  };
+  const scm = createGitScmService(project);
+  holdNextRead = true;
+  const stagePromise = scm.stage("Main/game.prg");
+  try {
+    await readStarted;
+    const probesDuringStage = repoProbes;
+    const statusPromise = scm.status();
+    const diffPromise = scm.diff("Main/game.prg");
+    const logPromise = scm.log();
+    await Promise.resolve();
+    equal(repoProbes, probesDuringStage, "read operations queue behind stage rather than observe the old index");
+
+    releaseRead();
+    ok((await stagePromise).ok);
+    const [status, diff, log] = await Promise.all([statusPromise, diffPromise, logPromise]);
+    ok(status.ok);
+    deepEqual(status.value, [{ path: "Main/game.prg", staged: true, unstaged: false }]);
+    ok(diff.ok);
+    equal(new TextDecoder().decode(diff.value.staged?.after ?? undefined), "new\n");
+    ok(log.ok);
+    equal(log.value.length, 1);
+  } finally {
+    releaseRead();
+  }
+});
+
+
 test("mode-only changes appear in status and staging preserves the executable bit", async () => {
   const host = createMemoryPlatformServices({ files: { "tool.sh": bytes("#!/bin/sh\n") } });
   let executable = false;

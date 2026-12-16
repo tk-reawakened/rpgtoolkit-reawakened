@@ -89,12 +89,22 @@ function fsFailure(code: string, path: string): never {
   throw Object.assign(new Error(`${code}: ${path}`), { code });
 }
 
-function gitLinkTarget(target: string): string {
-  return target.replaceAll("\\", "/");
+type GitSymlinkTargetStyle = "posix" | "windows";
+
+export interface GitScmOptions {
+  readonly symlinkTargetStyle?: GitSymlinkTargetStyle;
 }
 
-function gitLinkBytes(target: string): Uint8Array {
-  return new TextEncoderClass().encode(gitLinkTarget(target));
+function gitLinkTarget(target: string, style: GitSymlinkTargetStyle): string {
+  if (style === "windows") return target.replaceAll("\\", "/");
+  if (target.includes("\\")) {
+    throw Object.assign(new Error("This host cannot safely stage or preview a POSIX symbolic link target containing a backslash."), { code: "EUNSUPPORTED" });
+  }
+  return target;
+}
+
+function gitLinkBytes(target: string, style: GitSymlinkTargetStyle): Uint8Array {
+  return new TextEncoderClass().encode(gitLinkTarget(target, style));
 }
 
 function fromResult<T>(result: PlatformResult<T>, path: string): T {
@@ -109,7 +119,8 @@ function fromResult<T>(result: PlatformResult<T>, path: string): T {
 }
 
 /** Adapt the project's confined filesystem without giving Git a native path or general shell access. */
-export function createGitFileSystem(project: ScmProjectFiles): FsClient {
+export function createGitFileSystem(project: ScmProjectFiles, options: GitScmOptions = {}): FsClient {
+  const symlinkTargetStyle = options.symlinkTargetStyle ?? "posix";
   let indexModes: Promise<Map<string, number>> | null = null;
   const readFile = async (name: string, options?: string | { readonly encoding?: string | null }): Promise<Uint8Array | string> => {
     const path = gitPath(name);
@@ -118,7 +129,7 @@ export function createGitFileSystem(project: ScmProjectFiles): FsClient {
       const info = await project.stat(path);
       if (info.ok && info.value.kind === "link") {
         const target = await project.readLink(path);
-        result = target.ok ? platformOk(gitLinkBytes(target.value)) : target;
+        result = target.ok ? platformOk(gitLinkBytes(target.value, symlinkTargetStyle)) : target;
       }
     }
     const bytes = fromResult(result, path);
@@ -179,7 +190,7 @@ export function createGitFileSystem(project: ScmProjectFiles): FsClient {
   const readlink = async (name: string): Promise<string> => {
     const path = gitPath(name);
     if (project.readLink === undefined) return unsupportedLink(path);
-    return gitLinkTarget(fromResult(await project.readLink(path), path));
+    return gitLinkTarget(fromResult(await project.readLink(path), path), symlinkTargetStyle);
   };
   const promises = { readFile, writeFile, unlink: remove, readdir, mkdir, rmdir, stat, lstat: stat, rename, readlink, symlink: unsupportedLink };
   return { promises } as FsClient;
@@ -208,6 +219,9 @@ function invalidDocumentPath(path: string): boolean {
 }
 
 function thrown(error: unknown): PlatformResult<never> {
+  if (typeof error === "object" && error !== null && "code" in error && error.code === "EUNSUPPORTED") {
+    return platformError("unavailable", error instanceof Error ? error.message : "This host cannot safely handle this symbolic link.");
+  }
   return platformError("io-error", error instanceof Error ? error.message : "Git operation failed.");
 }
 
@@ -373,8 +387,8 @@ function comparison(before: Uint8Array | null, after: Uint8Array | null, beforeM
 }
 
 /** The same Git engine for browser and desktop; the host-provided filesystem remains the sole project authority. */
-export function createGitScmService(project: ScmProjectFiles): ScmService {
-  const fs = createGitFileSystem(project);
+export function createGitScmService(project: ScmProjectFiles, options: GitScmOptions = {}): ScmService {
+  const fs = createGitFileSystem(project, options);
   const repo = { fs, dir: "/" };
   let pending: Promise<unknown> = Promise.resolve();
   const exclusive = <T>(action: () => Promise<T>): Promise<T> => {
@@ -383,16 +397,19 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
     return next;
   };
   return {
-    async status() {
-      const available = await requireRepo(project);
-      if (!available.ok) return available;
-      return statusRows(project, repo);
+    status() {
+      return exclusive(async () => {
+        const available = await requireRepo(project);
+        if (!available.ok) return available;
+        return statusRows(project, repo);
+      });
     },
-    async diff(path) {
-      if (invalidDocumentPath(path)) return platformError("invalid-path", `Invalid project document path: ${path}`);
-      const available = await requireRepo(project);
-      if (!available.ok) return available;
-      try {
+    diff(path) {
+      if (invalidDocumentPath(path)) return Promise.resolve(platformError("invalid-path", `Invalid project document path: ${path}`));
+      return exclusive(async () => {
+        const available = await requireRepo(project);
+        if (!available.ok) return available;
+        try {
         const [headOid, index] = await Promise.all([readHead(repo), indexEntries(project)]);
         if (!index.ok) return index;
         if (index.value.some((entry) => entry.path === path && entry.stage !== 0)) {
@@ -411,7 +428,7 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
           if (info.ok && info.value.kind === "link" && project.readLink !== undefined) {
             const target = await project.readLink(path);
             if (!target.ok) return target;
-            worktree = gitLinkBytes(target.value);
+            worktree = gitLinkBytes(target.value, options.symlinkTargetStyle ?? "posix");
           } else if (info.ok && info.value.kind === "link") {
             return platformError("unavailable", "This host cannot safely preview symbolic links.");
           } else if (!info.ok) return info;
@@ -423,7 +440,8 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
         const staged = comparison(head, stagedBytes, headMode, stagedEntry?.mode ?? null);
         const unstaged = comparison(stagedBytes, worktree, stagedEntry?.mode ?? null, worktreeMode);
         return platformOk({ path, staged, unstaged, before: head, after: worktree, binary: containsNul(head) || containsNul(worktree) });
-      } catch (error) { return thrown(error); }
+        } catch (error) { return thrown(error); }
+      });
     },
     stage(path) {
       if (invalidDocumentPath(path)) return Promise.resolve(platformError("invalid-path", `Invalid project document path: ${path}`));
@@ -494,18 +512,20 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
         } catch (error) { return thrown(error); }
       });
     },
-    async log() {
-      const available = await requireRepo(project);
-      if (!available.ok) return available;
-      try {
-        const commits = await git.log({ ...repo, depth: 100 });
-        return platformOk(commits.map(({ oid, commit }) => ({
-          oid, message: commit.message, author: commit.author, timestamp: commit.committer.timestamp,
-        })));
-      } catch (error) {
-        if (notFound(error)) return platformOk([]);
-        return thrown(error);
-      }
+    log() {
+      return exclusive(async () => {
+        const available = await requireRepo(project);
+        if (!available.ok) return available;
+        try {
+          const commits = await git.log({ ...repo, depth: 100 });
+          return platformOk(commits.map(({ oid, commit }) => ({
+            oid, message: commit.message, author: commit.author, timestamp: commit.committer.timestamp,
+          })));
+        } catch (error) {
+          if (notFound(error)) return platformOk([]);
+          return thrown(error);
+        }
+      });
     },
   };
 }

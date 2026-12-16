@@ -91,14 +91,16 @@ test("a file link out of the project is not followed", async (t) => {
 test("SCM status and staging hash a symlink target without following it", async (t) => {
   const { files, root, outside } = await project(t);
   const link = join(root, "leaf");
+  const nativeTarget = relative(root, join(outside, "secret.txt"));
+  const target = process.platform === "win32" ? nativeTarget.replaceAll("/", "\\") : nativeTarget;
   try {
-    await symlink(join(outside, "secret.txt").replaceAll("/", String.fromCharCode(92)), link, "file");
+    await symlink(target, link, "file");
   } catch (error) {
     if (process.platform === "win32") return;
     throw error;
   }
   execFileSync("git", ["init", "--quiet"], { cwd: root });
-  const scm = createGitScmService(files);
+  const scm = createGitScmService(files, { symlinkTargetStyle: process.platform === "win32" ? "windows" : "posix" });
 
   const status = await scm.status();
   assert.ok(status.ok, status.ok ? "" : status.error.message);
@@ -107,14 +109,34 @@ test("SCM status and staging hash a symlink target without following it", async 
   const preview = await scm.diff("leaf");
   assert.ok(preview.ok, preview.ok ? "" : preview.error.message);
   assert.ok(preview.value.after);
-  const target = new TextDecoder().decode(preview.value.after);
+  const previewTarget = new TextDecoder().decode(preview.value.after);
 
   const staged = await scm.stage("leaf");
   assert.ok(staged.ok, staged.ok ? "" : staged.error.message);
   const stagedTarget = execFileSync("git", ["show", ":leaf"], { cwd: root, encoding: "utf8" });
-  assert.equal(target, stagedTarget, "previewed symlink bytes must equal the staged Git blob");
+  assert.equal(target.replaceAll("\\", "/"), previewTarget, "preview uses Git's POSIX symlink bytes");
+  assert.equal(previewTarget, stagedTarget, "previewed symlink bytes must equal the staged Git blob");
   assert.equal(stagedTarget.includes(String.fromCharCode(92)), false, "Git symlink blobs use POSIX separators");
   assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
+});
+
+test("POSIX symlink targets with literal backslashes are refused rather than rewritten", async (t) => {
+  if (process.platform === "win32") return;
+  const { files, root } = await project(t);
+  const target = "../outside/secret\\name.txt";
+  await symlink(target, join(root, "leaf"), "file");
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  const scm = createGitScmService(files, { symlinkTargetStyle: "posix" });
+
+  const preview = await scm.diff("leaf");
+  assert.ok(!preview.ok);
+  assert.equal(preview.error.code, "unavailable");
+  assert.match(preview.error.message, /backslash/i);
+
+  const staged = await scm.stage("leaf");
+  assert.ok(!staged.ok);
+  assert.equal(staged.error.code, "unavailable");
+  assert.match(execFileSync("git", ["-C", root, "ls-files", "--stage", "leaf"], { encoding: "utf8" }), /^$/);
 });
 
 test("staging a directory replacement first removes indexed descendants", async (t) => {
