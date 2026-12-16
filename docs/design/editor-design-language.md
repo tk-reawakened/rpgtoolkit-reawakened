@@ -82,6 +82,16 @@ Use short action verbs and game-maker nouns. **Open** never means attach; **Choo
 
 **Owner direction, 2026-12-10:** the [connected editor mockup](connected-editor/README.md) defines the editor's UI, both its layout and its visual style. Every editor change drives towards it. Where the mockup shows a screen, an editor matches it unless a difference is recorded here as deliberate. Where it does not, apply its system: the measured tokens, sizes and spacing are in [the 2026-12 UX review](editor-ux-review-2026-12.md#the-mockups-visual-system). The mockup records presentation and interaction; each issue's acceptance criteria and the supported asset contracts still govern behaviour and data. Where this section's older wording differs from the mockup (for example the line colour below), the mockup wins.
 
+#### Recorded differences: definition editors (2026-12-16)
+
+The character editor follows the mockup's Mira Vale screens: a document header with a small kind line ("Character definition") above the definition's name, an Overview with the portrait beside the name and two starting-stat tables, an Appearance with a stance-family switch, a direction list and a large preview, and an inspector that names the file and then does one job. Outside Appearance the inspector shows the map sprite and Edit appearance; in Appearance it shows the selected stance's assigned animation and the sprite bases, with the point table under Points. Deliberate differences:
+
+- **Section navigation stays a vertical rail** (owner, 2026-12-16), consistent with Game settings, items and enemies. The mockup's horizontal section tabs are not required.
+- **One document header, with a breadcrumb (owner, 2026-12-16).** The small line above the title is a breadcrumb led by the document's kind glyph: *group › file › open section* for definitions (Characters › rowan.tem › Appearance, over the character's name), *file › section* for Game settings (over "Game settings", like the mockup's `brookvale.gam`), and *kind › folders* for the image and audio viewers, whose title is already the file name. All use `DocumentHeader` (`packages/editor-ui/src/document-header.tsx`); other form-driven editors should adopt it. **The rule: full-bleed editors do not inherit the header; only form- and input-based editors do** (owner, 2026-12-16). The board, tile and tileset editors and the code editor are full bleed and keep their compact chrome.
+- **Items, enemies, special moves and status effects follow the character editor (owner, 2026-12-16).** An item shares the character's shape end to end: the same Appearance (stance switch, direction list, large preview, timing) and the same inspector shelf (file, map sprite and Edit appearance; in Appearance the selected stance and the sprite bases), with Overview as Identity, Price and a capability switch. Special moves and status effects take the shared header and the same unboxed sections, with numbers and flags in grids and linked files as Choose…/Open rows. Enemies take the same inspector and Appearance; their Overview is Identity, Combat stats and Critical chances in grids, and Tactics shows the AI level as a switch. The Appearance stance switch offers only the families a kind stores (an item has no Battle, an enemy no Walk or Idle), and an enemy has no timing section.
+- **The editor keeps controls the mockup omits:** both profile pickers (bitmap and tile), the walk-assignment wizard, custom stance create/rename/delete, Apply timing, polygon presets, point add/remove and base import, conflict resolution, and every Moves, Equipment, Progression and Advanced field. They sit where the mockup's structure puts their kind of task, not in the inspector by default.
+- **Save is the workbench's.** The character's Appearance has no visible Save sprite button; the registered save command remains and the global Save uses it.
+
 The reference is the TK Reawakened website's midnight/navy surfaces, ivory text, warm gold emphasis and restrained brass framing, adapted for sustained editing. Keep artwork stages visually neutral so authored colors remain easy to judge. Use small radii and restrained separators; reserve floating elevation for menus/popovers. Do not put a decorative card around every field or import marketing typography, gradients and large spacing into dense controls.
 
 Website references read on 2026-11-16: background `#0d121d`, surface `#151e31`, line `#394661`, trim `#907a4c`, ink `#f2eee4`, muted `#b4bed0`, gold `#f4c85b`, red `#e06070`. Source: `tk-reawakened-website/site/style.css`, also recorded in Epic 29. These are source swatches, not automatically contrast-approved control pairs. Gold backgrounds need a checked foreground; do not inherit a white label blindly.
@@ -211,6 +221,28 @@ See [the validation record](editor-design-validation.md) for real-content captur
 The real capture matrix and explicit evidence gaps are maintained in [editor-design-validation.md](editor-design-validation.md). 11.23 must also fix the existing VS Code theme-variable capitalization tracked by #3017: the official Quick Pick theme key is `quickInput.background` and therefore the CSS variable is `--vscode-quickInput-background` (not `--vscode-QuickInput-background`); see [VS Code theme colors](https://code.visualstudio.com/api/references/theme-color#quick-picker). This is a migration note, not a production style change in 11.22.
 
 Additional concrete migration defects: [#3027](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3027) separates enabled read-only fields from disabled controls; [#3028](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3028) removes header/status overlap without hiding commands or long project identity. They are owned by 11.23. The inventory's item expansion (#1722) and missing enemy provider (#1734) remain named feature work, not styling placeholders.
+
+## Code editor: follow VS Code (owner, 2026-12-16)
+
+The program editor follows VS Code's conventions wherever they help someone write RPGCode. It does not try to be a complete VS Code. It is a full-bleed editor, so it has no document header. Where a VS Code habit exists, use it rather than inventing a new gesture.
+
+- **Done (phase 0):**
+  - Monaco follows the page's light or dark surface. The default syntax colours are VS Code Light+ values, and each switches to its Dark+ counterpart on a dark surface. Colours an author chose are kept.
+  - The text fills the editor area.
+  - One compact bar holds the breadcrumb, the save state and the actions.
+  - Bookmarks are an outline: kind, name and line on one row.
+  - The quick reference lives in the workbench's right drawer (the Program inspector), never as a column inside the editor (owner, 2026-12-16). The Command reference action shows or hides it there.
+- **Phase 1, the bottom panel:** Problems | Output | Bookmarks | History, shown as tabs, one at a time, as VS Code's panel does.
+  - **Problems** lists every program in the project, not only the open one, grouped by file. Choosing a problem opens the file at its line. F8 and Shift+F8 step through the problems.
+  - The status bar shows error and warning counts, and clicking them opens Problems.
+  - **Bookmarks** (Tasks) lists `TODO`/`FIXME` comments and comment bookmarks across the project.
+- **Phase 2, navigation:** these follow VS Code's gestures.
+  - ⌘/Ctrl-click and F12 go to a definition, opening another program at the right line when the definition is there.
+  - On a built-in command, the same gesture opens that command's documentation.
+  - Hover offers "Open documentation".
+  - Shift+F12 finds all references (the language server adds `referencesProvider`).
+  - ⌘/Ctrl+Shift+O goes to a symbol in the file, and ⌘/Ctrl+T goes to a symbol in the project.
+- **Phase 3, polish:** sticky scroll, a breadcrumb that shows the enclosing function, and later the debug console.
 
 ## Sources
 

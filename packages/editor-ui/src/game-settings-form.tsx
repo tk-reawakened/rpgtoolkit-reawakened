@@ -63,6 +63,8 @@ export interface GameSettingsFormProps {
   readonly ids: string;
   readonly readOnly: boolean;
   readonly onEdited: (event: DocumentEdited) => void;
+  /** Told the open section, so the view's document header can name it in its trail. */
+  readonly onSection?: (label: string) => void;
 }
 
 type Colour = MainSettings["pathColor"];
@@ -89,7 +91,7 @@ function shown(key: MainSettingKey, value: MainSettings[MainSettingKey]): string
  * shown (UX review 2026-12, F30); a setting this file's version does not store is disabled and says which value the
  * game uses instead.
  */
-export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, onEdited }: GameSettingsFormProps) {
+export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, onEdited, onSection }: GameSettingsFormProps) {
   const [staged, setStaged] = useState<MainSettingsChanges>({});
   const applying = useRef(false);
   const commitAgain = useRef(false);
@@ -126,6 +128,8 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
 
   // Sections, as in the character editor: one shown at a time; every field stays mounted so staged edits survive.
   const [section, setSection] = useState<SettingsCategory>(DEFAULT_GAME_SETTINGS_SECTION);
+  const sectionLabel = GAME_SETTINGS_SECTIONS.find((entry) => entry.id === section)?.label ?? "";
+  useLayoutEffect(() => { onSection?.(sectionLabel); }, [sectionLabel, onSection]);
   const focusSelected = useRef(false);
   const tablist = useRef<HTMLDivElement>(null);
   const sectionCommands = useEditorCommands<GameSettingsWorkspaceCommandContext>(GAME_SETTINGS_WORKSPACE_COMMANDS, { section, show: setSection });

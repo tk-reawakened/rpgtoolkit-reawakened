@@ -1,6 +1,7 @@
 import type { StatusEffectCommand, StatusEffectDocumentSnapshot, StatusEffectFlagField } from "@tk-reawakened/editor-model";
 import type { JSX } from "preact";
 import { FlagRow, LinkRow, NumberRow, SaveBar, TextRow, useBattleDataForm, useLinkedFile, type BattleDataFormProps } from "./battle-data-form.tsx";
+import { DocumentHeader, documentFileName } from "./document-header.tsx";
 import type { ViewDocument } from "./mount.ts";
 
 export type StatusEffectViewDocument = ViewDocument<StatusEffectDocumentSnapshot, StatusEffectCommand>;
@@ -35,14 +36,15 @@ export function StatusEffectView(props: StatusEffectViewProps): JSX.Element {
     <Flag form={form} label={label} checked={checked} hint={`Stored value ${raw[field]}: any non-zero value is on.`} command={(enabled) => ({ type: "set-status-effect-flag", field, enabled })} />
   );
   return <main class="tkr-battle-data-editor" aria-label="Status effect">
-    <header><h1>Status effect</h1></header>
+    <DocumentHeader class="tkr-battle-data-header" icon="effect" trail={["Status effects", documentFileName(snapshot.identity.path)]} title={snapshot.name.trim() === "" ? "Untitled status effect" : snapshot.name} />
+    <div class="tkr-battle-data-body">
     <Bar form={form} capabilities={capabilities} />
-    <fieldset>
+    <fieldset class="tkr-battle-data-grid">
       <legend>Status effect</legend>
       <Text form={form} id="name" label="Name" value={snapshot.name} command={(value) => ({ type: "set-status-effect-text", field: "name", value })} />
       <Amount form={form} id="rounds" label="Rounds" value={snapshot.rounds} hint="How many rounds it lasts. The battle rules decide what a value below 1 does." command={(value) => ({ type: "set-status-effect-number", field: "rounds", value })} />
     </fieldset>
-    <fieldset>
+    <fieldset class="tkr-battle-data-grid">
       <legend>How fast the fighter charges</legend>
       {flag("speedUp", "Speed up", snapshot.speedUp)}
       {flag("slowDown", "Slow down", snapshot.slowDown)}
@@ -58,5 +60,6 @@ export function StatusEffectView(props: StatusEffectViewProps): JSX.Element {
       <Link form={form} id="program" label="Program" value={snapshot.program} hint="A .prg file in the project, run for the affected fighter each round." kind="programs" extensions={[".prg"]} navigation={navigation} linked={programFile} command={(value) => ({ type: "set-status-effect-text", field: "program", value })} />
     </fieldset>
     {snapshot.residueBytes > 0 && <p role="status">{snapshot.residueBytes} byte(s) after the program are kept exactly as they are.</p>}
+    </div>
   </main>;
 }

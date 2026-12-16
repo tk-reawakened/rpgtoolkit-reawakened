@@ -134,9 +134,11 @@ test('an enemy authors combat, moves, tactics, rewards and battle art, then save
 
   // Battle art: the first battle stance, in the enemy's stored order, and a custom stance stays visible.
   await editor.getByRole('tab', { name: 'Appearance' }).click();
-  await expect(editor.getByRole('heading', { name: 'Walk', exact: true })).toHaveCount(0);
-  await expect(editor.getByRole('heading', { name: 'Idle', exact: true })).toHaveCount(0);
-  await expect(editor.getByRole('heading', { name: 'Battle stances', exact: true })).toBeVisible();
+  // An enemy's stance switch offers only the families it stores: battle and custom, never walk or idle.
+  const families = editor.getByRole('group', { name: 'Stance families' });
+  await expect(families.getByRole('button', { name: 'Walk', exact: true })).toHaveCount(0);
+  await expect(families.getByRole('button', { name: 'Idle', exact: true })).toHaveCount(0);
+  await expect(families.getByRole('button', { name: 'Battle', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await retype(page, 'Rest animation file', ANIMATION);
   await expect(editor.getByText(/Enemy change recorded|Graphics change recorded/).first()).toBeVisible();
 

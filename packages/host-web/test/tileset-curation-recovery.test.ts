@@ -32,8 +32,10 @@ const otherOwner = { mainPath: "Other/Main/Active.gam", projectFolder: "Other" }
 const path = "World/Tiles/Original.tst";
 const secondPath = "World/Tiles/Z-other.tst";
 const primaryBoardPath = "World/Boards/Primary.brd";
-const primaryProgramPath = "World/Prg/Primary.prg";
-const splitProgramPath = "Other/Prg/Active.prg";
+// Non-board documents that keep the generic Tileset shelf: each game's settings. A program puts its quick reference in
+// the right drawer instead, so it no longer shows the shelf.
+const primaryDocumentPath = owner.mainPath;
+const splitDocumentPath = otherOwner.mainPath;
 const otherTilesetPath = "Other/Tiles/Active.tst";
 const projectId = "memory-project";
 
@@ -170,14 +172,11 @@ test("browser brush state follows the focused split game's owner, not the primar
   ok(startBoard?.contribute);
   const boardFile = startBoard.contribute().files.find((file) => file.path === "Boards/start.brd");
   ok(boardFile);
-  const programBytes = new TextEncoder().encode("end()");
   const f = fixture(t, undefined, {
     separateGameSessions: true,
     browserHeader: true,
     extraFiles: {
       [primaryBoardPath]: boardFile.bytes,
-      [primaryProgramPath]: programBytes,
-      [splitProgramPath]: programBytes,
       [otherTilesetPath]: sheet([7, 8, 9]),
     },
   });
@@ -185,8 +184,8 @@ test("browser brush state follows the focused split game's owner, not the primar
   const gameBSession = f.browserSessions.get(otherOwner.mainPath);
   ok(gameASession !== undefined && gameBSession !== undefined && gameASession !== gameBSession);
 
-  await f.workbench.openPath(primaryProgramPath);
-  await f.workbench.openPath(splitProgramPath);
+  await f.workbench.openPath(primaryDocumentPath);
+  await f.workbench.openPath(splitDocumentPath);
   await f.workbench.openPath(primaryBoardPath);
   equal(f.workbench.activeDocument()?.identity.path, primaryBoardPath);
   equal(f.workbench.splitDocument(), null, "the fixture starts without a split document");
@@ -200,7 +199,7 @@ test("browser brush state follows the focused split game's owner, not the primar
   const splitSelect = await until(() =>
     [...f.el.querySelectorAll("label")].find((label) => label.textContent?.includes("Document in second pane"))?.querySelector<HTMLSelectElement>("select") ?? null,
   "second-pane document selector");
-  const splitTab = f.workbench.tabs.getSnapshot().tabs.find((tab) => tab.path === splitProgramPath);
+  const splitTab = f.workbench.tabs.getSnapshot().tabs.find((tab) => tab.path === splitDocumentPath);
   ok(splitTab);
   await act(() => {
     splitSelect.value = splitTab.key;
@@ -211,12 +210,12 @@ test("browser brush state follows the focused split game's owner, not the primar
     splitSlot.focus();
     splitSlot.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
   });
-  equal(f.workbench.splitDocument()?.identity.path, splitProgramPath);
-  equal(f.workbench.activeDocument()?.identity.path, splitProgramPath);
+  equal(f.workbench.splitDocument()?.identity.path, splitDocumentPath);
+  equal(f.workbench.activeDocument()?.identity.path, splitDocumentPath);
   equal(splitSlot.getAttribute("data-active-editor-pane"), "true");
   await act(() => { f.workbench.layout.show("tileset"); });
   const rightControl = await until(() => f.el.querySelector<HTMLButtonElement>(".tkr-dock-collapse-btn[aria-label*='right inspector']"), "right inspector control");
-  equal(rightControl.getAttribute("aria-controls"), null, "a focused program uses the generic right shelf");
+  equal(rightControl.getAttribute("aria-controls"), null, "a focused game settings document uses the generic right shelf");
   equal(rightControl.getAttribute("aria-pressed"), "true", "the Tileset panel is visible");
   const tilesetPanel = await until(() => f.el.querySelector<HTMLElement>("#tkr-panel-tileset"), "Tileset panel");
 
@@ -247,8 +246,8 @@ test("browser brush state follows the focused split game's owner, not the primar
   await until(() => gameBSession.getSnapshot().selection?.path === otherTilesetPath, "split game's brush selection");
   equal(gameASession.getSnapshot().selection, null, "the primary game's brush is untouched");
 
-  await f.workbench.openPath(primaryProgramPath);
-  equal(f.workbench.activeDocument()?.identity.path, primaryProgramPath);
+  await f.workbench.openPath(primaryDocumentPath);
+  equal(f.workbench.activeDocument()?.identity.path, primaryDocumentPath);
   await selectSource(path, "Original");
   const primaryBrowser = await activeBrowser();
   await until(() => gameASession.getSnapshot().path === path, "primary game's browser source");

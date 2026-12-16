@@ -45,13 +45,11 @@ const INT16_MAX = 32_767;
 const INT8_MIN = -128;
 const INT8_MAX = 127;
 let viewsMade = 0;
-/** The four starting-stat pairs of the Overview (docs/design/definition-authoring-workspace.md, 29.2); current value first. */
-const STAT_GROUPS = [
-  ["Level and experience", ["level", "experience"]],
-  ["Health", ["hp", "maxHp"]],
-  ["Special-move power", ["smp", "maxSmp"]],
-  ["Combat", ["dp", "fp"]],
-] as const;
+/** The Overview's starting-stat tables (connected-editor mockup): values with a maximum, then single starting values. */
+const STAT_TABLES: readonly { readonly title: string; readonly paired: boolean; readonly rows: readonly (readonly [string, string, readonly (typeof STATS)[number][0][]])[] }[] = [
+  { title: "Vitality", paired: true, rows: [["Health", "HP", ["hp", "maxHp"]], ["Special-move power", "SMP", ["smp", "maxSmp"]]] },
+  { title: "Combat & level", paired: false, rows: [["Fighting power", "FP", ["fp"]], ["Defence", "DP", ["dp"]], ["Level", "", ["level"]], ["Experience", "XP", ["experience"]]] },
+];
 
 export interface CharacterAuthoringViewProps {
   readonly doc: SpriteViewDocument;
@@ -467,10 +465,11 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   const textInput = (label: string, key: string, value: string, field: TextField): JSX.Element => (
     <label>{label}<input aria-label={label} value={text(key, value)} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => commitText(field, key, event.currentTarget.value)} /></label>
   );
-  const numericInput = (label: string, key: string, value: number, minimum: number, maximum: number, command: (value: number) => Command): JSX.Element => {
+  const numericInput = (label: string, key: string, value: number, minimum: number, maximum: number, command: (value: number) => Command, compact = false): JSX.Element => {
     const error = errors[key];
     const errorId = `${ids}-error-${key.replace(/[^a-zA-Z0-9]/g, "-")}`;
-    return <Fragment key={key}><label>{label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled}
+    const Wrapper = compact ? "div" : Fragment;
+    return <Wrapper key={key} {...(compact ? { class: "tkr-character-stat-cell" } : {})}><label>{compact ? <span class="tkr-sr-only">{label}</span> : label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled}
       aria-invalid={error === undefined ? undefined : "true"} aria-describedby={error === undefined ? undefined : errorId}
       onInput={(event) => {
         const raw = event.currentTarget.value;
@@ -479,7 +478,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
       }}
       onBlur={(event) => commitInteger(event.currentTarget.value, minimum, maximum, value, command, key)} /></label>
       {error !== undefined && <p id={errorId} class="tkr-field-error">{error}</p>}
-    </Fragment>;
+    </Wrapper>;
   };
 
   // In the workspace each group is a tab panel that stays mounted while hidden, so drafts and the selected move slot
@@ -491,34 +490,48 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   return <CommandScope commands={authoringCommands} as="section" class={sections === undefined ? "tkr-character-authoring" : "tkr-character-authoring tkr-character-authoring-sectioned"} aria-label="Character authoring">
     {sections === undefined && <h2>Character</h2>}
     {panel("overview", <>
-    <fieldset disabled={disabled}>
+    {/* Identity: the portrait beside the name and its reference, as in the connected-editor mockup. */}
+    <fieldset class="tkr-character-identity" disabled={disabled}>
       <legend>Identity</legend>
-      {textInput("Character name", "name", character.name, "name")}
-      <p class="tkr-character-section-help">Shown in menus and battle. Changing it never changes the script variables in Advanced.</p>
+      <div class="tkr-character-identity-grid">
+        <div class="tkr-character-profile-frame">
+          <ProfilePicturePreview reference={text("profilePicture", character.profilePicture)} fs={fs} projectId={projectId} documentPath={doc.identity.path} />
+        </div>
+        <div class="tkr-character-identity-fields">
+          {textInput("Character name", "name", character.name, "name")}
+          <label class="tkr-character-reference">Profile picture
+            <span class="tkr-character-reference-row">
+              <input aria-label="Profile picture reference" value={text("profilePicture", character.profilePicture)} disabled={disabled} placeholder="No profile picture" onInput={(event) => editText("profilePicture", event.currentTarget.value)} onBlur={(event) => commitText("profilePicture", "profilePicture", event.currentTarget.value)} />
+            </span>
+          </label>
+          <div role="group" aria-label="Profile picture asset pickers" class="tkr-character-reference-actions">
+            <CommandButton command="character.chooseProfileBitmap" aria-label="Choose profile bitmap…">Choose bitmap…</CommandButton>
+            <CommandButton command="character.chooseProfileTile" aria-label="Choose profile tile…">Choose tile…</CommandButton>
+          </div>
+          {pickAsset === undefined && <p class="tkr-character-section-help">Asset picker unavailable here; type a project reference.</p>}
+        </div>
+      </div>
     </fieldset>
 
+    {/* Starting stats as two compact tables: values with a maximum, then single starting values. */}
     <fieldset class="tkr-character-stats" disabled={disabled}>
       <legend>Starting stats</legend>
-      <p class="tkr-character-section-help">The values this character starts the game with.</p>
-      {STAT_GROUPS.map(([group, fields]) => <div key={group} role="group" aria-label={group} class="tkr-character-stat-pair">
-        <span class="tkr-character-stat-pair-label" aria-hidden="true">{group}</span>
-        {fields.map((field) => {
-          const label = STATS.find(([name]) => name === field)![1];
-          const minimum = field === "experience" || field === "level" || field === "maxHp" || field === "maxSmp" ? 0 : INT32_MIN;
-          return numericInput(label, `stat:${field}`, character.stats[field], minimum, INT32_MAX, (value) => ({ type: "set-character-stat", field, value }));
-        })}
-      </div>)}
-    </fieldset>
-
-    <fieldset disabled={disabled}>
-      <legend>Profile picture</legend>
-      {textInput("Profile picture reference", "profilePicture", character.profilePicture, "profilePicture")}
-      <div role="group" aria-label="Profile picture asset pickers">
-        <CommandButton command="character.chooseProfileBitmap" aria-label="Choose profile bitmap…">Choose profile bitmap…</CommandButton>
-        <CommandButton command="character.chooseProfileTile" aria-label="Choose profile tile…">Choose profile tile…</CommandButton>
+      <div class="tkr-character-stat-columns">
+        {STAT_TABLES.map((table) => <div key={table.title} role="group" aria-label={table.title} class={`tkr-character-stat-table${table.paired ? "" : " tkr-character-stat-table-single"}`}>
+          <div class="tkr-character-stat-heading" aria-hidden="true">
+            <span>{table.title}</span>{table.paired ? <><span>Current</span><span>Maximum</span></> : <span>Starting</span>}
+          </div>
+          {table.rows.map(([name, abbreviation, fields]) => <div key={name} class="tkr-character-stat-row">
+            <span class="tkr-character-stat-name" aria-hidden="true">{name}{abbreviation !== "" && <abbr>{abbreviation}</abbr>}</span>
+            {fields.map((field) => {
+              const label = STATS.find(([candidate]) => candidate === field)![1];
+              const minimum = field === "experience" || field === "level" || field === "maxHp" || field === "maxSmp" ? 0 : INT32_MIN;
+              return numericInput(label, `stat:${field}`, character.stats[field], minimum, INT32_MAX, (value) => ({ type: "set-character-stat", field, value }), true);
+            })}
+          </div>)}
+        </div>)}
       </div>
-      {pickAsset === undefined && <p>Asset picker unavailable here; enter a project reference above.</p>}
-      <ProfilePicturePreview reference={text("profilePicture", character.profilePicture)} fs={fs} projectId={projectId} documentPath={doc.identity.path} />
+      {sections !== undefined && <CommandButton command="character.showAdvanced" class="tkr-character-bindings-link">Script bindings</CommandButton>}
     </fieldset>
     </>)}
 

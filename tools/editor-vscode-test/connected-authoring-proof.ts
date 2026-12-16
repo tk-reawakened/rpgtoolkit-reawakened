@@ -212,7 +212,9 @@ function artworkProbe(): { readonly width: number; readonly height: number; read
 
 async function expectDefinitionArtwork(editor: Locator, expect: Expect, edited: boolean): Promise<void> {
   const probe = artworkProbe();
-  const canvas = editor.getByRole("group", { name: "Directional walk animations", exact: true }).locator("canvas");
+  // The preview is the large stage where a host shows the character presentation, or the walk group's own canvas.
+  const canvas = editor.locator(".tkr-character-stage canvas")
+    .or(editor.getByRole("group", { name: "Directional walk animations", exact: true }).locator("canvas"));
   await expect.poll(() => canvas.evaluate((element, point) => {
     const surface = element as HTMLCanvasElement;
     return [...surface.getContext("2d")!.getImageData(point.x, point.y, 1, 1).data];

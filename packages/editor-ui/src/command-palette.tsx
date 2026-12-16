@@ -59,13 +59,20 @@ function triggerHostButton(selector: string): boolean {
 }
 
 /** Open the active program's shared reference without closing a panel that is already open. */
-function openProgramReference(program: HTMLElement | null): boolean {
+function openProgramReference(program: HTMLElement | null, revealDrawer: () => void): boolean {
   if (typeof document === "undefined") return false;
   const scope: ParentNode = program !== null && program.isConnected ? program : document;
   const toggle = scope.querySelector<HTMLButtonElement>(".tkr-program-toggle-reference");
   if (toggle === null) return false;
   if (toggle.getAttribute("aria-pressed") !== "true") toggle.click();
-  queueMicrotask(() => scope.querySelector<HTMLInputElement>(".tkr-program-reference input[type=search]")?.focus());
+  queueMicrotask(() => {
+    // The reference may live in the workbench's right drawer rather than inside the program: find it by the toggle's
+    // `aria-controls`, and open the drawer first when it is there, as VS Code reveals a view's container.
+    const controlled = toggle.getAttribute("aria-controls");
+    const panel = (controlled === null ? null : document.getElementById(controlled)) ?? scope.querySelector<HTMLElement>(".tkr-program-reference");
+    if (panel !== null && !(scope instanceof Node && scope.contains(panel))) revealDrawer();
+    queueMicrotask(() => panel?.querySelector<HTMLInputElement>("input[type=search]")?.focus());
+  });
   return true;
 }
 
@@ -313,7 +320,7 @@ export function WorkbenchCommandBar({
         category: "Help",
         label: "Open RPGCode Quick Reference",
         run: () => {
-          if (!openProgramReference(lastProgramViewRef.current)) {
+          if (!openProgramReference(lastProgramViewRef.current, () => layout?.show("tileset"))) {
             setHelpNotice("Open a program to search and insert RPGCode built-ins.");
             queueMicrotask(() => menuButtonRef.current?.focus());
           }

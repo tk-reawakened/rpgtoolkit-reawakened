@@ -372,47 +372,56 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       {ITEM_CAPABILITIES.find((capability) => capability.id === id)?.label ?? id}
     </CommandButton>
   );
+  const referenceNote = <p class="tkr-item-hint">Unlinked references can be typed or chosen. Opening a referenced program or animation depends on this host; a host that cannot open it says so.</p>;
   const inactiveNote = (label: string, on: boolean): ComponentChildren =>
     on ? null : <p class="tkr-item-inactive">The <strong>{label}</strong> capability is off. Turn it on in Overview to edit these fields; the values below are kept.</p>;
 
   return <section class="tkr-item-authoring" aria-label="Item authoring">
     <div {...panelProps(sections, "overview")} class="tkr-definition-panel tkr-item-panel tkr-item-overview">
-      <h2>Item</h2>
-      {textInput("Item name", "name", item.name, (value) => ({ type: "set-item-text", field: "name", value }))}
-      {textInput("Description", "description", item.description, (value) => ({ type: "set-item-text", field: "description", value }))}
-      <div class="tkr-item-prices">
-        {numericInput("Buy price", "buyPrice", item.buyPrice, range.minimum, range.maximum,
-          (value) => ({ type: "set-item-price", field: "buyPrice", value }))}
-        {numericInput("Sell price", "sellPrice", item.sellPrice, range.minimum, range.maximum,
-          (value) => ({ type: "set-item-price", field: "sellPrice", value }))}
-      </div>
-      <label class="tkr-item-check"><input type="checkbox" aria-label="Key item" checked={item.keyItem === 1} disabled={disabled}
-        onChange={(event) => submit({ type: "set-item-flag", field: "keyItem", value: event.currentTarget.checked ? 1 : 0 })} />Key item (a menu and plugin flag; the engine attaches no rule)</label>
+      {/* The character editor's Overview shape (connected-editor mockup): identity, then values, then what it can do. */}
+      <fieldset class="tkr-item-identity">
+        <legend>Identity</legend>
+        {textInput("Item name", "name", item.name, (value) => ({ type: "set-item-text", field: "name", value }))}
+        {textInput("Description", "description", item.description, (value) => ({ type: "set-item-text", field: "description", value }))}
+      </fieldset>
+      <fieldset class="tkr-item-value">
+        <legend>Price</legend>
+        <div class="tkr-item-prices">
+          {numericInput("Buy price", "buyPrice", item.buyPrice, range.minimum, range.maximum,
+            (value) => ({ type: "set-item-price", field: "buyPrice", value }))}
+          {numericInput("Sell price", "sellPrice", item.sellPrice, range.minimum, range.maximum,
+            (value) => ({ type: "set-item-price", field: "sellPrice", value }))}
+        </div>
+        <label class="tkr-item-check"><input type="checkbox" aria-label="Key item" checked={item.keyItem === 1} disabled={disabled}
+          onChange={(event) => submit({ type: "set-item-flag", field: "keyItem", value: event.currentTarget.checked ? 1 : 0 })} />Key item</label>
+        <p class="tkr-item-hint">A flag menus and plugins can read; the engine attaches no rule to it.</p>
+      </fieldset>
       <fieldset class="tkr-item-capabilities" disabled={disabled}>
         <legend>What this item can do</legend>
+        <div class="tkr-item-capability-choices">
+          {capabilityButton("equipable")}
+          {capabilityButton("menuUsable")}
+          {capabilityButton("boardUsable")}
+          {capabilityButton("battleUsable")}
+        </div>
         <p role="status" class="tkr-item-capability-summary">{itemCapabilitySummary(item)}</p>
-        {capabilityButton("equipable")}
-        {capabilityButton("menuUsable")}
-        {capabilityButton("boardUsable")}
-        {capabilityButton("battleUsable")}
       </fieldset>
     </div>
 
     <div {...panelProps(sections, "equipment")} class="tkr-definition-panel tkr-item-panel tkr-item-equipment">
-      <h2>Equipment</h2>
       {inactiveNote("Equipable", !equipDisabled)}
       <fieldset class="tkr-item-slots" disabled={disabled || equipDisabled}>
         <legend>Equipment slots</legend>
-        {ITEM_EQUIP_SLOTS.map((slot) => <label key={slot.index} class="tkr-item-check">
+        <div class="tkr-item-slot-grid">{ITEM_EQUIP_SLOTS.map((slot) => <label key={slot.index} class="tkr-item-check">
           <input type="checkbox" aria-label={`${slot.label} slot`} checked={item.equipSlots[slot.index] === 1} disabled={disabled || equipDisabled}
             onChange={(event) => submit({ type: "set-item-equip-slot", index: slot.index, value: event.currentTarget.checked ? 1 : 0 })} />{slot.label}
-        </label>)}
+        </label>)}</div>
       </fieldset>
       {textInput("Accessory name", "accessoryName", item.accessoryName, (value) => ({ type: "set-item-text", field: "accessoryName", value }), equipDisabled)}
       <fieldset class="tkr-item-bonuses" disabled={disabled || equipDisabled}>
         <legend>Bonuses while equipped</legend>
-        {ITEM_EQUIP_BONUSES.map((label, index) => numericInput(label, `equipBonus-${index}`, item.equipBonus[index] ?? 0, range.minimum, range.maximum,
-          (value) => ({ type: "set-item-bonus", index, value }), equipDisabled))}
+        <div class="tkr-item-bonus-grid">{ITEM_EQUIP_BONUSES.map((label, index) => numericInput(label, `equipBonus-${index}`, item.equipBonus[index] ?? 0, range.minimum, range.maximum,
+          (value) => ({ type: "set-item-bonus", index, value }), equipDisabled))}</div>
       </fieldset>
       <fieldset class="tkr-item-programs" disabled={disabled || equipDisabled}>
         <legend>Equip and remove</legend>
@@ -421,37 +430,40 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       </fieldset>
       <fieldset class="tkr-item-animation" disabled={disabled || equipDisabled}>
         <legend>Battle animation</legend>
-        <p>One shared animation field: the same value shown in Appearance when the item is held.</p>
+        <p class="tkr-item-hint">The same animation Appearance shows when the item is held.</p>
         {referenceRow("battleAnimation", equipDisabled)}
       </fieldset>
       <fieldset class="tkr-item-eligibility" disabled={disabled || equipDisabled}>
         <legend>Who may equip it</legend>
         <CommandButton command="item.setEligibilityListed" aria-pressed={item.usedBy === 1}>Only listed characters</CommandButton>
-        <p>{item.usedBy === 0 ? "Every character may equip this item. The names below are kept for when you limit it." : "Only the named characters may equip this item."}</p>
-        {Array.from({ length: 50 }, (_, index) => index + 1).map((slot) => textInput(`Character slot ${slot}`, `character-${slot}`,
-          item.allowedCharacters[slot] ?? "", (value) => ({ type: "set-item-character", index: slot, value }), equipDisabled))}
+        <p class="tkr-item-hint">{item.usedBy === 0 ? "Every character may equip this item. The names below are kept for when you limit it." : "Only the named characters may equip this item."}</p>
+        <div class="tkr-item-character-slots">
+          {Array.from({ length: 50 }, (_, index) => index + 1).map((slot) => textInput(`Character slot ${slot}`, `character-${slot}`,
+            item.allowedCharacters[slot] ?? "", (value) => ({ type: "set-item-character", index: slot, value }), equipDisabled))}
+        </div>
         <p class="tkr-item-hint">An eligible character must also have the matching equipment slot. Eligibility constrains equipment only; it does not restrict menu use.</p>
       </fieldset>
+      {referenceNote}
     </div>
 
     <div {...panelProps(sections, "board")} class="tkr-definition-panel tkr-item-panel tkr-item-board">
-      <h2>Board behaviour</h2>
       {inactiveNote("Board-usable", !boardDisabled)}
-      <p>While this item stands on a board, its board program runs continuously. Its activation program runs when the player talks to it or interacts with it — activation is an interaction, not automatic inventory pickup.</p>
+      <p class="tkr-item-hint">While this item stands on a board, its board program runs continuously. Its activation program runs when the player talks to it or interacts with it — activation is an interaction, not automatic inventory pickup.</p>
       <fieldset class="tkr-item-programs" disabled={disabled || boardDisabled}>
         <legend>Programs on a board</legend>
         {referenceRow("multitaskProgram", boardDisabled)}
         {referenceRow("activationProgram", boardDisabled)}
       </fieldset>
       <p class="tkr-item-hint">A board placement adds its position and may override these two programs. Those overrides belong to the placement; editing this definition does not change them.</p>
+      {referenceNote}
     </div>
 
     <div {...panelProps(sections, "uses")} class="tkr-definition-panel tkr-item-panel tkr-item-uses">
-      <h2>Uses</h2>
+      <div class="tkr-item-use-columns">
       <fieldset class="tkr-item-use" disabled={disabled || menuDisabled}>
         <legend>Used from the menu</legend>
         {inactiveNote("Menu-usable", !menuDisabled)}
-        <p>Positive values restore; negative values reduce. The effect applies to the character using the item. Character eligibility does not restrict menu use.</p>
+        <p class="tkr-item-hint">Positive values restore; negative values reduce. The effect applies to the character using the item. Character eligibility does not restrict menu use.</p>
         {numericInput("Menu HP change", "menuUseHp", item.menuUseHp, range.minimum, range.maximum,
           (value) => ({ type: "set-item-use", context: "menu", field: "hp", value }), menuDisabled)}
         {numericInput("Menu SMP change", "menuUseSmp", item.menuUseSmp, range.minimum, range.maximum,
@@ -461,16 +473,17 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       <fieldset class="tkr-item-use" disabled={disabled || battleDisabled}>
         <legend>Used in battle</legend>
         {inactiveNote("Battle-usable", !battleDisabled)}
-        <p>Positive values restore; negative values reduce. The effect applies to the target the battle rules choose.</p>
+        <p class="tkr-item-hint">Positive values restore; negative values reduce. The effect applies to the target the battle rules choose.</p>
         {numericInput("Battle HP change", "battleUseHp", item.battleUseHp, range.minimum, range.maximum,
           (value) => ({ type: "set-item-use", context: "battle", field: "hp", value }), battleDisabled)}
         {numericInput("Battle SMP change", "battleUseSmp", item.battleUseSmp, range.minimum, range.maximum,
           (value) => ({ type: "set-item-use", context: "battle", field: "smp", value }), battleDisabled)}
         {referenceRow("battleUseProgram", battleDisabled)}
       </fieldset>
+      </div>
+      {referenceNote}
     </div>
 
     <p class="tkr-definition-status" role="status">{feedback}{pendingCount > 0 ? ` (${pendingCount} pending)` : ""}</p>
-    <p class="tkr-item-hint">Unlinked references can be typed or chosen. Opening a referenced program or animation depends on this host; a host that cannot open it says so.</p>
   </section>;
 }

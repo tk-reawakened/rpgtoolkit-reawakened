@@ -368,6 +368,8 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       ...(editor?.project === undefined ? {} : { project: editor.project }),
       ...(editor?.preferences === undefined ? {} : { preferences: editor.preferences }),
       ...(ctx.navigation?.pickAsset === undefined ? {} : { pickAsset: ctx.navigation.pickAsset }),
+      // The host's right drawer for this view: the quick reference goes there rather than beside the text.
+      ...(ctx.characterInspector === undefined ? {} : { inspector: ctx.characterInspector }),
       onRevealReady: (handler) => {
         reveal = handler;
         if (handler !== null && sourceRequest !== null) {
@@ -384,7 +386,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   } else if (isSpriteView(document)) {
     view = createElement(document.kind === "character" ? CharacterWorkspace : document.kind === "enemy" ? EnemyWorkspace : ItemWorkspace,
       { doc: document, fs: fs!, capabilities, onEdited, pendingEdits,
-        ...(document.kind === "character" && ctx.characterInspector !== undefined ? { characterInspector: ctx.characterInspector } : {}),
+        ...((document.kind === "character" || document.kind === "item" || document.kind === "enemy") && ctx.characterInspector !== undefined ? { characterInspector: ctx.characterInspector } : {}),
         ...ctx.navigation });
   } else if (isAnimationView(document)) {
     view = createElement(AnimationView, {

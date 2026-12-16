@@ -17,6 +17,7 @@ import {
   type ImageView,
 } from "@tk-reawakened/editor-model";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { DocumentHeader, documentFolders } from "./document-header.tsx";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 /** The bytes of the file to show, or the host's reason it could not be read. */
@@ -195,10 +196,9 @@ export function ImageViewerView({ path, readBytes, onClose, now = pageNow }: Ima
 
   return (
     <CommandScope as="section" class="tkr-image-viewer" aria-label={`${name} (read-only image)`} commands={commands}>
-      <header class="tkr-image-viewer-header">
-        <h2 class="tkr-image-viewer-name">{name}</h2>
+      <DocumentHeader class="tkr-image-viewer-header" icon="image" trail={["Image", ...documentFolders(path)]} title={name} titleClass="tkr-image-viewer-name">
         <CommandButton command="imageViewer.close" class="tkr-image-viewer-close">Close</CommandButton>
-      </header>
+      </DocumentHeader>
       {load.phase === "loading" ? <p class="tkr-image-viewer-state" role="status">Reading {name}…</p> : null}
       {load.phase === "failed" ? (
         <p class="tkr-image-viewer-failure" role="alert">{name} could not be read: {load.message}</p>

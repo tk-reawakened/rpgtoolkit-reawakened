@@ -68,12 +68,57 @@ function install(options: MonacoSurfaceOptions): void {
   });
 }
 
-/** The theme for the author's colours. Semantic tokens match a rule by `type` or `type.modifier`. */
+/**
+ * The default syntax colours are VS Code's Light+ values. On a dark surface each default becomes its Dark+ counterpart,
+ * so an untouched project reads well in either scheme; a colour the author chose is kept as chosen.
+ */
+const DARK_COUNTERPARTS: Readonly<Record<string, string>> = {
+  "#0000ff": "#569cd6",
+  "#008000": "#6a9955",
+  "#a31515": "#ce9178",
+  "#098658": "#b5cea8",
+};
+
+let lastPreferences: ProgramPreferences | null = null;
+let themeElement: HTMLElement | null = null;
+let schemeWatch: MediaQueryList | null = null;
+
+/** `rgb(r, g, b)` / `rgba(...)` as `#rrggbb`, or null when the colour is transparent or not in that form. */
+function hexOf(css: string): string | null {
+  const match = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:[\s,/]+([\d.]+))?\s*\)$/.exec(css.trim());
+  if (match === null) return null;
+  if (match[4] !== undefined && Number(match[4]) === 0) return null;
+  return `#${[match[1], match[2], match[3]].map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** The page's own surface colours as the browser resolved them (`light-dark()`, VS Code theme variables, forced colours). */
+function surfaceColours(element: HTMLElement | null): { readonly dark: boolean; readonly background: string | null; readonly foreground: string | null } {
+  const dark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  if (element === null || typeof getComputedStyle !== "function") return { dark, background: null, foreground: null };
+  const style = getComputedStyle(element);
+  const background = hexOf(style.backgroundColor);
+  const foreground = hexOf(style.color);
+  if (background === null) return { dark, background: null, foreground };
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(background.slice(at, at + 2), 16));
+  // Perceived lightness on 0–255: below the middle is a dark surface.
+  return { dark: (r! * 299 + g! * 587 + b! * 114) / 1000 < 128, background, foreground };
+}
+
+/** The theme for the author's colours, on the page's own light or dark surface. Semantic tokens match a rule by `type` or `type.modifier`. */
 function defineTheme(preferences: ProgramPreferences): void {
-  const rule = (token: string, foreground: string, fontStyle = ""): monaco.editor.ITokenThemeRule => ({ token, foreground: foreground.replace(/^#/, ""), fontStyle });
+  lastPreferences = preferences;
+  const surface = surfaceColours(themeElement);
+  const colour = (value: string): string => (surface.dark ? DARK_COUNTERPARTS[value.toLowerCase()] ?? value : value).replace(/^#/, "");
+  const rule = (token: string, foreground: string, fontStyle = ""): monaco.editor.ITokenThemeRule => ({ token, foreground: colour(foreground), fontStyle });
   const keyword = preferences.keywordBold ? "bold" : "";
+  const colors: Record<string, string> = {};
+  if (surface.background !== null) {
+    colors["editor.background"] = surface.background;
+    colors["editorGutter.background"] = surface.background;
+  }
+  if (surface.foreground !== null) colors["editor.foreground"] = surface.foreground;
   monaco.editor.defineTheme(THEME, {
-    base: "vs",
+    base: surface.dark ? "vs-dark" : "vs",
     inherit: true,
     rules: [
       rule("comment", preferences.commentColor, preferences.commentItalic ? "italic" : ""),
@@ -84,9 +129,16 @@ function defineTheme(preferences: ProgramPreferences): void {
       rule("label", preferences.keywordColor, keyword),
       rule("macro", preferences.keywordColor, keyword),
     ],
-    colors: {},
+    colors,
   });
   monaco.editor.setTheme(THEME);
+}
+
+/** Follow the system scheme while the page is open: the surface colours change with it. */
+function watchScheme(): void {
+  if (schemeWatch !== null || typeof matchMedia !== "function") return;
+  schemeWatch = matchMedia("(prefers-color-scheme: dark)");
+  schemeWatch.addEventListener("change", () => { if (lastPreferences !== null) defineTheme(lastPreferences); });
 }
 
 function position(value: { readonly line: number; readonly character: number }): monaco.IPosition {
@@ -304,6 +356,8 @@ export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextS
     const model = monaco.editor.createModel(host.text, LANGUAGE_ID, uri);
     // The document and the surface agree on `LF`: a pasted CRLF is normalised to it, and offsets count one per break.
     model.setEOL(monaco.editor.EndOfLineSequence.LF);
+    themeElement = element;
+    watchScheme();
     defineTheme(host.preferences);
     const editor = monaco.editor.create(element, {
       model,

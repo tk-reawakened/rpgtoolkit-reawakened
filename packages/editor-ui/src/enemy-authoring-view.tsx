@@ -355,7 +355,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
     const singular = LIST_SINGULAR[list];
     return <fieldset class="tkr-enemy-list" disabled={disabled}>
       <legend>{label}</legend>
-      <p>{ENEMY_LIST_NOTES[list]}</p>
+      <p class="tkr-enemy-hint">{ENEMY_LIST_NOTES[list]}</p>
       {rows.length === 0
         ? <p role="status">No {label.toLowerCase()} yet.</p>
         : rows.map((value, index) => {
@@ -380,71 +380,80 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
 
   const aiLabel = enemyAiLevelLabel(enemy.aiLevel);
   const aiBehaviour = enemyAiLevelBehaviour(enemy.aiLevel);
+  const referenceNote = <p class="tkr-enemy-hint">Unlinked references can be typed or chosen. Opening a referenced program or special move depends on this host; a host that cannot open it says so.</p>;
 
   return <section class="tkr-enemy-authoring" aria-label="Enemy authoring">
     <div {...panelProps(sections, 'overview')} class="tkr-definition-panel tkr-enemy-panel tkr-enemy-overview">
-      <h2>Enemy</h2>
-      {textInput('Enemy name', 'name', enemy.name, (value) => ({ type: 'set-enemy-text', field: 'name', value }))}
+      {/* The character editor's Overview shape (connected-editor mockup): identity, then stats in grids. */}
+      <fieldset class="tkr-enemy-identity" disabled={disabled}>
+        <legend>Identity</legend>
+        {textInput('Enemy name', 'name', enemy.name, (value) => ({ type: 'set-enemy-text', field: 'name', value }))}
+      </fieldset>
       <fieldset class="tkr-enemy-stats" disabled={disabled}>
         <legend>Combat stats</legend>
-        {numericInput('Health (HP)', 'hp', enemy.hp, 'hp')}
-        {numericInput('Special-move power (SMP)', 'smp', enemy.smp, 'smp')}
-        {numericInput('Fighting power (FP)', 'fp', enemy.fp, 'fp')}
-        {numericInput('Defence (DP)', 'dp', enemy.dp, 'dp')}
+        <div class="tkr-enemy-grid">
+          {numericInput('Health (HP)', 'hp', enemy.hp, 'hp')}
+          {numericInput('Special-move power (SMP)', 'smp', enemy.smp, 'smp')}
+          {numericInput('Fighting power (FP)', 'fp', enemy.fp, 'fp')}
+          {numericInput('Defence (DP)', 'dp', enemy.dp, 'dp')}
+        </div>
       </fieldset>
       <fieldset class="tkr-enemy-criticals" disabled={disabled}>
         <legend>Critical chances</legend>
-        <p>Each is the enemy's stored one-in-N value. The two chances are independent: one is a critical hit on this enemy, the other is a critical hit by this enemy.</p>
-        {numericInput(ENEMY_CRITICAL_LABELS.criticalOn, 'criticalOn', enemy.criticalOn, 'criticalOn')}
-        {numericInput(ENEMY_CRITICAL_LABELS.criticalBy, 'criticalBy', enemy.criticalBy, 'criticalBy')}
+        <div class="tkr-enemy-grid">
+          {numericInput(ENEMY_CRITICAL_LABELS.criticalOn, 'criticalOn', enemy.criticalOn, 'criticalOn')}
+          {numericInput(ENEMY_CRITICAL_LABELS.criticalBy, 'criticalBy', enemy.criticalBy, 'criticalBy')}
+        </div>
+        <p class="tkr-enemy-hint">Each is the enemy's stored one-in-N value. The two chances are independent: one is a critical hit on this enemy, the other is a critical hit by this enemy.</p>
       </fieldset>
       <p role="status" class="tkr-enemy-summary">{enemyCanRunLabel(enemy.canRun)} AI: {aiLabel}. Experience {enemy.experienceReward}, gold {enemy.goldReward}.</p>
-      <div role="group" aria-label="Encounter actions">
+      <div role="group" aria-label="Encounter actions" class="tkr-enemy-actions">
         <CommandButton command="enemy.addToGame">Add to game encounters</CommandButton>
       </div>
     </div>
 
     <div {...panelProps(sections, 'moves')} class="tkr-definition-panel tkr-enemy-panel tkr-enemy-moves">
-      <h2>Moves</h2>
-      <p>These lists store special-move files (.spc). Empty rows are kept as stored; removing a row shifts later rows down one slot.</p>
+      <p class="tkr-enemy-hint">These lists store special-move files (.spc). Empty rows are kept as stored; removing a row shifts later rows down one slot.</p>
       {ENEMY_LIST_FIELDS.map(listSection)}
+      {referenceNote}
     </div>
 
     <div {...panelProps(sections, 'tactics')} class="tkr-definition-panel tkr-enemy-panel tkr-enemy-tactics">
-      <h2>Tactics</h2>
       <fieldset class="tkr-enemy-run" disabled={disabled}>
         <legend>Running away</legend>
         <CommandButton command="enemy.toggleCanRun" aria-pressed={enemy.canRun === 1}>The player may run from this enemy</CommandButton>
-        <p>{enemyCanRunLabel(enemy.canRun)} The run-away program runs when the player escapes, whichever flag is stored.</p>
+        <p class="tkr-enemy-hint">{enemyCanRunLabel(enemy.canRun)} The run-away program runs when the player escapes, whichever flag is stored.</p>
         {referenceRow('runAwayProgram')}
       </fieldset>
       <fieldset class="tkr-enemy-ai" disabled={disabled}>
         <legend>Built-in AI</legend>
-        <div role="group" aria-label="Enemy AI level">
+        <div role="group" aria-label="Enemy AI level" class="tkr-enemy-ai-levels">
           {ENEMY_AI_LEVELS.map((level) => <CommandButton key={level.value} command={AI_COMMAND[level.value] ?? ''} aria-pressed={enemy.aiLevel === level.value}>
             {level.label}
           </CommandButton>)}
         </div>
-        <p role="status">Stored level: {aiLabel}. {aiBehaviour}</p>
+        <p role="status" class="tkr-enemy-hint">Stored level: {aiLabel}. {aiBehaviour}</p>
         <CommandButton command="enemy.toggleCustomAi" aria-pressed={enemy.customAi === 1}>Use the custom AI program instead</CommandButton>
-        <p>When the custom AI flag is on, the battle runs the AI program instead of the built-in level. The level keeps its stored value.</p>
+        <p class="tkr-enemy-hint">When the custom AI flag is on, the battle runs the AI program instead of the built-in level. The level keeps its stored value.</p>
         {referenceRow('aiProgram', enemy.customAi !== 1)}
         {enemy.customAi !== 1 && <p class="tkr-enemy-hint">The AI program is stored but not used until the custom AI flag is on.</p>}
       </fieldset>
+      {referenceNote}
     </div>
 
     <div {...panelProps(sections, 'rewards')} class="tkr-definition-panel tkr-enemy-panel tkr-enemy-rewards">
-      <h2>Rewards</h2>
-      <p>Awarded when the enemy is defeated and the battle ends. Values are stored as signed 32-bit numbers; the editor does not add its own rule.</p>
+      <p class="tkr-enemy-hint">Awarded when the enemy is defeated and the battle ends. Values are stored as signed 32-bit numbers; the editor does not add its own rule.</p>
       <fieldset class="tkr-enemy-rewards" disabled={disabled}>
         <legend>Defeat rewards</legend>
-        {numericInput('Experience reward', 'experienceReward', enemy.experienceReward, 'experienceReward')}
-        {numericInput('Gold reward', 'goldReward', enemy.goldReward, 'goldReward')}
+        <div class="tkr-enemy-grid">
+          {numericInput('Experience reward', 'experienceReward', enemy.experienceReward, 'experienceReward')}
+          {numericInput('Gold reward', 'goldReward', enemy.goldReward, 'goldReward')}
+        </div>
         {referenceRow('defeatProgram')}
       </fieldset>
+      {referenceNote}
     </div>
 
     <p class="tkr-definition-status" role="status">{feedback}{pendingCount > 0 ? ` (${pendingCount} pending)` : ''}</p>
-    <p class="tkr-enemy-hint">Unlinked references can be typed or chosen. Opening a referenced program or special move depends on this host; a host that cannot open it says so.</p>
   </section>;
 }
