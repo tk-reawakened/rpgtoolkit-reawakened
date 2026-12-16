@@ -274,6 +274,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     packageGame: () => { setPackageOpen(true); setPackageOpenings((count) => count + 1); },
     refreshFiles: () => { void tree.refresh(); },
     collapseFolders: () => tree.collapseAll(),
+    ...(activeMain === null ? {} : { openGameSettings: () => onOpenPath(activeMain) }),
   });
   const outputCommands = useEditorCommands(OUTPUT_COMMANDS, { clearOutput: () => outputLog?.clear() });
   const splitCommands = useMemo(() => createCommandRegistry(

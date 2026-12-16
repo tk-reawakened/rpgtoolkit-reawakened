@@ -473,3 +473,15 @@ covers = ["CAP-15", "CAP-18", "T-07"]
 after = [36]
 hitl = false
 risk = "low"
+[[entry]]
+id = 39
+tracker_id = "#5204"
+type = "story"
+title = "[11.39] Match navigator chevrons and open Game settings"
+description = "Match Game and Files disclosure icons and make the active game's existing editable settings document reachable from Game navigation."
+verify = "Game groups and Files folders use the same thin line chevron with matching orientation while retaining truthful aria-expanded state and keyboard controls; Game shows an accessible Game settings item before asset groups; its registered command opens the active .gam settings document or explains why it is unavailable; edits save and read back through the existing path; browser evidence shows the route and matched icons, with both navigators usable across themes and narrow layout."
+covers = ["CAP-15", "CAP-18", "T-02"]
+references = ["docs/adr/0038-every-editor-action-is-a-registered-command.md", "docs/design/connected-editor/README.md", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1704", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4886", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4888", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5204"]
+after = [6, 31, 32]
+hitl = false
+risk = "medium"

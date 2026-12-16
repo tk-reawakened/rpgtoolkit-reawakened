@@ -3,6 +3,7 @@ import { useState } from "preact/hooks";
 
 // Original, currentColor line icons; no font, image asset or third-party dependency.
 const PATHS = {
+  chevron: "m9 4 8 8-8 8",
   draw: "m4 16-1 5 5-1L20 8l-4-4Z M14 6l4 4",
   select: "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5",
   flood: "m4 11 7-7 8 8-7 7Z M8 3l8 8 M4 21h12 M20 15s-2 3-2 4a2 2 0 0 0 4 0c0-1-2-4-2-4",
