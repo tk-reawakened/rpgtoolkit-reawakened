@@ -120,23 +120,50 @@ test("SCM status and staging hash a symlink target without following it", async 
   assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
 });
 
-test("POSIX symlink targets with literal backslashes are refused rather than rewritten", async (t) => {
+test("a tracked POSIX link with a literal backslash stays readable and cannot block unrelated staging", async (t) => {
   if (process.platform === "win32") return;
   const { files, root } = await project(t);
-  const target = "../outside/secret\\name.txt";
-  await symlink(target, join(root, "leaf"), "file");
+  const link = join(root, "leaf");
+  await symlink("../outside/secret.txt", link, "file");
+  await writeFile(join(root, "notes.txt"), "before\n");
   execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["config", "user.name", "SCM proof"], { cwd: root });
+  execFileSync("git", ["config", "user.email", "scm@example.invalid"], { cwd: root });
+  execFileSync("git", ["config", "commit.gpgsign", "false"], { cwd: root });
+  execFileSync("git", ["add", "leaf", "notes.txt"], { cwd: root });
+  execFileSync("git", ["commit", "--quiet", "-m", "initial"], { cwd: root });
+
+  const target = "../outside/secret\\name.txt";
+  await rm(link);
+  await symlink(target, link, "file");
+  await writeFile(join(root, "notes.txt"), "after\n");
   const scm = createGitScmService(files, { symlinkTargetStyle: "posix" });
 
-  const preview = await scm.diff("leaf");
-  assert.ok(!preview.ok);
-  assert.equal(preview.error.code, "unavailable");
-  assert.match(preview.error.message, /backslash/i);
+  const status = await scm.status();
+  assert.ok(status.ok, status.ok ? "" : status.error.message);
+  assert.deepEqual(status.value, [
+    { path: "leaf", staged: false, unstaged: true },
+    { path: "notes.txt", staged: false, unstaged: true },
+  ]);
 
-  const staged = await scm.stage("leaf");
-  assert.ok(!staged.ok);
-  assert.equal(staged.error.code, "unavailable");
-  assert.match(execFileSync("git", ["-C", root, "ls-files", "--stage", "leaf"], { encoding: "utf8" }), /^$/);
+  const preview = await scm.diff("leaf");
+  assert.ok(preview.ok, preview.ok ? "" : preview.error.message);
+  assert.equal(new TextDecoder().decode(preview.value.after!), target);
+
+  const stagedLink = await scm.stage("leaf");
+  assert.ok(!stagedLink.ok);
+  assert.equal(stagedLink.error.code, "unavailable");
+  assert.match(stagedLink.error.message, /backslash/i);
+
+  const stagedNotes = await scm.stage("notes.txt");
+  assert.ok(stagedNotes.ok, stagedNotes.ok ? "" : stagedNotes.error.message);
+  const committed = await scm.commit("update notes despite unsupported link");
+  assert.ok(committed.ok, committed.ok ? "" : committed.error.message);
+  assert.equal(execFileSync("git", ["show", "HEAD:notes.txt"], { cwd: root, encoding: "utf8" }), "after\n");
+  assert.equal(execFileSync("git", ["show", "HEAD:leaf"], { cwd: root, encoding: "utf8" }), "../outside/secret.txt");
+  const remaining = await scm.status();
+  assert.ok(remaining.ok, remaining.ok ? "" : remaining.error.message);
+  assert.deepEqual(remaining.value, [{ path: "leaf", staged: false, unstaged: true }]);
 });
 
 test("staging a directory replacement first removes indexed descendants", async (t) => {

@@ -96,11 +96,7 @@ export interface GitScmOptions {
 }
 
 function gitLinkTarget(target: string, style: GitSymlinkTargetStyle): string {
-  if (style === "windows") return target.replaceAll("\\", "/");
-  if (target.includes("\\")) {
-    throw Object.assign(new Error("This host cannot safely stage or preview a POSIX symbolic link target containing a backslash."), { code: "EUNSUPPORTED" });
-  }
-  return target;
+  return style === "windows" ? target.replaceAll("\\", "/") : target;
 }
 
 function gitLinkBytes(target: string, style: GitSymlinkTargetStyle): Uint8Array {
@@ -462,6 +458,10 @@ export function createGitScmService(project: ScmProjectFiles, options: GitScmOpt
           const current = await project.stat(path);
           if (current.ok && current.value.kind === "link") {
             if (project.readLink === undefined) return platformError("unavailable", "This host cannot safely stage symbolic links.");
+            const target = fromResult(await project.readLink(path), path);
+            if ((options.symlinkTargetStyle ?? "posix") === "posix" && target.includes("\\")) {
+              return platformError("unavailable", "This host cannot safely stage a POSIX symbolic link target containing a backslash.");
+            }
             await git.add({ ...repo, filepath: path });
             for (const entry of collisions) if (entry.path !== path) await git.updateIndex({ ...repo, filepath: entry.path, remove: true, force: true });
             return platformOk(undefined);

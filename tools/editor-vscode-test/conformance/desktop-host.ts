@@ -26,6 +26,7 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
     const refused = (code: "invalid-request" | "invalid-path" | "unavailable", message: string) =>
       ({ ok: false, error: { code, message } }) as const;
     const bridge: EditorBridge = {
+      windowsPathSemantics: false,
       initialProject: async () => null,
       openProject: async () => refused("unavailable", "No folder was chosen."),
       recentProjects: async () => ({ ok: true, value: [] }),
