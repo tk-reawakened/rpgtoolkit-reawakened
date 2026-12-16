@@ -209,25 +209,45 @@ test("native clip history compares saved UTF-8 versions line by line", async () 
 
 test("SCM refresh hides stale diff and disables commit until the new preview is loaded", async () => {
   const fixture = await setUp();
-  let staged = false;
+  let staged = true;
+  let unstaged = true;
+  let stagedBytes = "A";
   let stageCalls = 0;
+  let stageStarted = false;
   let logCalls = 0;
   let commitCalls = 0;
   let delayNextDiff = false;
   let diffStarted = false;
+  let releaseStage!: () => void;
   let releaseLog!: () => void;
   let releaseDiff!: () => void;
+  const stageGate = new Promise<void>((resolve) => { releaseStage = resolve; });
   const logGate = new Promise<void>((resolve) => { releaseLog = resolve; });
   const diffGate = new Promise<void>((resolve) => { releaseDiff = resolve; });
   const scm: ScmService = {
-    status: async () => platformOk([{ path: "notes.txt", staged, unstaged: !staged }]),
+    status: async () => platformOk([{ path: "notes.txt", staged, unstaged }]),
     diff: async (path) => {
       if (delayNextDiff) { delayNextDiff = false; diffStarted = true; await diffGate; }
-      const before = new TextEncoder().encode(staged ? "A" : "old");
-      const after = new TextEncoder().encode(staged ? "A" : "A");
-      return platformOk({ path, staged: null, unstaged: { before, after: new TextEncoder().encode(staged ? "B" : "A"), binary: false, mode: null }, before, after, binary: false });
+      const before = new TextEncoder().encode("old");
+      const after = new TextEncoder().encode(stagedBytes);
+      const working = new TextEncoder().encode(unstaged ? "B" : stagedBytes);
+      return platformOk({
+        path,
+        staged: { before, after, binary: false, mode: null },
+        unstaged: unstaged ? { before: after, after: working, binary: false, mode: null } : null,
+        before,
+        after: working,
+        binary: false,
+      });
     },
-    stage: async () => { stageCalls += 1; staged = true; return platformOk(undefined); },
+    stage: async () => {
+      stageCalls += 1;
+      stageStarted = true;
+      stagedBytes = "B";
+      await stageGate;
+      unstaged = false;
+      return platformOk(undefined);
+    },
     commit: async (message) => {
       commitCalls += 1;
       return platformOk({ oid: "a".repeat(40), message, author: { name: "Toolkit", email: "toolkit@example.invalid" }, timestamp: 1 });
@@ -247,11 +267,16 @@ test("SCM refresh hides stale diff and disables commit until the new preview is 
   const message = fixture.el.querySelector<HTMLInputElement>("input[required]")!;
   await act(() => { message.value = "race proof"; message.dispatchEvent(new Event("input", { bubbles: true })); });
   await act(() => { buttonWith(fixture.el, "Stage").click(); });
-  await settleUntil(() => stageCalls === 1 && logCalls === 2, "stage refresh blocked on the delayed log");
-  equal(fixture.el.querySelector("[aria-label='Diff preview for notes.txt']"), null, "refresh hides the stale preview immediately");
-  equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "commit stays disabled until the replacement preview is ready");
+  await settleUntil(() => stageStarted, "stage is waiting for the index write");
+  equal(fixture.el.querySelector("[aria-label='Diff preview for notes.txt']"), null, "stage invalidates the old preview before the index write finishes");
+  equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "commit is disabled while stage is pending");
   await act(() => { buttonWith(fixture.el, "Commit staged changes").click(); });
-  equal(commitCalls, 0, "a stale preview cannot authorize commit");
+  equal(commitCalls, 0, "commit cannot race an in-flight stage");
+
+  releaseStage();
+  await settleUntil(() => stageCalls === 1 && logCalls === 2, "stage refresh blocked on the delayed log");
+  equal(fixture.el.querySelector("[aria-label='Diff preview for notes.txt']"), null, "refresh keeps the stale preview hidden");
+  equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "commit stays disabled until the replacement preview is ready");
 
   delayNextDiff = true;
   releaseLog();
@@ -259,7 +284,7 @@ test("SCM refresh hides stale diff and disables commit until the new preview is 
   equal(fixture.el.querySelector("[aria-label='Diff preview for notes.txt']"), null, "the preview stays hidden while the replacement diff is pending");
   equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "commit remains disabled while the diff is pending");
   releaseDiff();
-  await settleUntil(() => fixture.el.querySelector("[aria-label='Unstaged text diff for notes.txt']")?.textContent?.includes("B") === true, "the new B preview");
+  await settleUntil(() => fixture.el.querySelector("[aria-label='Staged text diff for notes.txt']")?.textContent?.includes("B") === true, "the new staged B preview");
   equal(buttonWith(fixture.el, "Commit staged changes").disabled, false, "commit becomes available only with the current preview");
   await act(() => { buttonWith(fixture.el, "Commit staged changes").click(); });
   await settleUntil(() => commitCalls === 1, "the commit");

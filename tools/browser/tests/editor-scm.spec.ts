@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { chmodSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,6 +41,8 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
   execFileSync("git", ["-C", project, "commit", "--quiet", "-m", "initial"]);
   const files = filesUnder(project);
   const sibling = "outside selected folder";
+  const changedToolBytes = new TextEncoder().encode("#!/bin/sh\necho changed\n");
+  const changedToolOid = createHash("sha1").update(`blob ${changedToolBytes.byteLength}\0`).update(changedToolBytes).digest("hex");
   await page.addInitScript(async ({ folderName: name, files: contents, siblingBytes }) => {
     const storage = await navigator.storage.getDirectory();
     const folder = await storage.getDirectoryHandle(name, { create: true });
@@ -68,18 +71,19 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     await page.getByRole("button", { name: "Source Control", exact: true }).click();
     await expect(page.getByRole("region", { name: "Source control" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toHaveCount(0);
-    await page.evaluate(async () => {
+    await page.evaluate(async (bytes: number[]) => {
       const folder = (window as ScmProofWindow).__tkrScmFolder!;
       const writable = await (await folder.getFileHandle("tool.sh")).createWritable();
-      await writable.write("#!/bin/sh\necho changed\n");
+      await writable.write(new Uint8Array(bytes));
       await writable.close();
-    });
+    }, [...changedToolBytes]);
     await page.getByRole("button", { name: "Refresh source control" }).click();
     await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "tool.sh", exact: true }).click();
     await expect(page.getByLabel("Unstaged text diff for tool.sh", { exact: true })).toContainText("initial");
     await page.getByRole("button", { name: "Stage tool.sh", exact: true }).click();
-    const stagedToolMode = await page.evaluate(async () => {
+    await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toHaveCount(0);
+    const stagedTool = await page.evaluate(async () => {
       const folder = (window as ScmProofWindow).__tkrScmFolder!;
       const gitDirectory = await folder.getDirectoryHandle(".git");
       const index = new Uint8Array(await (await (await gitDirectory.getFileHandle("index")).getFile()).arrayBuffer());
@@ -91,13 +95,16 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
         let cursor = offset + 62 + ((flags & 0x4000) === 0 ? 0 : 2);
         let end = cursor;
         while (end < index.byteLength && index[end] !== 0) end += 1;
-        if (new TextDecoder().decode(index.subarray(cursor, end)) === "tool.sh") return mode;
+        if (new TextDecoder().decode(index.subarray(cursor, end)) === "tool.sh") {
+          const oid = [...index.subarray(offset + 40, offset + 60)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+          return { mode, oid };
+        }
         offset += Math.ceil((end - offset + 1) / 8) * 8;
       }
       return null;
     });
-    expect(stagedToolMode).toBe(0o100755);
-    await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Staged text diff for tool.sh", { exact: true })).toContainText("changed");
+    expect(stagedTool).toEqual({ mode: 0o100755, oid: changedToolOid });
     await expect(page.getByRole("button", { name: "Stage notes.txt", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "notes.txt", exact: true }).click();
     await expect(page.getByLabel("Unstaged text diff for notes.txt", { exact: true })).toContainText("selected browser folder bytes");
@@ -118,6 +125,44 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     await page.getByRole("button", { name: "Commit staged changes" }).click();
     await expect(page.getByText(/selected-folder browser commit/)).toBeVisible();
     await expect(page.getByRole("button", { name: "notes.txt", exact: true })).toBeVisible();
+    const committedTool = await page.evaluate(async () => {
+      const folder = (window as ScmProofWindow).__tkrScmFolder!;
+      const read = async (path: string): Promise<Uint8Array> => {
+        const parts = path.split("/");
+        const filename = parts.pop()!;
+        let directory = folder;
+        for (const part of parts) directory = await directory.getDirectoryHandle(part);
+        return new Uint8Array(await (await directory.getFileHandle(filename)).getFile().then((file) => file.arrayBuffer()));
+      };
+      const readObject = async (oid: string): Promise<Uint8Array> => {
+        const compressed = await read(`.git/objects/${oid.slice(0, 2)}/${oid.slice(2)}`);
+        const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("deflate"));
+        const expanded = new Uint8Array(await new Response(stream).arrayBuffer());
+        const headerEnd = expanded.indexOf(0);
+        if (headerEnd < 0) throw new Error(`Invalid Git object ${oid}`);
+        return expanded.subarray(headerEnd + 1);
+      };
+      const head = new TextDecoder().decode(await read(".git/HEAD"));
+      const refPath = /^ref: (.+)$/m.exec(head)?.[1];
+      if (!refPath) throw new Error("Selected-folder HEAD is detached.");
+      const commitOid = new TextDecoder().decode(await read(`.git/${refPath}`)).trim();
+      const commit = new TextDecoder().decode(await readObject(commitOid));
+      const treeOid = /^tree ([0-9a-f]{40})$/m.exec(commit)?.[1];
+      if (!treeOid) throw new Error("Selected-folder commit has no tree.");
+      const tree = await readObject(treeOid);
+      let offset = 0;
+      while (offset < tree.length) {
+        const modeEnd = tree.indexOf(0x20, offset);
+        const nameEnd = tree.indexOf(0, modeEnd + 1);
+        const name = new TextDecoder().decode(tree.subarray(modeEnd + 1, nameEnd));
+        const mode = Number.parseInt(new TextDecoder().decode(tree.subarray(offset, modeEnd)), 8);
+        const oid = [...tree.subarray(nameEnd + 1, nameEnd + 21)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+        if (name === "tool.sh") return { mode, oid };
+        offset = nameEnd + 21;
+      }
+      return null;
+    });
+    expect(committedTool).toEqual({ mode: 0o100755, oid: changedToolOid });
     const bytes = await page.evaluate(async () => {
       const folder = (window as ScmProofWindow).__tkrScmFolder!;
       const read = async (root: FileSystemDirectoryHandle, name: string): Promise<number[]> =>

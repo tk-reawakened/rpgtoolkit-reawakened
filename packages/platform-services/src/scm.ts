@@ -184,6 +184,19 @@ function prefixCollision(left: string, right: string): boolean {
   return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
 }
 
+function indexPrefixCollision(entries: readonly IndexEntry[]): readonly [string, string] | null {
+  const paths = new Set(entries.filter((entry) => entry.stage === 0).map((entry) => entry.path));
+  for (const path of paths) {
+    let separator = path.indexOf("/");
+    while (separator !== -1) {
+      const parent = path.slice(0, separator);
+      if (paths.has(parent)) return [parent, path];
+      separator = path.indexOf("/", separator + 1);
+    }
+  }
+  return null;
+}
+
 function invalidDocumentPath(path: string): boolean {
   return path.length === 0 || path.includes("\\") || path.startsWith("/")
     || path.split("/").some((part) => part === "" || part === "." || part === ".." || part.toLowerCase() === ".git");
@@ -454,6 +467,10 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
           if (!index.ok) return index;
           if (index.value.some((entry) => entry.stage !== 0)) {
             return platformError("invalid-request", "Resolve unmerged Git conflicts in another Git client before committing; no worktree bytes were changed.");
+          }
+          const collision = indexPrefixCollision(index.value);
+          if (collision !== null) {
+            return platformError("invalid-request", `Resolve conflicting Git paths ${collision[0]} and ${collision[1]} in the index before committing; no worktree bytes were changed.`);
           }
           const status = await statusRows(project, repo);
           if (!status.ok) return status;

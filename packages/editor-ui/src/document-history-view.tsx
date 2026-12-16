@@ -540,9 +540,14 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
   }, [activePath, refresh, workspace]);
   const stage = async (path: string): Promise<void> => {
     if (refreshingRef.current) return;
+    refreshingRef.current = true;
+    setRefreshing(true);
+    previewVersion.current += 1;
+    setPreview(null);
     const result = await scm.stage(path);
-    if (!result.ok) { setProblem(result.error.message); return; }
+    if (!result.ok) setProblem(result.error.message);
     await refresh();
+    if (!result.ok) setProblem(result.error.message);
   };
   const showPreview = async (path: string): Promise<void> => {
     if (refreshingRef.current) return;

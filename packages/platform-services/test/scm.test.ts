@@ -226,6 +226,53 @@ test("staging a replacement file before its tracked child removes the prefix col
   deepEqual(clean.value, []);
 });
 
+test("commit refuses a prefix-colliding index left by failed replacement staging", async () => {
+  const host = createMemoryPlatformServices({ files: { "folder/child.txt": bytes("tracked child\n") } });
+  const fs = createGitFileSystem(host.fs);
+  const repo = { fs, dir: "/" };
+  await git.init({ ...repo, defaultBranch: "main" });
+  await git.add({ ...repo, filepath: "folder/child.txt" });
+  await git.commit({ ...repo, message: "initial", author: { name: "Toolkit", email: "toolkit@example.invalid" } });
+  await git.setConfig({ ...repo, path: "user.name", value: "Toolkit" });
+  await git.setConfig({ ...repo, path: "user.email", value: "toolkit@example.invalid" });
+
+  await host.fs.delete("folder/child.txt");
+  await host.fs.write("folder", bytes("replacement file\n"));
+  const project = {
+    ...host.fs,
+    stat: async (path: string) => {
+      if (path === "folder/child.txt") {
+        const parent = await host.fs.stat("folder");
+        if (parent.ok && parent.value.kind === "file") return platformError("not-a-directory", "folder is a file");
+      }
+      return host.fs.stat(path);
+    },
+  };
+  const scm = createGitScmService(project);
+  const updateIndex = git.updateIndex;
+  git.updateIndex = async (options) => {
+    if (options.filepath === "folder/child.txt" && options.remove === true) {
+      throw Object.assign(new Error("injected index cleanup failure"), { code: "EACCES" });
+    }
+    return updateIndex(options);
+  };
+
+  let stage: Awaited<ReturnType<typeof scm.stage>>;
+  try {
+    stage = await scm.stage("folder");
+  } finally {
+    git.updateIndex = updateIndex;
+  }
+  ok(!stage.ok);
+  const commit = await scm.commit("unsafe replacement");
+  ok(!commit.ok);
+  equal(commit.error.code, "invalid-request");
+  ok(commit.error.message.includes("folder") && commit.error.message.includes("folder/child.txt"));
+  const commits = await scm.log();
+  ok(commits.ok);
+  equal(commits.value.length, 1);
+});
+
 test("a plain folder reports SCM unavailable without changing files", async () => {
   const host = createMemoryPlatformServices({ files: { "Main/game.prg": bytes("unchanged\n") } });
   const scm = createGitScmService(host.fs);
