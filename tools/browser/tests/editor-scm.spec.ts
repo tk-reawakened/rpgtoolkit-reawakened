@@ -75,8 +75,9 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
       await writable.close();
     });
     await page.getByRole("button", { name: "Refresh source control" }).click();
+    await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "tool.sh", exact: true }).click();
-    await expect(page.getByLabel("Unstaged text diff for tool.sh")).toContainText("initial");
+    await expect(page.getByLabel("Unstaged text diff for tool.sh", { exact: true })).toContainText("initial");
     await page.getByRole("button", { name: "Stage tool.sh", exact: true }).click();
     const stagedToolMode = await page.evaluate(async () => {
       const folder = (window as ScmProofWindow).__tkrScmFolder!;
@@ -96,9 +97,10 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
       return null;
     });
     expect(stagedToolMode).toBe(0o100755);
-    await expect(page.getByRole("button", { name: "notes.txt", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Stage notes.txt", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "notes.txt", exact: true }).click();
-    await expect(page.getByLabel("Unstaged text diff for notes.txt")).toContainText("selected browser folder bytes");
+    await expect(page.getByLabel("Unstaged text diff for notes.txt", { exact: true })).toContainText("selected browser folder bytes");
     await page.getByRole("button", { name: "Stage notes.txt", exact: true }).click();
     await expect(page.getByRole("button", { name: "Stage notes.txt", exact: true })).toHaveCount(0);
     await page.evaluate(async () => {
@@ -109,8 +111,8 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     });
     await page.getByRole("button", { name: "Refresh source control" }).click();
     await page.getByRole("button", { name: "notes.txt", exact: true }).click();
-    await expect(page.getByLabel("Staged text diff for notes.txt")).toContainText("selected browser folder bytes");
-    await expect(page.getByLabel("Unstaged text diff for notes.txt")).toContainText("working tree after stage");
+    await expect(page.getByLabel("Staged text diff for notes.txt", { exact: true })).toContainText("selected browser folder bytes");
+    await expect(page.getByLabel("Unstaged text diff for notes.txt", { exact: true })).toContainText("working tree after stage");
 
     await page.getByLabel("Commit message").fill("selected-folder browser commit");
     await page.getByRole("button", { name: "Commit staged changes" }).click();
@@ -138,8 +140,26 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     await page.getByRole("button", { name: "Refresh source control" }).click();
     await expect(page.getByRole("button", { name: "Stage nested/child.txt", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Stage nested", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Stage nested/child.txt", exact: true }).click();
     await page.getByRole("button", { name: "Stage nested", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Stage nested", exact: true })).toHaveCount(0);
+    const stagedPaths = await page.evaluate(async () => {
+      const folder = (window as ScmProofWindow).__tkrScmFolder!;
+      const index = new Uint8Array(await (await (await folder.getDirectoryHandle(".git")).getFileHandle("index")).getFile().then((file) => file.arrayBuffer()));
+      const view = new DataView(index.buffer, index.byteOffset, index.byteLength);
+      const paths: string[] = [];
+      let offset = 12;
+      for (let entry = 0; entry < view.getUint32(8); entry += 1) {
+        const flags = view.getUint16(offset + 60);
+        let end = offset + 62 + ((flags & 0x4000) === 0 ? 0 : 2);
+        while (end < index.length && index[end] !== 0) end += 1;
+        paths.push(new TextDecoder().decode(index.subarray(offset + 62 + ((flags & 0x4000) === 0 ? 0 : 2), end)));
+        offset += Math.ceil((end - offset + 1) / 8) * 8;
+      }
+      return paths;
+    });
+    expect(stagedPaths).toContain("nested");
+    expect(stagedPaths).not.toContain("nested/child.txt");
+    await expect(page.getByRole("button", { name: "Stage nested/child.txt", exact: true })).toHaveCount(0);
     await page.getByLabel("Commit message").fill("browser directory replacement");
     await page.getByRole("button", { name: "Commit staged changes" }).click();
     await expect(page.getByText(/browser directory replacement/)).toBeVisible();

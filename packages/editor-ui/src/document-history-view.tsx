@@ -473,6 +473,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
 interface SourceControlCommandContext {
   readonly files: readonly ScmFileStatus[];
   readonly message: string;
+  readonly refreshing: boolean;
   readonly refresh: () => Promise<void>;
   readonly showPreview: (path: string) => Promise<void>;
   readonly stage: (path: string) => Promise<void>;
@@ -493,21 +494,37 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
   const [problem, setProblem] = useState<string | null>(null);
   const selectedPreview = useRef<string | null>(null);
   const previewVersion = useRef(0);
+  const refreshVersion = useRef(0);
+  const refreshingRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async (): Promise<void> => {
-    const status = await scm.status();
-    if (!status.ok) { setProblem(status.error.message); setFiles([]); setCommits([]); setPreview(null); return; }
-    setProblem(null);
-    setFiles(status.value);
-    const log = await scm.log();
-    if (log.ok) setCommits(log.value);
-    else { setProblem(log.error.message); setCommits([]); }
-    const path = selectedPreview.current;
-    if (path === null) return;
-    const version = ++previewVersion.current;
-    const diff = await scm.diff(path);
-    if (version !== previewVersion.current) return;
-    if (!diff.ok) { setProblem(diff.error.message); setPreview(null); return; }
-    setPreview(diff.value);
+    const version = ++refreshVersion.current;
+    previewVersion.current += 1;
+    refreshingRef.current = true;
+    setRefreshing(true);
+    setPreview(null);
+    try {
+      const status = await scm.status();
+      if (version !== refreshVersion.current) return;
+      if (!status.ok) { setProblem(status.error.message); setFiles([]); setCommits([]); return; }
+      setProblem(null);
+      setFiles(status.value);
+      const log = await scm.log();
+      if (version !== refreshVersion.current) return;
+      if (log.ok) setCommits(log.value);
+      else { setProblem(log.error.message); setCommits([]); }
+      const path = selectedPreview.current;
+      if (path === null) return;
+      const diff = await scm.diff(path);
+      if (version !== refreshVersion.current) return;
+      if (!diff.ok) { setProblem(diff.error.message); return; }
+      setPreview(diff.value);
+    } finally {
+      if (version === refreshVersion.current) {
+        refreshingRef.current = false;
+        setRefreshing(false);
+      }
+    }
   }, [scm]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
@@ -522,11 +539,13 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
     return () => subscriptions.forEach((unsubscribe) => unsubscribe());
   }, [activePath, refresh, workspace]);
   const stage = async (path: string): Promise<void> => {
+    if (refreshingRef.current) return;
     const result = await scm.stage(path);
     if (!result.ok) { setProblem(result.error.message); return; }
     await refresh();
   };
   const showPreview = async (path: string): Promise<void> => {
+    if (refreshingRef.current) return;
     selectedPreview.current = path;
     const version = ++previewVersion.current;
     const result = await scm.diff(path);
@@ -535,6 +554,7 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
     setPreview(result.value);
   };
   const commit = async (): Promise<void> => {
+    if (refreshingRef.current) return;
     const result = await scm.commit(message);
     if (!result.ok) { setProblem(result.error.message); return; }
     setMessage("");
@@ -561,6 +581,9 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
         label: `Stage ${file.path}`,
         description: `Add the current selected-folder bytes of ${file.path} to Git's index.`,
         category: "Edit" as const,
+        enabled: (context: SourceControlCommandContext) => context.refreshing
+          ? "Wait for source control to finish refreshing."
+          : true,
         run: (context: SourceControlCommandContext) => context.stage(file.path),
       }] : []),
     ]),
@@ -569,14 +592,16 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
       label: "Commit staged changes",
       description: "Commit only the Git index in the selected project folder using its configured identity.",
       category: "Edit" as const,
-      enabled: (context: SourceControlCommandContext) => context.message.trim() !== ""
-        ? context.files.some((file) => file.staged) ? true : "Stage at least one changed file first."
-        : "Enter a commit message.",
+      enabled: (context: SourceControlCommandContext) => context.refreshing
+        ? "Wait for source control to finish refreshing."
+        : context.message.trim() !== ""
+          ? context.files.some((file) => file.staged) ? true : "Stage at least one changed file first."
+          : "Enter a commit message.",
       run: (context: SourceControlCommandContext) => context.commit(),
     },
-  ], [files]);
+  ], [files, refreshing]);
   const set = useMemo(() => defineCommands(definitions), [definitions]);
-  const commands = useEditorCommands(set, { files, message, refresh, showPreview, stage, commit });
+  const commands = useEditorCommands(set, { files, message, refreshing, refresh, showPreview, stage, commit });
   const renderComparison = (label: string, comparison: ScmComparison | null): JSX.Element | null => {
     if (comparison === null) return null;
     const before = textOf(comparison.before ?? new Uint8Array());

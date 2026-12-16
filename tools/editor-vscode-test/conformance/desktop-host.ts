@@ -44,6 +44,9 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
         switch (request.op) {
           case "list": return files.list(request.path) as Promise<PlatformResult<FsValue>>;
           case "read": return files.read(request.path);
+          case "readLink": return files.readLink === undefined
+            ? refused("unavailable", "This test filesystem cannot read symbolic links.")
+            : files.readLink(request.path);
           case "readBounded": return files.readProjectBounded(ID, request.path, request.maxBytes, new AbortController().signal);
           case "stat": return files.stat(request.path);
           case "createFolder": return files.createFolder(request.path);

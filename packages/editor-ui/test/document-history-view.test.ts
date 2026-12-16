@@ -6,6 +6,7 @@ import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createDocumentWorkspace, createTilesetCurationSession, type AnyDocument, type DocumentWorkspace } from "@tk-reawakened/editor-model";
 import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
+import { platformOk, type ScmService } from "@tk-reawakened/platform-services";
 import type { OpenCurationReview } from "../src/curation-history.ts";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { ViewDocument } from "../src/mount.ts";
@@ -86,12 +87,13 @@ async function setUp(policy: Partial<{ mergeWindowMs: number; autoFloorMs: numbe
   return { host, workspace, document: opened.document, el };
 }
 
-function show(fixture: Fixture & { readonly activePath?: string }): void {
+function show(fixture: Fixture & { readonly activePath?: string }, scm?: ScmService): void {
   void act(() => {
     mountHistory(fixture.el, {
       workspace: fixture.workspace,
       files: fixture.host.fs,
       activePath: fixture.activePath ?? PATH,
+      ...(scm === undefined ? {} : { scm }),
       mountPreview: (element, preview: AnyDocument) => mount(element, { nativeRegionBrushAuthoring: null, document: preview as unknown as ViewDocument, services: fixture.host }),
     });
   });
@@ -203,6 +205,64 @@ test("native clip history compares saved UTF-8 versions line by line", async () 
   const comparison = fixture.el.querySelector("[aria-label='Line comparison']")!;
   match(comparison.textContent ?? "", /delay: 0\.15/);
   match(comparison.textContent ?? "", /delay: 0\.25/);
+});
+
+test("SCM refresh hides stale diff and disables commit until the new preview is loaded", async () => {
+  const fixture = await setUp();
+  let staged = false;
+  let stageCalls = 0;
+  let logCalls = 0;
+  let commitCalls = 0;
+  let delayNextDiff = false;
+  let diffStarted = false;
+  let releaseLog!: () => void;
+  let releaseDiff!: () => void;
+  const logGate = new Promise<void>((resolve) => { releaseLog = resolve; });
+  const diffGate = new Promise<void>((resolve) => { releaseDiff = resolve; });
+  const scm: ScmService = {
+    status: async () => platformOk([{ path: "notes.txt", staged, unstaged: !staged }]),
+    diff: async (path) => {
+      if (delayNextDiff) { delayNextDiff = false; diffStarted = true; await diffGate; }
+      const before = new TextEncoder().encode(staged ? "A" : "old");
+      const after = new TextEncoder().encode(staged ? "A" : "A");
+      return platformOk({ path, staged: null, unstaged: { before, after: new TextEncoder().encode(staged ? "B" : "A"), binary: false, mode: null }, before, after, binary: false });
+    },
+    stage: async () => { stageCalls += 1; staged = true; return platformOk(undefined); },
+    commit: async (message) => {
+      commitCalls += 1;
+      return platformOk({ oid: "a".repeat(40), message, author: { name: "Toolkit", email: "toolkit@example.invalid" }, timestamp: 1 });
+    },
+    log: async () => {
+      logCalls += 1;
+      if (stageCalls > 0 && logCalls === 2) await logGate;
+      return platformOk([]);
+    },
+  };
+  show(fixture, scm);
+  await click(fixture.el, "Source Control", () => fixture.el.querySelector("section[aria-label='Source control']") !== null);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "notes.txt") !== null, "initial source control load");
+  await settleUntil(() => buttonWith(fixture.el, "Stage").disabled === false, "the initial refresh to finish");
+  await act(() => { buttonWith(fixture.el, "notes.txt").click(); });
+  await settleUntil(() => fixture.el.querySelector("[aria-label='Unstaged text diff for notes.txt']")?.textContent?.includes("A") === true, "the initial A preview");
+  const message = fixture.el.querySelector<HTMLInputElement>("input[required]")!;
+  await act(() => { message.value = "race proof"; message.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(() => { buttonWith(fixture.el, "Stage").click(); });
+  await settleUntil(() => stageCalls === 1 && logCalls === 2, "stage refresh blocked on the delayed log");
+  equal(fixture.el.querySelector("[aria-label='Diff preview for notes.txt']"), null, "refresh hides the stale preview immediately");
+  equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "commit stays disabled until the replacement preview is ready");
+  await act(() => { buttonWith(fixture.el, "Commit staged changes").click(); });
+  equal(commitCalls, 0, "a stale preview cannot authorize commit");
+
+  delayNextDiff = true;
+  releaseLog();
+  await settleUntil(() => diffStarted, "the delayed replacement diff");
+  equal(fixture.el.querySelector("[aria-label='Diff preview for notes.txt']"), null, "the preview stays hidden while the replacement diff is pending");
+  equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "commit remains disabled while the diff is pending");
+  releaseDiff();
+  await settleUntil(() => fixture.el.querySelector("[aria-label='Unstaged text diff for notes.txt']")?.textContent?.includes("B") === true, "the new B preview");
+  equal(buttonWith(fixture.el, "Commit staged changes").disabled, false, "commit becomes available only with the current preview");
+  await act(() => { buttonWith(fixture.el, "Commit staged changes").click(); });
+  await settleUntil(() => commitCalls === 1, "the commit");
 });
 
 test("the ignore offer asks before writing .gitignore and records nothing when declined", async () => {

@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, parse, relative, sep } from "node:path";
 import test, { type TestContext } from "node:test";
+
+import { createGitScmService } from "@tk-reawakened/platform-services";
 
 import { createProjectFiles } from "../src/project-files.ts";
 
@@ -83,6 +86,60 @@ test("a file link out of the project is not followed", async (t) => {
   assert.ok(target.ok);
   assert.equal(target.value, join(outside, "secret.txt"));
   assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
+});
+
+test("SCM status and staging hash a symlink target without following it", async (t) => {
+  const { files, root, outside } = await project(t);
+  const link = join(root, "leaf");
+  try {
+    await symlink(join(outside, "secret.txt"), link, "file");
+  } catch (error) {
+    if (process.platform === "win32") return;
+    throw error;
+  }
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  const scm = createGitScmService(files);
+
+  const status = await scm.status();
+  assert.ok(status.ok, status.ok ? "" : status.error.message);
+  assert.deepEqual(status.value, [{ path: "leaf", staged: false, unstaged: true }]);
+
+  const preview = await scm.diff("leaf");
+  assert.ok(preview.ok, preview.ok ? "" : preview.error.message);
+  assert.ok(preview.value.after);
+  assert.equal(new TextDecoder().decode(preview.value.after), join(outside, "secret.txt"));
+
+  const staged = await scm.stage("leaf");
+  assert.ok(staged.ok, staged.ok ? "" : staged.error.message);
+  assert.equal(execFileSync("git", ["show", ":leaf"], { cwd: root, encoding: "utf8" }), join(outside, "secret.txt"));
+  assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
+});
+
+test("staging a directory replacement first removes indexed descendants", async (t) => {
+  const { files, root } = await project(t);
+  const nested = join(root, "nested");
+  await mkdir(nested);
+  await writeFile(join(nested, "child.txt"), "tracked child\n");
+  execFileSync("git", ["init", "--quiet"], { cwd: root });
+  execFileSync("git", ["-C", root, "config", "user.name", "SCM proof"]);
+  execFileSync("git", ["-C", root, "config", "user.email", "scm@example.invalid"]);
+  execFileSync("git", ["-C", root, "config", "commit.gpgsign", "false"]);
+  execFileSync("git", ["-C", root, "add", "nested/child.txt"]);
+  execFileSync("git", ["-C", root, "commit", "--quiet", "-m", "initial"]);
+  await rm(nested, { recursive: true });
+  await writeFile(nested, "replacement file\n");
+
+  const scm = createGitScmService(files);
+  const status = await scm.status();
+  assert.ok(status.ok, status.ok ? "" : status.error.message);
+  const staged = await scm.stage("nested");
+  assert.ok(staged.ok, staged.ok ? "" : staged.error.message);
+  const commit = await scm.commit("directory replacement");
+  assert.ok(commit.ok, commit.ok ? "" : commit.error.message);
+
+  const tree = execFileSync("git", ["-C", root, "ls-tree", "-r", "--name-only", "HEAD"], { encoding: "utf8" }).trim().split("\n");
+  assert.ok(tree.includes("nested"));
+  assert.ok(!tree.includes("nested/child.txt"));
 });
 
 test("a saved file keeps its permissions", { concurrency: false }, async (t) => {

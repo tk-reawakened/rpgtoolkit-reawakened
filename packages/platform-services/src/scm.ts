@@ -180,6 +180,10 @@ export function createGitFileSystem(project: ScmProjectFiles): FsClient {
   return { promises } as FsClient;
 }
 
+function prefixCollision(left: string, right: string): boolean {
+  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
+}
+
 function invalidDocumentPath(path: string): boolean {
   return path.length === 0 || path.includes("\\") || path.startsWith("/")
     || path.split("/").some((part) => part === "" || part === "." || part === ".." || part.toLowerCase() === ".git");
@@ -411,21 +415,24 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
         try {
           const index = await indexEntries(project);
           if (!index.ok) return index;
-          if (index.value.some((entry) => entry.path === path && entry.stage !== 0)) {
-            return platformError("invalid-request", `${path} has an unmerged Git conflict. Staging is blocked so its worktree bytes are not silently resolved.`);
+          const collisions = index.value.filter((entry) => entry.stage === 0 && prefixCollision(path, entry.path));
+          if (index.value.some((entry) => entry.stage !== 0 && prefixCollision(path, entry.path))) {
+            return platformError("invalid-request", `${path} conflicts with an unmerged Git path. Staging is blocked so its worktree bytes are not silently resolved.`);
           }
           const headModes = await readTreeModes(repo, await readHead(repo));
-          if (headModes.get(path) === 0o160000 || index.value.some((entry) => entry.path === path && entry.mode === 0o160000)) {
+          if (headModes.get(path) === 0o160000 || collisions.some((entry) => entry.mode === 0o160000)) {
             return submodulesUnsupported();
           }
           const current = await project.stat(path);
           if (current.ok && current.value.kind === "link") {
             if (project.readLink === undefined) return platformError("unavailable", "This host cannot safely stage symbolic links.");
             await git.add({ ...repo, filepath: path });
+            for (const entry of collisions) if (entry.path !== path) await git.updateIndex({ ...repo, filepath: entry.path, remove: true, force: true });
             return platformOk(undefined);
           }
           if (current.ok && current.value.kind === "file") {
             await git.add({ ...repo, filepath: path });
+            for (const entry of collisions) if (entry.path !== path) await git.updateIndex({ ...repo, filepath: entry.path, remove: true, force: true });
             return platformOk(undefined);
           }
           if (current.ok) return platformError("is-a-directory", `${path} is a folder.`);

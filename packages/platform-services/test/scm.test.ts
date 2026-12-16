@@ -169,6 +169,8 @@ test("a tracked child under a replaced directory does not block status", async (
   await git.init({ ...repo, defaultBranch: "main" });
   await git.add({ ...repo, filepath: "folder/child.txt" });
   await git.commit({ ...repo, message: "initial", author: { name: "Toolkit", email: "toolkit@example.invalid" } });
+  await git.setConfig({ ...repo, path: "user.name", value: "Toolkit" });
+  await git.setConfig({ ...repo, path: "user.email", value: "toolkit@example.invalid" });
 
   await host.fs.delete("folder/child.txt");
   await host.fs.write("folder", bytes("replacement\n"));
@@ -184,6 +186,44 @@ test("a tracked child under a replaced directory does not block status", async (
     { path: "folder", staged: true, unstaged: false },
     { path: "folder/child.txt", staged: true, unstaged: false },
   ]);
+});
+
+test("staging a replacement file before its tracked child removes the prefix collision", async () => {
+  const host = createMemoryPlatformServices({ files: { "folder/child.txt": bytes("old\n") } });
+  const project = {
+    ...host.fs,
+    stat: async (path: string) => {
+      if (path === "folder/child.txt") {
+        const parent = await host.fs.stat("folder");
+        if (parent.ok && parent.value.kind === "file") return platformError("not-a-directory", "folder is a file");
+      }
+      return host.fs.stat(path);
+    },
+  };
+  const fs = createGitFileSystem(project);
+  const repo = { fs, dir: "/" };
+  await git.init({ ...repo, defaultBranch: "main" });
+  await git.add({ ...repo, filepath: "folder/child.txt" });
+  await git.commit({ ...repo, message: "initial", author: { name: "Toolkit", email: "toolkit@example.invalid" } });
+  await git.setConfig({ ...repo, path: "user.name", value: "Toolkit" });
+  await git.setConfig({ ...repo, path: "user.email", value: "toolkit@example.invalid" });
+
+  await host.fs.delete("folder/child.txt");
+  await host.fs.write("folder", bytes("replacement\n"));
+  const scm = createGitScmService(project);
+  ok((await scm.stage("folder")).ok);
+  ok((await scm.stage("folder/child.txt")).ok);
+  const staged = await scm.status();
+  if (!staged.ok) throw new Error(staged.error.message);
+  deepEqual(staged.value, [
+    { path: "folder", staged: true, unstaged: false },
+    { path: "folder/child.txt", staged: true, unstaged: false },
+  ]);
+  const committed = await scm.commit("replace folder with file");
+  if (!committed.ok) throw new Error(committed.error.message);
+  const clean = await scm.status();
+  if (!clean.ok) throw new Error(clean.error.message);
+  deepEqual(clean.value, []);
 });
 
 test("a plain folder reports SCM unavailable without changing files", async () => {

@@ -93,9 +93,9 @@ test("SCM operates on the selected Electron project folder and commits only stag
     await page.getByRole("button", { name: "Refresh source control" }).click();
     await expect(page.getByRole("button", { name: "Stage nested/child.txt", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Stage nested", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Stage nested/child.txt", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Stage nested/child.txt", exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Stage nested", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Stage nested", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Stage nested/child.txt", exact: true })).toHaveCount(0);
     await page.getByLabel("Commit message").fill("directory replacement commit");
     await page.getByRole("button", { name: "Commit staged changes" }).click();
     await expect(page.getByText(/directory replacement commit/)).toBeVisible();
