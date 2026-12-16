@@ -2,6 +2,7 @@ import git from "isomorphic-git";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { createGitFileSystem, createGitScmService } from "../src/scm.ts";
+import { platformError } from "../src/result.ts";
 import { createMemoryPlatformServices } from "../src/testing.ts";
 
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
@@ -99,6 +100,90 @@ test("mode-only changes appear in status and staging preserves the executable bi
     offset += Math.ceil((end - offset + 1) / 8) * 8;
   }
   equal(mode, 0o100755);
+});
+
+test("an unreported host executable mode preserves the index mode", async () => {
+  const host = createMemoryPlatformServices({ files: { "tool.sh": bytes("#!/bin/sh\necho old\n") } });
+  let executable: boolean | null = true;
+  const project = {
+    ...host.fs,
+    stat: async (path: string) => {
+      const result = await host.fs.stat(path);
+      return result.ok && path === "tool.sh"
+        ? { ...result, value: { ...result.value, executable } }
+        : result;
+    },
+  };
+  const fs = createGitFileSystem(project);
+  const repo = { fs, dir: "/" };
+  await git.init({ ...repo, defaultBranch: "main" });
+  await git.add({ ...repo, filepath: "tool.sh" });
+  await git.commit({ ...repo, message: "initial", author: { name: "Toolkit", email: "toolkit@example.invalid" } });
+  const scm = createGitScmService(project);
+  executable = null;
+
+  const clean = await scm.status();
+  if (!clean.ok) throw new Error(clean.error.message);
+  deepEqual(clean.value, []);
+  const cleanPreview = await scm.diff("tool.sh");
+  if (!cleanPreview.ok) throw new Error(cleanPreview.error.message);
+  equal(cleanPreview.value.unstaged, null);
+
+  await host.fs.write("tool.sh", bytes("#!/bin/sh\necho new\n"));
+  const changed = await scm.status();
+  if (!changed.ok) throw new Error(changed.error.message);
+  deepEqual(changed.value, [{ path: "tool.sh", staged: false, unstaged: true }]);
+  ok((await scm.stage("tool.sh")).ok);
+
+  const index = await project.read(".git/index");
+  if (!index.ok) throw new Error(index.error.message);
+  const view = new DataView(index.value.buffer, index.value.byteOffset, index.value.byteLength);
+  let offset = 12;
+  let mode: number | undefined;
+  for (let entry = 0; entry < view.getUint32(8); entry += 1) {
+    const entryMode = view.getUint32(offset + 24);
+    const flags = view.getUint16(offset + 60);
+    let cursor = offset + 62 + ((flags & 0x4000) === 0 ? 0 : 2);
+    let end = cursor;
+    while (end < index.value.byteLength && index.value[end] !== 0) end += 1;
+    if (new TextDecoder().decode(index.value.subarray(cursor, end)) === "tool.sh") mode = entryMode;
+    offset += Math.ceil((end - offset + 1) / 8) * 8;
+  }
+  equal(mode, 0o100755);
+});
+
+test("a tracked child under a replaced directory does not block status", async () => {
+  const host = createMemoryPlatformServices({ files: { "folder/child.txt": bytes("old\n") } });
+  const project = {
+    ...host.fs,
+    stat: async (path: string) => {
+      if (path === "folder/child.txt") {
+        const parent = await host.fs.stat("folder");
+        if (parent.ok && parent.value.kind === "file") return platformError("not-a-directory", "folder is a file");
+      }
+      return host.fs.stat(path);
+    },
+  };
+  const fs = createGitFileSystem(project);
+  const repo = { fs, dir: "/" };
+  await git.init({ ...repo, defaultBranch: "main" });
+  await git.add({ ...repo, filepath: "folder/child.txt" });
+  await git.commit({ ...repo, message: "initial", author: { name: "Toolkit", email: "toolkit@example.invalid" } });
+
+  await host.fs.delete("folder/child.txt");
+  await host.fs.write("folder", bytes("replacement\n"));
+  const scm = createGitScmService(project);
+  const status = await scm.status();
+  if (!status.ok) throw new Error(status.error.message);
+  deepEqual(status.value.map(({ path }) => path), ["folder", "folder/child.txt"]);
+  ok((await scm.stage("folder/child.txt")).ok);
+  ok((await scm.stage("folder")).ok);
+  const staged = await scm.status();
+  if (!staged.ok) throw new Error(staged.error.message);
+  deepEqual(staged.value, [
+    { path: "folder", staged: true, unstaged: false },
+    { path: "folder/child.txt", staged: true, unstaged: false },
+  ]);
 });
 
 test("a plain folder reports SCM unavailable without changing files", async () => {

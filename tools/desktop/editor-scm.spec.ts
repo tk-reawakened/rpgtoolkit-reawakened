@@ -12,7 +12,9 @@ test("SCM operates on the selected Electron project folder and commits only stag
   const userData = join(base, "user-data");
   const outside = join(base, "outside");
   mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(project, "nested"), { recursive: true });
   mkdirSync(outside);
+  writeFileSync(join(project, "nested", "child.txt"), "tracked before replacement\n");
   writeFileSync(join(outside, "secret.txt"), "must not be read through the link");
   const main = writeMainFile({ ...newProjectMainFile(), gameTitle: "SCM proof" });
   if (!main.ok) throw new Error("the fixture main file did not serialize");
@@ -24,8 +26,11 @@ test("SCM operates on the selected Electron project folder and commits only stag
   execFileSync("git", ["-C", project, "config", "user.name", "SCM Proof"]);
   execFileSync("git", ["-C", project, "config", "user.email", "scm-proof@example.invalid"]);
   execFileSync("git", ["-C", project, "config", "commit.gpgsign", "false"]);
-  execFileSync("git", ["-C", project, "add", "Main/demo.gam", "tool.sh"]);
+  execFileSync("git", ["-C", project, "add", "Main/demo.gam", "nested/child.txt", "tool.sh"]);
   execFileSync("git", ["-C", project, "commit", "--quiet", "-m", "initial"]);
+  const pendingMain = writeMainFile({ ...newProjectMainFile(), gameTitle: "Pending before edit" });
+  if (!pendingMain.ok) throw new Error("the fixture pending main file did not serialize");
+  writeFileSync(join(project, "Main", "demo.gam"), pendingMain.value);
   chmodSync(join(project, "tool.sh"), 0o755);
   const before = readFileSync(join(project, "notes.txt"));
   let app: ElectronApplication | null = null;
@@ -34,7 +39,7 @@ test("SCM operates on the selected Electron project folder and commits only stag
     const opened = await launchEditor(project, userData);
     app = opened.app;
     const { page } = opened;
-    await expect(page.getByLabel("Game title")).toHaveValue("SCM proof");
+    await expect(page.getByLabel("Game title")).toHaveValue("Pending before edit");
     await page.getByRole("button", { name: "Expand bottom" }).click();
     await expect(page.getByRole("complementary", { name: "History" })).toBeVisible();
     await page.getByRole("button", { name: "Source Control" }).click();
@@ -43,13 +48,14 @@ test("SCM operates on the selected Electron project folder and commits only stag
     await expect(page.getByRole("button", { name: "notes-link.txt", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "notes.txt", exact: true }).click();
     await expect(page.getByLabel("Unstaged text diff for notes.txt")).toContainText("selected folder bytes");
+    await page.getByRole("button", { name: "Main/demo.gam", exact: true }).click();
+    await expect(page.getByLabel("Unstaged next content").getByLabel("Game title")).toHaveValue("Pending before edit");
 
-    await page.getByLabel("Game title").fill("Saved after source control opened");
-    await page.getByRole("heading", { name: "Game settings" }).click();
+    await page.locator(".tkr-editor-area > .tkr-editor").getByLabel("Game title").fill("Saved after source control opened");
+    await page.locator(".tkr-editor-area > .tkr-editor").getByRole("heading", { name: "Game settings" }).click();
     await page.getByRole("button", { name: "Save active editor" }).click();
     await expect(page.getByRole("button", { name: "Save active editor" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Stage Main/demo.gam", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Main/demo.gam", exact: true }).click();
     const previewTitle = page.getByLabel("Unstaged next content").getByLabel("Game title");
     await expect(previewTitle).toHaveValue("Saved after source control opened");
 
@@ -82,6 +88,35 @@ test("SCM operates on the selected Electron project folder and commits only stag
     expect(execFileSync("git", ["-C", project, "ls-tree", "HEAD", "tool.sh"], { encoding: "utf8" })).toMatch(/^100755 blob /);
     expect(execFileSync("git", ["-C", project, "ls-tree", "HEAD", "notes-link.txt"], { encoding: "utf8" })).toMatch(/^120000 blob /);
     expect(readFileSync(join(outside, "secret.txt"), "utf8")).toBe("must not be read through the link");
+    rmSync(join(project, "nested"), { recursive: true, force: true });
+    writeFileSync(join(project, "nested"), "replacement file\n");
+    await page.getByRole("button", { name: "Refresh source control" }).click();
+    await expect(page.getByRole("button", { name: "Stage nested/child.txt", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stage nested", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Stage nested/child.txt", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Stage nested/child.txt", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Stage nested", exact: true }).click();
+    await page.getByLabel("Commit message").fill("directory replacement commit");
+    await page.getByRole("button", { name: "Commit staged changes" }).click();
+    await expect(page.getByText(/directory replacement commit/)).toBeVisible();
+    expect(execFileSync("git", ["-C", project, "show", "--format=", "HEAD:nested"], { encoding: "utf8" })).toBe("replacement file\n");
+    const tree = execFileSync("git", ["-C", project, "ls-tree", "-r", "--name-only", "HEAD"], { encoding: "utf8" }).trim().split("\n");
+    expect(tree).toContain("nested");
+    expect(tree).not.toContain("nested/child.txt");
+    const submodule = join(project, "submodule");
+    mkdirSync(submodule);
+    writeFileSync(join(submodule, "module.txt"), "submodule content\n");
+    execFileSync("git", ["-C", submodule, "init", "--quiet"]);
+    execFileSync("git", ["-C", submodule, "config", "user.name", "SCM Proof"]);
+    execFileSync("git", ["-C", submodule, "config", "user.email", "scm-proof@example.invalid"]);
+    execFileSync("git", ["-C", submodule, "config", "commit.gpgsign", "false"]);
+    execFileSync("git", ["-C", submodule, "add", "module.txt"]);
+    execFileSync("git", ["-C", submodule, "commit", "--quiet", "-m", "submodule initial"]);
+    execFileSync("git", ["-C", project, "add", "submodule"]);
+    execFileSync("git", ["-C", project, "commit", "--quiet", "-m", "add submodule"]);
+    await page.getByRole("button", { name: "Refresh source control" }).click();
+    await expect(page.getByRole("region", { name: "Source control" }).getByRole("status")).toContainText("does not support Git submodules");
+    await expect(page.getByRole("button", { name: "Stage submodule" })).toHaveCount(0);
   } catch (error) {
     failure = error;
     throw error;

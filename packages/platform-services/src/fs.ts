@@ -118,8 +118,8 @@ export interface FileStat {
   readonly size: number;
   /** The last modification, in milliseconds since the epoch of the host's clock. */
   readonly modifiedMs: number;
-  /** Whether a regular file has any executable bit set on this host; false for hosts without POSIX mode support. */
-  readonly executable: boolean;
+  /** Whether a regular file has any executable bit set; null when the host cannot inspect POSIX mode. */
+  readonly executable: boolean | null;
 }
 
 /** One observed change. */

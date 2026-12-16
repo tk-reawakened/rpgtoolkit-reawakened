@@ -105,6 +105,7 @@ function fromResult<T>(result: PlatformResult<T>, path: string): T {
 
 /** Adapt the project's confined filesystem without giving Git a native path or general shell access. */
 export function createGitFileSystem(project: ScmProjectFiles): FsClient {
+  let indexModes: Promise<Map<string, number>> | null = null;
   const readFile = async (name: string, options?: string | { readonly encoding?: string | null }): Promise<Uint8Array | string> => {
     const path = gitPath(name);
     let result = await project.read(path);
@@ -123,6 +124,7 @@ export function createGitFileSystem(project: ScmProjectFiles): FsClient {
     const path = gitPath(name);
     if (path === "") fsFailure("EISDIR", name);
     fromResult(await project.write(path, typeof data === "string" ? new TextEncoderClass().encode(data) : data), path);
+    if (path === ".git/index") indexModes = null;
   };
   const remove = async (name: string): Promise<void> => {
     const path = gitPath(name);
@@ -134,7 +136,13 @@ export function createGitFileSystem(project: ScmProjectFiles): FsClient {
     const value = fromResult(await project.stat(path), path);
     const modified = Math.floor(value.modifiedMs / 1000);
     const modifiedNanoseconds = Math.floor(value.modifiedMs % 1000) * 1_000_000;
-    const mode = value.kind === "directory" ? 0o040000 : value.kind === "link" ? 0o120000 : value.executable ? 0o100755 : 0o100644;
+    let mode = fileMode(value);
+    if (value.kind === "file" && value.executable === null) {
+      indexModes ??= indexEntries(project).then((result) => new Map(
+        result.ok ? result.value.filter((entry) => entry.stage === 0).map((entry) => [entry.path, entry.mode]) : [],
+      ));
+      mode = (await indexModes).get(path) ?? mode;
+    }
     return {
       ctimeSeconds: modified, ctimeNanoseconds: modifiedNanoseconds, mtimeSeconds: modified, mtimeNanoseconds: modifiedNanoseconds,
       dev: 1, ino: 0, mode, uid: 0, gid: 0, size: value.size,
@@ -198,8 +206,14 @@ function requireRepo(project: ScmProjectFiles): Promise<PlatformResult<void>> {
   });
 }
 
-function fileMode(stat: FileStat): number {
-  return stat.kind === "directory" ? 0o040000 : stat.kind === "link" ? 0o120000 : stat.executable ? 0o100755 : 0o100644;
+const submodulesUnsupported = (): PlatformResult<never> => platformError(
+  "unavailable",
+  "In-editor source control does not support Git submodules; use a Git client to inspect, stage, or commit this repository.",
+);
+
+function fileMode(stat: FileStat, fallbackMode: number | null = null): number {
+  return stat.kind === "directory" ? 0o040000 : stat.kind === "link" ? 0o120000
+    : stat.executable === null ? fallbackMode ?? 0o100644 : stat.executable ? 0o100755 : 0o100644;
 }
 
 function hex(bytes: Uint8Array): string {
@@ -260,9 +274,14 @@ async function readTreeModes(repo: { readonly fs: FsClient; readonly dir: string
 }
 async function statusRows(project: ScmProjectFiles, repo: { readonly fs: FsClient; readonly dir: string }): Promise<PlatformResult<readonly ScmFileStatus[]>> {
   try {
-    const [matrix, index, headOid] = await Promise.all([git.statusMatrix({ ...repo, refresh: true }), indexEntries(project), readHead(repo)]);
+    const index = await indexEntries(project);
     if (!index.ok) return index;
+    const headOid = await readHead(repo);
     const headModes = await readTreeModes(repo, headOid);
+    if (index.value.some((entry) => entry.mode === 0o160000) || [...headModes.values()].includes(0o160000)) {
+      return submodulesUnsupported();
+    }
+    const matrix = await git.statusMatrix({ ...repo, refresh: true });
     const conflicts = new Set(index.value.filter((entry) => entry.stage !== 0).map((entry) => entry.path));
     const indexModes = new Map(index.value.filter((entry) => entry.stage === 0).map((entry) => [entry.path, entry.mode]));
     const rows = new Map(matrix.map(([path, head, worktree, stage]) => [path, { head, worktree, stage }]));
@@ -272,10 +291,10 @@ async function statusRows(project: ScmProjectFiles, repo: { readonly fs: FsClien
       if (path === ".git") continue;
       const row = rows.get(path) ?? { head: 0, worktree: 0, stage: 0 };
       const current = await project.stat(path);
-      if (!current.ok && current.error.code !== "not-found") return current;
+      if (!current.ok && current.error.code !== "not-found" && current.error.code !== "not-a-directory") return current;
       const headMode = headModes.get(path) ?? null;
       const indexMode = indexModes.get(path) ?? null;
-      const worktreeMode = current.ok ? fileMode(current.value) : null;
+      const worktreeMode = current.ok ? fileMode(current.value, indexMode) : null;
       const staged = row.head !== row.stage || headMode !== indexMode;
       const unstaged = row.worktree !== row.stage || indexMode !== worktreeMode;
       if (staged || unstaged || conflicts.has(path)) {
@@ -357,12 +376,13 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
         if (index.value.some((entry) => entry.path === path && entry.stage !== 0)) {
           return platformError("invalid-request", `${path} has an unmerged Git conflict. Resolve it in another Git client before previewing or committing it.`);
         }
-        const head = headOid === null ? null : await readBlobBytes(repo, headOid, path);
         const headMode = (await readTreeModes(repo, headOid)).get(path) ?? null;
         const stagedEntry = index.value.find((entry) => entry.path === path && entry.stage === 0);
+        if (headMode === 0o160000 || stagedEntry?.mode === 0o160000) return submodulesUnsupported();
+        const head = headOid === null ? null : await readBlobBytes(repo, headOid, path);
         const stagedBytes = stagedEntry === undefined ? null : await readOidBlob(repo, stagedEntry.oid);
         const current = await project.read(path);
-        if (!current.ok && current.error.code !== "not-found" && current.error.code !== "permission-denied") return current;
+        if (!current.ok && current.error.code !== "not-found" && current.error.code !== "not-a-directory" && current.error.code !== "permission-denied") return current;
         let worktree = current.ok ? current.value : null;
         if (!current.ok && current.error.code === "permission-denied") {
           const info = await project.stat(path);
@@ -376,8 +396,8 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
           else return current;
         }
         const currentStat = await project.stat(path);
-        if (!currentStat.ok && currentStat.error.code !== "not-found") return currentStat;
-        const worktreeMode = currentStat.ok ? fileMode(currentStat.value) : null;
+        if (!currentStat.ok && currentStat.error.code !== "not-found" && currentStat.error.code !== "not-a-directory") return currentStat;
+        const worktreeMode = currentStat.ok ? fileMode(currentStat.value, stagedEntry?.mode ?? null) : null;
         const staged = comparison(head, stagedBytes, headMode, stagedEntry?.mode ?? null);
         const unstaged = comparison(stagedBytes, worktree, stagedEntry?.mode ?? null, worktreeMode);
         return platformOk({ path, staged, unstaged, before: head, after: worktree, binary: containsNul(head) || containsNul(worktree) });
@@ -394,6 +414,10 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
           if (index.value.some((entry) => entry.path === path && entry.stage !== 0)) {
             return platformError("invalid-request", `${path} has an unmerged Git conflict. Staging is blocked so its worktree bytes are not silently resolved.`);
           }
+          const headModes = await readTreeModes(repo, await readHead(repo));
+          if (headModes.get(path) === 0o160000 || index.value.some((entry) => entry.path === path && entry.mode === 0o160000)) {
+            return submodulesUnsupported();
+          }
           const current = await project.stat(path);
           if (current.ok && current.value.kind === "link") {
             if (project.readLink === undefined) return platformError("unavailable", "This host cannot safely stage symbolic links.");
@@ -405,7 +429,7 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
             return platformOk(undefined);
           }
           if (current.ok) return platformError("is-a-directory", `${path} is a folder.`);
-          if (current.error.code !== "not-found") return current;
+          if (current.error.code !== "not-found" && current.error.code !== "not-a-directory") return current;
           const row = (await git.statusMatrix({ ...repo, filepaths: [path], refresh: true })).find(([candidate]) => candidate === path);
           const inIndex = index.value.some((entry) => entry.path === path && entry.stage === 0);
           if (inIndex || (row !== undefined && row[1] !== 0)) await git.remove({ ...repo, filepath: path });

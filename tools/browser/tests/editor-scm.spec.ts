@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { expect, test } from "@playwright/test";
@@ -26,13 +26,17 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
   const project = join(base, "project");
   const folderName = `ScmProof-${crypto.randomUUID()}`;
   mkdirSync(join(project, "Main"), { recursive: true });
+  mkdirSync(join(project, "nested"), { recursive: true });
   writeFileSync(join(project, "Main", "example.gam"), readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
+  writeFileSync(join(project, "nested", "child.txt"), "tracked before replacement\n");
   writeFileSync(join(project, "notes.txt"), "selected browser folder bytes\n");
+  writeFileSync(join(project, "tool.sh"), "#!/bin/sh\necho initial\n");
+  chmodSync(join(project, "tool.sh"), 0o755);
   execFileSync("git", ["init", "--quiet", project]);
   execFileSync("git", ["-C", project, "config", "user.name", "Browser SCM proof"]);
   execFileSync("git", ["-C", project, "config", "user.email", "browser-scm@example.invalid"]);
   execFileSync("git", ["-C", project, "config", "commit.gpgsign", "false"]);
-  execFileSync("git", ["-C", project, "add", "Main/example.gam"]);
+  execFileSync("git", ["-C", project, "add", "Main/example.gam", "nested/child.txt", "tool.sh"]);
   execFileSync("git", ["-C", project, "commit", "--quiet", "-m", "initial"]);
   const files = filesUnder(project);
   const sibling = "outside selected folder";
@@ -63,6 +67,35 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     await page.getByRole("button", { name: "Expand bottom panel" }).click();
     await page.getByRole("button", { name: "Source Control", exact: true }).click();
     await expect(page.getByRole("region", { name: "Source control" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toHaveCount(0);
+    await page.evaluate(async () => {
+      const folder = (window as ScmProofWindow).__tkrScmFolder!;
+      const writable = await (await folder.getFileHandle("tool.sh")).createWritable();
+      await writable.write("#!/bin/sh\necho changed\n");
+      await writable.close();
+    });
+    await page.getByRole("button", { name: "Refresh source control" }).click();
+    await page.getByRole("button", { name: "tool.sh", exact: true }).click();
+    await expect(page.getByLabel("Unstaged text diff for tool.sh")).toContainText("initial");
+    await page.getByRole("button", { name: "Stage tool.sh", exact: true }).click();
+    const stagedToolMode = await page.evaluate(async () => {
+      const folder = (window as ScmProofWindow).__tkrScmFolder!;
+      const gitDirectory = await folder.getDirectoryHandle(".git");
+      const index = new Uint8Array(await (await (await gitDirectory.getFileHandle("index")).getFile()).arrayBuffer());
+      const view = new DataView(index.buffer, index.byteOffset, index.byteLength);
+      let offset = 12;
+      for (let entry = 0; entry < view.getUint32(8); entry += 1) {
+        const mode = view.getUint32(offset + 24);
+        const flags = view.getUint16(offset + 60);
+        let cursor = offset + 62 + ((flags & 0x4000) === 0 ? 0 : 2);
+        let end = cursor;
+        while (end < index.byteLength && index[end] !== 0) end += 1;
+        if (new TextDecoder().decode(index.subarray(cursor, end)) === "tool.sh") return mode;
+        offset += Math.ceil((end - offset + 1) / 8) * 8;
+      }
+      return null;
+    });
+    expect(stagedToolMode).toBe(0o100755);
     await expect(page.getByRole("button", { name: "notes.txt", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "notes.txt", exact: true }).click();
     await expect(page.getByLabel("Unstaged text diff for notes.txt")).toContainText("selected browser folder bytes");
@@ -94,6 +127,22 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     });
     expect(new TextDecoder().decode(new Uint8Array(bytes.note))).toBe("working tree after stage\\n");
     expect(new TextDecoder().decode(new Uint8Array(bytes.sibling))).toBe(sibling);
+
+    await page.evaluate(async () => {
+      const folder = (window as ScmProofWindow).__tkrScmFolder!;
+      await folder.removeEntry("nested", { recursive: true });
+      const writable = await (await folder.getFileHandle("nested", { create: true })).createWritable();
+      await writable.write("replacement file\n");
+      await writable.close();
+    });
+    await page.getByRole("button", { name: "Refresh source control" }).click();
+    await expect(page.getByRole("button", { name: "Stage nested/child.txt", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stage nested", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Stage nested/child.txt", exact: true }).click();
+    await page.getByRole("button", { name: "Stage nested", exact: true }).click();
+    await page.getByLabel("Commit message").fill("browser directory replacement");
+    await page.getByRole("button", { name: "Commit staged changes" }).click();
+    await expect(page.getByText(/browser directory replacement/)).toBeVisible();
   } finally {
     await page.evaluate(async (name) => {
       await (await navigator.storage.getDirectory()).removeEntry(name, { recursive: true });
