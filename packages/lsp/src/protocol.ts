@@ -23,6 +23,12 @@ export const SCRIPT_TRANSFORM_REQUEST = "rpgcode/scriptTransform";
  */
 export const PROJECT_PROBLEMS_REQUEST = "rpgcode/projectProblems";
 
+/** TOOL-14: one program's text as the server reads it, so an editor can preview another program (docs/spec/engine/rpgcode-tooling.md#tool-14-text). */
+export const PROGRAM_TEXT_REQUEST = "rpgcode/programText";
+
+export type ProgramTextParams = { readonly uri: string };
+export type ProgramTextResult = { readonly text: string } | null;
+
 /** The tags that make a comment bookmark a task (TOOL-13). */
 export type ProjectBookmarkTask = "TODO" | "FIXME" | "HACK" | "XXX";
 
