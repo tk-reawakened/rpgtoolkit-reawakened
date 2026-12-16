@@ -1,0 +1,389 @@
+import { Buffer } from "buffer";
+import git, { type FsClient } from "isomorphic-git";
+import type { FileSystemService } from "./fs.ts";
+import { platformError, platformOk, type PlatformResult } from "./result.ts";
+
+if (Reflect.get(globalThis, "Buffer") === undefined) Reflect.set(globalThis, "Buffer", Buffer);
+
+export interface ScmFileStatus {
+  readonly path: string;
+  readonly staged: boolean;
+  readonly unstaged: boolean;
+  readonly conflicted?: boolean;
+}
+
+export interface ScmComparison {
+  readonly before: Uint8Array | null;
+  readonly after: Uint8Array | null;
+  readonly binary: boolean;
+}
+
+export interface ScmPreview {
+  readonly path: string;
+  /** The HEAD-to-index comparison, or null when nothing is staged for this path. */
+  readonly staged: ScmComparison | null;
+  /** The index-to-working-tree comparison, or null when the path is unchanged on disk. */
+  readonly unstaged: ScmComparison | null;
+  /** The combined HEAD-to-working-tree bytes retained for callers that only need a summary. */
+  readonly before: Uint8Array | null;
+  readonly after: Uint8Array | null;
+  readonly binary: boolean;
+}
+
+export interface ScmCommitIdentity {
+  readonly name: string;
+  readonly email: string;
+}
+
+export interface ScmCommit {
+  readonly oid: string;
+  readonly message: string;
+  readonly author: ScmCommitIdentity;
+  readonly timestamp: number;
+}
+
+export interface ScmService {
+  status(): Promise<PlatformResult<readonly ScmFileStatus[]>>;
+  diff(path: string): Promise<PlatformResult<ScmPreview>>;
+  stage(path: string): Promise<PlatformResult<void>>;
+  /** Uses the selected repository's configured user.name and user.email; never invents an identity. */
+  commit(message: string): Promise<PlatformResult<ScmCommit>>;
+  log(): Promise<PlatformResult<readonly ScmCommit[]>>;
+}
+
+/** The confined file operations Git needs; a host file system or the desktop project-files adapter satisfies this. */
+export type ScmProjectFiles = Pick<FileSystemService, "list" | "read" | "write" | "createFolder" | "stat" | "delete" | "rename">;
+
+interface TextEncoderLike {
+  encode(input: string): Uint8Array;
+}
+
+interface TextDecoderLike {
+  decode(input: Uint8Array): string;
+}
+
+interface TextEncoderConstructor {
+  new (): TextEncoderLike;
+}
+
+interface TextDecoderConstructor {
+  new (encoding?: string): TextDecoderLike;
+}
+
+const TextEncoderClass = Reflect.get(globalThis, "TextEncoder") as TextEncoderConstructor;
+const TextDecoderClass = Reflect.get(globalThis, "TextDecoder") as TextDecoderConstructor;
+
+interface IndexEntry {
+  readonly path: string;
+  readonly stage: number;
+  readonly oid: string;
+  readonly mode: number;
+}
+
+function gitPath(path: string): string {
+  if (!path.startsWith("/") || path.includes("\\") || path.split("/").some((part) => part === "..")) {
+    throw Object.assign(new Error("Git requested a path outside the selected project."), { code: "EINVAL" });
+  }
+  return path.split("/").filter((part) => part !== "" && part !== ".").join("/");
+}
+
+function fsFailure(code: string, path: string): never {
+  throw Object.assign(new Error(`${code}: ${path}`), { code });
+}
+
+function fromResult<T>(result: PlatformResult<T>, path: string): T {
+  if (result.ok) return result.value;
+  const code = result.error.code === "not-found" ? "ENOENT"
+    : result.error.code === "not-a-directory" ? "ENOTDIR"
+      : result.error.code === "is-a-directory" ? "EISDIR"
+        : result.error.code === "already-exists" ? "EEXIST"
+          : result.error.code === "permission-denied" ? "EACCES"
+            : result.error.code === "invalid-path" ? "EINVAL" : "EIO";
+  return fsFailure(code, path);
+}
+
+/** Adapt the project's confined filesystem without giving Git a native path or general shell access. */
+export function createGitFileSystem(project: ScmProjectFiles): FsClient {
+  const readFile = async (name: string, options?: string | { readonly encoding?: string | null }): Promise<Uint8Array | string> => {
+    const path = gitPath(name);
+    const bytes = fromResult(await project.read(path), path);
+    const encoding = typeof options === "string" ? options : options?.encoding;
+    return typeof encoding === "string" ? new TextDecoderClass(encoding).decode(bytes) : bytes;
+  };
+  const writeFile = async (name: string, data: Uint8Array | string): Promise<void> => {
+    const path = gitPath(name);
+    if (path === "") fsFailure("EISDIR", name);
+    fromResult(await project.write(path, typeof data === "string" ? new TextEncoderClass().encode(data) : data), path);
+  };
+  const remove = async (name: string): Promise<void> => {
+    const path = gitPath(name);
+    if (path === "") fsFailure("EISDIR", name);
+    fromResult(await project.delete(path), path);
+  };
+  const stat = async (name: string) => {
+    const path = gitPath(name);
+    const value = fromResult(await project.stat(path), path);
+    const modified = Math.floor(value.modifiedMs / 1000);
+    const modifiedNanoseconds = Math.floor(value.modifiedMs % 1000) * 1_000_000;
+    const mode = value.kind === "directory" ? 0o040000 : value.kind === "link" ? 0o120000 : 0o100644;
+    return {
+      ctimeSeconds: modified, ctimeNanoseconds: modifiedNanoseconds, mtimeSeconds: modified, mtimeNanoseconds: modifiedNanoseconds,
+      dev: 1, ino: 0, mode, uid: 0, gid: 0, size: value.size,
+      isFile: () => value.kind === "file", isDirectory: () => value.kind === "directory", isSymbolicLink: () => value.kind === "link",
+    };
+  };
+  const readdir = async (name: string): Promise<string[]> => {
+    const path = gitPath(name);
+    return fromResult(await project.list(path), path).map((entry) => entry.name);
+  };
+  const mkdir = async (name: string): Promise<void> => {
+    const path = gitPath(name);
+    if (path === "") return;
+    fromResult(await project.createFolder(path), path);
+  };
+  const rmdir = async (name: string): Promise<void> => {
+    const path = gitPath(name);
+    const children = fromResult(await project.list(path), path);
+    if (children.length !== 0) fsFailure("ENOTEMPTY", path);
+    fromResult(await project.delete(path), path);
+  };
+  const rename = async (from: string, to: string): Promise<void> => {
+    const source = gitPath(from);
+    const destination = gitPath(to);
+    if (source === "" || destination === "") fsFailure("EINVAL", `${from} -> ${to}`);
+    fromResult(await project.rename(source, destination), `${source} -> ${destination}`);
+  };
+  const unsupportedLink = async (...paths: string[]): Promise<never> => fsFailure("EINVAL", paths.join(" -> "));
+  const promises = { readFile, writeFile, unlink: remove, readdir, mkdir, rmdir, stat, lstat: stat, rename, readlink: unsupportedLink, symlink: unsupportedLink };
+  return { promises } as FsClient;
+}
+
+function invalidDocumentPath(path: string): boolean {
+  return path.length === 0 || path.includes("\\") || path.startsWith("/")
+    || path.split("/").some((part) => part === "" || part === "." || part === ".." || part.toLowerCase() === ".git");
+}
+
+function thrown(error: unknown): PlatformResult<never> {
+  return platformError("io-error", error instanceof Error ? error.message : "Git operation failed.");
+}
+
+function notFound(error: unknown): boolean {
+  if (typeof error === "object" && error !== null && "code" in error && String(error.code).toLowerCase().includes("notfound")) return true;
+  return /not found|could not find|does not exist/i.test(error instanceof Error ? error.message : String(error));
+}
+
+function requireRepo(project: ScmProjectFiles): Promise<PlatformResult<void>> {
+  return Promise.all([project.stat(".git"), project.stat(".git/commondir"), project.stat(".git/gitdir")]).then(([root, common, linked]) => {
+    if (!root.ok || root.value.kind !== "directory") {
+      return platformError("unavailable", "This selected folder is not a supported Git repository.");
+    }
+    if (common.ok || linked.ok) {
+      return platformError("unavailable", "Linked Git worktrees or external Git directories are not supported.");
+    }
+    return platformOk(undefined);
+  });
+}
+
+function entries(matrix: Awaited<ReturnType<typeof git.statusMatrix>>): readonly ScmFileStatus[] {
+  return matrix
+    .filter(([path, head, worktree, stage]) => path !== ".git" && (head !== worktree || head !== stage))
+    .map(([path, head, worktree, stage]) => ({ path, staged: head !== stage, unstaged: worktree !== stage }))
+    .sort((left, right) => left.path.localeCompare(right.path));
+}
+
+function hex(bytes: Uint8Array): string {
+  let out = "";
+  for (const byte of bytes) out += byte.toString(16).padStart(2, "0");
+  return out;
+}
+
+async function indexEntries(project: ScmProjectFiles): Promise<PlatformResult<readonly IndexEntry[]>> {
+  const read = await project.read(".git/index");
+  if (!read.ok) return read.error.code === "not-found" ? platformOk([]) : read;
+  try {
+    const bytes = read.value;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (bytes.byteLength < 12 || view.getUint32(0) !== 0x44495243) {
+      return platformError("io-error", "The selected Git index could not be read.");
+    }
+    const version = view.getUint32(4);
+    if (version !== 2 && version !== 3) return platformError("unavailable", "This Git index version is not supported by the in-editor source control.");
+    const count = view.getUint32(8);
+    const found: IndexEntry[] = [];
+    let offset = 12;
+    for (let index = 0; index < count; index += 1) {
+      if (offset + 62 > bytes.byteLength) return platformError("io-error", "The selected Git index is truncated.");
+      const mode = view.getUint32(offset + 24);
+      const oid = hex(bytes.subarray(offset + 40, offset + 60));
+      const flags = view.getUint16(offset + 60);
+      let cursor = offset + 62;
+      if ((flags & 0x4000) !== 0) cursor += 2;
+      if (cursor > bytes.byteLength) return platformError("io-error", "The selected Git index is truncated.");
+      let end = cursor;
+      while (end < bytes.byteLength && bytes[end] !== 0) end += 1;
+      if (end >= bytes.byteLength) return platformError("io-error", "The selected Git index entry has no path terminator.");
+      const path = new TextDecoderClass().decode(bytes.subarray(cursor, end));
+      found.push({ path, stage: (flags >> 12) & 3, oid, mode });
+      const rawLength = end - offset + 1;
+      offset += Math.ceil(rawLength / 8) * 8;
+    }
+    return platformOk(found);
+  } catch (error) {
+    return thrown(error);
+  }
+}
+
+async function readHead(repo: { readonly fs: FsClient; readonly dir: string }): Promise<string | null> {
+  try {
+    return await git.resolveRef({ ...repo, ref: "HEAD" });
+  } catch (error) {
+    if (notFound(error)) return null;
+    throw error;
+  }
+}
+
+async function readBlobBytes(repo: { readonly fs: FsClient; readonly dir: string }, oid: string, filepath: string): Promise<Uint8Array | null> {
+  try {
+    return (await git.readBlob({ ...repo, oid, filepath })).blob;
+  } catch (error) {
+    if (notFound(error)) return null;
+    throw error;
+  }
+}
+
+async function readOidBlob(repo: { readonly fs: FsClient; readonly dir: string }, oid: string): Promise<Uint8Array | null> {
+  try {
+    return (await git.readBlob({ ...repo, oid })).blob;
+  } catch (error) {
+    if (notFound(error)) return null;
+    throw error;
+  }
+}
+
+function equalBytes(left: Uint8Array | null, right: Uint8Array | null): boolean {
+  if (left === null || right === null) return left === right;
+  if (left.byteLength !== right.byteLength) return false;
+  for (let index = 0; index < left.byteLength; index += 1) if (left[index] !== right[index]) return false;
+  return true;
+}
+
+function containsNul(bytes: Uint8Array | null): boolean {
+  return bytes !== null && bytes.includes(0);
+}
+
+function comparison(before: Uint8Array | null, after: Uint8Array | null): ScmComparison | null {
+  if (equalBytes(before, after)) return null;
+  return { before, after, binary: containsNul(before) || containsNul(after) };
+}
+
+/** The same Git engine for browser and desktop; the host-provided filesystem remains the sole project authority. */
+export function createGitScmService(project: ScmProjectFiles): ScmService {
+  const fs = createGitFileSystem(project);
+  const repo = { fs, dir: "/" };
+  let pending: Promise<unknown> = Promise.resolve();
+  const exclusive = <T>(action: () => Promise<T>): Promise<T> => {
+    const next = pending.then(action, action);
+    pending = next.then(() => undefined, () => undefined);
+    return next;
+  };
+  return {
+    async status() {
+      const available = await requireRepo(project);
+      if (!available.ok) return available;
+      try {
+        const [matrix, index] = await Promise.all([git.statusMatrix({ ...repo, refresh: true }), indexEntries(project)]);
+        if (!index.ok) return index;
+        const conflicts = new Set(index.value.filter((entry) => entry.stage !== 0).map((entry) => entry.path));
+        const listed = entries(matrix).map((row) => conflicts.has(row.path) ? { ...row, conflicted: true } : row);
+        for (const path of conflicts) {
+          if (!listed.some((row) => row.path === path)) listed.push({ path, staged: false, unstaged: false, conflicted: true });
+        }
+        return platformOk(listed.sort((left, right) => left.path.localeCompare(right.path)));
+      } catch (error) { return thrown(error); }
+    },
+    async diff(path) {
+      if (invalidDocumentPath(path)) return platformError("invalid-path", `Invalid project document path: ${path}`);
+      const available = await requireRepo(project);
+      if (!available.ok) return available;
+      try {
+        const [headOid, index] = await Promise.all([readHead(repo), indexEntries(project)]);
+        if (!index.ok) return index;
+        if (index.value.some((entry) => entry.path === path && entry.stage !== 0)) {
+          return platformError("invalid-request", `${path} has an unmerged Git conflict. Resolve it in another Git client before previewing or committing it.`);
+        }
+        const head = headOid === null ? null : await readBlobBytes(repo, headOid, path);
+        const stagedEntry = index.value.find((entry) => entry.path === path && entry.stage === 0);
+        const stagedBytes = stagedEntry === undefined ? null : await readOidBlob(repo, stagedEntry.oid);
+        const current = await project.read(path);
+        if (!current.ok && current.error.code !== "not-found") return current;
+        const worktree = current.ok ? current.value : null;
+        const staged = comparison(head, stagedBytes);
+        const unstaged = comparison(stagedBytes, worktree);
+        return platformOk({ path, staged, unstaged, before: head, after: worktree, binary: containsNul(head) || containsNul(worktree) });
+      } catch (error) { return thrown(error); }
+    },
+    stage(path) {
+      if (invalidDocumentPath(path)) return Promise.resolve(platformError("invalid-path", `Invalid project document path: ${path}`));
+      return exclusive(async () => {
+        const available = await requireRepo(project);
+        if (!available.ok) return available;
+        try {
+          const index = await indexEntries(project);
+          if (!index.ok) return index;
+          if (index.value.some((entry) => entry.path === path && entry.stage !== 0)) {
+            return platformError("invalid-request", `${path} has an unmerged Git conflict. Staging is blocked so its worktree bytes are not silently resolved.`);
+          }
+          const current = await project.read(path);
+          if (current.ok) {
+            await git.add({ ...repo, filepath: path });
+            return platformOk(undefined);
+          }
+          if (current.error.code !== "not-found") return current;
+          const row = (await git.statusMatrix({ ...repo, filepaths: [path], refresh: true })).find(([candidate]) => candidate === path);
+          const inIndex = index.value.some((entry) => entry.path === path && entry.stage === 0);
+          if (inIndex || (row !== undefined && row[1] !== 0)) await git.remove({ ...repo, filepath: path });
+          return platformOk(undefined);
+        } catch (error) { return thrown(error); }
+      });
+    },
+    commit(message) {
+      return exclusive(async () => {
+        const available = await requireRepo(project);
+        if (!available.ok) return available;
+        if (message.trim() === "") return platformError("invalid-request", "A commit message is required.");
+        try {
+          const index = await indexEntries(project);
+          if (!index.ok) return index;
+          if (index.value.some((entry) => entry.stage !== 0)) {
+            return platformError("invalid-request", "Resolve unmerged Git conflicts in another Git client before committing; no worktree bytes were changed.");
+          }
+          const staged = entries(await git.statusMatrix({ ...repo, refresh: true })).filter(({ staged }) => staged);
+          if (staged.length === 0) return platformError("invalid-request", "Stage at least one changed file before committing.");
+          const configuredName = await git.getConfig({ ...repo, path: "user.name" });
+          const configuredEmail = await git.getConfig({ ...repo, path: "user.email" });
+          const name = typeof configuredName === "string" ? configuredName.trim() : "";
+          const email = typeof configuredEmail === "string" ? configuredEmail.trim() : "";
+          if (name === "" || email === "") {
+            return platformError("invalid-request", "Missing local Git commit identity. Configure user.name and user.email for this repository before committing; no identity was invented.");
+          }
+          const oid = await git.commit({ ...repo, message, author: { name, email } });
+          const commit = await git.readCommit({ ...repo, oid });
+          return platformOk({ oid, message: commit.commit.message, author: commit.commit.author, timestamp: commit.commit.committer.timestamp });
+        } catch (error) { return thrown(error); }
+      });
+    },
+    async log() {
+      const available = await requireRepo(project);
+      if (!available.ok) return available;
+      try {
+        const commits = await git.log({ ...repo, depth: 100 });
+        return platformOk(commits.map(({ oid, commit }) => ({
+          oid, message: commit.message, author: commit.author, timestamp: commit.committer.timestamp,
+        })));
+      } catch (error) {
+        if (notFound(error)) return platformOk([]);
+        return thrown(error);
+      }
+    },
+  };
+}

@@ -1,6 +1,6 @@
 # ADR 0027 — Git engine candidate inventory and conditional recommendation
 
-* **Status:** Proposed (2026-11-12). Not approved by the owner. No code follows from it until it is accepted (issue #1829).
+* **Status:** Accepted (2026-12-15), by the owner's issue #1829 implementation direction selecting `isomorphic-git@1.45.12`. Production adoption remains gated on the G6 and same-selected-folder host proofs below.
 * **Date:** 2026-11-12
 * **Context documents:** [0022](0022-shared-editor-authoring-contracts.md) D13 (Git is a capability), [0003](0003-permissive-licences-acceptable.md) as amended by [0034](0034-tiered-dependency-licence-policy.md), [guardrails](../guardrails.md) G6 (licence gate) and G7 (clean-room provenance), [0026](0026-editors-are-registered-by-document-kind.md).
 * **Does not reopen:** ADR 0022 D13.1, D13.2, D13.4 and D13.5; the exclusion of push, pull, remotes and credentials; ADR 0003's direct-dependency threshold; or G7. Current G6 tiering is defined by ADR 0034.
@@ -8,7 +8,7 @@
 
 ## In plain terms
 
-ADR 0022 says the editor must show which game files changed, preview the change, and record a commit, and that it must work without Git. The previously recommended published Git package contains LGPL code despite its MIT package metadata and is blocked by G6. No engine is selected or implementation approved while this ADR is Proposed.
+ADR 0022 says the editor must show which game files changed, preview the change, and record a commit, and that it must work without Git. The previously recommended published Git package contains LGPL code despite its MIT package metadata and is blocked by G6. The owner selected isomorphic-git 1.45.12 for this shared surface; it may not ship until the exact production closure, complete notices, and both selected-folder host integrations pass their gates.
 
 ## Context
 
@@ -80,11 +80,11 @@ The existing browser proof used LightningFS, an IndexedDB-backed virtual filesys
 Desktop's `ProjectFiles` root is selected and held by the main process; the renderer's `EditorBridge.fs` request includes a project ID. The inspected bridge exposes filesystem operations but no SCM/Git request, Git subprocess, or repository adapter. The documented Node path can pass native `fs` directly to isomorphic-git, so the smallest shared-engine design is a new project-ID-bound, allowlisted SCM bridge implemented in the main process against the current project root, rather than arbitrary renderer file/process access. That is feasible from existing host ownership but remains unimplemented and untested; it must prove the selected-project binding, project-close behavior, and only-staged commit semantics. [Isomorphic-git filesystem contract](https://isomorphic-git.org/docs/en/fs).
 
 
-**Decision remains gated; no engine is selected.** Candidate 1.45.12 passes the dependency-license classification in the reproducible 23-package fixture, unlike 1.44.13, but acceptance of this ADR would still claim too much: complete production notices are not yet in `THIRD_PARTY_NOTICES`, the `scm` contract and host adapters do not exist, and the same-root browser adapter and desktop bridge have not been exercised. No production dependency was added. The fixture inventory is candidate audit evidence, not a production release gate result.
+**Engine selected; production adoption gated.** The owner selected isomorphic-git 1.45.12 through the implementation direction for issue #1829. Its 23-package fixture passes candidate licence classification, but its full production notices, `scm` contract, same-selected-folder browser adapter, and project-bound desktop bridge must pass their checks before release. The fixture inventory alone is not the production G6 result.
 
-## Decision (proposed)
+## Decision (accepted)
 
-1. **Prefer isomorphic-git 1.45.12 for a shared browser/desktop engine, subject to closing the gates below.** It is the only assessed candidate whose dependency-license classification passes G6. This is a recommendation, not an owner acceptance or an implementation authorization; 1.44.13 remains rejected, and simple-git's closure remains unverified.
+1. **Use isomorphic-git 1.45.12 for the shared browser/desktop engine.** The owner selected this assessed candidate for issue #1829; its license classification passes in the pinned 23-package fixture, unlike 1.44.13, which remains rejected. Production adoption and release remain prohibited until the exact shipped dependency closure and notices pass G6 and the selected-folder host proofs pass.
 2. **Use the selected project's real filesystem in both hosts.** In the browser, adapt the existing user-selected `FileSystemDirectoryHandle`; do not put `.git` in a separate LightningFS/OPFS tree. In desktop, provide a project-bound, allowlisted main-process adapter rather than arbitrary renderer filesystem access. This keeps the project folder authoritative and does not change ADR 0022's scope. If either host cannot support this seam safely, return to the engine/host decision instead of adding hidden synchronization.
 3. **Keep the current API and scope.** Push, pull, remotes and credentials remain out of scope (ADR 0022 D13.3).
 
@@ -100,6 +100,6 @@ Desktop's `ProjectFiles` root is selected and held by the main process; the rend
 1. Implement or spike the new `scm` service contract and prove `init`/discovery/status, text and binary previews, stage, commit, and read-only log on a real fixture repository through the **same selected-folder root** in Chromium and through the **project-authorized Electron bridge**. Include permission failure and prove a commit contains only staged content.
 2. Add the candidate's complete 23-package production closure and every bundled file that reaches the shipped artifact to `THIRD_PARTY_NOTICES`, with exact sources, complete applicable licence texts and attribution. In particular include Apache-2.0 and MIT texts/attributions for the two metadata-only packages. `tools/licences/check.mjs` only checks for package-name mentions, so independently verify text and attribution coverage; then run the production G6 gate against the package that actually ships the feature.
 3. Read and cite isomorphic-git's browser-support documentation; measure a representative repository for status/commit latency and memory before accepting large-binary behavior.
-4. Owner acceptance of this ADR is still required before adding a production dependency or implementing the feature. Issue #1829's existing hitl gate remains in force.
+4. The owner selected this engine for issue #1829 on 2026-12-15. This ADR does not waive G6 or the selected-folder host proofs: a production dependency or release is permitted only after the exact production closure and complete notices pass G6 and Chromium/Electron proofs use the actual selected project root. Issue #1829's implementation and acceptance gates remain in force.
 5. The `wasm-git` licence question is irrelevant to this recommendation; do not pursue it unless the owner reopens that candidate.
 6. Verify the normal project verification commands in the PR that implements the accepted decision; this audit did not run the project suite.

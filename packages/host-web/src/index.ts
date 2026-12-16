@@ -3,7 +3,7 @@ import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts"
 import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, projectLayoutOwnerForDocumentPath, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileAnimation, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type ProjectLayoutOwner, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
 import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import type { AudioOutputApi, Capability, ClipboardService, DialogService, FileSystemService, ImageExportService, LanguageService, NativeMenuService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle, ReadSignal } from "@tk-reawakened/platform-services";
-import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
+import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, createGitScmService, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileAnimationViewDocument, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { createWebNativeRegionBrushAuthoring } from "./native-region-brush-authoring.ts";
 import { createArtworkPixelAuthoring } from "@tk-reawakened/editor-model";
@@ -89,7 +89,7 @@ type DirectoryPickerWindow = Window & {
 };
 
 /** The capabilities of a folder the File System Access API opened and the browser registered as a stable project. */
-const FOLDER_CAPABILITIES: readonly Capability[] = ["folderWrite", "stableProjectHandle", "conflictReload", "conflictAutoSave"];
+const FOLDER_CAPABILITIES: readonly Capability[] = ["folderWrite", "stableProjectHandle", "conflictReload", "conflictAutoSave", "scm"];
 
 /** Open a directory with the browser's native picker; stable identity requires successful IndexedDB registration. */
 export async function openWebProject(options: WebProjectOptions = {}): Promise<WebProject | null> {
@@ -331,6 +331,7 @@ export function createStoredFolderProject(storage: ProjectFolderStorage, project
     ...(audioOutput === null ? {} : { audioOutput }),
     ...(options.playerUrl === undefined ? {} : { run: createWebRunService(fs, project.id, options.playerUrl, () => runPresenter, options.playerOrigin) }),
     ...(language === undefined ? {} : { language }),
+    scm: createGitScmService(fs),
     ...(storage.nativeMenu === undefined ? {} : { nativeMenu: storage.nativeMenu }),
   };
   const browserSession = createBrowserSession();

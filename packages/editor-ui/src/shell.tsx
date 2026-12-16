@@ -18,9 +18,12 @@ import { DocumentHistoryView } from "./document-history-view.tsx";
 import { OutputView } from "./output-view.tsx";
 import type { OpenCurationReview } from "./curation-history.ts";
 import { Workbench } from "./workbench.tsx";
+import type { ScmService } from "@tk-reawakened/platform-services";
 
 interface ShellHistoryPanel {
   readonly files: Pick<FileSystemService, "list" | "read" | "write">;
+  readonly scm?: ScmService;
+  readonly projectName?: string;
   readonly mountPreview?: (element: HTMLElement, document: AnyDocument) => ViewHandle | Promise<ViewHandle>;
   readonly offer?: { readonly isEnabled: () => Promise<boolean>; readonly onNever: () => void };
   readonly openCurationReview?: OpenCurationReview | null;
@@ -364,7 +367,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
         game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
         ...(browserForShelf === undefined ? {} : { tileset: shelfOwnsInspector ? null : <TilesetBrowser key={browserKey} context={browserForShelf} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
-        ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
+        ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} {...(historyPanel.scm === undefined ? {} : { scm: historyPanel.scm })} {...(historyPanel.projectName === undefined ? {} : { projectName: historyPanel.projectName })} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
         ...(outputLog === undefined ? {} : { output: <CommandScope commands={outputCommands} as="section" class="tkr-output-panel"><OutputView log={outputLog} /><CommandButton command="view.clearOutput">Clear output</CommandButton></CommandScope> }),
       }}
     >

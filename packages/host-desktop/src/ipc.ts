@@ -41,6 +41,7 @@ export const CHANNELS = {
   stageDroppedProject: "tkr-editor:stage-dropped-project",
   projectEntryNotice: "tkr-editor:project-entry-notice",
   fs: "tkr-editor:fs",
+  scm: "tkr-editor:scm",
   watch: "tkr-editor:watch",
   unwatch: "tkr-editor:unwatch",
   fileChange: "tkr-editor:file-change",
