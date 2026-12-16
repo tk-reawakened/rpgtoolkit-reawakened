@@ -239,6 +239,19 @@ hitl = true
 risk = "medium"
 
 [[entry]]
+id = 40
+tracker_id = "#5209"
+type = "spike"
+title = "P3: Verify symlink targets remain stable across SCM staging"
+description = "Determine whether an external process can retarget a POSIX symlink between stage preflight and the adapter reading its target, so the staged Git tree can differ from the preview. The reviewer traced but did not reproduce the race. No ticket waits on the answer; the owner requested this P3 evidence check after story 11.15 merged."
+verify = "A deterministic selected-folder browser and Electron experiment either reproduces or rules out a preview/index mismatch; evidence and the owner's conclusion are recorded in this issue and the 11.15 plan."
+covers = ["CAP-18"]
+references = ["_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-foundation/story-offer-shared-git-surface-in-browser-and-desktop-hosts-plan.md#review-triage-log"]
+after = [15]
+hitl = true
+risk = "low"
+
+[[entry]]
 id = 19
 tracker_id = "#2182"
 type = "spike"
