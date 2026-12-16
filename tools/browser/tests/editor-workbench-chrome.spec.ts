@@ -247,9 +247,9 @@ test("navigator disclosures and editable Game settings", async ({ page }, testIn
   await page.emulateMedia({ colorScheme: "dark" });
   await settings.evaluate((element) => {
     const root = element.ownerDocument.documentElement;
-    root.style.setProperty("--tkr-bg-panel", "#151e31");
-    root.style.setProperty("--tkr-bg-control-hover", "#29354b");
-    root.style.setProperty("--tkr-fg-primary", "#f2eee4");
+    root.style.setProperty("--vscode-editorWidget-background", "#151e31");
+    root.style.setProperty("--vscode-foreground", "#414754");
+    root.style.setProperty("--vscode-editor-foreground", "#f2eee4");
   });
   await expect(settings).toHaveCSS("opacity", "1");
   await settings.hover();
