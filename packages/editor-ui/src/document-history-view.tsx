@@ -491,14 +491,23 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
   const [preview, setPreview] = useState<ScmPreview | null>(null);
   const [message, setMessage] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const selectedPreview = useRef<string | null>(null);
+  const previewVersion = useRef(0);
   const refresh = useCallback(async (): Promise<void> => {
     const status = await scm.status();
-    if (!status.ok) { setProblem(status.error.message); setFiles([]); setCommits([]); return; }
+    if (!status.ok) { setProblem(status.error.message); setFiles([]); setCommits([]); setPreview(null); return; }
     setProblem(null);
     setFiles(status.value);
     const log = await scm.log();
     if (log.ok) setCommits(log.value);
     else { setProblem(log.error.message); setCommits([]); }
+    const path = selectedPreview.current;
+    if (path === null) return;
+    const version = ++previewVersion.current;
+    const diff = await scm.diff(path);
+    if (version !== previewVersion.current) return;
+    if (!diff.ok) { setProblem(diff.error.message); setPreview(null); return; }
+    setPreview(diff.value);
   }, [scm]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
@@ -518,8 +527,11 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
     await refresh();
   };
   const showPreview = async (path: string): Promise<void> => {
+    selectedPreview.current = path;
+    const version = ++previewVersion.current;
     const result = await scm.diff(path);
-    if (!result.ok) { setProblem(result.error.message); return; }
+    if (version !== previewVersion.current) return;
+    if (!result.ok) { setProblem(result.error.message); setPreview(null); return; }
     setPreview(result.value);
   };
   const commit = async (): Promise<void> => {
@@ -573,6 +585,7 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
     const changes = before === null || after === null ? null : diffLines(before, after);
     return <section aria-label={`${label} preview for ${preview!.path}`}>
       <h4>{label}</h4>
+      {comparison.mode !== null && <p>{label} file mode change: {comparison.mode.before?.toString(8) ?? "absent"} → {comparison.mode.after?.toString(8) ?? "absent"}</p>}
       {binary && mountPreview !== undefined
         ? <div class="tkr-history-compare">
           {comparison.before === null ? <p>No {label.toLowerCase()} previous version.</p> : <PreviewPane workspace={workspace} path={preview!.path} bytes={comparison.before} description={`${label} previous content`} mountPreview={mountPreview} label={`${label} previous content`} />}

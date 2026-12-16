@@ -374,9 +374,9 @@ export function createSessionCopy(fileName: string, bytes: Uint8Array, options: 
     },
     stat: async (path) => {
       if (!valid(path, true)) return invalid(path);
-      if (path === "") return platformOk({ kind: "directory", size: 0, modifiedMs: 0 });
+      if (path === "") return platformOk({ kind: "directory", size: 0, modifiedMs: 0, executable: false });
       const data = memory.get(path);
-      return data ? platformOk({ kind: "file", size: data.length, modifiedMs: 0 }) : platformError("not-found", `File not found: ${path}`);
+      return data ? platformOk({ kind: "file", size: data.length, modifiedMs: 0, executable: false }) : platformError("not-found", `File not found: ${path}`);
     },
     createFolder: async (path) => !valid(path) ? invalid(path) : unavailable(),
     delete: async (path) => {

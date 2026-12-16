@@ -40,7 +40,7 @@ export interface FileSystemService {
    * `not-a-directory` and nothing is changed. `""` (the root) is not a valid argument.
    */
   createFolder(path: string): Promise<PlatformResult<void>>;
-  /** The kind, size and modification time of a file or folder. */
+  /** The kind, size, modification time and executable bit of a file or folder. */
   stat(path: string): Promise<PlatformResult<FileStat>>;
   /** Remove a file, or a folder and everything in it. */
   delete(path: string): Promise<PlatformResult<void>>;
@@ -118,6 +118,8 @@ export interface FileStat {
   readonly size: number;
   /** The last modification, in milliseconds since the epoch of the host's clock. */
   readonly modifiedMs: number;
+  /** Whether a regular file has any executable bit set on this host; false for hosts without POSIX mode support. */
+  readonly executable: boolean;
 }
 
 /** One observed change. */

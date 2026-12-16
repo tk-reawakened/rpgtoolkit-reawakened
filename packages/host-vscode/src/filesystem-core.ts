@@ -73,7 +73,7 @@ export function createVscodeFileSystemWithPort<Uri extends VscodeUriLike>(root: 
       try {
         const info = await port.stat(uri);
         const kind = port.isSymbolicLink(info.type) ? "link" : port.isDirectory(info.type) ? "directory" : "file";
-        return platformOk({ kind, size: info.size, modifiedMs: info.mtime });
+        return platformOk({ kind, size: info.size, modifiedMs: info.mtime, executable: false });
       } catch (error) { return failure(error, value || "."); }
     },
     async delete(value) {

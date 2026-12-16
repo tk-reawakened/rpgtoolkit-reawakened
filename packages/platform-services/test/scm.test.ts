@@ -47,6 +47,60 @@ test("Git status, read-only preview, staging, commit and log use the bound proje
   deepEqual(remaining.value.map(({ path }) => path), ["Main/game.prg", "Main/other.prg"]);
 });
 
+test("mode-only changes appear in status and staging preserves the executable bit", async () => {
+  const host = createMemoryPlatformServices({ files: { "tool.sh": bytes("#!/bin/sh\n") } });
+  let executable = false;
+  const project = {
+    ...host.fs,
+    stat: async (path: string) => {
+      const result = await host.fs.stat(path);
+      return result.ok && path === "tool.sh"
+        ? { ...result, value: { ...result.value, executable } }
+        : result;
+    },
+  };
+  const fs = createGitFileSystem(project);
+  const repo = { fs, dir: "/" };
+  await git.init({ ...repo, defaultBranch: "main" });
+  await git.add({ ...repo, filepath: "tool.sh" });
+  await git.commit({ ...repo, message: "initial", author: { name: "Toolkit", email: "toolkit@example.invalid" } });
+  const scm = createGitScmService(project);
+  executable = true;
+
+  const status = await scm.status();
+  if (!status.ok) throw new Error(status.error.message);
+  deepEqual(status.value, [{ path: "tool.sh", staged: false, unstaged: true }]);
+
+  const preview = await scm.diff("tool.sh");
+  if (!preview.ok) throw new Error(preview.error.message);
+  deepEqual((preview.value.unstaged as { readonly mode?: { readonly before: number | null; readonly after: number | null } } | null)?.mode,
+    { before: 0o100644, after: 0o100755 });
+
+  ok((await scm.stage("tool.sh")).ok);
+  const stagedStatus = await scm.status();
+  ok(stagedStatus.ok);
+  deepEqual(stagedStatus.value, [{ path: "tool.sh", staged: true, unstaged: false }]);
+  const stagedPreview = await scm.diff("tool.sh");
+  ok(stagedPreview.ok);
+  deepEqual(stagedPreview.value.staged?.mode, { before: 0o100644, after: 0o100755 });
+  deepEqual(stagedPreview.value.unstaged, null);
+  const index = await project.read(".git/index");
+  if (!index.ok) throw new Error(index.error.message);
+  const view = new DataView(index.value.buffer, index.value.byteOffset, index.value.byteLength);
+  let offset = 12;
+  let mode: number | undefined;
+  for (let entry = 0; entry < view.getUint32(8); entry += 1) {
+    const entryMode = view.getUint32(offset + 24);
+    const flags = view.getUint16(offset + 60);
+    let cursor = offset + 62 + ((flags & 0x4000) === 0 ? 0 : 2);
+    let end = cursor;
+    while (end < index.value.byteLength && index.value[end] !== 0) end += 1;
+    if (new TextDecoder().decode(index.value.subarray(cursor, end)) === "tool.sh") mode = entryMode;
+    offset += Math.ceil((end - offset + 1) / 8) * 8;
+  }
+  equal(mode, 0o100755);
+});
+
 test("a plain folder reports SCM unavailable without changing files", async () => {
   const host = createMemoryPlatformServices({ files: { "Main/game.prg": bytes("unchanged\n") } });
   const scm = createGitScmService(host.fs);

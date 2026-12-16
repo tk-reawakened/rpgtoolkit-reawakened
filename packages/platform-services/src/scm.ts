@@ -1,6 +1,6 @@
 import { Buffer } from "buffer";
 import git, { type FsClient } from "isomorphic-git";
-import type { FileSystemService } from "./fs.ts";
+import type { FileStat, FileSystemService } from "./fs.ts";
 import { platformError, platformOk, type PlatformResult } from "./result.ts";
 
 if (Reflect.get(globalThis, "Buffer") === undefined) Reflect.set(globalThis, "Buffer", Buffer);
@@ -16,6 +16,7 @@ export interface ScmComparison {
   readonly before: Uint8Array | null;
   readonly after: Uint8Array | null;
   readonly binary: boolean;
+  readonly mode: { readonly before: number | null; readonly after: number | null } | null;
 }
 
 export interface ScmPreview {
@@ -133,7 +134,7 @@ export function createGitFileSystem(project: ScmProjectFiles): FsClient {
     const value = fromResult(await project.stat(path), path);
     const modified = Math.floor(value.modifiedMs / 1000);
     const modifiedNanoseconds = Math.floor(value.modifiedMs % 1000) * 1_000_000;
-    const mode = value.kind === "directory" ? 0o040000 : value.kind === "link" ? 0o120000 : 0o100644;
+    const mode = value.kind === "directory" ? 0o040000 : value.kind === "link" ? 0o120000 : value.executable ? 0o100755 : 0o100644;
     return {
       ctimeSeconds: modified, ctimeNanoseconds: modifiedNanoseconds, mtimeSeconds: modified, mtimeNanoseconds: modifiedNanoseconds,
       dev: 1, ino: 0, mode, uid: 0, gid: 0, size: value.size,
@@ -197,11 +198,8 @@ function requireRepo(project: ScmProjectFiles): Promise<PlatformResult<void>> {
   });
 }
 
-function entries(matrix: Awaited<ReturnType<typeof git.statusMatrix>>): readonly ScmFileStatus[] {
-  return matrix
-    .filter(([path, head, worktree, stage]) => path !== ".git" && (head !== worktree || head !== stage))
-    .map(([path, head, worktree, stage]) => ({ path, staged: head !== stage, unstaged: worktree !== stage }))
-    .sort((left, right) => left.path.localeCompare(right.path));
+function fileMode(stat: FileStat): number {
+  return stat.kind === "directory" ? 0o040000 : stat.kind === "link" ? 0o120000 : stat.executable ? 0o100755 : 0o100644;
 }
 
 function hex(bytes: Uint8Array): string {
@@ -246,6 +244,49 @@ async function indexEntries(project: ScmProjectFiles): Promise<PlatformResult<re
   }
 }
 
+async function readTreeModes(repo: { readonly fs: FsClient; readonly dir: string }, oid: string | null): Promise<Map<string, number>> {
+  const modes = new Map<string, number>();
+  if (oid === null) return modes;
+  const visit = async (treeOid: string, prefix: string): Promise<void> => {
+    const { tree } = await git.readTree({ ...repo, oid: treeOid });
+    for (const entry of tree) {
+      const path = `${prefix}${entry.path}`;
+      if (entry.type === "tree") await visit(entry.oid, `${path}/`);
+      else modes.set(path, Number.parseInt(entry.mode, 8));
+    }
+  };
+  await visit(oid, "");
+  return modes;
+}
+async function statusRows(project: ScmProjectFiles, repo: { readonly fs: FsClient; readonly dir: string }): Promise<PlatformResult<readonly ScmFileStatus[]>> {
+  try {
+    const [matrix, index, headOid] = await Promise.all([git.statusMatrix({ ...repo, refresh: true }), indexEntries(project), readHead(repo)]);
+    if (!index.ok) return index;
+    const headModes = await readTreeModes(repo, headOid);
+    const conflicts = new Set(index.value.filter((entry) => entry.stage !== 0).map((entry) => entry.path));
+    const indexModes = new Map(index.value.filter((entry) => entry.stage === 0).map((entry) => [entry.path, entry.mode]));
+    const rows = new Map(matrix.map(([path, head, worktree, stage]) => [path, { head, worktree, stage }]));
+    const paths = new Set([...rows.keys(), ...headModes.keys(), ...indexModes.keys()]);
+    const listed: ScmFileStatus[] = [];
+    for (const path of paths) {
+      if (path === ".git") continue;
+      const row = rows.get(path) ?? { head: 0, worktree: 0, stage: 0 };
+      const current = await project.stat(path);
+      if (!current.ok && current.error.code !== "not-found") return current;
+      const headMode = headModes.get(path) ?? null;
+      const indexMode = indexModes.get(path) ?? null;
+      const worktreeMode = current.ok ? fileMode(current.value) : null;
+      const staged = row.head !== row.stage || headMode !== indexMode;
+      const unstaged = row.worktree !== row.stage || indexMode !== worktreeMode;
+      if (staged || unstaged || conflicts.has(path)) {
+        listed.push({ path, staged, unstaged, ...(conflicts.has(path) ? { conflicted: true } : {}) });
+      }
+    }
+    return platformOk(listed.sort((left, right) => left.path.localeCompare(right.path)));
+  } catch (error) { return thrown(error); }
+}
+
+
 async function readHead(repo: { readonly fs: FsClient; readonly dir: string }): Promise<string | null> {
   try {
     return await git.resolveRef({ ...repo, ref: "HEAD" });
@@ -284,9 +325,10 @@ function containsNul(bytes: Uint8Array | null): boolean {
   return bytes !== null && bytes.includes(0);
 }
 
-function comparison(before: Uint8Array | null, after: Uint8Array | null): ScmComparison | null {
-  if (equalBytes(before, after)) return null;
-  return { before, after, binary: containsNul(before) || containsNul(after) };
+function comparison(before: Uint8Array | null, after: Uint8Array | null, beforeMode: number | null, afterMode: number | null): ScmComparison | null {
+  const mode = beforeMode === afterMode ? null : { before: beforeMode, after: afterMode };
+  if (equalBytes(before, after) && mode === null) return null;
+  return { before, after, binary: containsNul(before) || containsNul(after), mode };
 }
 
 /** The same Git engine for browser and desktop; the host-provided filesystem remains the sole project authority. */
@@ -303,16 +345,7 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
     async status() {
       const available = await requireRepo(project);
       if (!available.ok) return available;
-      try {
-        const [matrix, index] = await Promise.all([git.statusMatrix({ ...repo, refresh: true }), indexEntries(project)]);
-        if (!index.ok) return index;
-        const conflicts = new Set(index.value.filter((entry) => entry.stage !== 0).map((entry) => entry.path));
-        const listed = entries(matrix).map((row) => conflicts.has(row.path) ? { ...row, conflicted: true } : row);
-        for (const path of conflicts) {
-          if (!listed.some((row) => row.path === path)) listed.push({ path, staged: false, unstaged: false, conflicted: true });
-        }
-        return platformOk(listed.sort((left, right) => left.path.localeCompare(right.path)));
-      } catch (error) { return thrown(error); }
+      return statusRows(project, repo);
     },
     async diff(path) {
       if (invalidDocumentPath(path)) return platformError("invalid-path", `Invalid project document path: ${path}`);
@@ -325,6 +358,7 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
           return platformError("invalid-request", `${path} has an unmerged Git conflict. Resolve it in another Git client before previewing or committing it.`);
         }
         const head = headOid === null ? null : await readBlobBytes(repo, headOid, path);
+        const headMode = (await readTreeModes(repo, headOid)).get(path) ?? null;
         const stagedEntry = index.value.find((entry) => entry.path === path && entry.stage === 0);
         const stagedBytes = stagedEntry === undefined ? null : await readOidBlob(repo, stagedEntry.oid);
         const current = await project.read(path);
@@ -341,8 +375,11 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
           } else if (!info.ok) return info;
           else return current;
         }
-        const staged = comparison(head, stagedBytes);
-        const unstaged = comparison(stagedBytes, worktree);
+        const currentStat = await project.stat(path);
+        if (!currentStat.ok && currentStat.error.code !== "not-found") return currentStat;
+        const worktreeMode = currentStat.ok ? fileMode(currentStat.value) : null;
+        const staged = comparison(head, stagedBytes, headMode, stagedEntry?.mode ?? null);
+        const unstaged = comparison(stagedBytes, worktree, stagedEntry?.mode ?? null, worktreeMode);
         return platformOk({ path, staged, unstaged, before: head, after: worktree, binary: containsNul(head) || containsNul(worktree) });
       } catch (error) { return thrown(error); }
     },
@@ -387,7 +424,9 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
           if (index.value.some((entry) => entry.stage !== 0)) {
             return platformError("invalid-request", "Resolve unmerged Git conflicts in another Git client before committing; no worktree bytes were changed.");
           }
-          const staged = entries(await git.statusMatrix({ ...repo, refresh: true })).filter(({ staged }) => staged);
+          const status = await statusRows(project, repo);
+          if (!status.ok) return status;
+          const staged = status.value.filter(({ staged }) => staged);
           if (staged.length === 0) return platformError("invalid-request", "Stage at least one changed file before committing.");
           const configuredName = await git.getConfig({ ...repo, path: "user.name" });
           const configuredEmail = await git.getConfig({ ...repo, path: "user.email" });

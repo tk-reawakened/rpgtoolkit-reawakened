@@ -230,7 +230,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       try {
         const info = await lstat(await locate(parts, true));
         const kind = info.isSymbolicLink() ? "link" : info.isDirectory() ? "directory" : "file";
-        return platformOk({ kind, size: kind === "file" ? info.size : 0, modifiedMs: info.mtimeMs });
+        return platformOk({ kind, size: kind === "file" ? info.size : 0, modifiedMs: info.mtimeMs, executable: kind === "file" && (info.mode & 0o111) !== 0 });
       } catch (error) {
         return failure(error, path);
       }
