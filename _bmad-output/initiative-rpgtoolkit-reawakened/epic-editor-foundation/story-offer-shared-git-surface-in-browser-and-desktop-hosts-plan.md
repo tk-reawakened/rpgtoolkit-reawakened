@@ -72,6 +72,8 @@ Owner selection received in session: proceed with isomorphic-git 1.45.12; select
 
 ## Review Triage Log
 
+- Owner triage: the theoretical race in which an external application retargets a POSIX symlink between stage preflight and `git.add` was not reproduced. Track as P3 follow-up, not a merge gate; promote only if reproduced.
+
 ## Verification
 
 - `node tools/licences/inventory-git-engine.mjs --check` and `pnpm licence` — eligible exact release evidence and full production tree; compare notice entries, licence texts, and bundle paths independently.
