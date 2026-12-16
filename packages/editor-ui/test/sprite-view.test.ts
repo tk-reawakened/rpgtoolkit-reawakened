@@ -1119,10 +1119,11 @@ test("sprite save preserves a rejected appearance field's actionable reason", as
       animation.value = "invalid.anm";
       animation.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    const save = inspector.querySelector<HTMLButtonElement>('[data-editor-save="true"]');
+    // The character's Appearance keeps its save command and status in the document; the inspector holds the field.
+    const save = s.el.querySelector<HTMLButtonElement>('.tkr-character-graphics [data-editor-save="true"]');
     ok(save !== null);
     ok(!save.disabled, "the host-provided character inspector enables draft-only save");
-    const status = inspector.querySelector<HTMLElement>('p[aria-live="polite"]');
+    const status = s.el.querySelector<HTMLElement>('.tkr-character-feedback');
     ok(status !== null);
     const previousStatus = status.textContent;
     const statusChanged = deferred<void>();

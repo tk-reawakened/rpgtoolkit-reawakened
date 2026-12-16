@@ -116,9 +116,13 @@ test("arrow keys, Home and End move between sections with one tab stop", async (
 
 test("an item has the identity header, five sections and its sprite graphics in Appearance", async () => {
   const { el, unmount } = await open("item");
-  equal(el.querySelector(".tkr-definition-kind")?.textContent, "Item");
+  const trail = [...el.querySelectorAll('nav[aria-label="Location"] li')].map((step) => step.textContent);
+  equal(trail.length, 3, "the header names the kind, the file and the open section");
+  equal(trail[0], "Items");
+  ok(trail[1]?.endsWith(".itm"), String(trail[1]));
   deepEqual(tabs(el).map((tab) => tab.textContent), ITEM_SECTIONS.map((section) => section.label));
   equal(selected(el), "Appearance", "the board-NPC example opens on its look and interaction");
+  equal(el.querySelector('nav[aria-label="Location"] [aria-current="location"]')?.textContent, "Appearance");
   ok(el.querySelector(".tkr-sprite-graphics") !== null, "the sprite editor is the Appearance panel");
   ok(visible(el, "South animation file"));
   ok(!visible(el, "Item name"), "identity waits in Overview");
@@ -167,6 +171,9 @@ test("explicit character save settles focused sprite drafts and locks appearance
     equal(animation.disabled, false, "appearance controls unlock after saving");
     doc.save = originalSave;
 
+    // The new-stance form belongs to the Custom family in the character's Appearance.
+    await act(() => { [...el.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find((button) => button.textContent === "Custom")?.click(); });
+    await settle();
     const addName = el.querySelector<HTMLInputElement>(".tkr-sprite-new-stance input");
     ok(addName);
     await act(() => { addName.value = "Custom stance"; addName.dispatchEvent(new Event("input", { bubbles: true })); });

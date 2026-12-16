@@ -98,7 +98,7 @@ test("character authoring edits bindings, starting stats, picture, move conditio
     const unavailablePicker = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Choose profile bitmap…"]');
     ok(unavailablePicker);
     equal(unavailablePicker.disabled, true);
-    ok(setupView.el.textContent?.includes("Asset picker unavailable here; enter a project reference above."));
+    ok(setupView.el.textContent?.includes("Asset picker unavailable here; type a project reference."));
     await editInput(setupView.el, "Character name", "Ariadne");
     await editInput(setupView.el, "Experience variable", "Hero[experience]!");
     await editInput(setupView.el, "Health (HP)", "125");
@@ -947,7 +947,7 @@ test("equipment groups position eligibility and accessory names, and every edit 
     await settle();
     const summary = view.el.querySelector('[aria-label="Equipment summary"]')?.textContent ?? "";
     equal(summary, "Wearable body slots: Head, Neck, Left hand, Right hand, Body, Legs. Named accessory positions: Accessory 1 (Ring).");
-    ok(view.el.textContent?.includes("They do not give the character any item, show what is worn, or change its stats."));
+    ok(view.el.textContent?.includes("Which positions this character can equip"));
     const legs = view.el.querySelector<HTMLInputElement>('input[aria-label="Legs body slot used"]');
     ok(legs);
     equal(legs.checked, true);

@@ -47,11 +47,10 @@ export function CharacterEquipmentSection({ character, editing }: CharacterEquip
   };
   useLayoutEffect(() => editing.registerDraftFlusher("equipment", flushEquipmentDrafts), [editing, character]);
   return <div class="tkr-character-equipment">
-    <p class="tkr-character-section-help">These settings say which equipment positions this character allows and which custom accessory positions an item may name. They do not give the character any item, show what is worn, or change its stats.</p>
+    <p class="tkr-character-section-help">Which positions this character can equip, and the names of its custom accessory positions. Leave a name empty for an unused slot.</p>
 
     <div role="group" aria-label="Body slots" class="tkr-character-equipment-group">
-      <h3>Body slots</h3>
-      <p class="tkr-character-section-help">Ticked means the character may wear armour in that position. Unticked means it may not.</p>
+      <h3>Equipment slots</h3>
       {body.map((entry) => {
         const key = `body:${entry.index}`;
         const stored = entry.enabled ? 1 : 0;
@@ -68,13 +67,12 @@ export function CharacterEquipmentSection({ character, editing }: CharacterEquip
     </div>
 
     <div role="group" aria-label="Accessory slots" class="tkr-character-equipment-group">
-      <h3>Accessory positions</h3>
-      <p class="tkr-character-section-help">A non-empty name labels a custom accessory position that an item can name. An empty name means the slot is unused.</p>
+      <h3>Accessories</h3>
       {accessories.map((entry) => {
         const key = `accessory:${entry.index}`;
         const label = `Accessory ${entry.index} slot name`;
         const error = editing.error(key);
-        return <div key={entry.index}>
+        return <div key={entry.index} class="tkr-character-accessory">
           <label>{label}
             <input aria-label={label} value={editing.text(key, entry.name)} disabled={editing.disabled}
               aria-invalid={error === undefined ? undefined : "true"}

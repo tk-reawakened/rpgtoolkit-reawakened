@@ -3,6 +3,7 @@ import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-servi
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands } from "./document-status.tsx";
+import { DocumentHeader, documentFileName } from "./document-header.tsx";
 import { GameSettingsForm } from "./game-settings-form.tsx";
 import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -62,6 +63,7 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
   const [fieldHelp, setFieldHelp] = useState<{ readonly title: string; readonly markdown: string } | null>(null);
   const helpInvoker = useRef<HelpInvokerRef>({ current: null });
   const [savePending, setSavePending] = useState(false);
+  const [sectionLabel, setSectionLabel] = useState("");
   const [resolving, setResolving] = useState(false);
   const [conflictChoicesDismissed, setConflictChoicesDismissed] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
@@ -133,7 +135,7 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
         setFieldHelp(help);
       }}
     >
-      <h2 class="tkr-settings-heading">Game settings</h2>
+      <DocumentHeader class="tkr-settings-header" icon="settings" trail={sectionLabel === "" ? [documentFileName(doc.identity.path)] : [documentFileName(doc.identity.path), sectionLabel]} title="Game settings" titleClass="tkr-settings-heading" />
       <DocumentReadOnlyNote prefix="tkr-settings" readOnly={snapshot.readOnly} />
       {conflict === null ? null : (
         <DocumentConflictGroup
@@ -167,7 +169,7 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
           {failure.message}
         </p>
       )}
-      <GameSettingsForm doc={doc} snapshot={snapshot} pendingEdits={pendingEdits} ids={ids} readOnly={readOnly} onEdited={onEdited} />
+      <GameSettingsForm doc={doc} snapshot={snapshot} pendingEdits={pendingEdits} ids={ids} readOnly={readOnly} onEdited={onEdited} onSection={setSectionLabel} />
       {fieldHelp === null ? null : (
         <HelpDocument
           title={fieldHelp.title}

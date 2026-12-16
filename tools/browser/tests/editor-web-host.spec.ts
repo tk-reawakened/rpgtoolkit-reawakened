@@ -247,24 +247,32 @@ test("character inspector follows focused view through board and split transitio
   const profilePicture = characterAuthoring.getByLabel("Profile picture reference", { exact: true });
   await profilePicture.fill("character-workspace.gif");
   await profilePicture.blur();
-  await expect(characterAppearance.getByRole("img", { name: "Profile picture", exact: true })).toBeVisible();
-  await expect(page.locator(".tkr-definition-header-character").getByRole("img", { name: "Profile picture", exact: true })).toBeVisible();
-  await expect(characterAppearance.locator(".tkr-character-inspector-context")).toHaveText("Overview");
-  await expect(characterAppearance.locator(".tkr-character-inspector-path")).toHaveText(characterPath);
+  await expect(characterAuthoring.getByRole("img", { name: /^Profile picture/ })).toBeVisible();
+  // The inspector names the file it inspects and, outside Appearance, shows the map sprite (connected-editor mockup).
+  await expect(characterAppearance.locator(".tkr-character-inspector-target")).toHaveText(characterPath.split("/").at(-1)!);
+  await expect(characterAppearance.getByRole("region", { name: "Map sprite", exact: true })).toBeVisible();
   await page.setViewportSize({ width: 640, height: 900 });
   await expect(characterSections).toHaveCSS("flex-direction", "row");
   await page.setViewportSize({ width: 1280, height: 900 });
-  for (const section of ["Moves", "Equipment", "Progression", "Advanced", "Appearance"]) {
+  for (const section of ["Moves", "Equipment", "Progression", "Advanced"]) {
     await characterSections.getByRole("tab", { name: section, exact: true }).click();
-    await expect(characterAppearance.locator(".tkr-character-inspector-context")).toHaveText(section);
+    await expect(characterAppearance.getByRole("region", { name: "Map sprite", exact: true })).toBeVisible();
   }
+  await characterAppearance.getByRole("button", { name: "Edit appearance" }).click();
+  await expect(characterSections.getByRole("tab", { name: "Appearance", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(characterAppearance.getByRole("region", { name: "Assigned animation", exact: true })).toBeVisible();
+  await expect(characterAppearance.getByRole("region", { name: "Map sprite", exact: true })).toHaveCount(0);
   const appearanceFieldset = characterAppearance.locator("fieldset").first();
   await expect(appearanceFieldset).toHaveCSS("display", "flex");
-  const appearanceLabel = appearanceFieldset.locator("label").first();
-  await expect(appearanceLabel).toHaveCSS("display", "flex");
-  await expect(appearanceLabel).toHaveCSS("flex-direction", "column");
-  await expect(characterAppearance.locator("small").first()).toHaveCSS("font-size", "11px");
-  await page.getByRole("group", { name: "Stance families" }).getByRole("button", { name: "Idle", exact: true }).click();
+  const families = page.getByRole("group", { name: "Stance families" });
+  // The new-stance form belongs to the Custom family; its draft survives a section change.
+  await families.getByRole("button", { name: "Custom", exact: true }).click();
+  const customNameDraft = primaryPane.getByLabel("New custom stance name", { exact: true });
+  await customNameDraft.fill("Primary stance draft");
+  await characterSections.getByRole("tab", { name: "Overview" }).click();
+  await characterSections.getByRole("tab", { name: "Appearance" }).click();
+  await expect(customNameDraft).toHaveValue("Primary stance draft");
+  await families.getByRole("button", { name: "Idle", exact: true }).click();
   const idleStances = primaryPane.getByRole("listbox", { name: "Idle stances" });
   const idleSouth = idleStances.getByRole("option", { name: /^South / });
   await idleSouth.click();
@@ -277,15 +285,12 @@ test("character inspector follows focused view through board and split transitio
   await expect(page.getByRole("img", { name: /frame 2 of 3/ })).toBeVisible();
   const polygonChoices = characterAppearance.getByRole("group", { name: "Choose a polygon to edit" });
   await polygonChoices.getByRole("button", { name: "Activation polygon", exact: true }).click();
-  const customNameDraft = primaryPane.getByLabel("New custom stance name", { exact: true });
-  await customNameDraft.fill("Primary stance draft");
   await characterSections.getByRole("tab", { name: "Overview" }).click();
   await characterSections.getByRole("tab", { name: "Appearance" }).click();
   await expect(idleSouth).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("img", { name: /frame 2 of 3/ })).toBeVisible();
-  await expect(customNameDraft).toHaveValue("Primary stance draft");
   await expect(polygonChoices.getByRole("button", { name: "Activation polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(characterAppearance.locator(".tkr-character-inspector-context")).toHaveText("Appearance");
+  await expect(characterAppearance.getByRole("region", { name: "Assigned animation", exact: true })).toBeVisible();
   await preview.getByRole("button", { name: "Play", exact: true }).click();
   await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
 
@@ -305,9 +310,10 @@ test("character inspector follows focused view through board and split transitio
   await splitSections.getByRole("tab", { name: "Appearance" }).click();
   const splitWalk = splitPane.getByRole("listbox", { name: "Walk stances" }).getByRole("option", { name: /^South / });
   await expect(splitWalk).toHaveAttribute("aria-selected", "true");
-  await expect(splitPane.getByLabel("New custom stance name", { exact: true })).toHaveValue("");
   await expect(splitPane.getByRole("group", { name: "Preview playback" }).getByRole("button", { name: "Play", exact: true })).toBeVisible();
   await expect(characterAppearance.getByRole("group", { name: "Choose a polygon to edit" }).getByRole("button", { name: "Collision polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await splitPane.getByRole("group", { name: "Stance families" }).getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(splitPane.getByLabel("New custom stance name", { exact: true })).toHaveValue("");
   await splitSections.getByRole("tab", { name: "Overview" }).click();
   const splitName = splitPane.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true });
   await splitName.fill("Split view Ada");
@@ -324,7 +330,6 @@ test("character inspector follows focused view through board and split transitio
   await expect.poll(savedName).toBe("Split view Ada");
   await characterTab.click();
   await expect(idleSouth).toHaveAttribute("aria-selected", "true");
-  await expect(customNameDraft).toHaveValue("Primary stance draft");
   await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await expect(polygonChoices.getByRole("button", { name: "Activation polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
   await splitDocument.selectOption({ label: board.path });
@@ -335,7 +340,7 @@ test("character inspector follows focused view through board and split transitio
   await characterTab.click();
   await expect(characterInspector).toBeVisible();
   await characterSections.getByRole("tab", { name: "Progression" }).click();
-  await expect(characterAppearance.locator(".tkr-character-inspector-context")).toHaveText("Progression");
+  await expect(characterAppearance.getByRole("region", { name: "Map sprite", exact: true })).toBeVisible();
   const levelUpProgram = page.getByRole("region", { name: "Character authoring" }).getByLabel("Level-up program", { exact: true });
   await levelUpProgram.fill("fireball.prg");
   await levelUpProgram.blur();
@@ -348,9 +353,10 @@ test("character inspector follows focused view through board and split transitio
   await expect(characterSections.getByRole("tab", { name: "Progression" })).toHaveAttribute("aria-selected", "true");
   await characterSections.getByRole("tab", { name: "Appearance" }).click();
   await expect(idleSouth).toHaveAttribute("aria-selected", "true");
-  await expect(customNameDraft).toHaveValue("Primary stance draft");
   await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await expect(polygonChoices.getByRole("button", { name: "Activation polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await primaryPane.getByRole("group", { name: "Stance families" }).getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(customNameDraft).toHaveValue("Primary stance draft");
   await characterSections.getByRole("tab", { name: "Overview" }).click();
   const name = page.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true });
   await name.fill("Primary view Ada");
@@ -363,7 +369,9 @@ test("character inspector follows focused view through board and split transitio
   await expect(characterTab).toHaveCount(0);
   await characterRow.press("Enter");
   await expect(page.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true })).toHaveValue("Primary view Ada");
-  await expect(page.getByRole("complementary", { name: "Character inspector", exact: true }).getByRole("img", { name: "Profile picture", exact: true })).toBeVisible();
+  // A reopened character shows its portrait on Overview and its map sprite in the inspector.
+  await expect(page.getByRole("region", { name: "Character authoring" }).getByRole("img", { name: /^Profile picture/ })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Character inspector", exact: true }).getByRole("region", { name: "Map sprite", exact: true })).toBeVisible();
 });
 
 

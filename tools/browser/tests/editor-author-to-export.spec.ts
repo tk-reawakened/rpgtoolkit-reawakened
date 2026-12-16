@@ -264,8 +264,9 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(characterGraphics.getByRole("img", { name: /frame 1 of 1/ })).toBeVisible();
   await expect(characterGraphics.getByRole("button", { name: "Next preview frame", exact: true })).toBeDisabled();
   // The walk wizard shows all eight affected assignments before anything is written; Cancel keeps the original.
-  await characterInspector.getByRole("button", { name: /Assign all walk directions/ }).click();
-  const assignmentWizard = characterInspector.getByRole("group", { name: "Walk assignment wizard" });
+  // The wizard sits under the stance list in the document; the inspector holds the selected stance and the bases.
+  await characterGraphics.getByRole("button", { name: /Assign all walk directions/ }).click();
+  const assignmentWizard = characterGraphics.getByRole("group", { name: "Walk assignment wizard" });
   await assignmentWizard.getByLabel("Walk filename template").fill("hero_walk_*.anm");
   await expect(assignmentWizard.locator("tbody tr")).toHaveCount(8);
   await expect(assignmentWizard).toContainText("hero_walk_SE.anm");
@@ -274,6 +275,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(southAnimation).toHaveValue(ANIMATION);
   // The numeric table and the drawing edit the same sprite-wide polygon pair; collision stays distinct.
   await characterInspector.getByRole("button", { name: "Activation polygon", exact: true }).click();
+  // The point table is folded under Points in the inspector's Sprite bases (connected-editor mockup).
+  await characterInspector.getByText("Points", { exact: true }).click();
   const activationPoints = characterInspector.getByRole("table", { name: "Activation polygon points" });
   const pointX = activationPoints.locator("tbody tr").first().locator("input").first();
   const pointY = activationPoints.locator("tbody tr").first().locator("input").nth(1);
@@ -292,11 +295,11 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await pointX.pressSequentially("12", { delay: 100 });
   await expect(pointX).toHaveValue("-12");
   await pointX.blur();
-  await expect(characterInspector.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
+  await expect(characterGraphics.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
   // A custom stance is created, undone, redone and deleted through the same registered commands.
+  await stanceFamilies.getByRole("button", { name: "Custom", exact: true }).click();
   await characterGraphics.getByLabel("New custom stance name", { exact: true }).fill("Hex");
   await characterGraphics.getByRole("button", { name: "Add custom stance", exact: true }).click();
-  await stanceFamilies.getByRole("button", { name: "Custom", exact: true }).click();
   await expect(characterGraphics.getByRole("option", { name: /^Hex/ })).toBeVisible();
   await page.locator("#undo").evaluate((button) => (button as HTMLButtonElement).click());
   await expect(characterGraphics.getByRole("option", { name: /^Hex/ })).toHaveCount(0);
@@ -321,6 +324,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(characterInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
   await expect(walkStances.getByRole("option", { name: /^South / })).toHaveAttribute("aria-selected", "true");
   await characterInspector.getByRole("button", { name: "Activation polygon", exact: true }).click();
+  await characterInspector.getByText("Points", { exact: true }).click();
   await expect(characterInspector.getByRole("table", { name: "Activation polygon points" }).locator("tbody tr").first().locator("input").first()).toHaveValue("-12");
   const character = readCharacter(new BinaryReader(bytesOf(await readProjectFile(page, folder, "Chrs/start.tem"), "Chrs/start.tem")));
   if (!character.ok) throw new Error(character.error.message);

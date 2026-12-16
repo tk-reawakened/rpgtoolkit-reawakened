@@ -245,22 +245,57 @@ function CustomStanceRow({ formId, entry, customKey, name, disabled, supported, 
   </CommandScope>;
 }
 
+/** The compass arrow the character's stance list shows beside a direction; other stances get a dot. */
+function stanceArrow(entry: SpriteStanceEntry): string {
+  if (entry.group !== "walk" && entry.group !== "idle") return "·";
+  const arrows: Readonly<Record<string, string>> = {
+    south: "↓", north: "↑", east: "→", west: "←", northwest: "↖", northeast: "↗", southwest: "↙", southeast: "↘",
+  };
+  return arrows[entry.label.toLowerCase().replace(/[^a-z]/g, "")] ?? "·";
+}
+
+function groupNoun(group: SpriteStanceGroupId): string {
+  return group === "walk" ? "Walk" : group === "idle" ? "Idle" : group === "battle" ? "Battle" : "Custom";
+}
+
 /** One stance row: its own small registry, so its palette entry selects that row's stance. */
-function StanceOption({ entry, selected, onSelect }: { readonly entry: SpriteStanceEntry; readonly selected: boolean; readonly onSelect: (id: string) => void }) {
+function StanceOption({ entry, selected, onSelect, arrow }: { readonly entry: SpriteStanceEntry; readonly selected: boolean; readonly onSelect: (id: string) => void; readonly arrow?: string }) {
   const commands = useEditorCommands(SPRITE_STANCE_COMMANDS, { select: () => onSelect(entry.id) });
+  const assigned = entry.file.trim() !== "";
   return <CommandScope commands={commands} as="li" role="none">
-    <CommandButton command="sprite.selectStance" role="option" aria-selected={selected} tabIndex={selected ? 0 : -1} data-stance={entry.id} class="tkr-sprite-stance-option">
+    <CommandButton command="sprite.selectStance" role="option" aria-selected={selected} tabIndex={selected ? 0 : -1} data-stance={entry.id} class={`tkr-sprite-stance-option${arrow === undefined ? "" : " tkr-sprite-stance-row"}`} title={arrow === undefined || !assigned ? undefined : entry.file}>
+      {arrow !== undefined && <span class="tkr-sprite-stance-arrow" aria-hidden="true">{arrow}</span>}
       <span class="tkr-sprite-stance-name">{entry.label}</span>
-      <span class="tkr-sprite-stance-file">{entry.file.trim() === "" ? "Not assigned" : entry.file}</span>
+      {arrow === undefined
+        ? <span class="tkr-sprite-stance-file">{assigned ? entry.file : "Not assigned"}</span>
+        : <span class="tkr-sprite-stance-status">{assigned ? "Assigned" : <><span aria-hidden="true">—</span><span class="tkr-sr-only">Not assigned</span></>}</span>}
     </CommandButton>
   </CommandScope>;
 }
 
+/**
+ * The character inspector's map sprite: the first frame of the stance the game shows on the board by default (South
+ * walk), on the neutral stage. It reads the saved document only and never plays, so it costs one decode per change.
+ */
+export function CharacterMapSprite({ doc, fs }: { readonly doc: SpriteViewDocument; readonly fs: Pick<FileSystemService, "readProject"> }) {
+  const snapshot = useDocumentSnapshot(doc);
+  const layout = useMemo(() => projectLayoutForDocumentPath(snapshot.identity.path), [snapshot.identity.path]);
+  const stance = defaultSpriteStance(useMemo(() => spriteStanceGroups(snapshot), [snapshot]));
+  const file = stance?.file ?? "";
+  const preview = useAnimationFrames(file, fs, snapshot.identity.projectId, layout);
+  return <section class="tkr-character-map-sprite" aria-label="Map sprite">
+    <header><h3>Map sprite</h3><span>{stance?.label ?? ""}</span></header>
+    <div class="tkr-character-stage tkr-character-stage-compact">
+      <AnimationPreview frames={preview.frames} frame={0} message={preview.message} sourceLabel={spriteAnimationSource(file).label} />
+    </div>
+  </section>;
+}
+
 /** One point row's remove command, carrying its index; the section command cannot know which row it means. */
-function PointRemove({ canRemove, remove, label }: { readonly canRemove: boolean; readonly remove: () => void; readonly label: string }) {
+function PointRemove({ canRemove, remove, label, compact = false }: { readonly canRemove: boolean; readonly remove: () => void; readonly label: string; readonly compact?: boolean }) {
   const commands = useEditorCommands(SPRITE_POINT_COMMANDS, { canRemove, remove });
   return <CommandScope commands={commands} as="span">
-    <CommandButton command="sprite.removeShapePoint" aria-label={label}>{label}</CommandButton>
+    <CommandButton command="sprite.removeShapePoint" aria-label={label} title={compact ? label : undefined}>{compact ? "✕" : label}</CommandButton>
   </CommandScope>;
 }
 
@@ -896,19 +931,283 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
 
   const animationSource = spriteAnimationSource(animationValue);
   const characterPresentation = characterInspector !== undefined;
+  const playback = <div class="tkr-sprite-playback" role="group" aria-label="Preview playback">
+    {previewPlaying
+      ? <CommandButton command="sprite.pausePreview">Pause</CommandButton>
+      : <CommandButton command="sprite.playPreview">Play</CommandButton>}
+    <CommandButton command="sprite.previousFrame" aria-label="Previous preview frame">Previous frame</CommandButton>
+    <CommandButton command="sprite.nextFrame" aria-label="Next preview frame">Next frame</CommandButton>
+    <span role="status" aria-live="polite">Frame {preview.frames.length === 0 ? 0 : previewFrame + 1} of {preview.frames.length}</span>
+  </div>;
+
+  /** One stance's animation reference with its pickers; the character inspector shows only the selected one. */
+  const animationEditor = (entry: SpriteStanceEntry, selected: boolean): ComponentChildren => {
+    const key = animationKeyFor(entry);
+    const value = drafts[key] ?? entry.file;
+    const label = stanceFieldLabel(entry);
+    return <>
+      {selected && animationSource.kind !== "empty" && <p class="tkr-sprite-source">Source: {animationSource.label}</p>}
+      <label for={`${formId}-${entry.group}-${entry.index}-animation`}>{characterPresentation ? <span class="tkr-sr-only">{label}</span> : label}
+        <input id={`${formId}-${entry.group}-${entry.index}-animation`} type="text" value={value} placeholder="hero_walk_s.anm or hero.gif" aria-label={`${entry.label} animation file`} disabled={disabled || !entry.supported} onFocus={() => { setSelectedGroupId(entry.group); setSelectedStanceId(entry.id); }} onInput={(event) => setDraft(key, event.currentTarget.value)} onBlur={() => {
+          if (value !== entry.file && entry.supported && !disabled) void submit({ type: "set-sprite-animation", group: entry.group, index: entry.index, file: value.trim() }).then((success) => { if (success) clearDraft(key, value); });
+        }} />
+      </label>
+      {!characterPresentation && <small>Project-relative animation file (.anm or animated .gif).</small>}
+      {selected && (entry.supported && (pickAsset !== undefined || (open !== undefined && /\.anm$/i.test(value.trim())))) && <div class="tkr-sprite-reference-actions">
+        {entry.supported && pickAsset !== undefined && <CommandButton command="sprite.chooseAnimation" aria-label={`Choose ${label}`}>{characterPresentation ? "Choose…" : "Choose"}</CommandButton>}
+        {entry.supported && open !== undefined && /\.anm$/i.test(value.trim()) && <CommandButton command="sprite.openAnimation" aria-label={`Open ${label}`}>Open</CommandButton>}
+      </div>}
+      {selected && !characterPresentation && <AnimationPreview frames={preview.frames} frame={previewFrame} message={preview.message} sourceLabel={animationSource.label} />}
+      {selected && !characterPresentation && playback}
+    </>;
+  };
+  const stanceField = (entry: SpriteStanceEntry, selected: boolean): ComponentChildren => {
+    const customKey = entry.group === "custom" ? customKeyAt(entry.index) : null;
+    const name = customKey === null ? "" : drafts[`custom-name:${customKey}`] ?? entry.label;
+    return entry.group === "custom" && customKey !== null
+      ? <CustomStanceRow
+          key={entry.id}
+          formId={formId}
+          entry={entry}
+          customKey={customKey}
+          name={name}
+          disabled={disabled}
+          supported={entry.supported}
+          onInput={(next) => setDraft(`custom-name:${customKey}`, next)}
+          rename={() => { void renameRow(entry, name); }}
+          remove={() => { void removeRow(entry); }}
+          select={() => { setSelectedGroupId(entry.group); setSelectedStanceId(entry.id); }}
+        >{animationEditor(entry, selected)}</CustomStanceRow>
+      : <div key={entry.id} class="tkr-sprite-stance-field" data-selected={selected ? "true" : undefined}>{animationEditor(entry, selected)}</div>;
+  };
+  const wizard = activeGroup?.id === "walk" && activeGroup.supported ? (wizardOpen
+    ? <div class="tkr-sprite-wizard" role="group" aria-label="Walk assignment wizard">
+        <label for={`${formId}-template`}>Assign all walk directions from filename template
+          <input id={`${formId}-template`} value={template} placeholder="hero_walk_*.anm" aria-label="Walk filename template" aria-describedby={`${formId}-template-help`} onInput={(event) => setTemplate(event.currentTarget.value)} disabled={disabled} />
+        </label>
+        <small id={`${formId}-template-help`}>Replace * with S, N, E, W, NW, NE, SW or SE, in that order.</small>
+        {assignmentPlan.ok
+          ? <table><caption>Affected walk assignments</caption><thead><tr><th scope="col">Direction</th><th scope="col">Current</th><th scope="col">New</th></tr></thead>
+              <tbody>{assignmentPlan.rows.map((row) => <tr key={row.code}><th scope="row">{row.direction} ({row.code})</th><td>{row.previous.trim() === "" ? "Not assigned" : row.previous}</td><td>{row.file}</td></tr>)}</tbody></table>
+          : <p role="alert">{assignmentPlan.message}</p>}
+        <div role="group" aria-label="Apply or cancel the walk assignments">
+          <CommandButton command="sprite.applyAssignmentWizard">Apply eight assignments</CommandButton>
+          <CommandButton command="sprite.cancelAssignmentWizard">Cancel</CommandButton>
+        </div>
+      </div>
+    : <CommandButton command="sprite.openAssignmentWizard" class="tkr-sprite-wizard-open">Assign all walk directions…</CommandButton>) : null;
+  const timingSupported = spriteTimingSupported(snapshot.actorType, snapshot.minor) && snapshot.speed !== null && snapshot.idleTime !== null;
+  const timing = <fieldset disabled={disabled} class="tkr-sprite-timing">
+    <legend>Movement timing</legend>
+    {timingSupported
+      ? <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void submit({ type: "set-sprite-timing", speed: Number(form.get("speed")), idleTime: Number(form.get("idleTime")) }); }}>
+          <label>{characterPresentation ? "Seconds per step" : "Speed (seconds per step)"}<span class="tkr-unit-field"><input name="speed" type="number" min="0.000001" step="any" required defaultValue={snapshot.speed!} aria-label="Speed (seconds per step)" /><span aria-hidden="true">s</span></span></label>
+          <label>{characterPresentation ? "Seconds before idle" : "Idle delay (seconds)"}<span class="tkr-unit-field"><input name="idleTime" type="number" min="0" step="any" required defaultValue={snapshot.idleTime!} aria-label="Idle delay (seconds)" /><span aria-hidden="true">s</span></span></label>
+          <button type="submit">Apply timing</button>
+        </form>
+      : <p>This file version does not store movement speed and idle delay.</p>}
+  </fieldset>;
+  const baseCanvasElement = /* The canvas is the drawing surface itself, not a control: its click adds a point at that pixel and every edit goes through the same polygon edit command as the table. */
+    <svg ref={baseCanvas} data-editor-commands="exclude" class="tkr-sprite-base-canvas" viewBox="-40 -40 80 60" role="img" aria-label={`Sprite origin and ${selectedBase === 0 ? "collision" : "activation"} polygon. Click to add a point; drag a point to move it.`} data-base={selectedBase === 0 ? "collision" : "activation"} onClick={(event) => {
+      if (suppressClick.current) {
+        suppressClick.current = false;
+        return;
+      }
+      const point = spritePoint(event.currentTarget, event.clientX, event.clientY);
+      if (point !== null) appendBasePoint(selectedBase, point);
+    }} onPointerDown={(event) => {
+      if (baseStructureDisabled || pendingBaseStructureCommands.current > 0) {
+        event.preventDefault();
+        blockedPointerCleanup.current?.();
+        const pointerId = event.pointerId;
+        blockedPointerId.current = pointerId;
+        const onPointerUp = (nativeEvent: PointerEvent): void => {
+          if (nativeEvent.pointerId === pointerId) finishBlockedPointer(pointerId, baseCanvas.current?.contains(nativeEvent.target as Node) ?? false);
+        };
+        const onPointerCancel = (nativeEvent: PointerEvent): void => {
+          if (nativeEvent.pointerId === pointerId) finishBlockedPointer(pointerId, false);
+        };
+        window.addEventListener("pointerup", onPointerUp, true);
+        window.addEventListener("pointercancel", onPointerCancel, true);
+        blockedPointerCleanup.current = () => {
+          window.removeEventListener("pointerup", onPointerUp, true);
+          window.removeEventListener("pointercancel", onPointerCancel, true);
+        };
+        try {
+          event.currentTarget.setPointerCapture(pointerId);
+        } catch {
+          // Window listeners still clear the gesture if this host cannot capture synthetic pointers.
+        }
+        return;
+      }
+      const indexValue = (event.target as Element).getAttribute("data-point-index");
+      if (indexValue === null) return;
+      const index = Number(indexValue);
+      event.preventDefault();
+      draggingPoint.current = index;
+      dragCoordinate.current = selected.points[index] ?? null;
+      setDragPreview({ index, point: selected.points[index]! });
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Keep the in-SVG drag usable in hosts that do not implement pointer capture.
+      }
+    }} onPointerMove={(event) => {
+      const index = draggingPoint.current;
+      if (index === null) return;
+      const point = spritePoint(event.currentTarget, event.clientX, event.clientY);
+      if (point === null) return;
+      dragCoordinate.current = point;
+      setDragPreview({ index, point });
+    }} onPointerUp={(event) => {
+      if (blockedPointerId.current === event.pointerId) {
+        finishBlockedPointer(event.pointerId, baseCanvas.current?.contains(event.target as Node) ?? true);
+        return;
+      }
+      const index = draggingPoint.current;
+      if (index === null) return;
+      const point = spritePoint(event.currentTarget, event.clientX, event.clientY) ?? dragCoordinate.current;
+      if (point !== null) movePoint(index, point);
+      draggingPoint.current = null;
+      dragCoordinate.current = null;
+      setDragPreview(null);
+      suppressClick.current = true;
+    }} onPointerCancel={(event) => {
+      if (blockedPointerId.current === event.pointerId) finishBlockedPointer(event.pointerId, false);
+      suppressClick.current = false;
+      draggingPoint.current = null;
+      dragCoordinate.current = null;
+      setDragPreview(null);
+    }} onLostPointerCapture={(event) => {
+      if (blockedPointerId.current === event.pointerId) finishBlockedPointer(event.pointerId, false);
+    }}>
+      <line x1="0" y1="-40" x2="0" y2="20" aria-hidden="true" />
+      <line x1="-40" y1="0" x2="40" y2="0" aria-hidden="true" />
+      <circle cx="0" cy="0" r="1.5" aria-label="Sprite origin" />
+      <polygon points={pathPoints(selectedPoints)} aria-label={`${selectedBase === 0 ? "Collision" : "Activation"} polygon`} />
+      {selectedPoints.map((point, index) => <circle key={index} data-point-index={index} cx={point.x} cy={point.y} r="2" aria-label={`Point ${index + 1}: ${point.x}, ${point.y}`} />)}
+    </svg>;
+  const pointTable = <table><caption>{selectedBase === 0 ? "Collision" : "Activation"} polygon points</caption><thead><tr><th scope="col">Point</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Action</th></tr></thead>
+    <tbody>{selected.points.map((point, index) => <tr key={index}><th scope="row">{index + 1}</th>
+      <td><label class="tkr-sr-only" for={`${formId}-x-${index}`}>Point {index + 1} X</label><input id={`${formId}-x-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "x", point.x)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "x"); }} onBlur={() => { const key = pointDraftKey(selectedBase, index, "x"); if (focusedPoint.current === key) focusedPoint.current = null; if (pointDrafts.current.get(key)?.committed) pointDrafts.current.delete(key); }} onInput={(event) => setPoint(index, "x", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
+      <td><label class="tkr-sr-only" for={`${formId}-y-${index}`}>Point {index + 1} Y</label><input id={`${formId}-y-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "y", point.y)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "y"); }} onBlur={() => { const key = pointDraftKey(selectedBase, index, "y"); if (focusedPoint.current === key) focusedPoint.current = null; if (pointDrafts.current.get(key)?.committed) pointDrafts.current.delete(key); }} onInput={(event) => setPoint(index, "y", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
+      <td><PointRemove canRemove={!baseStructureDisabled && selected.points.length > 3} remove={() => removeBasePoint(selectedBase, index)} label={`Remove point ${index + 1}`} compact={characterPresentation} /></td>
+    </tr>)}</tbody></table>;
+  const shapeTools = <>
+    <CommandButton command="sprite.addShapePoint">Add polygon point at origin</CommandButton>
+    <div role="group" aria-label="Polygon shape presets" class="tkr-sprite-shape-presets">
+      <CommandButton command="sprite.useSmallShape">Small rectangle</CommandButton>
+      <CommandButton command="sprite.useLargeShape">Large rectangle</CommandButton>
+      <CommandButton command="sprite.useDiamondShape">Isometric diamond</CommandButton>
+    </div>
+    <label>Import bases from another sprite<input value={importPath} placeholder="Chrs/hero.tem or Item/key.itm" onInput={(event) => setImportPath(event.currentTarget.value)} /></label>
+    <CommandButton command="sprite.importShapeBases">Import both bases</CommandButton>
+  </>;
+  const conflictBlock = snapshot.conflict !== null && <div role="group" aria-label="External file conflict" class="tkr-sprite-conflict">
+    <p role="status">{snapshot.conflict.message}</p>
+    <CommandButton command="sprite.keepLocalEdits">Keep local edits</CommandButton>
+    {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null
+      ? <CommandButton command="sprite.reloadFromDisk">Reload from disk</CommandButton>
+      : <p role="note">This host cannot safely reload the file in place. Both versions remain unchanged.</p>}
+  </div>;
+
+  if (characterPresentation) {
+    // The character's Appearance section (connected-editor mockup): stances and a large preview in the document, the
+    // selected stance's assignment and the sprite bases in the inspector. Every control of the shared view remains.
+    const familyEntryLabel = activeGroup?.id === "walk" || activeGroup?.id === "idle" ? "Direction" : "Stance";
+    const stanceRows = activeGroup === null ? [] : activeGroup.entries;
+    const inspectorContent = <div class="tkr-sprite-stance-detail tkr-character-appearance-inspector">
+      <header class="tkr-character-inspector-stance">
+        <span class="tkr-character-inspector-stance-icon" aria-hidden="true" />
+        <div><h2>{activeStance?.label ?? "No stance selected"}</h2><p>{activeGroup === null ? "" : `${groupNoun(activeGroup.id)} stance`}</p></div>
+      </header>
+      <section class="tkr-character-inspector-section" aria-label="Assigned animation">
+        <h3>Assigned animation</h3>
+        {activeStance === null
+          ? <p role="status">{allStanceEntries.length === 0 ? "This file has no stance slots." : "No stance selected."}</p>
+          : <fieldset disabled={disabled || !activeStance.supported}>
+              <legend class="tkr-sr-only">{stanceGroupLegend(activeStance.group)}</legend>
+              {activeGroup?.note !== null && activeGroup?.note !== undefined && <p role="note">{activeGroup.note}</p>}
+              {stanceField(activeStance, true)}
+            </fieldset>}
+      </section>
+      <section class="tkr-character-inspector-section" aria-label="Sprite bases">
+        <h3>Sprite bases</h3>
+        <fieldset disabled={disabled || snapshot.graphicsUnavailable !== null}>
+          <legend class="tkr-sr-only">Collision and activation bases</legend>
+          {snapshot.graphicsUnavailable !== null && <p role="status">{snapshot.graphicsUnavailable}</p>}
+          {snapshot.graphicsUnavailable === null && <>
+            <div role="group" aria-label="Choose a polygon to edit" class="tkr-sprite-base-choice">
+              <CommandButton command="sprite.selectCollisionBase" aria-pressed={selectedBase === 0} aria-label="Collision polygon">Collision</CommandButton>
+              <CommandButton command="sprite.selectActivationBase" aria-pressed={selectedBase === 1} aria-label="Activation polygon">Activation</CommandButton>
+            </div>
+            {baseCanvasElement}
+            <p class="tkr-character-inspector-hint">Pixels relative to the sprite's feet. Click to add a point; drag one to move it.</p>
+            <details class="tkr-sprite-points">
+              <summary>Points</summary>
+              {pointTable}
+              {shapeTools}
+            </details>
+          </>}
+        </fieldset>
+      </section>
+    </div>;
+    return <CommandScope commands={commands} as="section" class="tkr-sprite-graphics tkr-character-graphics" aria-label={`${snapshot.actorType} sprite graphics`}>
+      <CommandButton command="sprite.saveGraphics" hidden data-editor-save="true" aria-label="Save active character" />
+      {readOnly && <p role="status">Read-only: {snapshot.readOnly?.message}</p>}
+      {conflictBlock}
+      {snapshot.saveError !== null && <p role="alert">{snapshot.saveError.message}</p>}
+      <section class="tkr-character-section tkr-character-appearance" aria-labelledby={`${formId}-stances-heading`}>
+        <h3 id={`${formId}-stances-heading`}>Stances</h3>
+        <div class="tkr-sprite-family-tabs" role="group" aria-label="Stance families">
+          {(["walk", "idle", "battle", "custom"] as const).map((group) => <CommandButton key={group} command={`sprite.select${group[0]!.toUpperCase()}${group.slice(1)}Stances`} aria-pressed={activeGroup?.id === group}>{group[0]!.toUpperCase()}{group.slice(1)}</CommandButton>)}
+        </div>
+        <div class="tkr-character-appear-grid">
+          <nav class="tkr-sprite-stance-list" aria-label={`${snapshot.actorType} stance list`}>
+            <p class="tkr-character-stance-heading" id={`${formId}-family-heading`}>{familyEntryLabel}</p>
+            {activeGroup?.note !== null && activeGroup?.note !== undefined && <p role="note">{activeGroup.note}</p>}
+            {stanceRows.length === 0
+              ? <p class="tkr-character-stance-empty">{activeGroup?.id === "custom" ? "No custom stances yet." : "No stances in this family."}</p>
+              : <ul role="listbox" aria-label={`${activeGroup?.label ?? ""} stances`} onKeyDown={moveStanceFocus} class="tkr-character-stance-rows">
+                  {stanceRows.map((entry) => <StanceOption key={entry.id} entry={entry} arrow={stanceArrow(entry)} selected={entry.id === activeStanceId} onSelect={(id) => { if (id !== activeStanceId) { setSelectedGroupId(entry.group); setSelectedStanceId(id); setPreviewFrame(0); } }} />)}
+                </ul>}
+            {activeGroup?.id === "custom" && <form class="tkr-sprite-new-stance" onSubmit={(event) => { event.preventDefault(); setNewStanceName(newStanceInput.current?.value ?? ""); commands.execute("sprite.createCustomStance"); }}>
+              <label for={`${formId}-new-stance`}>New custom stance name
+                <input ref={newStanceInput} id={`${formId}-new-stance`} name="stance-name" value={newStanceName} maxLength={128} disabled={disabled || !spriteCustomSupported(snapshot.actorType, snapshot.minor)} onInput={(event) => setNewStanceName(event.currentTarget.value)} />
+              </label>
+              <CommandButton command="sprite.createCustomStance">Add custom stance</CommandButton>
+            </form>}
+            {wizard}
+          </nav>
+          <section class="tkr-character-preview" aria-label="Selected stance preview">
+            <p class="tkr-character-stance-heading">{activeGroup === null ? "" : `${groupNoun(activeGroup.id)} · `}{activeStance?.label ?? "No stance selected"}</p>
+            {activeStance === null
+              ? <div class="tkr-character-stage"><p>Select a stance family with available entries to preview it.</p></div>
+              : <>
+                  <div class="tkr-character-stage"><AnimationPreview frames={preview.frames} frame={previewFrame} message={preview.message} sourceLabel={animationSource.label} /></div>
+                  <div class="tkr-character-preview-bar">
+                    {playback}
+                    {activeStance.supported && open !== undefined && /\.anm$/i.test(animationValue.trim()) && <CommandButton command="sprite.openAnimation" aria-label="Open animation">Open animation</CommandButton>}
+                  </div>
+                </>}
+          </section>
+        </div>
+      </section>
+      <section class="tkr-character-section" aria-label="Movement timing">{timing}</section>
+      <p role="status" aria-live="polite" class="tkr-character-feedback">{feedback}</p>
+      {createPortal(inspectorContent, characterInspector)}
+    </CommandScope>;
+  }
+
   return <CommandScope commands={commands} as="section" class="tkr-sprite-graphics" aria-label={`${snapshot.actorType} sprite graphics`}>
-    {!characterPresentation && <header>
+    <header>
       <h2>Sprite graphics</h2>
       <p>{snapshot.actorName || `Untitled ${snapshot.actorType}`} · {snapshot.actorType} file minor {snapshot.minor}. Choose a stance to see its animation and controls; other uses are unknown.</p>
-    </header>}
-    {characterPresentation && <CommandButton command="sprite.saveGraphics" hidden data-editor-save="true" aria-label="Save active character" />}
+    </header>
     {readOnly && <p role="status">Read-only: {snapshot.readOnly?.message}</p>}
-    <div class={`tkr-sprite-appearance${characterPresentation ? " tkr-character-appearance" : ""}`}>
+    <div class="tkr-sprite-appearance">
       <nav class="tkr-sprite-stance-list" aria-label={`${snapshot.actorType} stance list`}>
-        {characterPresentation && <div class="tkr-sprite-family-tabs" role="group" aria-label="Stance families">
-          {(["walk", "idle", "battle", "custom"] as const).map((group) => <CommandButton key={group} command={`sprite.select${group[0]!.toUpperCase()}${group.slice(1)}Stances`} aria-pressed={activeGroup?.id === group}>{group[0]!.toUpperCase()}{group.slice(1)}</CommandButton>)}
-        </div>}
-        {stanceGroups.filter((group) => !characterPresentation || group.id === activeGroup?.id).map((group) => <section key={group.id} class="tkr-sprite-stance-group" aria-labelledby={`${formId}-${group.id}-heading`}>
+        {stanceGroups.map((group) => <section key={group.id} class="tkr-sprite-stance-group" aria-labelledby={`${formId}-${group.id}-heading`}>
           <h3 id={`${formId}-${group.id}-heading`}>{group.label}</h3>
           {group.note !== null && <p role="note">{group.note}</p>}
           {group.entries.length === 0
@@ -924,228 +1223,37 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
           <CommandButton command="sprite.createCustomStance">Add custom stance</CommandButton>
         </form>
       </nav>
-      {characterInspector !== undefined && <div class="tkr-sprite-stance-detail-outlet tkr-sprite-stance-detail-outlet-external" />}
-      {characterPresentation && <section class="tkr-character-preview" aria-label="Selected stance preview">
-        <h3>{activeStance?.label ?? activeGroup?.label ?? "No stance selected"}</h3>
-        {activeStance === null
-          ? <p>Select a stance family with available entries to preview it.</p>
-          : <>
-              <AnimationPreview frames={preview.frames} frame={previewFrame} message={preview.message} sourceLabel={animationSource.label} />
-              <div class="tkr-sprite-playback" role="group" aria-label="Preview playback">
-                {previewPlaying
-                  ? <CommandButton command="sprite.pausePreview">Pause</CommandButton>
-                  : <CommandButton command="sprite.playPreview">Play</CommandButton>}
-                <CommandButton command="sprite.previousFrame" aria-label="Previous preview frame">Previous frame</CommandButton>
-                <CommandButton command="sprite.nextFrame" aria-label="Next preview frame">Next frame</CommandButton>
-                <span role="status" aria-live="polite">Frame {preview.frames.length === 0 ? 0 : previewFrame + 1} of {preview.frames.length}</span>
-              </div>
-            </>}
-      </section>}
-      {(() => {
-        const content = (
-          <>
-          {characterPresentation && <header class="tkr-character-inspector-heading"><h2>Appearance inspector</h2><p>{activeStance?.label ?? "No stance selected"}</p></header>}
-          <div class={`tkr-sprite-stance-detail${characterPresentation ? " tkr-character-appearance-inspector" : ""}`}>
-        {allStanceEntries.length === 0
-          ? <p role="status">This file has no stance slots.</p>
-          : stanceGroups.map((group) => {
-              const groupVisible = activeStance?.group === group.id;
-              return <fieldset key={group.id} hidden={!groupVisible} disabled={disabled || !group.supported}>
+      <div class="tkr-sprite-stance-detail-outlet">
+        <div class="tkr-sprite-stance-detail">
+          {allStanceEntries.length === 0
+            ? <p role="status">This file has no stance slots.</p>
+            : stanceGroups.map((group) => <fieldset key={group.id} hidden={activeStance?.group !== group.id} disabled={disabled || !group.supported}>
                 <legend>{stanceGroupLegend(group.id)}</legend>
                 {group.note !== null && <p role="note">{group.note}</p>}
-                {group.entries.map((entry) => {
-                  const selected = entry.id === activeStanceId;
-                  const key = animationKeyFor(entry);
-                  const value = drafts[key] ?? entry.file;
-                  const label = stanceFieldLabel(entry);
-                  const customKey = entry.group === "custom" ? customKeyAt(entry.index) : null;
-                  const name = customKey === null ? "" : drafts[`custom-name:${customKey}`] ?? entry.label;
-                  const animationEditor = <>
-                    {selected && animationSource.kind !== "empty" && <p class="tkr-sprite-source">Source: {animationSource.label}</p>}
-                    <label for={`${formId}-${entry.group}-${entry.index}-animation`}>{label}
-                      <input id={`${formId}-${entry.group}-${entry.index}-animation`} type="text" value={value} placeholder="hero_walk_s.anm or hero.gif" aria-label={`${entry.label} animation file`} disabled={disabled || !entry.supported} onFocus={() => { setSelectedGroupId(entry.group); setSelectedStanceId(entry.id); }} onInput={(event) => setDraft(key, event.currentTarget.value)} onBlur={() => {
-                        if (value !== entry.file && entry.supported && !disabled) void submit({ type: "set-sprite-animation", group: entry.group, index: entry.index, file: value.trim() }).then((success) => { if (success) clearDraft(key, value); });
-                      }} />
-                    </label>
-                    <small>Project-relative animation file (.anm or animated .gif).</small>
-                    {selected && entry.supported && pickAsset !== undefined && <CommandButton command="sprite.chooseAnimation" aria-label={`Choose ${label}`}>Choose</CommandButton>}
-                    {selected && entry.supported && open !== undefined && /\.anm$/i.test(value.trim()) && <CommandButton command="sprite.openAnimation" aria-label={`Open ${label}`}>Open</CommandButton>}
-                    {selected && !characterPresentation && <AnimationPreview frames={preview.frames} frame={previewFrame} message={preview.message} sourceLabel={animationSource.label} />}
-                    {selected && !characterPresentation && <div class="tkr-sprite-playback" role="group" aria-label="Preview playback">
-                      {previewPlaying
-                        ? <CommandButton command="sprite.pausePreview">Pause</CommandButton>
-                        : <CommandButton command="sprite.playPreview">Play</CommandButton>}
-                      <CommandButton command="sprite.previousFrame" aria-label="Previous preview frame">Previous frame</CommandButton>
-                      <CommandButton command="sprite.nextFrame" aria-label="Next preview frame">Next frame</CommandButton>
-                      <span role="status" aria-live="polite">Frame {preview.frames.length === 0 ? 0 : previewFrame + 1} of {preview.frames.length}</span>
-                    </div>}
-                  </>;
-                  return entry.group === "custom" && customKey !== null
-                    ? <CustomStanceRow
-                        key={entry.id}
-                        formId={formId}
-                        entry={entry}
-                        customKey={customKey}
-                        name={name}
-                        disabled={disabled}
-                        supported={entry.supported}
-                        onInput={(next) => setDraft(`custom-name:${customKey}`, next)}
-                        rename={() => { void renameRow(entry, name); }}
-                        remove={() => { void removeRow(entry); }}
-                        select={() => { setSelectedGroupId(entry.group); setSelectedStanceId(entry.id); }}
-                      >{animationEditor}</CustomStanceRow>
-                    : <div key={entry.id} class="tkr-sprite-stance-field" data-selected={selected ? "true" : undefined}>{animationEditor}</div>;
-                })}
-              </fieldset>;
-            })}
-        {activeGroup?.id === "walk" && activeGroup.supported && (wizardOpen
-          ? <div class="tkr-sprite-wizard" role="group" aria-label="Walk assignment wizard">
-              <label for={`${formId}-template`}>Assign all walk directions from filename template
-                <input id={`${formId}-template`} value={template} placeholder="hero_walk_*.anm" aria-label="Walk filename template" aria-describedby={`${formId}-template-help`} onInput={(event) => setTemplate(event.currentTarget.value)} disabled={disabled} />
-              </label>
-              <small id={`${formId}-template-help`}>Replace * with S, N, E, W, NW, NE, SW or SE, in that order.</small>
-              {assignmentPlan.ok
-                ? <table><caption>Affected walk assignments</caption><thead><tr><th scope="col">Direction</th><th scope="col">Current</th><th scope="col">New</th></tr></thead>
-                    <tbody>{assignmentPlan.rows.map((row) => <tr key={row.code}><th scope="row">{row.direction} ({row.code})</th><td>{row.previous.trim() === "" ? "Not assigned" : row.previous}</td><td>{row.file}</td></tr>)}</tbody></table>
-                : <p role="alert">{assignmentPlan.message}</p>}
-              <div role="group" aria-label="Apply or cancel the walk assignments">
-                <CommandButton command="sprite.applyAssignmentWizard">Apply eight assignments</CommandButton>
-                <CommandButton command="sprite.cancelAssignmentWizard">Cancel</CommandButton>
+                {group.entries.map((entry) => stanceField(entry, entry.id === activeStanceId))}
+              </fieldset>)}
+          {wizard}
+          {timing}
+          <fieldset disabled={disabled || snapshot.graphicsUnavailable !== null}>
+            <legend>Collision and activation bases</legend>
+            {snapshot.graphicsUnavailable !== null && <p role="status">{snapshot.graphicsUnavailable}</p>}
+            {snapshot.graphicsUnavailable === null && <>
+              <p>Coordinates are whole pixels from the sprite origin (bottom-centre, 0, 0). Collision stops sprite movement; activation marks the interaction area.</p>
+              <div role="group" aria-label="Choose a polygon to edit">
+                <CommandButton command="sprite.selectCollisionBase" aria-pressed={selectedBase === 0}>Collision polygon</CommandButton>
+                <CommandButton command="sprite.selectActivationBase" aria-pressed={selectedBase === 1}>Activation polygon</CommandButton>
               </div>
-            </div>
-          : <CommandButton command="sprite.openAssignmentWizard">Assign all walk directions…</CommandButton>)}
-        <fieldset disabled={disabled}>
-          <legend>Movement timing</legend>
-          {spriteTimingSupported(snapshot.actorType, snapshot.minor) && snapshot.speed !== null && snapshot.idleTime !== null
-            ? <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void submit({ type: "set-sprite-timing", speed: Number(form.get("speed")), idleTime: Number(form.get("idleTime")) }); }}>
-                <label>Speed (seconds per step)<input name="speed" type="number" min="0.000001" step="any" required defaultValue={snapshot.speed} /></label>
-                <label>Idle delay (seconds)<input name="idleTime" type="number" min="0" step="any" required defaultValue={snapshot.idleTime} /></label>
-                <button type="submit">Apply timing</button>
-              </form>
-            : <p>This file version does not store movement speed and idle delay.</p>}
-        </fieldset>
-        <fieldset disabled={disabled || snapshot.graphicsUnavailable !== null}>
-          <legend>Collision and activation bases</legend>
-          {snapshot.graphicsUnavailable !== null && <p role="status">{snapshot.graphicsUnavailable}</p>}
-          {snapshot.graphicsUnavailable === null && <>
-            <p>Coordinates are whole pixels from the sprite origin (bottom-centre, 0, 0). Collision stops sprite movement; activation marks the interaction area.</p>
-            <div role="group" aria-label="Choose a polygon to edit">
-              <CommandButton command="sprite.selectCollisionBase" aria-pressed={selectedBase === 0}>Collision polygon</CommandButton>
-              <CommandButton command="sprite.selectActivationBase" aria-pressed={selectedBase === 1}>Activation polygon</CommandButton>
-            </div>
-            <CommandButton command="sprite.addShapePoint">Add polygon point at origin</CommandButton>
-            {/* The canvas is the drawing surface itself, not a control: its click adds a point at that pixel and every edit goes through the same polygon edit command as the table. */}
-            <svg ref={baseCanvas} data-editor-commands="exclude" class="tkr-sprite-base-canvas" viewBox="-40 -40 80 60" role="img" aria-label={`Sprite origin and ${selectedBase === 0 ? "collision" : "activation"} polygon. Click to add a point; drag a point to move it.`} onClick={(event) => {
-              if (suppressClick.current) {
-                suppressClick.current = false;
-                return;
-              }
-              const point = spritePoint(event.currentTarget, event.clientX, event.clientY);
-              if (point !== null) appendBasePoint(selectedBase, point);
-            }} onPointerDown={(event) => {
-              if (baseStructureDisabled || pendingBaseStructureCommands.current > 0) {
-                event.preventDefault();
-                blockedPointerCleanup.current?.();
-                const pointerId = event.pointerId;
-                blockedPointerId.current = pointerId;
-                const onPointerUp = (nativeEvent: PointerEvent): void => {
-                  if (nativeEvent.pointerId === pointerId) finishBlockedPointer(pointerId, baseCanvas.current?.contains(nativeEvent.target as Node) ?? false);
-                };
-                const onPointerCancel = (nativeEvent: PointerEvent): void => {
-                  if (nativeEvent.pointerId === pointerId) finishBlockedPointer(pointerId, false);
-                };
-                window.addEventListener("pointerup", onPointerUp, true);
-                window.addEventListener("pointercancel", onPointerCancel, true);
-                blockedPointerCleanup.current = () => {
-                  window.removeEventListener("pointerup", onPointerUp, true);
-                  window.removeEventListener("pointercancel", onPointerCancel, true);
-                };
-                try {
-                  event.currentTarget.setPointerCapture(pointerId);
-                } catch {
-                  // Window listeners still clear the gesture if this host cannot capture synthetic pointers.
-                }
-                return;
-              }
-              const indexValue = (event.target as Element).getAttribute("data-point-index");
-              if (indexValue === null) return;
-              const index = Number(indexValue);
-              event.preventDefault();
-              draggingPoint.current = index;
-              dragCoordinate.current = selected.points[index] ?? null;
-              setDragPreview({ index, point: selected.points[index]! });
-              try {
-                event.currentTarget.setPointerCapture(event.pointerId);
-              } catch {
-                // Keep the in-SVG drag usable in hosts that do not implement pointer capture.
-              }
-            }} onPointerMove={(event) => {
-              const index = draggingPoint.current;
-              if (index === null) return;
-              const point = spritePoint(event.currentTarget, event.clientX, event.clientY);
-              if (point === null) return;
-              dragCoordinate.current = point;
-              setDragPreview({ index, point });
-            }} onPointerUp={(event) => {
-              if (blockedPointerId.current === event.pointerId) {
-                finishBlockedPointer(event.pointerId, baseCanvas.current?.contains(event.target as Node) ?? true);
-                return;
-              }
-              const index = draggingPoint.current;
-              if (index === null) return;
-              const point = spritePoint(event.currentTarget, event.clientX, event.clientY) ?? dragCoordinate.current;
-              if (point !== null) movePoint(index, point);
-              draggingPoint.current = null;
-              dragCoordinate.current = null;
-              setDragPreview(null);
-              suppressClick.current = true;
-            }} onPointerCancel={(event) => {
-              if (blockedPointerId.current === event.pointerId) finishBlockedPointer(event.pointerId, false);
-              suppressClick.current = false;
-              draggingPoint.current = null;
-              dragCoordinate.current = null;
-              setDragPreview(null);
-            }} onLostPointerCapture={(event) => {
-              if (blockedPointerId.current === event.pointerId) finishBlockedPointer(event.pointerId, false);
-            }}>
-              <line x1="0" y1="-40" x2="0" y2="20" aria-hidden="true" />
-              <line x1="-40" y1="0" x2="40" y2="0" aria-hidden="true" />
-              <circle cx="0" cy="0" r="1.5" aria-label="Sprite origin" />
-              <polygon points={pathPoints(selectedPoints)} aria-label={`${selectedBase === 0 ? "Collision" : "Activation"} polygon`} />
-              {selectedPoints.map((point, index) => <circle key={index} data-point-index={index} cx={point.x} cy={point.y} r="2" aria-label={`Point ${index + 1}: ${point.x}, ${point.y}`} />)}
-            </svg>
-            <table><caption>{selectedBase === 0 ? "Collision" : "Activation"} polygon points</caption><thead><tr><th scope="col">Point</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Action</th></tr></thead>
-              <tbody>{selected.points.map((point, index) => <tr key={index}><th scope="row">{index + 1}</th>
-                <td><label class="tkr-sr-only" for={`${formId}-x-${index}`}>Point {index + 1} X</label><input id={`${formId}-x-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "x", point.x)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "x"); }} onBlur={() => { const key = pointDraftKey(selectedBase, index, "x"); if (focusedPoint.current === key) focusedPoint.current = null; if (pointDrafts.current.get(key)?.committed) pointDrafts.current.delete(key); }} onInput={(event) => setPoint(index, "x", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
-                <td><label class="tkr-sr-only" for={`${formId}-y-${index}`}>Point {index + 1} Y</label><input id={`${formId}-y-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "y", point.y)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "y"); }} onBlur={() => { const key = pointDraftKey(selectedBase, index, "y"); if (focusedPoint.current === key) focusedPoint.current = null; if (pointDrafts.current.get(key)?.committed) pointDrafts.current.delete(key); }} onInput={(event) => setPoint(index, "y", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
-                <td><PointRemove canRemove={!baseStructureDisabled && selected.points.length > 3} remove={() => removeBasePoint(selectedBase, index)} label={`Remove point ${index + 1}`} /></td>
-              </tr>)}</tbody></table>
-            <div role="group" aria-label="Polygon shape presets">
-              <CommandButton command="sprite.useSmallShape">Small rectangle</CommandButton>
-              <CommandButton command="sprite.useLargeShape">Large rectangle</CommandButton>
-              <CommandButton command="sprite.useDiamondShape">Isometric diamond</CommandButton>
-            </div>
-            <label>Import bases from another sprite<input value={importPath} placeholder="Chrs/hero.tem or Item/key.itm" onInput={(event) => setImportPath(event.currentTarget.value)} /></label>
-            <CommandButton command="sprite.importShapeBases">Import both bases</CommandButton>
-          </>}
-        </fieldset>
-        {snapshot.conflict !== null && <div role="group" aria-label="External file conflict">
-          <p role="status">{snapshot.conflict.message}</p>
-          <CommandButton command="sprite.keepLocalEdits">Keep local edits</CommandButton>
-          {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null
-            ? <CommandButton command="sprite.reloadFromDisk">Reload from disk</CommandButton>
-            : <p role="note">This host cannot safely reload the file in place. Both versions remain unchanged.</p>}
-        </div>}
-        {snapshot.saveError !== null && <p role="alert">{snapshot.saveError.message}</p>}
-        <CommandButton command="sprite.saveGraphics" data-editor-save="true">{snapshot.saving ? "Saving…" : "Save sprite"}</CommandButton>
-        <p role="status" aria-live="polite">{feedback || (snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
-          </div>
-        </>
-        );
-        return characterInspector === undefined
-          ? <div class="tkr-sprite-stance-detail-outlet">{content}</div>
-          : createPortal(content, characterInspector);
-      })()}
+              {baseCanvasElement}
+              {pointTable}
+              {shapeTools}
+            </>}
+          </fieldset>
+          {conflictBlock}
+          {snapshot.saveError !== null && <p role="alert">{snapshot.saveError.message}</p>}
+          <CommandButton command="sprite.saveGraphics" data-editor-save="true">{snapshot.saving ? "Saving…" : "Save sprite"}</CommandButton>
+          <p role="status" aria-live="polite">{feedback || (snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
+        </div>
+      </div>
     </div>
   </CommandScope>;
 }

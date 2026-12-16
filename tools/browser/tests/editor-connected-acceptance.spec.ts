@@ -263,7 +263,7 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   await openFile(page, CHARACTER);
   const reopenedCharacter = page.locator('.tkr-definition-workspace[aria-label="Character editor"]:visible');
   await expect(reopenedCharacter.getByLabel("Character name", { exact: true })).toHaveValue("Ada Vale");
-  await expect(reopenedCharacter.getByRole("group", { name: "Health", exact: true }).getByLabel("Health (HP)", { exact: true })).toHaveValue("42");
+  await expect(reopenedCharacter.getByRole("group", { name: "Vitality", exact: true }).getByLabel("Health (HP)", { exact: true })).toHaveValue("42");
 
   // Undo returns the last accepted edit without touching the saved bytes.
   await retype(page, "Character name", "Temporary");
@@ -490,7 +490,8 @@ test("undo and redo span sections, and a file changed on disk resolves without l
   await expect(character.locator(".tkr-definition-notices")).toContainText("changed outside the editor");
   await expect(character.getByLabel("Character name", { exact: true })).toBeDisabled();
   await character.getByRole("tab", { name: "Appearance", exact: true }).click();
-  const conflict = characterInspector.getByRole("group", { name: "External file conflict", exact: true });
+  // The keep/reload choice is a document-level decision, so it sits in the Appearance document, not the inspector.
+  const conflict = character.getByRole("group", { name: "External file conflict", exact: true });
   await expect(conflict).toBeVisible();
   await conflict.getByRole("button", { name: "Reload from disk", exact: true }).click();
   await expect(conflict).toHaveCount(0);
