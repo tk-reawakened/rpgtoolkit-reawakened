@@ -255,3 +255,34 @@ test("a change of game forgets the other game's list and checks the new one", as
   equal(controller.getSnapshot().status, "ready");
   controller.dispose();
 });
+
+test("project symbols map to paths and kinds, skip other files, wait briefly for a first snapshot and release the lease (#5219)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const server = fakeServer();
+  const controller = controllers.createProblemsController({ lease: server.lease, pathOf, open: () => {} });
+  const symbol = (name: string, kind: number, uri: string, line: number) => ({ name, kind, location: { uri, range: range(line, 9) } });
+  server.answer = [];
+  const answered = controller.symbols("help");
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await settle();
+    t.mock.timers.tick(250);
+  }
+  server.answer = [
+    symbol("helper", 12, "file:///project/Prg/lib.prg", 1),
+    symbol("Shop", 5, "file:///project/Prg/shop.prg", 4),
+    symbol("spot", 20, "file:///project/Prg/lib.prg", 7),
+    symbol("outside", 12, "file:///elsewhere/x.prg", 0),
+    symbol("variable", 13, "file:///project/Prg/lib.prg", 2),
+  ];
+  await settle();
+  t.mock.timers.tick(250);
+  const answer = await answered;
+  deepEqual(answer, { ok: true, symbols: [
+    { name: "helper", kind: "function", path: "Prg/lib.prg", line: 1, character: 9 },
+    { name: "Shop", kind: "class", path: "Prg/shop.prg", line: 4, character: 9 },
+    { name: "spot", kind: "label", path: "Prg/lib.prg", line: 7, character: 9 },
+  ] });
+  deepEqual(server.requests, [controllers.PROJECT_SYMBOLS_METHOD, controllers.PROJECT_SYMBOLS_METHOD, controllers.PROJECT_SYMBOLS_METHOD]);
+  equal(server.releases, 1, "the lease is returned once the answer is in");
+  controller.dispose();
+});

@@ -612,6 +612,18 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       layout: owner.layout,
       mainPath: owner.mainPath,
+      // TOOL-14: a definition or reference in another program opens it in its own tab, at the position.
+      openProgramLocation: (uri, line, character) => {
+        const path = projectFilePath(uri);
+        if (path === null) {
+          void tell(`${uri} is not a program of this project, so it cannot be opened here.`);
+          return;
+        }
+        void openProgramSource(path, line + 1, character + 1).then((opened) => {
+          if (!opened.ok) void tell(opened.error.message);
+        });
+      },
+      revealInspector: () => layout.show("tileset"),
       canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),
       openGameSettings: async (path) => {
         const opened = await workspace.open(path);

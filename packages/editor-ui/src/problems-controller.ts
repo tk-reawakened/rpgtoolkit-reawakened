@@ -13,6 +13,31 @@ import type { LanguageClient } from "./language-client.ts";
  */
 export const PROJECT_PROBLEMS_METHOD = "rpgcode/projectProblems";
 
+/** TOOL-14 project symbols: the standard `workspace/symbol` request (docs/spec/engine/rpgcode-tooling.md#tool-14-symbols). */
+export const PROJECT_SYMBOLS_METHOD = "workspace/symbol";
+
+/** One declaration the project symbol search found; `line` and `character` are zero-based, as the server gives them. */
+export interface ProjectSymbol {
+  readonly name: string;
+  readonly kind: "function" | "class" | "label";
+  readonly path: string;
+  readonly line: number;
+  readonly character: number;
+}
+
+export type ProjectSymbolsAnswer =
+  | { readonly ok: true; readonly symbols: readonly ProjectSymbol[] }
+  | { readonly ok: false; readonly message: string };
+
+interface WireSymbol {
+  readonly name: string;
+  readonly kind: number;
+  readonly location: { readonly uri: string; readonly range: { readonly start: { readonly line: number; readonly character: number } } };
+}
+
+/** LSP `SymbolKind`: 12 Function, 5 Class, 20 Key (a label). */
+const SYMBOL_KINDS: Readonly<Record<number, ProjectSymbol["kind"]>> = { 12: "function", 5: "class", 20: "label" };
+
 export interface ProjectDiagnostic {
   readonly range: { readonly start: { readonly line: number; readonly character: number }; readonly end: { readonly line: number; readonly character: number } };
   readonly severity?: 1 | 2 | 3 | 4;
@@ -88,12 +113,16 @@ export interface ProblemsController {
   projectChanged(): void;
   /** Open a listed position (zero-based, as the server gives it). */
   open(path: string, line: number, character: number): void;
+  /** Search the declarations of every program of the focused game (TOOL-14); an empty query lists them all. */
+  symbols(query: string): Promise<ProjectSymbolsAnswer>;
   dispose(): void;
 }
 
 /** How often, and how long apart, a check waits for the host's first project snapshot (about five seconds in all). */
 const SNAPSHOT_WAITS = 20;
 const SNAPSHOT_WAIT_MS = 250;
+/** How often an empty symbol list is asked again, in case the server had no snapshot yet (about one second). */
+const SYMBOL_WAITS = 4;
 
 const EMPTY: ProblemsState = { status: "idle", message: null, files: [], errors: 0, warnings: 0, checked: false };
 
@@ -218,7 +247,34 @@ export function createProblemsController(options: ProblemsControllerOptions): Pr
     set({ status: "ready", message: null, files, checked: true });
   };
 
+  /** A short-lived lease: the host keeps the client warm for a few seconds, so typing in the palette reuses it. */
+  const symbols = async (query: string): Promise<ProjectSymbolsAnswer> => {
+    if (disposed) return { ok: false, message: "The project was closed." };
+    const leased = await options.lease(main);
+    if (!leased.ok) return { ok: false, message: leased.message };
+    try {
+      // A client just started may not have the host's first snapshot yet; an empty list is asked again briefly.
+      for (let attempt = 0; ; attempt += 1) {
+        const answer = await leased.client.request<readonly WireSymbol[] | null>(PROJECT_SYMBOLS_METHOD, { query });
+        const found: ProjectSymbol[] = [];
+        for (const item of answer ?? []) {
+          const path = options.pathOf(item.location.uri);
+          const kind = SYMBOL_KINDS[item.kind];
+          if (path === null || kind === undefined) continue;
+          found.push({ name: item.name, kind, path, line: item.location.range.start.line, character: item.location.range.start.character });
+        }
+        if (found.length > 0 || attempt >= SYMBOL_WAITS || disposed) return { ok: true, symbols: found };
+        await new Promise((resolve) => setTimeout(resolve, SNAPSHOT_WAIT_MS));
+      }
+    } catch (error) {
+      return { ok: false, message: `The project's symbols could not be listed: ${error instanceof Error ? error.message : String(error)}` };
+    } finally {
+      leased.release();
+    }
+  };
+
   return {
+    symbols,
     getSnapshot: () => state,
     subscribe(listener) {
       listeners.add(listener);

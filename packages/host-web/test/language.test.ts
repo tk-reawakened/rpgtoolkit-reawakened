@@ -3,8 +3,8 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { PROJECT_PROBLEMS_METHOD } from "@tk-reawakened/editor-ui";
-import { PROJECT_PROBLEMS_REQUEST } from "@tk-reawakened/lsp/protocol";
+import { PROGRAM_TEXT_METHOD, PROJECT_PROBLEMS_METHOD } from "@tk-reawakened/editor-ui";
+import { PROGRAM_TEXT_REQUEST, PROJECT_PROBLEMS_REQUEST } from "@tk-reawakened/lsp/protocol";
 import { createWebLanguageService, notifyOnChange, projectFileUri, projectFilePath } from "../src/language.ts";
 
 test("#2780 deleting or renaming a directory refreshes the language inventory", async (t) => {
@@ -51,6 +51,7 @@ test("#2780 deleting or renaming a directory refreshes the language inventory", 
 
 test("#5216 Problems asks the server by its own request name and maps its URIs back to project paths", () => {
   equal(PROJECT_PROBLEMS_METHOD, PROJECT_PROBLEMS_REQUEST);
+  equal(PROGRAM_TEXT_METHOD, PROGRAM_TEXT_REQUEST, "#5219 previews of other programs ask by the server's name");
   for (const path of ["Game/Example/Prg/start.prg", "Prg/with space.prg", "Prg/percent%25.prg"]) equal(projectFilePath(projectFileUri(path)), path);
   equal(projectFilePath("file:///elsewhere/a.prg"), null);
   equal(projectFilePath("file:///project/bad%E0.prg"), null);
