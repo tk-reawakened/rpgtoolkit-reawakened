@@ -50,12 +50,12 @@ export const CHANNELS = {
 
 /** One file operation, always naming the project it was made for. */
 export type FsRequest =
-  | { readonly op: "list" | "read" | "createFolder" | "stat" | "delete"; readonly projectId: string; readonly path: string }
+  | { readonly op: "list" | "read" | "readLink" | "createFolder" | "stat" | "delete"; readonly projectId: string; readonly path: string }
   | { readonly op: "readBounded"; readonly projectId: string; readonly path: string; readonly maxBytes: number }
   | { readonly op: "write"; readonly projectId: string; readonly path: string; readonly bytes: Uint8Array }
   | { readonly op: "rename"; readonly projectId: string; readonly path: string; readonly to: string };
 
-export type FsValue = readonly DirectoryEntry[] | Uint8Array | FileStat | void;
+export type FsValue = readonly DirectoryEntry[] | Uint8Array | FileStat | string | void;
 
 /** One change another program (or the editor) made below the project, as the main process saw it. */
 export interface ProjectFileChange {

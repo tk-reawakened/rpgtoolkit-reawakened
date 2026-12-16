@@ -103,6 +103,7 @@ function desktopFileSystem(
   const files = bindProjectFileSystem(projectId, {
     list: (path) => call({ op: "list", projectId, path }),
     read: (path) => call({ op: "read", projectId, path }),
+    readLink: (path) => call<string>({ op: "readLink", projectId, path }),
     readBounded,
     write: (path, bytes) => call({ op: "write", projectId, path, bytes }),
     createFolder: (path) => call({ op: "createFolder", projectId, path }),

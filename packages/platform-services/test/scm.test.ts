@@ -29,6 +29,13 @@ test("Git status, read-only preview, staging, commit and log use the bound proje
   equal(new TextDecoder().decode(preview.value.after), "new\n");
   deepEqual([...(otherFolder.bytesOf("Main/game.prg") ?? [])], [...bytes("not selected\n")]);
   ok((await scm.stage("Main/game.prg")).ok);
+  await host.fs.write("Main/game.prg", bytes("working tree after stage\n"));
+  const split = await scm.diff("Main/game.prg");
+  if (!split.ok) throw new Error(split.error.message);
+  equal(new TextDecoder().decode(split.value.staged?.before ?? undefined), "old\n");
+  equal(new TextDecoder().decode(split.value.staged?.after ?? undefined), "new\n");
+  equal(new TextDecoder().decode(split.value.unstaged?.before ?? undefined), "new\n");
+  equal(new TextDecoder().decode(split.value.unstaged?.after ?? undefined), "working tree after stage\n");
   ok((await scm.commit("only game")).ok);
 
   const commits = await scm.log();
@@ -37,7 +44,7 @@ test("Git status, read-only preview, staging, commit and log use the bound proje
   equal(commits.value[0]!.message, "only game\n");
   const remaining = await scm.status();
   if (!remaining.ok) throw new Error(remaining.error.message);
-  deepEqual(remaining.value.map(({ path }) => path), ["Main/other.prg"]);
+  deepEqual(remaining.value.map(({ path }) => path), ["Main/game.prg", "Main/other.prg"]);
 });
 
 test("a plain folder reports SCM unavailable without changing files", async () => {

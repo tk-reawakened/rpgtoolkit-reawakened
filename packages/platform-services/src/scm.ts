@@ -52,7 +52,7 @@ export interface ScmService {
 }
 
 /** The confined file operations Git needs; a host file system or the desktop project-files adapter satisfies this. */
-export type ScmProjectFiles = Pick<FileSystemService, "list" | "read" | "write" | "createFolder" | "stat" | "delete" | "rename">;
+export type ScmProjectFiles = Pick<FileSystemService, "list" | "read" | "write" | "createFolder" | "stat" | "delete" | "rename" | "readLink">;
 
 interface TextEncoderLike {
   encode(input: string): Uint8Array;
@@ -106,7 +106,15 @@ function fromResult<T>(result: PlatformResult<T>, path: string): T {
 export function createGitFileSystem(project: ScmProjectFiles): FsClient {
   const readFile = async (name: string, options?: string | { readonly encoding?: string | null }): Promise<Uint8Array | string> => {
     const path = gitPath(name);
-    const bytes = fromResult(await project.read(path), path);
+    let result = await project.read(path);
+    if (!result.ok && result.error.code === "permission-denied" && project.readLink !== undefined) {
+      const info = await project.stat(path);
+      if (info.ok && info.value.kind === "link") {
+        const target = await project.readLink(path);
+        result = target.ok ? platformOk(new TextEncoderClass().encode(target.value)) : target;
+      }
+    }
+    const bytes = fromResult(result, path);
     const encoding = typeof options === "string" ? options : options?.encoding;
     return typeof encoding === "string" ? new TextDecoderClass(encoding).decode(bytes) : bytes;
   };
@@ -154,7 +162,12 @@ export function createGitFileSystem(project: ScmProjectFiles): FsClient {
     fromResult(await project.rename(source, destination), `${source} -> ${destination}`);
   };
   const unsupportedLink = async (...paths: string[]): Promise<never> => fsFailure("EINVAL", paths.join(" -> "));
-  const promises = { readFile, writeFile, unlink: remove, readdir, mkdir, rmdir, stat, lstat: stat, rename, readlink: unsupportedLink, symlink: unsupportedLink };
+  const readlink = async (name: string): Promise<string> => {
+    const path = gitPath(name);
+    if (project.readLink === undefined) return unsupportedLink(path);
+    return fromResult(await project.readLink(path), path);
+  };
+  const promises = { readFile, writeFile, unlink: remove, readdir, mkdir, rmdir, stat, lstat: stat, rename, readlink, symlink: unsupportedLink };
   return { promises } as FsClient;
 }
 
@@ -315,8 +328,19 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
         const stagedEntry = index.value.find((entry) => entry.path === path && entry.stage === 0);
         const stagedBytes = stagedEntry === undefined ? null : await readOidBlob(repo, stagedEntry.oid);
         const current = await project.read(path);
-        if (!current.ok && current.error.code !== "not-found") return current;
-        const worktree = current.ok ? current.value : null;
+        if (!current.ok && current.error.code !== "not-found" && current.error.code !== "permission-denied") return current;
+        let worktree = current.ok ? current.value : null;
+        if (!current.ok && current.error.code === "permission-denied") {
+          const info = await project.stat(path);
+          if (info.ok && info.value.kind === "link" && project.readLink !== undefined) {
+            const target = await project.readLink(path);
+            if (!target.ok) return target;
+            worktree = new TextEncoderClass().encode(target.value);
+          } else if (info.ok && info.value.kind === "link") {
+            return platformError("unavailable", "This host cannot safely preview symbolic links.");
+          } else if (!info.ok) return info;
+          else return current;
+        }
         const staged = comparison(head, stagedBytes);
         const unstaged = comparison(stagedBytes, worktree);
         return platformOk({ path, staged, unstaged, before: head, after: worktree, binary: containsNul(head) || containsNul(worktree) });
@@ -333,11 +357,17 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
           if (index.value.some((entry) => entry.path === path && entry.stage !== 0)) {
             return platformError("invalid-request", `${path} has an unmerged Git conflict. Staging is blocked so its worktree bytes are not silently resolved.`);
           }
-          const current = await project.read(path);
-          if (current.ok) {
+          const current = await project.stat(path);
+          if (current.ok && current.value.kind === "link") {
+            if (project.readLink === undefined) return platformError("unavailable", "This host cannot safely stage symbolic links.");
             await git.add({ ...repo, filepath: path });
             return platformOk(undefined);
           }
+          if (current.ok && current.value.kind === "file") {
+            await git.add({ ...repo, filepath: path });
+            return platformOk(undefined);
+          }
+          if (current.ok) return platformError("is-a-directory", `${path} is a folder.`);
           if (current.error.code !== "not-found") return current;
           const row = (await git.statusMatrix({ ...repo, filepaths: [path], refresh: true })).find(([candidate]) => candidate === path);
           const inIndex = index.value.some((entry) => entry.path === path && entry.stage === 0);

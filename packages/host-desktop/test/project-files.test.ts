@@ -79,6 +79,9 @@ test("a file link out of the project is not followed", async (t) => {
   }
   assert.equal(code(await files.read("leaf")), "permission-denied");
   assert.equal(code(await files.write("leaf", bytes("changed"))), "permission-denied");
+  const target = await files.readLink!("leaf");
+  assert.ok(target.ok);
+  assert.equal(target.value, join(outside, "secret.txt"));
   assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
 });
 

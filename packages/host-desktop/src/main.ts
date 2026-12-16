@@ -451,6 +451,7 @@ async function fsRequest(value: unknown): Promise<PlatformResult<FsValue>> {
   switch (request.op) {
     case "list": return files.list(request.path);
     case "read": return files.read(request.path);
+    case "readLink": return files.readLink(request.path);
     case "readBounded": return files.readBounded(request.path, request.maxBytes);
     case "write": return files.write(request.path, request.bytes);
     case "createFolder": return files.createFolder(request.path);

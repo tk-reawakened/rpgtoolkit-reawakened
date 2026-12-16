@@ -12,6 +12,8 @@ import { platformError, type Disposable, type PlatformResult } from "./result.ts
 export interface FileSystemService {
   /** The entries directly inside the folder `path`, in no promised order. */
   list(path: string): Promise<PlatformResult<readonly DirectoryEntry[]>>;
+  /** Read a symbolic link's target string without following the link; hosts without links may omit this capability. */
+  readLink?(path: string): Promise<PlatformResult<string>>;
   /** The whole file as bytes. */
   read(path: string): Promise<PlatformResult<Uint8Array>>;
   /** Read at most the first `maxBytes` bytes. Hosts without a safe bounded read may omit this capability. */
@@ -70,6 +72,7 @@ export function bindProjectFileSystem(
   return {
     list: (path) => fs.list(path),
     read: (path) => fs.read(path),
+    ...(fs.readLink === undefined ? {} : { readLink: (path: string) => fs.readLink!(path) }),
     write: (path, bytes) => fs.write(path, bytes),
     createFolder: (path) => fs.createFolder(path),
     stat: (path) => fs.stat(path),

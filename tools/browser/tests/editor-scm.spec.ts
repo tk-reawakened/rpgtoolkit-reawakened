@@ -65,12 +65,24 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     await expect(page.getByRole("region", { name: "Source control" })).toBeVisible();
     await expect(page.getByRole("button", { name: "notes.txt", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "notes.txt", exact: true }).click();
-    await expect(page.getByLabel("Text diff for notes.txt")).toContainText("selected browser folder bytes");
-    await page.getByRole("button", { name: "Stage", exact: true }).click();
+    await expect(page.getByLabel("Unstaged text diff for notes.txt")).toContainText("selected browser folder bytes");
+    await page.getByRole("button", { name: "Stage notes.txt", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Stage notes.txt", exact: true })).toHaveCount(0);
+    await page.evaluate(async () => {
+      const folder = (window as ScmProofWindow).__tkrScmFolder!;
+      const writable = await (await folder.getFileHandle("notes.txt")).createWritable();
+      await writable.write("working tree after stage\\n");
+      await writable.close();
+    });
+    await page.getByRole("button", { name: "Refresh source control" }).click();
+    await page.getByRole("button", { name: "notes.txt", exact: true }).click();
+    await expect(page.getByLabel("Staged text diff for notes.txt")).toContainText("selected browser folder bytes");
+    await expect(page.getByLabel("Unstaged text diff for notes.txt")).toContainText("working tree after stage");
+
     await page.getByLabel("Commit message").fill("selected-folder browser commit");
     await page.getByRole("button", { name: "Commit staged changes" }).click();
     await expect(page.getByText(/selected-folder browser commit/)).toBeVisible();
-    await expect(page.getByText("No changed files.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "notes.txt", exact: true })).toBeVisible();
     const bytes = await page.evaluate(async () => {
       const folder = (window as ScmProofWindow).__tkrScmFolder!;
       const read = async (root: FileSystemDirectoryHandle, name: string): Promise<number[]> =>
@@ -80,7 +92,7 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
         sibling: await read(await navigator.storage.getDirectory(), "scm-sibling.txt"),
       };
     });
-    expect(new TextDecoder().decode(new Uint8Array(bytes.note))).toBe("selected browser folder bytes\n");
+    expect(new TextDecoder().decode(new Uint8Array(bytes.note))).toBe("working tree after stage\\n");
     expect(new TextDecoder().decode(new Uint8Array(bytes.sibling))).toBe(sibling);
   } finally {
     await page.evaluate(async (name) => {

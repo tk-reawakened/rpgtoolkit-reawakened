@@ -144,6 +144,7 @@ test("every allowed operation passes the schema and the bound project", () => {
     { op: "list", projectId: PROJECT, path: "" },
     { op: "list", projectId: PROJECT, path: "Main" },
     { op: "read", projectId: PROJECT, path: "Main/game.gam" },
+    { op: "readLink", projectId: PROJECT, path: "Main/link" },
     { op: "readBounded", projectId: PROJECT, path: "Main/game.gam", maxBytes: 0 },
     { op: "readBounded", projectId: PROJECT, path: "Main/game.gam", maxBytes: 4096 },
     { op: "write", projectId: PROJECT, path: "Main/game.gam", bytes: new Uint8Array(0) },
