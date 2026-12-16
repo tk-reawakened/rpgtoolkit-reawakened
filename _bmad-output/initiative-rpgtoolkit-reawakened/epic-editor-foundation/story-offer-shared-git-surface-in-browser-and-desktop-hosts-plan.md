@@ -3,7 +3,7 @@ title: 'Offer a shared Git surface in browser and desktop hosts'
 type: 'feature'
 ticket: 15
 created: '2026-12-15'
-status: 'in-progress'
+status: 'done'
 baseline_revision: '167e9e4d72c474d0fe8201bd9549310232dc3bce'
 route: 'full'
 route_source: 'auto'
@@ -72,7 +72,7 @@ Owner selection received in session: proceed with isomorphic-git 1.45.12; select
 
 ## Review Triage Log
 
-- Owner triage: the theoretical race in which an external application retargets a POSIX symlink between stage preflight and `git.add` was not reproduced. Track as P3 follow-up, not a merge gate; promote only if reproduced.
+- Owner triage: the theoretical race in which an external application retargets a POSIX symlink between stage preflight and `git.add` was not reproduced. Track as P3 follow-up #5209, not a merge gate; promote only if reproduced.
 
 ## Verification
 
