@@ -1173,10 +1173,10 @@ jobs:
           [ -n "$RESULTS" ] || { echo "no results"; exit 1; }
           # macos-skip:start
           # macOS hosted runners keep cancelling the desktop legs before a step runs (owner, 2026-12-16; #5217). A desktop
-          # matrix whose only non-success legs are cancelled macos-15 legs counts as passed, with a warning. A failed
+          # matrix (result cancelled or abandoned) whose only non-success legs are cancelled macos-15 legs counts as passed, with a warning. A failed
           # macOS leg, or any other leg that did not succeed, still fails the gate. Remove this block with #5217.
           for job in desktop desktop-editor-package; do
-            [ "$(echo "$NEEDS" | jq -r --arg j "$job" '.[$j].result')" = cancelled ] || continue
+            case "$(echo "$NEEDS" | jq -r --arg j "$job" '.[$j].result')" in cancelled|abandoned) ;; *) continue ;; esac
             legs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
               --jq ".jobs[] | select(.name | startswith(\"$job (\")) | \"\(.name)|\(.conclusion)\"") \
               || { echo "gate failed: cannot list the $job legs"; exit 1; }

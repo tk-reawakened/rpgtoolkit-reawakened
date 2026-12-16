@@ -359,6 +359,8 @@ test("gate skips a desktop job only when its cancelled legs are all macos-15 (#5
       equal(run.status, 1, `gate accepted ${JSON.stringify(legs)}`);
       match(run.stdout, /gate failed/u);
     }
+    const abandoned = verdict("abandoned", "desktop (ubuntu-24.04)|success\ndesktop (macos-15)|cancelled\ndesktop (windows-2022)|success");
+    equal(abandoned.status, 0, abandoned.stdout + abandoned.stderr);
     equal(verdict("failure", "desktop (macos-15)|failure").status, 1, "a failed desktop job is never skipped");
   } finally {
     rmSync(bin, { recursive: true, force: true });
