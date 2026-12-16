@@ -103,6 +103,7 @@ function desktopFileSystem(
   const files = bindProjectFileSystem(projectId, {
     list: (path) => call({ op: "list", projectId, path }),
     read: (path) => call({ op: "read", projectId, path }),
+    readLink: (path) => call<string>({ op: "readLink", projectId, path }),
     readBounded,
     write: (path, bytes) => call({ op: "write", projectId, path, bytes }),
     createFolder: (path) => call({ op: "createFolder", projectId, path }),
@@ -137,6 +138,7 @@ export function createDesktopStorage(
   return {
     files,
     capabilities: ["fileWatch"],
+    symlinkTargetStyle: bridge.windowsPathSemantics ? "windows" : "posix",
     // The question stays the page's own; the save destination is the system's window.
     dialogs: (page: DialogService): DialogService => ({
       ask: (question) => page.ask(question),

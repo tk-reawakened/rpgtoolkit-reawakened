@@ -4,6 +4,7 @@ import type { FileSystemService } from "./fs.ts";
 import type { LanguageService } from "./language.ts";
 import type { PlatformResult } from "./result.ts";
 import type { RunService } from "./run.ts";
+import type { ScmService } from "./scm.ts";
 
 /** A command the host may show in its native application menu. */
 export interface NativeMenuCommand {
@@ -257,4 +258,6 @@ export interface PlatformServices {
   readonly clipboard?: ClipboardService;
   /** Present when the host declares `audioOutput`. */
   readonly audioOutput?: AudioOutputService;
+  /** Present when the host declares `scm`; bound to the explicitly selected project folder. */
+  readonly scm?: ScmService;
 }

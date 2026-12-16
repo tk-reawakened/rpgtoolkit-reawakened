@@ -26,6 +26,7 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
     const refused = (code: "invalid-request" | "invalid-path" | "unavailable", message: string) =>
       ({ ok: false, error: { code, message } }) as const;
     const bridge: EditorBridge = {
+      windowsPathSemantics: false,
       initialProject: async () => null,
       openProject: async () => refused("unavailable", "No folder was chosen."),
       recentProjects: async () => ({ ok: true, value: [] }),
@@ -44,6 +45,9 @@ export function createDesktopConformanceHost(fixture: Uint8Array, act: Act): Con
         switch (request.op) {
           case "list": return files.list(request.path) as Promise<PlatformResult<FsValue>>;
           case "read": return files.read(request.path);
+          case "readLink": return files.readLink === undefined
+            ? refused("unavailable", "This test filesystem cannot read symbolic links.")
+            : files.readLink(request.path);
           case "readBounded": return files.readProjectBounded(ID, request.path, request.maxBytes, new AbortController().signal);
           case "stat": return files.stat(request.path);
           case "createFolder": return files.createFolder(request.path);

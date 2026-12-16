@@ -4,7 +4,7 @@
 // workspace and page dialogs; VS Code's workbench calling the custom editor provider), and reads back what the mounted
 // `editor-ui` view shows. The cases import no test framework and no Node module.
 import { createDocumentIdentity, createMainDocument, type MainDocument } from "@tk-reawakened/editor-model";
-import type { Capabilities } from "@tk-reawakened/platform-services";
+import type { Capabilities, ScmService } from "@tk-reawakened/platform-services";
 
 /** The fixture project every host is built over: two main files with distinct titles. */
 export const GAME = "Main/example.gam";
@@ -73,6 +73,8 @@ export interface ConformanceHost {
   readonly name: string;
   /** What the host declares to `editor-ui` (AD-20). */
   readonly capabilities: Capabilities;
+  /** The source-control service bound to this selected folder, when the host claims the capability. */
+  readonly scm?: ScmService;
   /**
    * How many writes one save makes while edits keep arriving during them: one where a later edit simply stays dirty,
    * more where the host writes it in the same save (ADR 0022 D14.6).
@@ -672,7 +674,7 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
     async run(host, fixture) {
       for (const capability of host.capabilities) {
         // `clipboard` is declared where the page has an asynchronous clipboard and is backed by `packages/host-web/test/clipboard.test.ts`.
-        const capabilityIsBacked = ["folderWrite", "fileWatch", "stableProjectHandle", "backup", "conflictReload", "conflictAutoSave", "pickFile", "clipboard"].includes(capability)
+        const capabilityIsBacked = ["folderWrite", "fileWatch", "stableProjectHandle", "backup", "conflictReload", "conflictAutoSave", "pickFile", "clipboard", "scm"].includes(capability)
           || (capability === "artworkSourceRecipeEditing" && host.name === "browser host");
         check(capabilityIsBacked, `${host.name} claims only what it does (${capability})`);
       }

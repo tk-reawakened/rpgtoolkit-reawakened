@@ -12,6 +12,8 @@ import { platformError, type Disposable, type PlatformResult } from "./result.ts
 export interface FileSystemService {
   /** The entries directly inside the folder `path`, in no promised order. */
   list(path: string): Promise<PlatformResult<readonly DirectoryEntry[]>>;
+  /** Read a symbolic link's target string without following the link; hosts without links may omit this capability. */
+  readLink?(path: string): Promise<PlatformResult<string>>;
   /** The whole file as bytes. */
   read(path: string): Promise<PlatformResult<Uint8Array>>;
   /** Read at most the first `maxBytes` bytes. Hosts without a safe bounded read may omit this capability. */
@@ -38,7 +40,7 @@ export interface FileSystemService {
    * `not-a-directory` and nothing is changed. `""` (the root) is not a valid argument.
    */
   createFolder(path: string): Promise<PlatformResult<void>>;
-  /** The kind, size and modification time of a file or folder. */
+  /** The kind, size, modification time and executable bit of a file or folder. */
   stat(path: string): Promise<PlatformResult<FileStat>>;
   /** Remove a file, or a folder and everything in it. */
   delete(path: string): Promise<PlatformResult<void>>;
@@ -70,6 +72,7 @@ export function bindProjectFileSystem(
   return {
     list: (path) => fs.list(path),
     read: (path) => fs.read(path),
+    ...(fs.readLink === undefined ? {} : { readLink: (path: string) => fs.readLink!(path) }),
     write: (path, bytes) => fs.write(path, bytes),
     createFolder: (path) => fs.createFolder(path),
     stat: (path) => fs.stat(path),
@@ -115,6 +118,8 @@ export interface FileStat {
   readonly size: number;
   /** The last modification, in milliseconds since the epoch of the host's clock. */
   readonly modifiedMs: number;
+  /** Whether a regular file has any executable bit set; null when the host cannot inspect POSIX mode. */
+  readonly executable: boolean | null;
 }
 
 /** One observed change. */

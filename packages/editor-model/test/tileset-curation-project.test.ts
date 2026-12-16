@@ -385,7 +385,7 @@ test("curation captures zero-byte and exact-limit ordinary files but refuses ove
   const fs = {
     ...f.host.fs,
     statProject: (requested: string, candidate: string) => candidate === oversized || candidate === drift
-      ? Promise.resolve(platformOk({ kind: "file" as const, size: candidate === oversized ? limit + 1 : 2, modifiedMs: 0 }))
+      ? Promise.resolve(platformOk({ kind: "file" as const, size: candidate === oversized ? limit + 1 : 2, modifiedMs: 0, executable: false }))
       : f.host.fs.statProject(requested, candidate),
     readProject: (requested: string, candidate: string) => {
       reads.push(candidate);

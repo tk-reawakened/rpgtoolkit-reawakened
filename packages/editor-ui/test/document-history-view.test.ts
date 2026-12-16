@@ -6,6 +6,7 @@ import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createDocumentWorkspace, createTilesetCurationSession, type AnyDocument, type DocumentWorkspace } from "@tk-reawakened/editor-model";
 import { tilesetDetail, writeTileset } from "@tk-reawakened/core";
+import { platformOk, type ScmService } from "@tk-reawakened/platform-services";
 import type { OpenCurationReview } from "../src/curation-history.ts";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { ViewDocument } from "../src/mount.ts";
@@ -38,8 +39,8 @@ after(() => {
 
 // Web Crypto answers on a later event-loop turn than a microtask, so waiting yields to the loop until the state the
 // assertion needs is there (no timer, no guessed duration); a state that never arrives fails with the page.
-async function settleUntil(check: () => boolean, what: string): Promise<void> {
-  for (let turn = 0; turn < 20_000; turn += 1) {
+async function settleUntil(check: () => boolean, what: string, maxTurns = 20_000): Promise<void> {
+  for (let turn = 0; turn < maxTurns; turn += 1) {
     if (check()) return;
     await act(async () => { await yieldTurn(); });
   }
@@ -86,12 +87,13 @@ async function setUp(policy: Partial<{ mergeWindowMs: number; autoFloorMs: numbe
   return { host, workspace, document: opened.document, el };
 }
 
-function show(fixture: Fixture & { readonly activePath?: string }): void {
+function show(fixture: Fixture & { readonly activePath?: string }, scm?: ScmService): void {
   void act(() => {
     mountHistory(fixture.el, {
       workspace: fixture.workspace,
       files: fixture.host.fs,
       activePath: fixture.activePath ?? PATH,
+      ...(scm === undefined ? {} : { scm }),
       mountPreview: (element, preview: AnyDocument) => mount(element, { nativeRegionBrushAuthoring: null, document: preview as unknown as ViewDocument, services: fixture.host }),
     });
   });
@@ -203,6 +205,207 @@ test("native clip history compares saved UTF-8 versions line by line", async () 
   const comparison = fixture.el.querySelector("[aria-label='Line comparison']")!;
   match(comparison.textContent ?? "", /delay: 0\.15/);
   match(comparison.textContent ?? "", /delay: 0\.25/);
+});
+
+test("SCM refresh hides stale diff and disables commit until the new preview is loaded", async () => {
+  const fixture = await setUp();
+  let unstaged = true;
+  let stagedBytes = "A";
+  let stageStarted = false;
+  let stageCalls = 0;
+  let logCalls = 0;
+  let diffCalls = 0;
+  let commitCalls = 0;
+  let pauseStatuses = 0;
+  let staleStatusReturned = false;
+  let currentRefreshDiffStarted = false;
+  let currentRefreshDiffReturned = false;
+  let releaseStageGate!: () => void;
+  let releaseCurrentDiff!: () => void;
+  let stageReleased = false;
+  const statusReleases: Array<() => void> = [];
+  const stageGate = new Promise<void>((resolve) => { releaseStageGate = resolve; });
+  const currentDiffGate = new Promise<void>((resolve) => { releaseCurrentDiff = resolve; });
+  const releaseStage = (): void => {
+    if (stageReleased) return;
+    stageReleased = true;
+    releaseStageGate();
+  };
+  const scm: ScmService = {
+    status: async () => {
+      if (pauseStatuses > 0) {
+        const callIndex = 2 - pauseStatuses;
+        pauseStatuses -= 1;
+        await new Promise<void>((resolve) => { statusReleases[callIndex] = resolve; });
+        if (callIndex === 0) staleStatusReturned = true;
+      }
+      return platformOk([{ path: "notes.txt", staged: true, unstaged }]);
+    },
+    diff: async (path) => {
+      const call = ++diffCalls;
+      const before = new TextEncoder().encode("old");
+      const after = new TextEncoder().encode(stagedBytes);
+      const working = new TextEncoder().encode(unstaged ? "B" : stagedBytes);
+      if (call === 2) {
+        currentRefreshDiffStarted = true;
+        await currentDiffGate;
+        currentRefreshDiffReturned = true;
+      }
+      return platformOk({
+        path,
+        staged: { before, after, binary: false, mode: null },
+        unstaged: unstaged ? { before: after, after: working, binary: false, mode: null } : null,
+        before,
+        after: working,
+        binary: false,
+      });
+    },
+    stage: async () => {
+      stageCalls += 1;
+      stageStarted = true;
+      await stageGate;
+      stagedBytes = "B";
+      unstaged = false;
+      return platformOk(undefined);
+    },
+    commit: async (message) => {
+      commitCalls += 1;
+      return platformOk({ oid: "a".repeat(40), message, author: { name: "Toolkit", email: "toolkit@example.invalid" }, timestamp: 1 });
+    },
+    log: async () => { logCalls += 1; return platformOk([]); },
+  };
+  show(fixture, scm);
+  await act(() => { buttonWith(fixture.el, "Source Control").click(); });
+  await settleUntil(() => fixture.el.querySelector("section[aria-label='Source control']") !== null, "source control panel", 500);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "notes.txt") !== null, "initial source control load", 500);
+  await settleUntil(() => buttonWith(fixture.el, "Stage").disabled === false, "the initial refresh to finish", 500);
+  await act(() => { buttonWith(fixture.el, "notes.txt").click(); });
+  await settleUntil(() => fixture.el.querySelector("[aria-label='Unstaged text diff for notes.txt']")?.textContent?.includes("A") === true, "the initial A preview", 500);
+  const message = fixture.el.querySelector<HTMLInputElement>("input[required]")!;
+  await act(() => { message.value = "race proof"; message.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(() => { buttonWith(fixture.el, "Stage").click(); });
+  try {
+    await settleUntil(() => stageStarted, "stage is waiting for the index write", 500);
+    equal(fixture.el.querySelector("[aria-label='Diff preview for notes.txt']"), null, "stage invalidates the old preview before the index write finishes");
+    equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "commit is disabled while stage is pending");
+
+    pauseStatuses = 2;
+    await act(() => { buttonWith(fixture.el, "Refresh source control").click(); });
+    await act(async () => { await fixture.document.save("manual"); });
+    await settleUntil(() => statusReleases.length === 2, "the overlapping refresh and save SCM reads", 500);
+    equal(fixture.el.querySelector("[aria-label='Diff preview for notes.txt']"), null, "concurrent refresh cannot restore the stale preview");
+    equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "refresh and save cannot clear the stage lock");
+
+    statusReleases[1]!();
+    await settleUntil(() => currentRefreshDiffStarted, "the newer refresh's diff", 500);
+    releaseCurrentDiff();
+    await settleUntil(() => currentRefreshDiffReturned, "the newer refresh's diff completion", 500);
+    equal(logCalls, 2, "only the current overlapping refresh reads the log");
+    await act(async () => { await yieldTurn(); });
+    equal(fixture.el.querySelector("[aria-label='Diff preview for notes.txt']"), null, "a completed refresh cannot restore a stale preview during stage");
+    equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "a completed refresh cannot enable commit during stage");
+    statusReleases[0]!();
+    await settleUntil(() => staleStatusReturned, "the superseded refresh's status response", 500);
+    await act(async () => { await yieldTurn(); });
+    equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "the superseded refresh cannot enable commit during stage");
+
+    releaseStage();
+    await settleUntil(() => fixture.el.querySelector("[aria-label='Staged text diff for notes.txt']")?.textContent?.includes("B") === true, "the replacement staged preview", 500);
+    equal(stageCalls, 1, "one stage request completed");
+    equal(buttonWith(fixture.el, "Commit staged changes").disabled, false, "commit becomes available only with the replacement preview");
+    await act(() => { buttonWith(fixture.el, "Commit staged changes").click(); });
+    await settleUntil(() => commitCalls === 1, "the commit", 500);
+  } finally {
+    releaseStage();
+    for (const release of statusReleases) release();
+    releaseCurrentDiff();
+  }
+});
+
+test("a remounted source-control panel waits for an in-flight stage before reading Git state", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.workspace.dispose(); fixture.el.remove(); });
+
+  const stagedBytes = new TextEncoder().encode("staged B");
+  let stagePending = false;
+  let staged = false;
+  let commitCount = 0;
+  let finishStage!: () => void;
+  let stageEnteredResolve!: () => void;
+  let releaseStage!: () => void;
+  let stageDone = Promise.resolve();
+  const stageGate = new Promise<void>((resolve) => { releaseStage = resolve; });
+  const stageEntered = new Promise<void>((resolve) => { stageEnteredResolve = resolve; });
+  const scm: ScmService = {
+    async status() {
+      if (stagePending) await stageDone;
+      return platformOk([{ path: PATH, staged, unstaged: !staged }]);
+    },
+    async diff(path) {
+      if (stagePending) await stageDone;
+      const change = { before: null, after: stagedBytes, binary: false, mode: null };
+      return platformOk({
+        path,
+        staged: staged ? change : null,
+        unstaged: staged ? null : change,
+        before: null,
+        after: stagedBytes,
+        binary: false,
+      });
+    },
+    async stage() {
+      stagePending = true;
+      stageDone = new Promise<void>((resolve) => { finishStage = resolve; });
+      stageEnteredResolve();
+      await stageGate;
+      staged = true;
+      stagePending = false;
+      finishStage();
+      return platformOk(undefined);
+    },
+    async commit(message) {
+      commitCount += 1;
+      return platformOk({ oid: "commit", message, author: { name: "Toolkit", email: "toolkit@example.invalid" }, timestamp: 0 });
+    },
+    async log() {
+      if (stagePending) await stageDone;
+      return platformOk([]);
+    },
+  };
+  show(fixture, scm);
+  await click(fixture.el, "Source Control", () => fixture.el.querySelector("section[aria-label='Source control']") !== null);
+  await settleUntil(() => buttonWithOrNull(fixture.el, PATH) !== null, "the tracked file");
+  await settleUntil(() => buttonWithOrNull(fixture.el, "Stage")?.disabled === false, "the file's Stage action");
+  await act(() => { buttonWith(fixture.el, "Stage").click(); });
+  try {
+    await stageEntered;
+    const oldPanel = fixture.el.querySelector("section[aria-label='Source control']")!;
+    await click(fixture.el, "Checkpoints", () => oldPanel.isConnected === false);
+    await click(fixture.el, "Source Control", () => {
+      const current = fixture.el.querySelector("section[aria-label='Source control']");
+      return current !== null && current !== oldPanel;
+    });
+    await settleUntil(() => buttonWithOrNull(fixture.el, "Commit staged changes") !== null, "the remounted commit control");
+    const message = fixture.el.querySelector<HTMLInputElement>("input[required]")!;
+    await act(() => { message.value = "after stage"; message.dispatchEvent(new Event("input", { bubbles: true })); });
+    equal(buttonWith(fixture.el, "Commit staged changes").disabled, true, "the remounted panel cannot enable Commit from the pre-stage index");
+    equal(commitCount, 0, "clicking the disabled control does not queue a commit");
+    await act(() => { buttonWith(fixture.el, "Commit staged changes").click(); });
+    equal(commitCount, 0, "a commit cannot begin while Stage is pending");
+
+    releaseStage();
+    await settleUntil(() => buttonWithOrNull(fixture.el, PATH) !== null, "the post-stage status");
+    await act(() => { buttonWith(fixture.el, PATH).click(); });
+    await settleUntil(
+      () => fixture.el.querySelector("[aria-label='Staged text diff for Main/example.gam']")?.textContent?.includes("staged B") === true,
+      "the replacement staged preview",
+    );
+    equal(buttonWith(fixture.el, "Commit staged changes").disabled, false, "the fresh staged index enables Commit");
+    await act(() => { buttonWith(fixture.el, "Commit staged changes").click(); });
+    await settleUntil(() => commitCount === 1, "the single explicit commit");
+  } finally {
+    releaseStage();
+  }
 });
 
 test("the ignore offer asks before writing .gitignore and records nothing when declined", async () => {

@@ -8,3 +8,4 @@ export * from "./language.ts";
 export * from "./creator-tests.ts";
 export * from "./clipboard.ts";
 export * from "./audio.ts";
+export * from "./scm.ts";

@@ -1579,6 +1579,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     ...workspace,
     historyPanel: {
       files: services.fs,
+      scm: services.scm,
+      projectName: project.project.name,
       openCurationReview,
       mountPreview: async (previewElement: HTMLElement, previewDocument: AnyDocument) => {
         const owner = await ownerForPath(previewDocument.identity.path);

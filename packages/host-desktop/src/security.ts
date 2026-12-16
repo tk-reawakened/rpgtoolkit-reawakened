@@ -194,6 +194,7 @@ export type FsRequestCheck =
 const OPERATIONS: Readonly<Record<FsRequest["op"], { readonly fields: readonly string[]; readonly root: boolean }>> = {
   list: { fields: ["op", "projectId", "path"], root: true },
   read: { fields: ["op", "projectId", "path"], root: false },
+  readLink: { fields: ["op", "projectId", "path"], root: false },
   readBounded: { fields: ["op", "projectId", "path", "maxBytes"], root: false },
   write: { fields: ["op", "projectId", "path", "bytes"], root: false },
   createFolder: { fields: ["op", "projectId", "path"], root: false },

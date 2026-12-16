@@ -54,6 +54,7 @@ window.addEventListener("drop", (event) => {
 });
 
 const bridge: EditorBridge = {
+  windowsPathSemantics: process.platform === "win32",
   initialProject: () => ipcRenderer.invoke(CHANNELS.initialProject),
   openProject: () => ipcRenderer.invoke(CHANNELS.openProject),
   recentProjects: () => ipcRenderer.invoke(CHANNELS.recentProjects),

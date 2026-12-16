@@ -297,10 +297,10 @@ export function createMemoryPlatformServices(options: MemoryPlatformOptions = {}
       const key = fold(path);
       const entry = files.get(key);
       if (entry !== undefined) {
-        return Promise.resolve(platformOk({ kind: "file", size: entry.bytes.length, modifiedMs: entry.modifiedMs }));
+        return Promise.resolve(platformOk({ kind: "file", size: entry.bytes.length, modifiedMs: entry.modifiedMs, executable: null }));
       }
       if (!folderExists(key)) return Promise.resolve(platformError("not-found", `${path} does not exist`));
-      return Promise.resolve(platformOk({ kind: "directory", size: 0, modifiedMs: tick }));
+      return Promise.resolve(platformOk({ kind: "directory", size: 0, modifiedMs: tick, executable: false }));
     },
     delete(path): Promise<PlatformResult<void>> {
       const invalid = invalidPath(path, false);

@@ -5,7 +5,7 @@
 // file first and is renamed over the target, so a failed save leaves the old bytes.
 
 import { constants } from "node:fs";
-import { access, lstat, mkdir, open, readdir, realpath, rename, rm, unlink } from "node:fs/promises";
+import { access, lstat, mkdir, open, readdir, readlink, realpath, rename, rm, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import { platformError, platformOk, type DirectoryEntry, type FileStat, type PlatformResult } from "@tk-reawakened/platform-services";
@@ -17,6 +17,7 @@ export interface ProjectFiles {
   readonly root: string;
   list(path: string): Promise<PlatformResult<readonly DirectoryEntry[]>>;
   read(path: string): Promise<PlatformResult<Uint8Array>>;
+  readLink(path: string): Promise<PlatformResult<string>>;
   readBounded(path: string, maxBytes: number): Promise<PlatformResult<Uint8Array>>;
   write(path: string, bytes: Uint8Array): Promise<PlatformResult<void>>;
   createFolder(path: string): Promise<PlatformResult<void>>;
@@ -159,6 +160,15 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       }
     },
     read: (path) => readFile(path, null),
+    async readLink(path) {
+      const parts = projectSegments(path, false);
+      if (parts === null) return invalid(path);
+      try {
+        return platformOk(await readlink(await locate(parts, true)));
+      } catch (error) {
+        return failure(error, path);
+      }
+    },
     async readBounded(path, maxBytes) {
       if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
         return platformError("invalid-request", "Bounded read limit must be a non-negative safe integer.");
@@ -220,7 +230,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       try {
         const info = await lstat(await locate(parts, true));
         const kind = info.isSymbolicLink() ? "link" : info.isDirectory() ? "directory" : "file";
-        return platformOk({ kind, size: kind === "file" ? info.size : 0, modifiedMs: info.mtimeMs });
+        return platformOk({ kind, size: kind === "file" ? info.size : 0, modifiedMs: info.mtimeMs, executable: kind === "file" && (info.mode & 0o111) !== 0 });
       } catch (error) {
         return failure(error, path);
       }
