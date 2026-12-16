@@ -173,13 +173,15 @@ type ButtonProps = Omit<JSX.IntrinsicElements["button"], "onClick" | "disabled" 
   readonly display?: "text" | "icon";
   /** Text for this place in the view, such as a confirmation step; the palette keeps the command's label. */
   readonly children?: ComponentChildren;
+  /** Keep a disabled button focusable only when its reason must remain directly available. */
+  readonly focusableWhenDisabled?: boolean;
 };
 
 /** A button drawn from a command: label, icon, tooltip, shortcut and enabled state all come from its definition. */
-export function CommandButton({ command: id, display = "text", children, ...rest }: ButtonProps) {
+export function CommandButton({ command: id, display = "text", children, focusableWhenDisabled = false, ...rest }: ButtonProps) {
   const { registry, command } = useScopeCommand(id);
   const run = (): void => { registry.execute(id); };
-  const disabledWithReason = command.disabled === true && command.disabledReason !== undefined;
+  const disabledWithReason = focusableWhenDisabled && command.disabled === true && command.disabledReason !== undefined;
   const [reasonId] = useState(() => `tkr-command-disabled-reason-${++disabledReasonsMade}`);
   const describedBy = disabledWithReason
     ? [rest["aria-describedby"], reasonId].filter(Boolean).join(" ")

@@ -69,7 +69,7 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
 
   return (
     <section class="tkr-game" aria-label="Game">
-      <CommandButton command="game.openSettings" class="tkr-game-settings">Game settings</CommandButton>
+      <CommandButton command="game.openSettings" class="tkr-game-settings" focusableWhenDisabled>Game settings</CommandButton>
       {groups === null ? <p class="tkr-game-state" role="status">Reading the project…</p> : null}
       {groups !== null && groups.length === 0 ? <p class="tkr-game-state" role="status">This project has no game files yet.</p> : null}
       {problem === null ? null : <p class="tkr-game-problem" role="alert">{problem}</p>}

@@ -89,7 +89,7 @@ const unavailableCommands = defineCommands<{ readonly run: () => void }>([
 function UnavailableView() {
   const commands = toolkit.useEditorCommands(unavailableCommands, { run: () => {} });
   return h(toolkit.CommandScope, { commands, as: "section" },
-    h(toolkit.CommandButton, { command: "game.openSettings", class: "tkr-game-settings" }),
+    h(toolkit.CommandButton, { command: "game.openSettings", class: "tkr-game-settings", focusableWhenDisabled: true }),
     h(toolkit.CommandMenuItem, { command: "game.openSettings" }));
 }
 async function mountUnavailable(): Promise<HTMLElement> {
@@ -101,7 +101,7 @@ async function mountUnavailable(): Promise<HTMLElement> {
 const count = (root: HTMLElement): string => root.querySelector(".count")!.textContent ?? "";
 const buttons = (root: HTMLElement, id: string): HTMLButtonElement[] => Array.from(root.querySelectorAll<HTMLButtonElement>(`[data-command="${id}"]`));
 
-test("controls drawn from a command take its label, icon, shortcut and enabled state, and run it", async () => {
+test("controls drawn from a command take its label, icon, shortcut and native disabled state", async () => {
   const shelf = await mountShelf();
   ok(shelf.hasAttribute("data-tkr-command-scope"), "the view's own root is the scope; no wrapper element");
   const [text, icon] = buttons(shelf, "shelf.add");
@@ -112,8 +112,8 @@ test("controls drawn from a command take its label, icon, shortcut and enabled s
   ok(icon!.querySelector("svg") !== null);
   const [clear] = buttons(shelf, "shelf.clear");
   equal(clear!.textContent, "Empty it", "a view may word the button for its place");
-  equal(clear!.disabled, false, "reasoned disabled controls remain keyboard-focusable");
-  equal(clear!.getAttribute("aria-disabled"), "true");
+  equal(clear!.disabled, true, "reasoned commands retain native disabled semantics by default");
+  equal(clear!.getAttribute("aria-disabled"), null);
   equal(clear!.title, "The shelf is already empty", "a disabled control says why");
 
   await act(() => { text!.click(); });
@@ -121,8 +121,8 @@ test("controls drawn from a command take its label, icon, shortcut and enabled s
   equal(buttons(shelf, "shelf.clear")[0]!.disabled, false, "enabled state follows the editor's state");
   await act(() => { icon!.click(); });
   equal(count(shelf), "2");
-  equal(buttons(shelf, "shelf.add")[0]!.disabled, false);
-  equal(buttons(shelf, "shelf.add")[0]!.getAttribute("aria-disabled"), "true");
+  equal(buttons(shelf, "shelf.add")[0]!.disabled, true);
+  equal(buttons(shelf, "shelf.add")[0]!.getAttribute("aria-disabled"), null);
   equal(buttons(shelf, "shelf.add")[0]!.title, "The shelf is full");
   equal(exposed!.execute("shelf.add"), false, "the registry refuses a disabled command too");
   equal(count(shelf), "2");

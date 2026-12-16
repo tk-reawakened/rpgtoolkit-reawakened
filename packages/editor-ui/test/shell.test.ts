@@ -540,7 +540,8 @@ test("the navigator switches between Game and Files, keeping each one's state, a
   await click(navigator.querySelector<HTMLButtonElement>('.tkr-navigator-new > button[aria-label="New"]')!);
   const items = [...s.el.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="New"] [role="menuitem"]')];
   deepEqual(items.map((item) => item.querySelector("span")?.textContent), ["New Board…", "New Animation…", "New Program…", "New Font…", "New Animated Tile…"]);
-  equal(items[1]!.disabled, true, "an action this host does not offer is shown disabled, with the reason");
+  equal(items[1]!.disabled, false, "disabled menu items stay in the menu's keyboard navigation");
+  equal(items[1]!.getAttribute("aria-disabled"), "true", "an action this host does not offer is exposed as disabled");
   match(items[1]!.title, /cannot create animations/);
   await click(items[0]!);
   equal(newBoards, 1);
