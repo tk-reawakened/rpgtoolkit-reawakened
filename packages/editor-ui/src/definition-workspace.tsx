@@ -103,6 +103,32 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
   return document.scrollingElement instanceof HTMLElement ? document.scrollingElement : null;
 }
 
+/**
+ * The inspector shelf for a character or item, after the connected-editor mockup: the file it inspects, then either the
+ * map sprite (every section but Appearance) or the selected stance's assignment and bases, which SpriteView portals
+ * into the mount below.
+ */
+function DefinitionInspector({ doc, fs, kind, inAppearance, showAppearance, onAppearanceTarget, target }: {
+  readonly doc: SpriteViewDocument;
+  readonly fs: DefinitionWorkspaceProps["fs"];
+  readonly kind: "Character" | "Item" | "Enemy";
+  readonly inAppearance: boolean;
+  readonly showAppearance: string;
+  readonly onAppearanceTarget: (element: HTMLElement | null) => void;
+  readonly target: HTMLElement | undefined;
+}) {
+  if (target === undefined) return null;
+  return createPortal(
+    <section class="tkr-character-inspector" aria-label={`${kind} inspector actions`}>
+      <p class="tkr-character-inspector-target"><span class="tkr-character-inspector-target-icon" data-icon={kind === "Item" ? "item" : kind === "Enemy" ? "enemy" : "person"} aria-hidden="true" />{documentFileName(doc.identity.path)}</p>
+      {!inAppearance && <CharacterMapSprite doc={doc} fs={fs} />}
+      {!inAppearance && <CommandButton command={showAppearance} class="tkr-character-inspector-link">Edit appearance</CommandButton>}
+      <div class="tkr-character-appearance-inspector-mount" hidden={!inAppearance} ref={onAppearanceTarget} />
+    </section>,
+    target,
+  );
+}
+
 /** A character: Overview, Appearance, Moves, Equipment, Progression and Advanced over one `.tem` document. */
 export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   const { doc } = props;
@@ -159,22 +185,11 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
     ...(props.canOpen === undefined ? {} : { canOpen: props.canOpen }),
     ...(props.pendingEdits === undefined ? {} : { pendingEdits: props.pendingEdits }),
   };
-  const snapshot = useDocumentSnapshot(doc);
-  const fileName = documentFileName(doc.identity.path);
   const [appearanceTarget, setAppearanceTarget] = useState<HTMLElement | null>(null);
-  // The shelf follows the mockup: the file it inspects, then either the map sprite (every section but Appearance) or
-  // the selected stance's assignment and bases, which SpriteView portals into the mount below.
-  const inspector = props.characterInspector === undefined ? null : createPortal(
-    <section class="tkr-character-inspector" aria-label="Character inspector actions">
-      <p class="tkr-character-inspector-target"><span class="tkr-character-inspector-target-icon" aria-hidden="true" />{fileName}</p>
-      {section !== "appearance" && <CharacterMapSprite doc={doc} fs={props.fs} />}
-      {section !== "appearance" && <CommandButton command="character.showAppearance" class="tkr-character-inspector-link">Edit appearance</CommandButton>}
-      <div class="tkr-character-appearance-inspector-mount" hidden={section !== "appearance"} ref={setAppearanceTarget} />
-    </section>,
-    props.characterInspector,
-  );
+  const inspector = <DefinitionInspector doc={doc} fs={props.fs} kind="Character" inAppearance={section === "appearance"}
+    showAppearance="character.showAppearance" onAppearanceTarget={setAppearanceTarget} target={props.characterInspector} />;
 
-  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace tkr-definition-workspace-character" aria-label="Character editor">
+  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace tkr-definition-workspace-document tkr-definition-workspace-character" aria-label="Character editor">
     <DefinitionHeader doc={doc} kind="character" section={CHARACTER_SECTIONS.find((entry) => entry.id === section)?.label ?? ""} />
     <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="character.showAppearance" />
     {inspector}
@@ -210,6 +225,7 @@ export function ItemWorkspace(props: DefinitionWorkspaceProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [section, setSection] = useState<ItemSection>(() => defaultItemSection(snapshot.item));
   const [activeReference, setActiveReference] = useState<ItemReferenceField | null>(null);
+  const [appearanceTarget, setAppearanceTarget] = useState<HTMLElement | null>(null);
   const handlers = useRef<ItemAuthoringHandlers | null>(null);
   const focusSelected = useRef(false);
   const tablist = useRef<HTMLDivElement>(null);
@@ -274,9 +290,11 @@ export function ItemWorkspace(props: DefinitionWorkspaceProps) {
     else tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
   };
 
-  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace" aria-label="Item editor">
+  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace tkr-definition-workspace-document tkr-definition-workspace-item" aria-label="Item editor">
     <DefinitionHeader doc={doc} kind="item" section={ITEM_SECTIONS.find((entry) => entry.id === section)?.label ?? ""} />
     <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="item.showAppearance" />
+    <DefinitionInspector doc={doc} fs={props.fs} kind="Item" inAppearance={section === "appearance"}
+      showAppearance="item.showAppearance" onAppearanceTarget={setAppearanceTarget} target={props.characterInspector} />
     <div class="tkr-definition-body">
       <nav class="tkr-definition-sections" aria-label="Item sections">
         <div ref={tablist} role="tablist" aria-label="Item sections" aria-orientation="vertical" onKeyDown={move}>
@@ -294,7 +312,7 @@ export function ItemWorkspace(props: DefinitionWorkspaceProps) {
       </nav>
       <div ref={panelArea} class="tkr-definition-panels">
         <div class="tkr-definition-panel tkr-definition-panel-appearance" role="tabpanel" id={panelId("appearance")} aria-labelledby={tabId("appearance")} hidden={section !== "appearance"}>
-          <SpriteView {...props} />
+          <SpriteView {...props} {...(appearanceTarget === null ? {} : { characterInspector: appearanceTarget })} />
         </div>
         <ItemAuthoringView
           doc={doc}
@@ -321,6 +339,7 @@ export function EnemyWorkspace(props: DefinitionWorkspaceProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [section, setSection] = useState<EnemySection>(() => defaultEnemySection(snapshot.enemy));
   const [activeReference, setActiveReference] = useState<EnemyReferenceTarget | null>(null);
+  const [appearanceTarget, setAppearanceTarget] = useState<HTMLElement | null>(null);
   const handlers = useRef<EnemyAuthoringHandlers | null>(null);
   const focusSelected = useRef(false);
   const tablist = useRef<HTMLDivElement>(null);
@@ -393,8 +412,10 @@ export function EnemyWorkspace(props: DefinitionWorkspaceProps) {
     else tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
   };
 
-  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace" aria-label="Enemy editor">
+  return <CommandScope commands={commands} as="div" class="tkr-definition-workspace tkr-definition-workspace-document tkr-definition-workspace-enemy" aria-label="Enemy editor">
     <DefinitionHeader doc={doc} kind="enemy" section={ENEMY_SECTIONS.find((entry) => entry.id === section)?.label ?? ""} />
+    <DefinitionInspector doc={doc} fs={props.fs} kind="Enemy" inAppearance={section === "appearance"}
+      showAppearance="enemy.showAppearance" onAppearanceTarget={setAppearanceTarget} target={props.characterInspector} />
     <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="enemy.showAppearance" />
     <div class="tkr-definition-body">
       <nav class="tkr-definition-sections" aria-label="Enemy sections">
@@ -413,7 +434,7 @@ export function EnemyWorkspace(props: DefinitionWorkspaceProps) {
       </nav>
       <div ref={panelArea} class="tkr-definition-panels">
         <div class="tkr-definition-panel tkr-definition-panel-appearance" role="tabpanel" id={panelId("appearance")} aria-labelledby={tabId("appearance")} hidden={section !== "appearance"}>
-          <SpriteView {...props} />
+          <SpriteView {...props} {...(appearanceTarget === null ? {} : { characterInspector: appearanceTarget })} />
         </div>
         <EnemyAuthoringView
           doc={doc}

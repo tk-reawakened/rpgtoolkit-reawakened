@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 
 /** The glyph shown before the trail; it says what kind of document this is at a glance. */
-export type DocumentHeaderIcon = "person" | "item" | "enemy" | "settings" | "image" | "audio";
+export type DocumentHeaderIcon = "person" | "item" | "enemy" | "settings" | "image" | "audio" | "move" | "effect";
 
 export interface DocumentHeaderProps {
   readonly icon: DocumentHeaderIcon;

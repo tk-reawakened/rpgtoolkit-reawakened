@@ -549,7 +549,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null,
       boardVisible,
     );
-    const characterInspector = active.document?.kind === "character" ? characterInspectorElements.get(active.viewKey) ?? null : null;
+    const characterInspector = active.document?.kind === "character" || active.document?.kind === "item" || active.document?.kind === "enemy" ? characterInspectorElements.get(active.viewKey) ?? null : null;
     if (characterInspectorSlot !== null && characterInspectorSlot.firstElementChild !== characterInspector) {
       characterInspectorSlot.replaceChildren(...(characterInspector === null ? [] : [characterInspector]));
     }
@@ -558,7 +558,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
 
   const mountLiveView = (document: AnyDocument, container: HTMLElement, owner: ProjectLayoutOwner, viewKey: string): DocumentView => {
     const boardWorkspace = boardWorkspaceFor(viewKey, document);
-    const characterInspector = document.kind === "character"
+    // Characters, items and enemies share the definition inspector shelf (connected-editor mockup).
+    const characterInspector = document.kind === "character" || document.kind === "item" || document.kind === "enemy"
       ? element.ownerDocument.createElement("div")
       : undefined;
     if (characterInspector !== undefined) characterInspectorElements.set(viewKey, characterInspector);

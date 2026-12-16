@@ -339,13 +339,15 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   // 29.3: an item has walk, idle and custom stances and never character battle stances.
   await expect(itemGraphics.getByRole("listbox", { name: "Battle stances stances" })).toHaveCount(0);
   await expect(itemGraphics.getByRole("heading", { name: "Battle stances", exact: true })).toHaveCount(0);
-  await itemGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").fill(ANIMATION);
-  await itemGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").blur();
+  // An item shares the character's inspector shelf: the selected stance's assignment is edited there.
+  const itemInspector = page.getByRole("complementary", { name: "Item inspector", exact: true });
+  await itemInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").fill(ANIMATION);
+  await itemInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").blur();
   await expect(itemGraphics.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
   await saveActive(page, ITEM);
   await closeSaved(page, ITEM);
   await openFile(page, ITEM);
-  await expect(itemGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
+  await expect(itemInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
   const savedItem = readItem(new BinaryReader(bytesOf(await readProjectFile(page, folder, ITEM), ITEM)));
   if (!savedItem.ok) throw new Error(savedItem.error.message);
   expect(savedItem.value.movementAnimations?.[0]).toBe(ANIMATION);

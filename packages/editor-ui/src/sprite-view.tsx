@@ -1160,7 +1160,8 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       <section class="tkr-character-section tkr-character-appearance" aria-labelledby={`${formId}-stances-heading`}>
         <h3 id={`${formId}-stances-heading`}>Stances</h3>
         <div class="tkr-sprite-family-tabs" role="group" aria-label="Stance families">
-          {(["walk", "idle", "battle", "custom"] as const).map((group) => <CommandButton key={group} command={`sprite.select${group[0]!.toUpperCase()}${group.slice(1)}Stances`} aria-pressed={activeGroup?.id === group}>{group[0]!.toUpperCase()}{group.slice(1)}</CommandButton>)}
+          {/* Only the families this kind stores: an item has no battle stances, an enemy no walk or idle (29.3). */}
+          {(["walk", "idle", "battle", "custom"] as const).filter((group) => stanceGroups.some((entry) => entry.id === group)).map((group) => <CommandButton key={group} command={`sprite.select${group[0]!.toUpperCase()}${group.slice(1)}Stances`} aria-pressed={activeGroup?.id === group}>{group[0]!.toUpperCase()}{group.slice(1)}</CommandButton>)}
         </div>
         <div class="tkr-character-appear-grid">
           <nav class="tkr-sprite-stance-list" aria-label={`${snapshot.actorType} stance list`}>
@@ -1193,7 +1194,8 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
           </section>
         </div>
       </section>
-      <section class="tkr-character-section" aria-label="Movement timing">{timing}</section>
+      {/* An enemy never stores movement timing (29.3), so its Appearance has no timing section. */}
+      {snapshot.actorType !== "enemy" && <section class="tkr-character-section" aria-label="Movement timing">{timing}</section>}
       <p role="status" aria-live="polite" class="tkr-character-feedback">{feedback}</p>
       {createPortal(inspectorContent, characterInspector)}
     </CommandScope>;

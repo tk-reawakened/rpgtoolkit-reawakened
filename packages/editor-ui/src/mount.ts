@@ -384,7 +384,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   } else if (isSpriteView(document)) {
     view = createElement(document.kind === "character" ? CharacterWorkspace : document.kind === "enemy" ? EnemyWorkspace : ItemWorkspace,
       { doc: document, fs: fs!, capabilities, onEdited, pendingEdits,
-        ...(document.kind === "character" && ctx.characterInspector !== undefined ? { characterInspector: ctx.characterInspector } : {}),
+        ...((document.kind === "character" || document.kind === "item" || document.kind === "enemy") && ctx.characterInspector !== undefined ? { characterInspector: ctx.characterInspector } : {}),
         ...ctx.navigation });
   } else if (isAnimationView(document)) {
     view = createElement(AnimationView, {
