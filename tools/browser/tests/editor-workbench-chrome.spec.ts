@@ -20,7 +20,6 @@ test("cross-game split shelf binds its layout and brush session to the focused g
     "Main/B.gam": mainB.value,
     "Game/A/Boards/village.brd": example("Game/Example/Boards/village.brd"),
     "Game/A/Tiles/shared.tst": example("Game/Example/Tiles/village.tst"),
-    "Game/B/Prg/start.prg": example("Game/Example/Prg/start.prg"),
     "Game/B/Tiles/shared.tst": example("Game/Example/Tiles/village.tst"),
   }).map(([path, bytes]) => [path, Buffer.from(bytes).toString("base64")]));
   const folder = `WorkbenchGameOwner-${randomUUID()}`;
@@ -108,20 +107,21 @@ test("cross-game split shelf binds its layout and brush session to the focused g
   const splitStaleAction = await aTileAgain.locator(".tkr-tileset-browser-select-brush").elementHandle();
   expect(splitStaleAction).not.toBeNull();
 
-  const bReadsBeforeProgram = await page.evaluate(() => (window as ProofWindow).__tkrBReadStarted ?? 0);
+  const bReadsBeforeSettings = await page.evaluate(() => (window as ProofWindow).__tkrBReadStarted ?? 0);
   await page.evaluate(() => { (window as ProofWindow).__tkrHoldBLoad = true; });
   const expandFolder = async (name: RegExp): Promise<void> => {
     const item = page.getByRole("treeitem", { name });
     if (await item.getAttribute("aria-expanded") !== "true") await item.press("ArrowRight");
     await expect(item).toHaveAttribute("aria-expanded", "true");
   };
+  // Game B's settings: a non-board document that keeps the Tileset shelf (a program puts its quick reference there).
+  await expandFolder(/^Main, folder/);
+  await page.getByRole("treeitem", { name: /^B\.gam,/ }).dblclick();
+  const bSettingsTab = page.getByRole("tab", { name: /B\.gam/ }).first();
+  await expect(bSettingsTab).toBeVisible();
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrBReadStarted ?? 0)).toBeGreaterThan(bReadsBeforeSettings);
+
   await expandFolder(/^Game, folder/);
-  await expandFolder(/^B, folder/);
-  await expandFolder(/^Prg, folder/);
-  await page.getByRole("treeitem", { name: /^start\.prg, program editor/ }).dblclick();
-  const bProgramTab = page.getByRole("tab", { name: /start\.prg/ }).first();
-  await expect(bProgramTab).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrBReadStarted ?? 0)).toBeGreaterThan(bReadsBeforeProgram);
 
   await expandFolder(/^A, folder/);
   await expandFolder(/^Boards, folder/);
@@ -135,12 +135,12 @@ test("cross-game split shelf binds its layout and brush session to the focused g
   const splitPicker = page.getByRole("combobox", { name: "Document in second pane", exact: true });
   await expect(splitPicker).toBeVisible();
   const bReadsBeforeSplitFocus = await page.evaluate(() => (window as ProofWindow).__tkrBReadStarted ?? 0);
-  await splitPicker.selectOption({ label: "Game/B/Prg/start.prg" });
+  await splitPicker.selectOption({ label: "Main/B.gam" });
   const splitPane = page.locator(".tkr-editor-slot-split");
   await splitPane.focus();
   await expect(splitPane).toHaveAttribute("data-active-editor-pane", "true");
   await expect(primaryPane.locator(".tkr-board")).toBeVisible();
-  await expect(splitPane.locator(".monaco-editor .view-lines")).toBeVisible();
+  await expect(splitPane.locator(".tkr-settings-header")).toBeVisible();
   await expect(page.locator(".tkr-workbench-inspector")).toBeHidden();
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrBReadStarted ?? 0)).toBeGreaterThan(bReadsBeforeSplitFocus);
   await expect(bSource).toHaveValue("Game/B/Tiles/shared.tst");
@@ -166,7 +166,7 @@ test("cross-game split shelf binds its layout and brush session to the focused g
 
   await aTab.click();
   await expect(aTab).toHaveAttribute("aria-selected", "true");
-  await expect(splitPane.locator(".monaco-editor .view-lines")).toBeVisible();
+  await expect(splitPane.locator(".tkr-settings-header")).toBeVisible();
   await expect(aSource).toHaveValue("Game/A/Tiles/shared.tst");
   await expect(aTileAgain.locator(".tkr-tileset-browser-source")).toHaveAttribute("aria-pressed", "true");
   const aTileTwo = browser.locator('[data-browser-reference]').filter({ hasText: "shared.tst tile 2" }).first();

@@ -346,7 +346,9 @@ test("board objects render, edit, visit definitions and survive browser save and
     },
     expectItem: async (path, name) => {
       await expect(page.getByRole("tab", { name: path, exact: true })).toHaveAttribute("aria-selected", "true");
-      await expect(pane().getByRole("region", { name: "item sprite graphics", exact: true })).toContainText(name);
+      await expect(pane().getByRole("region", { name: "item sprite graphics", exact: true })).toBeVisible();
+      // The item's name is the document header's title, as for characters and enemies.
+      await expect(pane().locator(".tkr-definition-header-item h2")).toContainText(name);
     },
     returnToBoard: async () => {
       await page.getByRole("button", { name: "Return to board", exact: true }).click();
@@ -370,7 +372,9 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(onlySplit.locator(".tkr-board-mode-current")).toHaveAttribute("data-board-mode-current", "sprites");
   await page.getByRole("tab", { name: OBJECTS_ITEM, exact: true }).click();
   await expect(inspector()).toBeHidden();
-  await expect(page.locator(".tkr-dock-right")).toBeVisible();
+  // An item owns the right drawer as the Item inspector, as a character does, instead of the generic Tileset dock.
+  await expect(page.getByRole("complementary", { name: "Item inspector", exact: true })).toBeVisible();
+  await expect(page.locator(".tkr-dock-right")).toHaveCount(0);
   await focusView(onlySplit, "sprites");
   await expect(inspector()).toBeVisible();
   await expect(page.locator(".tkr-dock-right")).toHaveCount(0);
