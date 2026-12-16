@@ -65,6 +65,7 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   await runMenuCommand(page, /Save All Open Documents/i, "File");
   await expect(page.locator("#host-status")).toHaveText("Saved 1 file.");
   await page.getByRole("button", { name: "Expand bottom panel" }).click();
+  await page.locator(".tkr-panel-group-tab[data-command='view.show.output']").click();
   await expect(page.getByLabel("Output messages")).toContainText("Saved Main/one.gam.");
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
 
