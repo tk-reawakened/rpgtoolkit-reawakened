@@ -242,11 +242,12 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
   // Browser chrome follows the focused editor for its right shelf; other hosts keep the primary editor's shelf.
   const shelfPath = browserHeader ? active : primary;
-  const shelfOwnsInspector = shelfPath !== null && /\.(brd|tbm|tan|tkrart|tem|itm|ene)$/i.test(shelfPath);
+  const shelfOwnsInspector = shelfPath !== null && /\.(brd|tbm|tan|tkrart|tem|itm|ene|prg)$/i.test(shelfPath);
   const shelfBoard = shelfPath !== null && /\.brd$/i.test(shelfPath);
-  const shelfCharacter = shelfPath !== null && /\.(tem|itm|ene)$/i.test(shelfPath);
+  const shelfCharacter = shelfPath !== null && /\.(tem|itm|ene|prg)$/i.test(shelfPath);
   const definitionInspectorLabel = shelfPath !== null && /\.itm$/i.test(shelfPath) ? "Item inspector"
-    : shelfPath !== null && /\.ene$/i.test(shelfPath) ? "Enemy inspector" : "Character inspector";
+    : shelfPath !== null && /\.ene$/i.test(shelfPath) ? "Enemy inspector"
+    : shelfPath !== null && /\.prg$/i.test(shelfPath) ? "Program inspector" : "Character inspector";
   const [boardInspectorId] = useState(() => `tkr-browser-board-inspector-${crypto.randomUUID()}`);
   const [characterInspectorId] = useState(() => `tkr-browser-character-inspector-${crypto.randomUUID()}`);
   const [boardInspectorVisible, setBoardInspectorVisible] = useState(false);

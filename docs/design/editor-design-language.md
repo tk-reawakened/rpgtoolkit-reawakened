@@ -222,6 +222,28 @@ The real capture matrix and explicit evidence gaps are maintained in [editor-des
 
 Additional concrete migration defects: [#3027](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3027) separates enabled read-only fields from disabled controls; [#3028](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3028) removes header/status overlap without hiding commands or long project identity. They are owned by 11.23. The inventory's item expansion (#1722) and missing enemy provider (#1734) remain named feature work, not styling placeholders.
 
+## Code editor: follow VS Code (owner, 2026-12-16)
+
+The program editor follows VS Code's conventions wherever they help someone write RPGCode. It does not try to be a complete VS Code. It is a full-bleed editor, so it has no document header. Where a VS Code habit exists, use it rather than inventing a new gesture.
+
+- **Done (phase 0):**
+  - Monaco follows the page's light or dark surface. The default syntax colours are VS Code Light+ values, and each switches to its Dark+ counterpart on a dark surface. Colours an author chose are kept.
+  - The text fills the editor area.
+  - One compact bar holds the breadcrumb, the save state and the actions.
+  - Bookmarks are an outline: kind, name and line on one row.
+  - The quick reference lives in the workbench's right drawer (the Program inspector), never as a column inside the editor (owner, 2026-12-16). The Command reference action shows or hides it there.
+- **Phase 1, the bottom panel:** Problems | Output | Bookmarks | History, shown as tabs, one at a time, as VS Code's panel does.
+  - **Problems** lists every program in the project, not only the open one, grouped by file. Choosing a problem opens the file at its line. F8 and Shift+F8 step through the problems.
+  - The status bar shows error and warning counts, and clicking them opens Problems.
+  - **Bookmarks** (Tasks) lists `TODO`/`FIXME` comments and comment bookmarks across the project.
+- **Phase 2, navigation:** these follow VS Code's gestures.
+  - ⌘/Ctrl-click and F12 go to a definition, opening another program at the right line when the definition is there.
+  - On a built-in command, the same gesture opens that command's documentation.
+  - Hover offers "Open documentation".
+  - Shift+F12 finds all references (the language server adds `referencesProvider`).
+  - ⌘/Ctrl+Shift+O goes to a symbol in the file, and ⌘/Ctrl+T goes to a symbol in the project.
+- **Phase 3, polish:** sticky scroll, a breadcrumb that shows the enclosing function, and later the debug console.
+
 ## Sources
 
 - [Epic 29 approved direction](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2968), especially first-view hierarchy, shared visual language and specialized character sections.

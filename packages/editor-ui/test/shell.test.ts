@@ -1306,8 +1306,9 @@ test("the inspector shelf resolves layout and curation port for the active game'
     ...FILES,
     "Game/A/Tiles/Alpha.tst": sheet(10),
     "Game/B/Tiles/Beta.tst": sheet(20),
-    "Game/A/Prg/a.prg": new TextEncoder().encode("x = 1\n"),
-    "Game/B/Prg/b.prg": new TextEncoder().encode("y = 2\n"),
+    // Game settings tabs: a program now puts its quick reference in the shelf, so the non-board tab is the main file.
+    "Game/A/Main/A.gam": exampleMain(9),
+    "Game/B/Main/B.gam": exampleMain(9),
   }, {
     browserSession: createBrowserSession(),
     browserCurationPort: portA,
@@ -1322,8 +1323,8 @@ test("the inspector shelf resolves layout and curation port for the active game'
     await settle();
     return opened.document;
   };
-  const a = await open("Game/A/Prg/a.prg");
-  const b = await open("Game/B/Prg/b.prg");
+  const a = await open("Game/A/Main/A.gam");
+  const b = await open("Game/B/Main/B.gam");
   const shelf = (): HTMLElement => {
     const found = s.el.querySelector<HTMLElement>('section[aria-label="Tileset browser"]');
     ok(found, "the right inspector shelf renders for a non-board tab");

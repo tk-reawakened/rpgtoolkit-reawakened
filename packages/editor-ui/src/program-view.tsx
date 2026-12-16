@@ -24,6 +24,7 @@ import {
   type SaveResult,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, LanguageConnectOptions, LanguageService } from "@tk-reawakened/platform-services";
+import { createPortal } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { leaseLanguageClient, type LanguageClient, type LanguageLease } from "./language-client.ts";
 import { createPlainTextSurface, type SurfaceDiagnostic, type TextChange, type TextSurface, type TextSurfaceFactory } from "./text-surface.ts";
@@ -65,6 +66,11 @@ export interface ProgramViewProps {
   readonly onRevealReady?: (reveal: ((line: number, column: number) => void) | null) => void;
   /** The host's shared asset picker (T-05); typed asset fields in the visual events pane offer it when present. */
   readonly pickAsset?: VisualAssetPicker;
+  /**
+   * The workbench's right drawer for this view. When given, the quick reference lives there, as VS Code keeps such
+   * panels in its side bar, and the text keeps the editor's full width (owner, 2026-12-16).
+   */
+  readonly inspector?: HTMLElement;
 }
 
 interface BookmarkRow {
@@ -234,7 +240,7 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
     enabled: (context) => context.canEdit && context.hasChosen || "Choose a command and make the program editable first.", run: (context) => context.insertChosen() },
 ]);
 
-export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset }: ProgramViewProps) {
+export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset, inspector }: ProgramViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -941,72 +947,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const visualEventsId = `${ids}-visual-events`;
   const referenceId = `${ids}-reference`;
 
-  return (
-    <CommandScope commands={commands} as="section" class={`tkr-program${focusMode ? " tkr-program--focus" : ""}`} aria-label={`Program ${snapshot.identity.path}`}>
-      {focusMode ? <CommandButton command="program.save" data-editor-save="true" hidden>Save</CommandButton> : null}
-      {focusMode ? (
-        <CommandButton command="program.exitFocus" class="tkr-program-exit-focus">
-          Exit distraction-free mode (Esc)
-        </CommandButton>
-      ) : (
-        <>
-          <h2 class="tkr-program-heading">{snapshot.identity.path}</h2>
-          <div class="tkr-program-toolbar" role="toolbar" aria-label="Program tools">
-            <CommandButton command="program.save" data-editor-save="true" class="tkr-program-save">Save</CommandButton>
-            <CommandButton command="program.insertHeader" class="tkr-program-header">Insert header</CommandButton>
-            <CommandButton command="program.toggleBookmarks" class="tkr-program-toggle-bookmarks" aria-pressed={showBookmarks} aria-controls={bookmarkId}>Bookmarks</CommandButton>
-            <CommandButton command="program.toggleReference" id={referenceToggleId} class="tkr-program-toggle-reference" aria-pressed={showReference} aria-controls={referenceId}>Command reference</CommandButton>
-            {snapshot.compiled ? null : <CommandButton command="program.toggleVisualEvents" data-editor-command-id="program.visual.toggle" aria-expanded={showVisualEvents}
-              aria-controls={showVisualEvents ? visualEventsId : undefined}>Visual events</CommandButton>}
-            <CommandButton command="program.focusMode" class="tkr-program-focus">Distraction-free</CommandButton>
-          </div>
-          {snapshot.readOnly === null ? null : <p class="tkr-program-readonly" role="note">Read only: {snapshot.readOnly.message}</p>}
-          {conflict === null ? null : (
-            <div class="tkr-program-conflict" role="group" aria-label="Changed on disk">
-              <p role="alert">{conflict.message}</p>
-              <CommandButton command="program.keepMine">
-                {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
-              </CommandButton>
-              {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
-                <CommandButton command="program.useDisk">Use the version on disk</CommandButton>
-              ) : null}
-            </div>
-          )}
-          <p class="tkr-program-state" role="status">
-            {stateText}
-            {problems > 0 ? ` · ${problems} ${problems === 1 ? "problem" : "problems"}` : ""}
-          </p>
-          {message === null ? null : <p class="tkr-program-message" role="alert">{message}</p>}
-          {surfaceNote === null && languageNote === null && languageStatus === null ? null : (
-            <p class="tkr-program-language-note" role="status">{surfaceNote ?? ""} {languageNote ?? ""} {languageStatus ?? ""}</p>
-          )}
-        </>
-      )}
-      <div class="tkr-program-body">
-        {focusMode || !showBookmarks ? null : (
-          <nav id={bookmarkId} class="tkr-program-bookmarks" aria-label="Bookmarks: functions, labels and comments">
-            {bookmarks.length === 0 ? (
-              <p class="tkr-program-empty">{languageNote === null ? "No functions, labels or comments yet." : "Bookmarks need the language features."}</p>
-            ) : (
-              <ul>
-                {bookmarks.map((row) => (
-                  <li key={`${row.line}:${row.name}`}>
-                    <button type="button" data-editor-commands="exclude" onClick={() => control.current.surface?.revealLine(row.line)}>
-                      <span class="tkr-program-bookmark-kind">{row.kind}</span> {row.name} <span class="tkr-program-bookmark-line">line {row.line + 1}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </nav>
-        )}
-        <div class="tkr-program-text" ref={host} />
-        {focusMode || !showVisualEvents || snapshot.compiled ? null : (
-          <div id={visualEventsId} class="tkr-program-visual-events">
-            <VisualEventPane source={snapshot.text} readOnly={readOnly} error={visualError} onAction={actOnVisualEvent} {...(pickAsset === undefined ? {} : { pickAsset })} />
-          </div>
-        )}
-        {focusMode || !showReference ? null : (
+  const referencePanel = (
           <aside id={referenceId} class="tkr-program-reference" aria-label="RPGCode quick reference">
             <div class="tkr-program-reference-heading">
               <h3>RPGCode quick reference</h3>
@@ -1042,8 +983,91 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
               </div>
             )}
           </aside>
+  );
+  return (
+    <CommandScope commands={commands} as="section" class={`tkr-program${focusMode ? " tkr-program--focus" : ""}`} aria-label={`Program ${snapshot.identity.path}`}>
+      {focusMode ? <CommandButton command="program.save" data-editor-save="true" hidden>Save</CommandButton> : null}
+      {focusMode ? (
+        <CommandButton command="program.exitFocus" class="tkr-program-exit-focus">
+          Exit distraction-free mode (Esc)
+        </CommandButton>
+      ) : (
+        <>
+          {/* One compact bar, as in VS Code: the file's breadcrumb, its save state, then the editor's actions. */}
+          <div class="tkr-program-bar">
+          <h2 class="tkr-program-heading" aria-label={snapshot.identity.path}>
+            {snapshot.identity.path.split("/").filter((part) => part !== "").map((part, index) => <span key={index} class="tkr-program-crumb">{part}</span>)}
+          </h2>
+          <p class="tkr-program-state" role="status">
+            {stateText}
+            {problems > 0 ? ` · ${problems} ${problems === 1 ? "problem" : "problems"}` : ""}
+          </p>
+          <div class="tkr-program-toolbar" role="toolbar" aria-label="Program tools">
+            <CommandButton command="program.save" data-editor-save="true" class="tkr-program-save">Save</CommandButton>
+            <CommandButton command="program.insertHeader" class="tkr-program-header">Insert header</CommandButton>
+            <CommandButton command="program.toggleBookmarks" class="tkr-program-toggle-bookmarks" aria-pressed={showBookmarks} aria-controls={bookmarkId}>Bookmarks</CommandButton>
+            <CommandButton command="program.toggleReference" id={referenceToggleId} class="tkr-program-toggle-reference" aria-pressed={showReference} aria-controls={referenceId}>Command reference</CommandButton>
+            {snapshot.compiled ? null : <CommandButton command="program.toggleVisualEvents" data-editor-command-id="program.visual.toggle" aria-expanded={showVisualEvents}
+              aria-controls={showVisualEvents ? visualEventsId : undefined}>Visual events</CommandButton>}
+            <CommandButton command="program.focusMode" class="tkr-program-focus">Distraction-free</CommandButton>
+          </div>
+          </div>
+          {snapshot.readOnly === null ? null : <p class="tkr-program-readonly" role="note">Read only: {snapshot.readOnly.message}</p>}
+          {conflict === null ? null : (
+            <div class="tkr-program-conflict" role="group" aria-label="Changed on disk">
+              <p role="alert">{conflict.message}</p>
+              <CommandButton command="program.keepMine">
+                {capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}
+              </CommandButton>
+              {capabilities.has("conflictReload") && conflict.externalTitle !== null ? (
+                <CommandButton command="program.useDisk">Use the version on disk</CommandButton>
+              ) : null}
+            </div>
+          )}
+          {message === null ? null : <p class="tkr-program-message" role="alert">{message}</p>}
+          {surfaceNote === null && languageNote === null && languageStatus === null ? null : (
+            <p class="tkr-program-language-note" role="status">{surfaceNote ?? ""} {languageNote ?? ""} {languageStatus ?? ""}</p>
+          )}
+        </>
+      )}
+      <div class="tkr-program-body">
+        {focusMode || !showBookmarks ? null : (
+          <nav id={bookmarkId} class="tkr-program-bookmarks" aria-label="Bookmarks: functions, labels and comments">
+            <h3 class="tkr-program-pane-heading">Outline</h3>
+            {bookmarks.length === 0 ? (
+              <p class="tkr-program-empty">{languageNote === null ? "No functions, labels or comments yet." : "Bookmarks need the language features."}</p>
+            ) : (
+              <ul>
+                {bookmarks.map((row) => (
+                  <li key={`${row.line}:${row.name}`}>
+                    <button type="button" data-editor-commands="exclude" onClick={() => control.current.surface?.revealLine(row.line)}>
+                      <span class="tkr-program-bookmark-kind" data-kind={row.kind}>{row.kind}</span> <span class="tkr-program-bookmark-name">{row.name}</span> <span class="tkr-program-bookmark-line">line {row.line + 1}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </nav>
         )}
+        <div class="tkr-program-text" ref={host} />
+        {focusMode || !showVisualEvents || snapshot.compiled ? null : (
+          <div id={visualEventsId} class="tkr-program-visual-events">
+            <VisualEventPane source={snapshot.text} readOnly={readOnly} error={visualError} onAction={actOnVisualEvent} {...(pickAsset === undefined ? {} : { pickAsset })} />
+          </div>
+        )}
+        {focusMode || !showReference || inspector !== undefined ? null : referencePanel}
       </div>
+      {inspector === undefined ? null : createPortal(
+        <section class="tkr-program-inspector" aria-label="Program inspector actions">
+          {showReference ? referencePanel : (
+            <div class="tkr-program-inspector-empty">
+              <p>The command reference is hidden.</p>
+              <CommandButton command="program.toggleReference">Show command reference</CommandButton>
+            </div>
+          )}
+        </section>,
+        inspector,
+      )}
     </CommandScope>
   );
 }

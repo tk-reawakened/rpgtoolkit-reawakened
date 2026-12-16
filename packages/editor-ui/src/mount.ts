@@ -368,6 +368,8 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       ...(editor?.project === undefined ? {} : { project: editor.project }),
       ...(editor?.preferences === undefined ? {} : { preferences: editor.preferences }),
       ...(ctx.navigation?.pickAsset === undefined ? {} : { pickAsset: ctx.navigation.pickAsset }),
+      // The host's right drawer for this view: the quick reference goes there rather than beside the text.
+      ...(ctx.characterInspector === undefined ? {} : { inspector: ctx.characterInspector }),
       onRevealReady: (handler) => {
         reveal = handler;
         if (handler !== null && sourceRequest !== null) {
