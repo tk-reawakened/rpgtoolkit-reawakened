@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, parse, relative, sep } from "node:path";
+import { join, normalize, parse, relative, sep } from "node:path";
 import test, { type TestContext } from "node:test";
 
 import { createGitScmService } from "@tk-reawakened/platform-services";
@@ -107,11 +107,12 @@ test("SCM status and staging hash a symlink target without following it", async 
   const preview = await scm.diff("leaf");
   assert.ok(preview.ok, preview.ok ? "" : preview.error.message);
   assert.ok(preview.value.after);
-  assert.equal(new TextDecoder().decode(preview.value.after), join(outside, "secret.txt"));
+  const target = new TextDecoder().decode(preview.value.after);
+  assert.equal(normalize(target), normalize(join(outside, "secret.txt")));
 
   const staged = await scm.stage("leaf");
   assert.ok(staged.ok, staged.ok ? "" : staged.error.message);
-  assert.equal(execFileSync("git", ["show", ":leaf"], { cwd: root, encoding: "utf8" }), join(outside, "secret.txt"));
+  assert.equal(execFileSync("git", ["show", ":leaf"], { cwd: root, encoding: "utf8" }), target);
   assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
 });
 
