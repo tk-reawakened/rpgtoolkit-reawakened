@@ -45,7 +45,7 @@ import {
 } from "@tk-reawakened/script-tools";
 import { documentationText, signatureHelp } from "./signature-help.ts";
 import { documentContext, NO_PROJECT, projectLoader, projectModel, readSnapshot, type DocumentContext, type ProjectModel } from "./project.ts";
-import { PROJECT_NOTIFICATION, SCRIPT_TRANSFORM_REQUEST, type ScriptTransformParams } from "./protocol.ts";
+import { PROJECT_NOTIFICATION, PROJECT_PROBLEMS_REQUEST, SCRIPT_TRANSFORM_REQUEST, type ProjectBookmark, type ProjectBookmarkTask, type ProjectProblemsFile, type ProjectProblemsResult, type ScriptTransformParams } from "./protocol.ts";
 import { encodeSemanticTokens, SEMANTIC_LEGEND } from "./semantic-tokens.ts";
 import { CONFIG_CODE, documentLint, readProjectLintConfig } from "./lint-publish.ts";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -134,7 +134,7 @@ export type LanguageServer = {
 
 type ProjectLint = { readonly files: ReadonlySet<string>; readonly result: LintResult };
 
-export { PROJECT_NOTIFICATION, SCRIPT_TRANSFORM_REQUEST } from "./protocol.ts";
+export { PROJECT_NOTIFICATION, PROJECT_PROBLEMS_REQUEST, SCRIPT_TRANSFORM_REQUEST } from "./protocol.ts";
 export type { ScriptTransformId, ScriptTransformParams } from "./protocol.ts";
 export { encodeSemanticTokens, SEMANTIC_LEGEND } from "./semantic-tokens.ts";
 export type { ProjectSnapshot, ProjectSnapshotFile } from "./protocol.ts";
@@ -200,13 +200,18 @@ export function createServer(connection: ServerConnection, options: ServerOption
     return documentIndex.programs[0] ?? null;
   };
 
-  const publish = (document: TextDocument, projectLint?: ProjectLint): void => {
+  /** What the server publishes for `document`: the compiler's diagnostics, then lint findings when it compiled. */
+  const diagnosticsOf = (document: TextDocument, projectLint?: ProjectLint): LspDiagnostic[] => {
     const context = contextOf(document);
     const analysis = analyse(document.getText(), { file: document.uri, dialect: context.dialect });
     const diagnostics = analysis.diagnostics.map(toLspDiagnostic);
     if (context.kind === "unassessed") diagnostics.unshift(unassessedDiagnostic(context.reason, context.dialect));
     if (context.kind === "assessed" && analysis.ok) diagnostics.push(...lintDiagnostics(document, context, projectLint));
-    connection.sendDiagnostics({ uri: document.uri, version: document.version, diagnostics });
+    return diagnostics;
+  };
+
+  const publish = (document: TextDocument, projectLint?: ProjectLint): void => {
+    connection.sendDiagnostics({ uri: document.uri, version: document.version, diagnostics: diagnosticsOf(document, projectLint) });
   };
 
   /**
@@ -243,24 +248,23 @@ export function createServer(connection: ServerConnection, options: ServerOption
     return diagnostics;
   };
 
+  /** The project-wide lint rules' findings over the open buffers and the snapshot (unused labels and functions). */
+  const computeProjectLint = (): ProjectLint | undefined => {
+    if (project.kind !== "project" || project.dialect !== "tk3") return undefined;
+    const config = readProjectLintConfig(project.lintConfig);
+    if (!config.ok || (config.config.severity?.["lint/unused-label"] === "off" && config.config.severity?.["lint/unused-function"] === "off")) return undefined;
+    const loader = projectLoader(project, (uri) => documents.get(uri)?.getText());
+    const indexed = indexLintProject(project.main, loader, plugins, project.inventoryComplete);
+    if (indexed.project === undefined) return undefined;
+    return {
+      files: new Set(indexed.gameFiles),
+      result: lint(indexed.document, { plugins, config: config.config, dialect: project.dialect, project: indexed.project }),
+    };
+  };
+
   const publishProject = (changed?: TextDocument): void => {
     const previouslyAssessed = projectLint !== undefined;
-    projectLint = undefined;
-    if (project.kind === "project" && project.dialect === "tk3" && [...documents.values()].some((document) => contextOf(document).kind === "assessed")) {
-      const config = readProjectLintConfig(project.lintConfig);
-      if (config.ok && !(config.config.severity?.["lint/unused-label"] === "off" && config.config.severity?.["lint/unused-function"] === "off")) {
-        const loader = projectLoader(project, (uri) => documents.get(uri)?.getText());
-        const indexed = indexLintProject(project.main, loader, plugins, project.inventoryComplete);
-        if (indexed.project !== undefined) {
-          projectLint = {
-            files: new Set(indexed.gameFiles),
-            result: lint(indexed.document, {
-              plugins, config: config.config, dialect: project.dialect, project: indexed.project,
-            }),
-          };
-        }
-      }
-    }
+    projectLint = [...documents.values()].some((document) => contextOf(document).kind === "assessed") ? computeProjectLint() : undefined;
     if (changed !== undefined && !previouslyAssessed && projectLint === undefined) {
       publish(changed);
       return;
@@ -269,6 +273,42 @@ export function createServer(connection: ServerConnection, options: ServerOption
       if (changed === undefined || contextOf(document).kind === "assessed") publish(document, projectLint);
     }
   };
+
+  /**
+   * Every program's problems and comment bookmarks, open or not (docs/spec/engine/rpgcode-tooling.md#tool-13-request):
+   * an open buffer is read as typed, any other program from the snapshot's bytes.
+   */
+  connection.onRequest(PROJECT_PROBLEMS_REQUEST, (): ProjectProblemsResult => {
+    if (project.kind === "none") return { revision: project.revision, files: [], unavailable: project.reason };
+    const current = project;
+    const wholeProjectLint = computeProjectLint();
+    const files: ProjectProblemsFile[] = [];
+    const ordered = [...current.pathOfUri.entries()].sort(([, left], [, right]) => {
+      const a = foldAscii(left);
+      const b = foldAscii(right);
+      return a < b ? -1 : a > b ? 1 : 0;
+    });
+    for (const [uri, path] of ordered) {
+      let document = documents.get(uri);
+      if (document === undefined) {
+        const key = current.keyOfUri.get(uri);
+        // Two paths that fold to one key: the resolver reads the first, and only its bytes are kept (TOOL-1).
+        const bytes = key === undefined || current.uriOfKey.get(key) !== uri ? undefined : current.bytes.get(key);
+        if (bytes === undefined) continue;
+        document = TextDocument.create(uri, "rpgcode", 0, decodeCp1252(bytes, 0, bytes.length));
+      }
+      files.push({
+        uri,
+        path,
+        diagnostics: diagnosticsOf(document, wholeProjectLint),
+        bookmarks: programBookmarks(document.getText(), { commandNames }).map((bookmark): ProjectBookmark => {
+          const task = bookmarkTask(bookmark.name);
+          return { line: bookmark.line, character: bookmark.start, length: bookmark.length, name: bookmark.name, ...(task === undefined ? {} : { task }) };
+        }),
+      });
+    }
+    return { revision: current.revision, files };
+  });
 
   connection.onNotification(PROJECT_NOTIFICATION, (params) => {
     const snapshot = readSnapshot(params);
@@ -575,6 +615,14 @@ export function createServer(connection: ServerConnection, options: ServerOption
     text: (uri) => documents.get(uri)?.getText(),
     project: () => project,
   };
+}
+
+const TASK_TAG = /^(todo|fixme|hack|xxx)(?=$|[\s:])/i;
+
+/** The task tag a bookmark's name starts with, in any case, or `undefined` (TOOL-13). */
+export function bookmarkTask(name: string): ProjectBookmarkTask | undefined {
+  const match = TASK_TAG.exec(name.trimStart());
+  return match === null ? undefined : match[1]!.toUpperCase() as ProjectBookmarkTask;
 }
 
 /** The marker that an unassessed document's diagnostics are provisional, never a clean result. */
