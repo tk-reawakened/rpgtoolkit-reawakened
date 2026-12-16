@@ -321,6 +321,50 @@ test("unit shards have a bounded job timeout and a timed-out shard fails the gat
   equal(success.status, 0);
 });
 
+test("gate skips a desktop job only when its cancelled legs are all macos-15 (#5217)", () => {
+  const gate = readWorkflowJobs().get("gate") ?? [];
+  const start = gate.findIndex((line) => line.includes("# macos-skip:start"));
+  const end = gate.findIndex((line) => line.includes("# macos-skip:end"));
+  ok(start >= 0 && end > start, "gate must mark its macOS allowance");
+  const block = gate.slice(start, end + 1).map((line) => line.slice(10)).join("\n");
+  const guard = gate.find((line) => line.includes("for r in $RESULTS;"))?.trim();
+  ok(guard);
+  // A stub `gh` prints the legs the real `gh api --jq` would print, so no network call is made.
+  const bin = mkdtempSync(join(tmpdir(), "gate-gh-"));
+  try {
+    writeFileSync(join(bin, "gh"), '#!/bin/sh\nprintf "%s\\n" "$LEGS"\n', { mode: 0o755 });
+    const verdict = (desktop, legs) => spawnSync("bash", ["-c", `${block}\n${guard}\necho "RESULTS=$RESULTS"`], {
+      env: {
+        ...process.env,
+        PATH: `${bin}:${process.env.PATH}`,
+        LEGS: legs,
+        RESULTS: `success ${desktop} success`,
+        NEEDS: JSON.stringify({ unit: { result: "success" }, desktop: { result: desktop }, "desktop-editor-package": { result: "success" } }),
+        GITHUB_REPOSITORY: "owner/repo",
+        GITHUB_RUN_ID: "1",
+      },
+      encoding: "utf8",
+    });
+    const onlyMacos = verdict("cancelled", "desktop (ubuntu-24.04)|success\ndesktop (macos-15)|cancelled\ndesktop (windows-2022)|success");
+    equal(onlyMacos.status, 0, onlyMacos.stdout + onlyMacos.stderr);
+    match(onlyMacos.stdout, /::warning::desktop: its macos-15 leg was cancelled/u);
+    match(onlyMacos.stdout, /RESULTS=success success success/u);
+    for (const legs of [
+      "desktop (ubuntu-24.04)|success\ndesktop (macos-15)|failure\ndesktop (windows-2022)|success",
+      "desktop (ubuntu-24.04)|success\ndesktop (macos-15)|cancelled\ndesktop (windows-2022)|cancelled",
+      "desktop (ubuntu-24.04)|success\ndesktop (macos-15)|cancelled\ndesktop (windows-2022)|",
+      "",
+    ]) {
+      const run = verdict("cancelled", legs);
+      equal(run.status, 1, `gate accepted ${JSON.stringify(legs)}`);
+      match(run.stdout, /gate failed/u);
+    }
+    equal(verdict("failure", "desktop (macos-15)|failure").status, 1, "a failed desktop job is never skipped");
+  } finally {
+    rmSync(bin, { recursive: true, force: true });
+  }
+});
+
 test("mobile CI builds the APK as required and keeps the emulator proof advisory", () => {
   const jobs = readWorkflowJobs();
   const build = jobs.get("mobile-build");

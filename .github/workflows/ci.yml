@@ -1167,9 +1167,29 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"'
           [ -n "$RESULTS" ] || { echo "no results"; exit 1; }
+          # macos-skip:start
+          # macOS hosted runners keep cancelling the desktop legs before a step runs (owner, 2026-12-16; #5217). A desktop
+          # matrix whose only non-success legs are cancelled macos-15 legs counts as passed, with a warning. A failed
+          # macOS leg, or any other leg that did not succeed, still fails the gate. Remove this block with #5217.
+          for job in desktop desktop-editor-package; do
+            [ "$(echo "$NEEDS" | jq -r --arg j "$job" '.[$j].result')" = cancelled ] || continue
+            legs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
+              --jq ".jobs[] | select(.name | startswith(\"$job (\")) | \"\(.name)|\(.conclusion)\"") \
+              || { echo "gate failed: cannot list the $job legs"; exit 1; }
+            printf '%s\n' "$legs"
+            other=$(printf '%s\n' "$legs" | awk -F'|' 'NF && !($2 == "success" || ($1 ~ /[(]macos-15[)]$/ && $2 == "cancelled"))')
+            macos=$(printf '%s\n' "$legs" | awk -F'|' '$1 ~ /[(]macos-15[)]$/ && $2 == "cancelled"')
+            if [ -n "$macos" ] && [ -z "$other" ]; then
+              echo "::warning::$job: its macos-15 leg was cancelled; skipped while macOS runners are unavailable (#5217)"
+              NEEDS=$(echo "$NEEDS" | jq -c --arg j "$job" '.[$j].result = "success"')
+            fi
+          done
+          RESULTS=$(echo "$NEEDS" | jq -r '[.[].result] | join(" ")')
+          # macos-skip:end
           for r in $RESULTS; do [ "$r" = success ] || { echo "gate failed: $NEEDS"; exit 1; }; done
           # The classifier (ADR 0016) must have produced a verdict, and a defer must carry its inert-paths evidence.
           case "$FULL" in
