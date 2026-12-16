@@ -1,9 +1,6 @@
-import { Buffer } from "buffer";
 import git, { type FsClient } from "isomorphic-git";
 import type { FileStat, FileSystemService } from "./fs.ts";
 import { platformError, platformOk, type PlatformResult } from "./result.ts";
-
-if (Reflect.get(globalThis, "Buffer") === undefined) Reflect.set(globalThis, "Buffer", Buffer);
 
 export interface ScmFileStatus {
   readonly path: string;
@@ -92,6 +89,14 @@ function fsFailure(code: string, path: string): never {
   throw Object.assign(new Error(`${code}: ${path}`), { code });
 }
 
+function gitLinkTarget(target: string): string {
+  return target.replaceAll("\\", "/");
+}
+
+function gitLinkBytes(target: string): Uint8Array {
+  return new TextEncoderClass().encode(gitLinkTarget(target));
+}
+
 function fromResult<T>(result: PlatformResult<T>, path: string): T {
   if (result.ok) return result.value;
   const code = result.error.code === "not-found" ? "ENOENT"
@@ -113,7 +118,7 @@ export function createGitFileSystem(project: ScmProjectFiles): FsClient {
       const info = await project.stat(path);
       if (info.ok && info.value.kind === "link") {
         const target = await project.readLink(path);
-        result = target.ok ? platformOk(new TextEncoderClass().encode(target.value)) : target;
+        result = target.ok ? platformOk(gitLinkBytes(target.value)) : target;
       }
     }
     const bytes = fromResult(result, path);
@@ -174,7 +179,7 @@ export function createGitFileSystem(project: ScmProjectFiles): FsClient {
   const readlink = async (name: string): Promise<string> => {
     const path = gitPath(name);
     if (project.readLink === undefined) return unsupportedLink(path);
-    return fromResult(await project.readLink(path), path);
+    return gitLinkTarget(fromResult(await project.readLink(path), path));
   };
   const promises = { readFile, writeFile, unlink: remove, readdir, mkdir, rmdir, stat, lstat: stat, rename, readlink, symlink: unsupportedLink };
   return { promises } as FsClient;
@@ -406,7 +411,7 @@ export function createGitScmService(project: ScmProjectFiles): ScmService {
           if (info.ok && info.value.kind === "link" && project.readLink !== undefined) {
             const target = await project.readLink(path);
             if (!target.ok) return target;
-            worktree = new TextEncoderClass().encode(target.value);
+            worktree = gitLinkBytes(target.value);
           } else if (info.ok && info.value.kind === "link") {
             return platformError("unavailable", "This host cannot safely preview symbolic links.");
           } else if (!info.ok) return info;

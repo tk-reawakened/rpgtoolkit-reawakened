@@ -496,6 +496,7 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
   const previewVersion = useRef(0);
   const refreshVersion = useRef(0);
   const refreshingRef = useRef(false);
+  const operationBusyRef = useRef(false);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async (): Promise<void> => {
     const version = ++refreshVersion.current;
@@ -516,13 +517,13 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
       const path = selectedPreview.current;
       if (path === null) return;
       const diff = await scm.diff(path);
-      if (version !== refreshVersion.current) return;
+      if (version !== refreshVersion.current || operationBusyRef.current) return;
       if (!diff.ok) { setProblem(diff.error.message); return; }
       setPreview(diff.value);
     } finally {
       if (version === refreshVersion.current) {
         refreshingRef.current = false;
-        setRefreshing(false);
+        setRefreshing(operationBusyRef.current);
       }
     }
   }, [scm]);
@@ -539,18 +540,24 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
     return () => subscriptions.forEach((unsubscribe) => unsubscribe());
   }, [activePath, refresh, workspace]);
   const stage = async (path: string): Promise<void> => {
-    if (refreshingRef.current) return;
-    refreshingRef.current = true;
+    if (refreshingRef.current || operationBusyRef.current) return;
+    operationBusyRef.current = true;
     setRefreshing(true);
     previewVersion.current += 1;
     setPreview(null);
-    const result = await scm.stage(path);
-    if (!result.ok) setProblem(result.error.message);
+    let failure: string | null = null;
+    try {
+      const result = await scm.stage(path);
+      if (!result.ok) failure = result.error.message;
+    } finally {
+      operationBusyRef.current = false;
+      setRefreshing(refreshingRef.current);
+    }
     await refresh();
-    if (!result.ok) setProblem(result.error.message);
+    if (failure !== null) setProblem(failure);
   };
   const showPreview = async (path: string): Promise<void> => {
-    if (refreshingRef.current) return;
+    if (refreshingRef.current || operationBusyRef.current) return;
     selectedPreview.current = path;
     const version = ++previewVersion.current;
     const result = await scm.diff(path);
@@ -559,10 +566,19 @@ function SourceControlPanel({ scm, projectName, workspace, activePath, mountPrev
     setPreview(result.value);
   };
   const commit = async (): Promise<void> => {
-    if (refreshingRef.current) return;
-    const result = await scm.commit(message);
-    if (!result.ok) { setProblem(result.error.message); return; }
-    setMessage("");
+    if (refreshingRef.current || operationBusyRef.current) return;
+    operationBusyRef.current = true;
+    setRefreshing(true);
+    let failure: string | null = null;
+    try {
+      const result = await scm.commit(message);
+      if (!result.ok) failure = result.error.message;
+      else setMessage("");
+    } finally {
+      operationBusyRef.current = false;
+      setRefreshing(refreshingRef.current);
+    }
+    if (failure !== null) { setProblem(failure); return; }
     await refresh();
   };
   const definitions = useMemo(() => [

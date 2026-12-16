@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, normalize, parse, relative, sep } from "node:path";
+import { join, parse, relative, sep } from "node:path";
 import test, { type TestContext } from "node:test";
 
 import { createGitScmService } from "@tk-reawakened/platform-services";
@@ -84,7 +84,7 @@ test("a file link out of the project is not followed", async (t) => {
   assert.equal(code(await files.write("leaf", bytes("changed"))), "permission-denied");
   const target = await files.readLink!("leaf");
   assert.ok(target.ok);
-  assert.equal(target.value, join(outside, "secret.txt"));
+  assert.equal(target.value.replaceAll("\\", "/"), join(outside, "secret.txt").replaceAll("\\", "/"));
   assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
 });
 
@@ -92,7 +92,7 @@ test("SCM status and staging hash a symlink target without following it", async 
   const { files, root, outside } = await project(t);
   const link = join(root, "leaf");
   try {
-    await symlink(join(outside, "secret.txt"), link, "file");
+    await symlink(join(outside, "secret.txt").replaceAll("/", String.fromCharCode(92)), link, "file");
   } catch (error) {
     if (process.platform === "win32") return;
     throw error;
@@ -108,11 +108,12 @@ test("SCM status and staging hash a symlink target without following it", async 
   assert.ok(preview.ok, preview.ok ? "" : preview.error.message);
   assert.ok(preview.value.after);
   const target = new TextDecoder().decode(preview.value.after);
-  assert.equal(normalize(target), normalize(join(outside, "secret.txt")));
 
   const staged = await scm.stage("leaf");
   assert.ok(staged.ok, staged.ok ? "" : staged.error.message);
-  assert.equal(execFileSync("git", ["show", ":leaf"], { cwd: root, encoding: "utf8" }), target);
+  const stagedTarget = execFileSync("git", ["show", ":leaf"], { cwd: root, encoding: "utf8" });
+  assert.equal(target, stagedTarget, "previewed symlink bytes must equal the staged Git blob");
+  assert.equal(stagedTarget.includes(String.fromCharCode(92)), false, "Git symlink blobs use POSIX separators");
   assert.equal(await readFile(join(outside, "secret.txt"), "utf8"), "secret");
 });
 

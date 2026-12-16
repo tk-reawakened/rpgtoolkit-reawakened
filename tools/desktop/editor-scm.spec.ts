@@ -68,7 +68,10 @@ test("SCM operates on the selected Electron project folder and commits only stag
     await expect(page.getByText(/Unstaged file mode change: 100644 → 100755/)).toBeVisible();
     await page.getByRole("button", { name: "Stage tool.sh", exact: true }).click();
     await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "notes-link.txt", exact: true }).click();
+    await expect(page.getByLabel("Unstaged text diff for notes-link.txt")).toContainText("../outside/secret.txt");
     await page.getByRole("button", { name: "Stage notes-link.txt", exact: true }).click();
+    await expect(page.getByLabel("Staged text diff for notes-link.txt")).toContainText("../outside/secret.txt");
     await expect(page.getByRole("button", { name: "Stage notes-link.txt", exact: true })).toHaveCount(0);
 
     await page.getByRole("button", { name: "Stage notes.txt", exact: true }).click();
@@ -87,6 +90,7 @@ test("SCM operates on the selected Electron project folder and commits only stag
     expect(execFileSync("git", ["-C", project, "show", "--format=", "HEAD:Main/demo.gam"], { encoding: "buffer" })).not.toEqual(main.value);
     expect(execFileSync("git", ["-C", project, "ls-tree", "HEAD", "tool.sh"], { encoding: "utf8" })).toMatch(/^100755 blob /);
     expect(execFileSync("git", ["-C", project, "ls-tree", "HEAD", "notes-link.txt"], { encoding: "utf8" })).toMatch(/^120000 blob /);
+    expect(execFileSync("git", ["-C", project, "show", "HEAD:notes-link.txt"], { encoding: "utf8" })).toBe("../outside/secret.txt");
     expect(readFileSync(join(outside, "secret.txt"), "utf8")).toBe("must not be read through the link");
     rmSync(join(project, "nested"), { recursive: true, force: true });
     writeFileSync(join(project, "nested"), "replacement file\n");
