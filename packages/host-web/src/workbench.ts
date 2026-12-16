@@ -87,14 +87,14 @@ import {
   type CloseResult,
   type GameSoundFontOutcome,
 } from "@tk-reawakened/editor-model";
-import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, listAudioPlayerMidiSongs, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, readGameSoundFontPath, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { createProblemsController, createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, listAudioPlayerMidiSongs, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, readGameSoundFontPath, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
-import { rootFolderOf } from "./language.ts";
+import { projectFilePath, rootFolderOf } from "./language.ts";
 
 import { createBrowserSplitState } from "./browser-split.ts";
 import { mountBoardInspectorDock, type BoardInspectorDock, type BoardWorkspacePort } from "@tk-reawakened/editor-ui";
-import { platformError, platformOk } from "@tk-reawakened/platform-services";
+import { platformError, platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
 
 /** The setting that keeps the layout: panel identifiers, sides, visibility and sizes only (ADR 0022 D7.1). */
 const LAYOUT_SETTING = "workbench.layout";
@@ -1432,6 +1432,40 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     dialog.showModal();
   };
 
+  /** Open the program at `path` in a tab with the cursor at one-based `line` and `column`. */
+  const openProgramSource = async (path: string, line: number, column: number): Promise<PlatformResult<void>> => {
+    if (disposed) return platformError("unavailable", "The project was closed; its program cannot be opened here.");
+    const result = await tree.open(path);
+    if (disposed) return platformError("unavailable", "The project was closed; its program cannot be opened here.");
+    if (!result.ok) return platformError("io-error", "message" in result.error ? result.error.message : result.error.error.message);
+    if (result.via !== "document" || result.document.kind !== "program") return platformError("unavailable", `${path} did not open as a program in this workspace.`);
+    const problem = await show(result.document);
+    if (problem !== null) return platformError("unavailable", problem);
+    const view = views.get(result.document.identity.key)?.view;
+    if (view?.revealSource === undefined) return platformError("unavailable", "The program editor is not available for source navigation.");
+    view.revealSource(line, column);
+    return platformOk(undefined);
+  };
+  // Problems and Bookmarks (TOOL-13): one check of every program, asked for only while a tab that shows it is open.
+  const languageService = services.capabilities.has("languageServer") ? services.language : undefined;
+  const problems = languageService === undefined ? undefined : createProblemsController({
+    lease: async (game) => {
+      // A document outside every game (or one whose game is not known yet) checks the project's first game, as Run does.
+      const target = game ?? (await layouts()).find((owner) => owner.mainPath !== null)?.mainPath ?? null;
+      const leased = await leaseLanguageClient(languageService, target === null ? null : { main: target });
+      return leased.ok
+        ? { ok: true, client: leased.lease.client, release: () => leased.lease.release() }
+        : { ok: false, message: `The language server did not start: ${leased.message}.` };
+    },
+    pathOf: projectFilePath,
+    open: (path, line, column) => {
+      void openProgramSource(path, line, column).then((opened) => {
+        if (!opened.ok) void tell(opened.error.message);
+      });
+    },
+  });
+  const stopProblemsWatch = problems === undefined ? undefined : project.onWritten?.(() => problems.projectChanged());
+
   const creatorTests = createCreatorTestsController({
     fs: services.fs,
     host: {
@@ -1456,19 +1490,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           signal: null,
         });
       },
-      async openSource(path, line, column) {
-        if (disposed) return platformError("unavailable", "The project was closed; its program cannot be opened here.");
-        const result = await tree.open(path);
-        if (disposed) return platformError("unavailable", "The project was closed; its program cannot be opened here.");
-        if (!result.ok) return platformError("io-error", "message" in result.error ? result.error.message : result.error.error.message);
-        if (result.via !== "document" || result.document.kind !== "program") return platformError("unavailable", `${path} did not open as a program in this workspace.`);
-        const problem = await show(result.document);
-        if (problem !== null) return platformError("unavailable", problem);
-        const view = views.get(result.document.identity.key)?.view;
-        if (view?.revealSource === undefined) return platformError("unavailable", "The program editor is not available for source navigation.");
-        view.revealSource(line, column);
-        return platformOk(undefined);
-      },
+      openSource: openProgramSource,
     },
   });
 
@@ -1628,6 +1650,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     onSelectSplitDocument: selectSplitDocument,
     onEditorFocus: setFocusedPane,
     creatorTests,
+    ...(problems === undefined ? {} : { problems }),
     ...(options.main === undefined ? {} : { main: options.main }),
     runSetups: {
       fs: services.fs,
@@ -1881,6 +1904,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       project.setRunPresenter(null);
       launcher.dispose();
       creatorTests.dispose();
+      stopProblemsWatch?.();
+      problems?.dispose();
       unsubscribeTabs();
       unsubscribeSplit();
       unsubscribeLayout();

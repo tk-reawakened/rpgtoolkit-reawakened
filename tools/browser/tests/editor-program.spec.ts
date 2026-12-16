@@ -836,3 +836,33 @@ test("an edit the document cannot store is refused whole, said in an alert, and 
   await expect(page.getByRole("alert").filter({ hasText: "U+2603" })).toBeVisible();
   await expect.poll(() => editorText(page)).not.toContain("\u2603");
 });
+
+test("Problems lists a program that is not open and opens it at the problem; Bookmarks lists its tasks (TOOL-13, #5216)", async ({ page }) => {
+  await installProject(page, [
+    { path: "Main/example.gam", bytes: main },
+    { path: "Prg/broken.prg", bytes: Array.from(Buffer.from('mwin("ok")\n// TODO: finish the shop\nnope()\n', "latin1")) },
+  ]);
+  await page.goto(PAGE);
+  await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Prg/broken.prg", exact: true })).toHaveCount(0);
+
+  await page.keyboard.press("F1");
+  await page.keyboard.type("Show Problems");
+  await page.keyboard.press("Enter");
+  const problems = page.locator("#tkr-panel-problems");
+  await expect(problems).toBeVisible();
+  const row = problems.getByRole("button", { name: /\(lint\/unknown-command\), Prg\/broken\.prg line 3, column 1$/ });
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".tkr-problems-counts")).toBeVisible();
+
+  await row.click();
+  await expect(page.getByRole("tab", { name: "Prg/broken.prg", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".monaco-editor .line-numbers.active-line-number")).toHaveText("3");
+
+  await page.locator(".tkr-panel-group-tab[data-command='view.show.bookmarks']").click();
+  const bookmarks = page.locator("#tkr-panel-bookmarks");
+  await expect(bookmarks.getByRole("button", { name: "TODO task: TODO: finish the shop, Prg/broken.prg line 2" })).toBeVisible();
+  await expect(problems).toBeHidden();
+});

@@ -28,6 +28,17 @@ export function projectFileUri(path: string): string {
   return `file:///project/${path.split("/").map(encodeURIComponent).join("/")}`;
 }
 
+/** The project path of a URI `projectFileUri` made, or `null` for any other URI. */
+export function projectFilePath(uri: string): string | null {
+  const prefix = "file:///project/";
+  if (!uri.startsWith(prefix)) return null;
+  try {
+    return uri.slice(prefix.length).split("/").map(decodeURIComponent).join("/");
+  } catch {
+    return null;
+  }
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

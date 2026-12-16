@@ -40,7 +40,8 @@ export const PANEL_SIZE_STEP = 16;
  * Default panel definitions for the shared IDE workbench (#2703):
  * - Left dock: the navigator, which shows `Game` or `Files` (one group, Game first), and `Tests` (saved tests)
  * - Right dock: `Tileset` inspector browser
- * - Bottom dock: `History` and `Output` (both hidden until opened)
+ * - Bottom dock: one panel with the tabs `Problems`, `Output`, `Bookmarks` and `History`, like VS Code's panel (one
+ *   group, hidden until opened; docs/spec/engine/rpgcode-tooling.md#tool-13-panel)
  *
  * Running is a header button, not a dock (ADR 0022 D8.7): a run shows in its own editor tab.
  */
@@ -49,8 +50,10 @@ export const DEFAULT_WORKBENCH_PANELS: readonly PanelDefinition[] = [
   { id: "files", title: "Files", side: "left", visible: false, size: 240, minSize: 128, maxSize: 480, group: "navigator" },
   { id: "tests", title: "Tests", side: "left", visible: true, size: 240, minSize: 128, maxSize: 480 },
   { id: "tileset", title: "Tileset", side: "right", visible: true, size: 288, minSize: 192, maxSize: 480 },
-  { id: "history", title: "History", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640 },
-  { id: "output", title: "Output", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640 },
+  { id: "problems", title: "Problems", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
+  { id: "output", title: "Output", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
+  { id: "bookmarks", title: "Bookmarks", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
+  { id: "history", title: "History", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
 ];
 
 export interface PanelState {
