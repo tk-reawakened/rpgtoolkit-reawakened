@@ -908,13 +908,14 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const result = await tree.open(path);
     if (result.ok && result.via === "document") {
       const problem = await show(result.document);
-      if (problem !== null) await tell(problem);
+      if (problem !== null) throw new Error(`Could not open ${path}: ${problem}`);
     } else if (result.ok && result.via === "viewer") {
       showImageViewer(result.path);
     } else if (result.ok && result.via === "audio") {
       await showAudioPlayer(result.path);
     } else if (!result.ok) {
-      await tell("message" in result.error ? result.error.message : result.error.error.message);
+      const message = "message" in result.error ? result.error.message : result.error.error.message;
+      throw new Error(`Could not open ${path}: ${message}`);
     }
   };
   /** What the tileset browser's "edit source" asks for: the file in a tab at its tile, or why it did not open. */
@@ -1661,7 +1662,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       else if (result.via === "viewer") showImageViewer(result.path);
       else if (result.via === "audio") void showAudioPlayer(result.path);
     },
-    onOpenPath: (path) => { void openPath(path); },
+    onOpenPath: (path) => {
+      void openPath(path).catch((error: unknown) => {
+        void tell(error instanceof Error ? error.message : String(error));
+      });
+    },
     onImportBoard: async (path) => {
       const result = await importBoard(path);
       return result.ok ? null : result.error.message;
