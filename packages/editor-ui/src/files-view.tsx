@@ -228,7 +228,7 @@ export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont 
                 onContextMenu={(event) => { setSelected(row.path); contextMenu.onContextMenu(event); }}
                 onKeyDown={(event) => onKeyDown(event, row, index)}
               >
-                <span class="tkr-nav-chevron tkr-files-chevron" aria-hidden="true">{row.kind === "directory" ? (row.expanded ? "▾ " : "▸ ") : ""}</span>
+                <span class="tkr-nav-chevron tkr-files-chevron" aria-hidden="true">{row.kind === "directory" ? <IconGlyph icon="chevron" /> : null}</span>
                 <IconGlyph icon={kind.icon} />
                 <span class="tkr-files-name">{row.name}</span>
                 <span class="tkr-nav-kind" aria-hidden="true" data-kind={kind.label} />

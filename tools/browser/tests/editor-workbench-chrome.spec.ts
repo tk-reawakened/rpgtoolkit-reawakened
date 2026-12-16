@@ -213,6 +213,114 @@ test("split editor is disabled with no open editor", async ({ page }) => {
   await expect(split).toHaveAccessibleName("Split editor");
   await expect(split).toBeDisabled();
   await expect(page.getByRole("combobox", { name: "Document in second pane", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Command palette", exact: true }).click();
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox", { name: "Search commands and files" }).fill(">split editor");
+  const option = palette.getByRole("option", { name: /Split editor/ });
+  await expect(option).toHaveAttribute("aria-disabled", "true");
+  await expect(option).toHaveAccessibleDescription(/.+/);
+});
+
+test("navigator disclosures and editable Game settings", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await openBoard(page);
+  await page.getByRole("button", { name: "Game", exact: true }).click();
+
+  const game = page.getByRole("region", { name: "Game", exact: true });
+  const boards = game.getByRole("group", { name: "Boards", exact: true });
+  const boardToggle = boards.locator(".tkr-game-group-toggle");
+  const gameChevronMarkup = await boardToggle.locator(".tkr-nav-chevron svg").evaluate((svg) => svg.innerHTML);
+  const gameBoardIconMarkup = await game.getByRole("button", { name: "Boards/village.brd", exact: true }).locator("svg").evaluate((svg) => svg.innerHTML);
+  await expect(boardToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(boardToggle.locator(".tkr-nav-chevron svg")).toHaveCSS("transform", /matrix/);
+  await boardToggle.focus();
+  await boardToggle.press("Enter");
+  await expect(boardToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(boards.getByRole("list")).toBeHidden();
+  await expect(boardToggle.locator(".tkr-nav-chevron svg")).toHaveCSS("transform", "none");
+  await boardToggle.press("Enter");
+  await expect(boards.getByRole("list")).toBeVisible();
+
+  const settings = page.getByRole("button", { name: "Game settings", exact: true });
+  await expect(settings).toBeVisible();
+  await expect(settings).toBeEnabled();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await settings.evaluate((element) => {
+    const root = element.ownerDocument.documentElement;
+    root.style.setProperty("--tkr-bg-panel", "#151e31");
+    root.style.setProperty("--tkr-bg-control-hover", "#29354b");
+    root.style.setProperty("--tkr-fg-primary", "#f2eee4");
+  });
+  await expect(settings).toHaveCSS("opacity", "1");
+  await settings.hover();
+  const contrast = await settings.evaluate((element) => {
+    const luminance = (color: string): number => {
+      const channels = color.match(/[\d.]+/g)!.slice(0, 3).map((value) => Number(value) / 255);
+      const linear = channels.map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+      return linear[0]! * 0.2126 + linear[1]! * 0.7152 + linear[2]! * 0.0722;
+    };
+    const style = getComputedStyle(element);
+    const foreground = luminance(style.color);
+    const background = luminance(style.backgroundColor);
+    return {
+      ratio: (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05),
+      className: element.className,
+      color: style.color,
+      backgroundColor: style.backgroundColor,
+      bgToken: style.getPropertyValue("--tkr-bg-panel"),
+      fgToken: style.getPropertyValue("--tkr-fg-primary"),
+    };
+  });
+  expect(contrast.ratio, JSON.stringify(contrast)).toBeGreaterThanOrEqual(4.5);
+  await page.getByRole("button", { name: "Close Main/example.gam", exact: true }).click();
+  await settings.click();
+  const title = page.getByLabel("Game title");
+  await expect(title).toBeVisible();
+  await title.fill("Navigator Proof");
+  await title.press("Tab");
+  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Close Main/example.gam", exact: true }).click();
+  await settings.click();
+  await expect(page.getByLabel("Game title")).toHaveValue("Navigator Proof");
+  await expect(page.getByRole("tab", { name: "Main/example.gam", exact: true })).toHaveCount(1);
+  await page.setViewportSize({ width: 320, height: 900 });
+  const group = await boards.boundingBox();
+  expect(group?.x).toBeGreaterThanOrEqual(0);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: testInfo.outputPath("navigator-disclosures-dark-narrow.png") });
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(boardToggle).toBeVisible();
+
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  const boardsFolder = page.getByRole("treeitem", { name: /^Boards, folder/ });
+  await boardsFolder.focus();
+  await boardsFolder.press("ArrowRight");
+  await expect(boardsFolder).toHaveAttribute("aria-expanded", "true");
+  const filesChevron = boardsFolder.locator(".tkr-nav-chevron svg");
+  await expect(filesChevron).toHaveCSS("transform", /matrix/);
+  expect(await filesChevron.evaluate((svg) => svg.innerHTML)).toBe(gameChevronMarkup);
+  const filesBoardIconMarkup = await page.getByRole("treeitem", { name: /^village\.brd,/ }).locator("svg").evaluate((svg) => svg.innerHTML);
+  expect(filesBoardIconMarkup).toBe(gameBoardIconMarkup);
+  await page.emulateMedia({ colorScheme: "dark", forcedColors: "none" });
+  await page.screenshot({ path: testInfo.outputPath("navigator-files-expanded-dark-narrow.png") });
+  await boardsFolder.press("ArrowLeft");
+  await expect(boardsFolder).toHaveAttribute("aria-expanded", "false");
+  await expect(filesChevron).toHaveCSS("transform", "none");
+});
+
+test("Game settings explains when the active game file disappeared", async ({ page }) => {
+  await openBoard(page);
+  await page.getByRole("button", { name: "Game", exact: true }).click();
+  await page.getByRole("button", { name: "Close Main/example.gam", exact: true }).click();
+  await page.evaluate(async () => {
+    const root = (window as ProofWindow).__tkrChromeTestFolder!;
+    await (await root.getDirectoryHandle("Main")).removeEntry("example.gam");
+  });
+
+  await page.getByRole("button", { name: "Game settings", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("example.gam");
 });
 
 test("browser workbench chrome keeps the brand, drawer controls and source affordance usable", async ({ page }, testInfo) => {

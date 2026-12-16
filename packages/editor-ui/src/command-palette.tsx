@@ -690,7 +690,14 @@ export function WorkbenchCommandBar({
                 <li class="tkr-command-palette-empty">No matching commands or project files.</li>
               ) : (
                 filtered.map((item, index) => (
-                  <li key={item.id} id={`${paletteId}-option-${index}`} role="option" aria-selected={index === clampedIndex} aria-disabled={item.disabled}>
+                  <li
+                    key={item.id}
+                    id={`${paletteId}-option-${index}`}
+                    role="option"
+                    aria-selected={index === clampedIndex}
+                    aria-disabled={item.disabled}
+                    aria-describedby={item.disabledReason === undefined ? undefined : `${paletteId}-option-${index}-reason`}
+                  >
                     <button
                       type="button"
                       class={index === clampedIndex ? "tkr-command-palette-option tkr-command-palette-option-active" : "tkr-command-palette-option"}
@@ -702,7 +709,7 @@ export function WorkbenchCommandBar({
                       <span class="tkr-command-palette-category">{item.category}</span>
                       <span class="tkr-command-palette-label">{item.label}</span>
                       {item.disabled === true && item.disabledReason !== undefined
-                        ? <span class="tkr-command-palette-reason">{item.disabledReason}</span> : null}
+                        ? <span id={`${paletteId}-option-${index}-reason`} class="tkr-command-palette-reason">{item.disabledReason}</span> : null}
                       {item.shortcut === undefined ? null : <kbd class="tkr-command-kbd">{item.shortcut}</kbd>}
                     </button>
                   </li>

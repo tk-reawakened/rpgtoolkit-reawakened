@@ -19,6 +19,7 @@ export interface ProjectCommandContext {
   readonly downloadArchive?: () => void;
   readonly refreshFiles: () => void;
   readonly collapseFolders: () => void;
+  readonly openGameSettings?: () => void;
 }
 
 const offered = (action: (() => void) | undefined, what: string): true | string =>
@@ -26,6 +27,15 @@ const offered = (action: (() => void) | undefined, what: string): true | string 
 const hasPanel = (layout: LayoutModel, id: string): boolean => layout.getPanels().some((panel) => panel.id === id);
 
 export const PROJECT_COMMANDS = defineCommands<ProjectCommandContext>([
+  {
+    id: "game.openSettings",
+    label: "Game settings",
+    description: "Open the editable settings for the active game.",
+    category: "View",
+    icon: "settings",
+    enabled: (project) => project.openGameSettings === undefined ? "Open a game to edit its settings" : true,
+    run: (project) => project.openGameSettings?.(),
+  },
   {
     id: "view.show.game",
     label: "Show Game in Navigator",

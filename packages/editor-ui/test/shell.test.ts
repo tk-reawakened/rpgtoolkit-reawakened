@@ -213,7 +213,7 @@ const key = async (target: Element, name: string, init: KeyboardEventInit = {}):
   await settle();
 };
 const row = (el: HTMLElement, name: string): HTMLElement => {
-  const found = [...el.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((node) => node.textContent?.replace(/^[▸▾] /, "").trim() === name);
+  const found = [...el.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((node) => node.querySelector(".tkr-files-name")?.textContent?.trim() === name);
   if (found === undefined) throw new Error(`no row ${name}: ${[...el.querySelectorAll('[role="treeitem"]')].map((node) => node.textContent).join(", ")}`);
   return found;
 };

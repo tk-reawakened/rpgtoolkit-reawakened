@@ -913,6 +913,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       showImageViewer(result.path);
     } else if (result.ok && result.via === "audio") {
       await showAudioPlayer(result.path);
+    } else if (!result.ok) {
+      await tell("message" in result.error ? result.error.message : result.error.error.message);
     }
   };
   /** What the tileset browser's "edit source" asks for: the file in a tab at its tile, or why it did not open. */

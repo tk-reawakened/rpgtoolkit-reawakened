@@ -29,6 +29,7 @@ export const COMMAND_SCOPE_ATTRIBUTE = "data-tkr-command-scope";
 export const COMMAND_CONTROL_ATTRIBUTE = "data-command";
 
 const scopes = new WeakMap<Element, CommandRegistry>();
+let disabledReasonsMade = 0;
 
 /** The registry of a mounted command scope element, if it is one. */
 export function commandScopeRegistry(element: Element): CommandRegistry | undefined {
@@ -178,14 +179,24 @@ type ButtonProps = Omit<JSX.IntrinsicElements["button"], "onClick" | "disabled" 
 export function CommandButton({ command: id, display = "text", children, ...rest }: ButtonProps) {
   const { registry, command } = useScopeCommand(id);
   const run = (): void => { registry.execute(id); };
-  const shared = { [COMMAND_CONTROL_ATTRIBUTE]: id, disabled: command.disabled === true } as const;
+  const disabledWithReason = command.disabled === true && command.disabledReason !== undefined;
+  const [reasonId] = useState(() => `tkr-command-disabled-reason-${++disabledReasonsMade}`);
+  const describedBy = disabledWithReason
+    ? [rest["aria-describedby"], reasonId].filter(Boolean).join(" ")
+    : rest["aria-describedby"];
+  const shared = {
+    [COMMAND_CONTROL_ATTRIBUTE]: id,
+    ...(command.disabled === true ? disabledWithReason ? { "aria-disabled": true } : { disabled: true } : {}),
+  } as const;
   const keys = command.keys?.replace(/\bCtrl\+/g, "Control+");
-  if (display === "icon" && command.icon !== undefined && isIconName(command.icon)) {
-    return <IconAction {...rest} {...shared} icon={command.icon} label={command.label} {...(keys === undefined ? {} : { shortcut: keys })} onClick={run} />;
-  }
-  return <button {...rest} {...shared} type="button" aria-keyshortcuts={keys} title={typeof rest.title === "string" ? rest.title : tooltipOf(command)} onClick={run}>
-    {children ?? command.label}
-  </button>;
+  return <Fragment>
+    {display === "icon" && command.icon !== undefined && isIconName(command.icon)
+      ? <IconAction {...rest} {...shared} aria-describedby={describedBy} icon={command.icon} label={command.label} {...(keys === undefined ? {} : { shortcut: keys })} onClick={run} />
+      : <button {...rest} {...shared} aria-describedby={describedBy} type="button" aria-keyshortcuts={keys} title={typeof rest.title === "string" ? rest.title : tooltipOf(command)} onClick={run}>
+        {children ?? command.label}
+      </button>}
+    {disabledWithReason ? <span id={reasonId} class="tkr-visually-hidden">{command.disabledReason}</span> : null}
+  </Fragment>;
 }
 
 /** A menu item drawn from a command, for a `CommandMenu` or any `role="menu"` container. */
@@ -208,16 +219,22 @@ export interface CommandMenuChecks {
 export function CommandMenuItem({ command: id, onRan, checks }: { readonly command: string; readonly onRan?: () => void; readonly checks?: CommandMenuChecks }) {
   const { registry, command } = useScopeCommand(id);
   const role = checks === undefined ? "menuitem" : checks.role === "radio" ? "menuitemradio" : "menuitemcheckbox";
-  return <button type="button" role={role} class="tkr-command-menu-item" {...{ [COMMAND_CONTROL_ATTRIBUTE]: id }}
-    {...(checks?.itemAttributes?.(id) ?? {})}
-    aria-checked={checks === undefined ? undefined : checks.isChecked(id)}
-    disabled={command.disabled === true} aria-keyshortcuts={command.keys}
-    title={command.disabled === true && command.disabledReason !== undefined ? command.disabledReason : command.description ?? tooltipOf(command)}
-    onClick={() => { if (registry.execute(id) && checks?.role !== "checkbox") onRan?.(); }}>
-    {checks === undefined ? null : <span class="tkr-command-menu-check" aria-hidden="true">{checks.isChecked(id) ? (checks.role === "radio" ? "●" : "✓") : ""}</span>}
-    <span>{checks?.itemLabel?.(id) ?? command.label}</span>
-    {command.shortcut === undefined ? null : <kbd class="tkr-command-kbd">{command.shortcut}</kbd>}
-  </button>;
+  const disabledWithReason = command.disabled === true && command.disabledReason !== undefined;
+  const [reasonId] = useState(() => `tkr-command-disabled-reason-${++disabledReasonsMade}`);
+  return <Fragment>
+    <button type="button" role={role} class="tkr-command-menu-item" {...{ [COMMAND_CONTROL_ATTRIBUTE]: id }}
+      {...(checks?.itemAttributes?.(id) ?? {})}
+      aria-checked={checks === undefined ? undefined : checks.isChecked(id)}
+      {...(disabledWithReason ? { "aria-disabled": true, "aria-describedby": reasonId } : { disabled: command.disabled === true })}
+      aria-keyshortcuts={command.keys}
+      title={disabledWithReason ? command.disabledReason : command.description ?? tooltipOf(command)}
+      onClick={() => { if (registry.execute(id) && checks?.role !== "checkbox") onRan?.(); }}>
+      {checks === undefined ? null : <span class="tkr-command-menu-check" aria-hidden="true">{checks.isChecked(id) ? (checks.role === "radio" ? "●" : "✓") : ""}</span>}
+      <span>{checks?.itemLabel?.(id) ?? command.label}</span>
+      {command.shortcut === undefined ? null : <kbd class="tkr-command-kbd">{command.shortcut}</kbd>}
+    </button>
+    {disabledWithReason ? <span id={reasonId} class="tkr-visually-hidden">{command.disabledReason}</span> : null}
+  </Fragment>;
 }
 
 /**

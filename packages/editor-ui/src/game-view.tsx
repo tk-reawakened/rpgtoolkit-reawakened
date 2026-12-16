@@ -1,6 +1,7 @@
 import { listGame, type GameGroup, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { CommandButton } from "./command-scope.tsx";
 import { IconGlyph } from "./icon-action.tsx";
 import { navigatorKindForPath } from "./navigator-kind.ts";
 
@@ -68,6 +69,7 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
 
   return (
     <section class="tkr-game" aria-label="Game">
+      <CommandButton command="game.openSettings" class="tkr-game-settings">Game settings</CommandButton>
       {groups === null ? <p class="tkr-game-state" role="status">Reading the project…</p> : null}
       {groups !== null && groups.length === 0 ? <p class="tkr-game-state" role="status">This project has no game files yet.</p> : null}
       {problem === null ? null : <p class="tkr-game-problem" role="alert">{problem}</p>}
@@ -93,7 +95,7 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
                   aria-controls={listId}
                   onClick={() => toggleGroup(group.kind)}
                 >
-                  <span class="tkr-nav-chevron" aria-hidden="true">{collapsedGroup ? "▸" : "▾"}</span>
+                  <span class="tkr-nav-chevron" aria-hidden="true"><IconGlyph icon="chevron" /></span>
                   <span class="tkr-game-group-label">{group.label}</span>
                   <span class="tkr-game-group-count">{group.files.length}</span>
                 </button>

@@ -76,6 +76,28 @@ async function mountShelf(menu = false): Promise<HTMLElement> {
   await act(() => { render(h(ShelfView, { menu }), host); });
   return host.querySelector<HTMLElement>("section.shelf")!;
 }
+const unavailableCommands = defineCommands<{ readonly run: () => void }>([
+  {
+    id: "game.openSettings",
+    label: "Game settings",
+    description: "Open the editable settings for the active game.",
+    category: "View",
+    enabled: () => "Open a game to edit its settings",
+    run: (context) => context.run(),
+  },
+]);
+function UnavailableView() {
+  const commands = toolkit.useEditorCommands(unavailableCommands, { run: () => {} });
+  return h(toolkit.CommandScope, { commands, as: "section" },
+    h(toolkit.CommandButton, { command: "game.openSettings", class: "tkr-game-settings" }),
+    h(toolkit.CommandMenuItem, { command: "game.openSettings" }));
+}
+async function mountUnavailable(): Promise<HTMLElement> {
+  host = document.createElement("div");
+  document.body.append(host);
+  await act(() => { render(h(UnavailableView, {}), host); });
+  return host.querySelector<HTMLElement>("section")!;
+}
 const count = (root: HTMLElement): string => root.querySelector(".count")!.textContent ?? "";
 const buttons = (root: HTMLElement, id: string): HTMLButtonElement[] => Array.from(root.querySelectorAll<HTMLButtonElement>(`[data-command="${id}"]`));
 
@@ -90,7 +112,8 @@ test("controls drawn from a command take its label, icon, shortcut and enabled s
   ok(icon!.querySelector("svg") !== null);
   const [clear] = buttons(shelf, "shelf.clear");
   equal(clear!.textContent, "Empty it", "a view may word the button for its place");
-  equal(clear!.disabled, true);
+  equal(clear!.disabled, false, "reasoned disabled controls remain keyboard-focusable");
+  equal(clear!.getAttribute("aria-disabled"), "true");
   equal(clear!.title, "The shelf is already empty", "a disabled control says why");
 
   await act(() => { text!.click(); });
@@ -98,10 +121,26 @@ test("controls drawn from a command take its label, icon, shortcut and enabled s
   equal(buttons(shelf, "shelf.clear")[0]!.disabled, false, "enabled state follows the editor's state");
   await act(() => { icon!.click(); });
   equal(count(shelf), "2");
-  equal(buttons(shelf, "shelf.add")[0]!.disabled, true);
+  equal(buttons(shelf, "shelf.add")[0]!.disabled, false);
+  equal(buttons(shelf, "shelf.add")[0]!.getAttribute("aria-disabled"), "true");
   equal(buttons(shelf, "shelf.add")[0]!.title, "The shelf is full");
   equal(exposed!.execute("shelf.add"), false, "the registry refuses a disabled command too");
   equal(count(shelf), "2");
+});
+
+test("disabled commands keep their reason available to keyboard and assistive technology", async () => {
+  const root = await mountUnavailable();
+  const controls = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-command="game.openSettings"]'));
+  equal(controls.length, 2);
+  for (const control of controls) {
+    equal(control.disabled, false, "a reasoned disabled command remains focusable");
+    equal(control.getAttribute("aria-disabled"), "true");
+    const reasonId = control.getAttribute("aria-describedby");
+    ok(reasonId !== null);
+    equal(root.querySelector(`#${reasonId}`)?.textContent, "Open a game to edit its settings");
+    control.focus();
+    equal(document.activeElement, control);
+  }
 });
 
 test("a scope dispatches its key bindings, except where a text field owns the key", async () => {
@@ -131,7 +170,9 @@ test("a command menu lists commands, moves with arrows, runs one and closes, and
   equal(menu.getAttribute("aria-label"), "Shelf actions");
   const items = Array.from(menu.querySelectorAll<HTMLButtonElement>("[role=menuitem]"));
   equal(items.length, 2);
-  equal(items[1]!.disabled, true, "Clear shelf is disabled on an empty shelf");
+  equal(items[1]!.disabled, false, "the disabled item remains keyboard-focusable to expose its reason");
+  equal(items[1]!.getAttribute("aria-disabled"), "true");
+  ok(items[1]!.getAttribute("aria-describedby") !== null);
   ok(items[0]!.querySelector("kbd")?.textContent === "Ctrl+Shift+A");
   await act(() => { items[0]!.click(); });
   equal(count(shelf), "1");
