@@ -26,6 +26,17 @@
 .tkr-program-heading { display: flex; flex-wrap: wrap; align-items: center; margin: 0; font-size: var(--tkr-text-xs); font-weight: 500; color: var(--tkr-fg-muted); overflow-wrap: anywhere; }
 .tkr-program-crumb:last-child { color: var(--tkr-fg-primary); }
 .tkr-program-crumb + .tkr-program-crumb::before { content: "›"; margin-inline: 0.375rem; color: var(--tkr-fg-muted); }
+.tkr-program-crumb--symbol {
+  min-block-size: 0;
+  padding: 0 0.125rem;
+  border: 0;
+  border-radius: var(--tkr-radius-sm, 2px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.tkr-program-crumb--symbol:hover { background: var(--tkr-bg-control-hover); color: var(--tkr-fg-primary); }
 .tkr-program-bar .tkr-program-state { margin-inline-end: auto; }
 .tkr-program-toolbar { display: flex; flex-wrap: wrap; gap: 0.125rem; }
 .tkr-program-toolbar > button {

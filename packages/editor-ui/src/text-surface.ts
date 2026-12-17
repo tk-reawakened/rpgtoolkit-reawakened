@@ -82,6 +82,8 @@ export interface TextSurfaceHost {
   onBlur(): void;
   /** Escape was pressed with nothing for the surface to do with it. */
   onEscape(): void;
+  /** The cursor moved to the 0-based `line` (TOOL-15's breadcrumb); a surface that cannot tell never calls it. */
+  onCursorLine?(line: number): void;
 }
 
 export interface TextSurface {
@@ -100,6 +102,13 @@ export interface TextSurface {
   runNavigation?(action: NavigationAction): void;
   /** The word under the cursor, or `null` when there is none. */
   wordAtCursor?(): string | null;
+  /**
+   * Turn sticky scroll off or on for every code editor of the page (TOOL-15) and answer whether it is now on; a surface
+   * without it has no such method.
+   */
+  toggleStickyScroll?(): boolean;
+  /** Whether sticky scroll is on; absent when the surface has none. */
+  stickyScroll?(): boolean;
   /** Connect (or, with `null`, disconnect) the language features. A plain surface has none and ignores this. */
   setLanguage(features: LanguageFeatures | null): void;
   focus(): void;

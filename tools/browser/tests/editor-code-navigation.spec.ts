@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 
 // TOOL-14 (#5219): go to definition across programs, references across the project, a built-in's documentation and the
 // palette's project symbols, in the browser editor over a real project folder and the language server in its worker.
+// TOOL-15 (#5221): sticky scroll and the breadcrumb's enclosing function, over the same project.
 
 interface ProofWindow extends Window {
   __tkrNavigationFolder?: FileSystemDirectoryHandle;
@@ -18,11 +19,12 @@ const FILES = [
   { path: "Prg/main.prg", bytes: text('#include "lib.prg"\nx = helper(1)\nmwin("hi")\n') },
   { path: "Prg/lib.prg", bytes: text("// the library\nfunction helper(a) {\n  return a\n}\n") },
   { path: "Prg/other.prg", bytes: text('#include "lib.prg"\ny = helper(2)\n') },
+  { path: "Prg/long.prg", bytes: text(`function walk(a)\n{\n${"  x = a\n".repeat(80)}}\n`) },
 ];
 const PALETTE = process.platform === "darwin" ? "Meta+Shift+P" : "Control+Shift+P";
 const TOP = process.platform === "darwin" ? "Meta+ArrowUp" : "Control+Home";
 
-async function openProject(page: Page): Promise<void> {
+async function openProject(page: Page, program = "main.prg"): Promise<void> {
   await page.addInitScript(async ({ inputs, name }: { readonly inputs: typeof FILES; readonly name: string }) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
     for (const input of inputs) {
@@ -44,8 +46,8 @@ async function openProject(page: Page): Promise<void> {
   await expect(page.getByLabel("Game title")).toBeVisible();
   await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true }).press("ArrowRight");
-  await page.getByRole("treeitem", { name: /^main\.prg, program editor/ }).dblclick();
-  await expect(page.getByRole("tab", { name: "Prg/main.prg", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("treeitem", { name: new RegExp(`^${program.replace(".", "\\.")}, program editor`) }).dblclick();
+  await expect(page.getByRole("tab", { name: `Prg/${program}`, exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".monaco-editor:visible .view-lines")).toBeVisible();
 }
 
@@ -108,4 +110,34 @@ test("F12 opens another program at the function, Shift+F12 previews calls in oth
   await expect(symbol).toBeVisible();
   await symbol.click();
   await expect(page.getByRole("tab", { name: "Prg/lib.prg", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("the function's first line stays pinned while its body scrolls, and the breadcrumb names the function the cursor is in", async ({ page }) => {
+  await openProject(page, "long.prg");
+  const crumb = page.locator(".tkr-program-heading .tkr-program-crumb--symbol");
+  // The language server starts with the program, so the cursor is moved again, in bounded slices, until it answers.
+  await expect(async () => {
+    await caret(page, 5, 2);
+    await expect(crumb).toHaveText("walk", { timeout: 1_000 });
+  }).toPass({ timeout: 20_000, intervals: [250, 500, 1_000] });
+
+  const editor = page.locator(".monaco-editor:visible");
+  const sticky = editor.locator(".sticky-widget");
+  await expect(async () => {
+    const box = (await editor.locator(".view-lines").boundingBox())!;
+    await page.mouse.move(box.x + 40, box.y + 40);
+    await page.mouse.wheel(0, 400);
+    await expect(sticky).toContainText("function walk(a)", { timeout: 1_000 });
+  }).toPass({ timeout: 10_000, intervals: [250, 500] });
+
+  // The palette's command turns it off for the page (ADR 0038).
+  await page.keyboard.press(PALETTE);
+  await page.getByRole("combobox", { name: "Search commands and files" }).fill(">Toggle Sticky Scroll");
+  await page.keyboard.press("Enter");
+  await expect(editor.locator(".sticky-widget", { hasText: "function walk(a)" })).toBeHidden();
+
+  // Choosing the function in the breadcrumb lists the program's symbols.
+  await crumb.click();
+  await expect(page.locator(".quick-input-widget")).toBeVisible();
+  await expect(page.getByRole("listbox", { name: "Type to narrow down results." })).toContainText("walk");
 });
