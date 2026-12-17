@@ -295,6 +295,8 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   }, [problems]);
   const problemsCommands = useEditorCommands(PROBLEMS_COMMANDS, {
     available: problems === undefined ? "This editor has no language server, so programs cannot be checked here." : true,
+    locationAvailable: "Focus a problem or bookmark row to choose it.",
+    openLocation: () => {},
     refresh: () => void problems?.refresh(),
     tasksOnly,
     toggleTasksOnly: () => setTasksOnly((previous) => !previous),
