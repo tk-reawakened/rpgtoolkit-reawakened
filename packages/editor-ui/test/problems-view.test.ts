@@ -4,6 +4,7 @@ import { after, afterEach, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { bindCommands, createCommandRegistry, defineCommands } from "@tk-reawakened/editor-model";
+import { connectEditorCommands } from "../dist/editor-commands.js";
 
 type Controller = typeof import("../dist/problems-controller.js");
 type Views = typeof import("../dist/problems-view.js");
@@ -156,6 +157,8 @@ function mountWith(element: unknown, context: { tasksOnly: boolean; refreshed: n
   document.body.append(host);
   const registry = createCommandRegistry([
     ...bindCommands(views.PROBLEMS_COMMANDS, () => ({
+      locationAvailable: "Focus a problem or bookmark row to choose it.",
+      openLocation: () => {},
       available: true as const,
       refresh: () => { context.refreshed += 1; },
       tasksOnly: context.tasksOnly,
@@ -192,6 +195,55 @@ test("Problems groups by file, orders by line, filters, and opens the program at
   await act(() => { filter.value = "nothing like this"; filter.dispatchEvent(new Event("input", { bubbles: true })); });
   equal(root.querySelector(".tkr-problems-empty")!.textContent, "No problems match the filter.");
   controller.dispose();
+});
+
+test("the palette disables location opening until a problem row gives it a target", async () => {
+  const server = fakeServer();
+  const opened: [string, number, number][] = [];
+  const controller = controllers.createProblemsController({ lease: server.lease, pathOf, open: (...where) => { opened.push(where); } });
+  controller.setActive(true);
+  await settle();
+
+  host = document.createElement("div");
+  document.body.append(host);
+  const panelCommands = createCommandRegistry(bindCommands(views.PROBLEMS_COMMANDS, () => ({
+    locationAvailable: "Focus a problem or bookmark row to choose it.",
+    openLocation: () => {},
+    available: true as const,
+    refresh: () => {},
+    tasksOnly: false,
+    toggleTasksOnly: () => {},
+  })));
+  const palette = createCommandRegistry();
+  await act(() => {
+    render(h(toolkit.CommandScope, { commands: panelCommands, as: "div", class: "tkr-problems-panel" },
+      h(views.ProblemsView, { controller })), host!);
+  });
+  const disconnect = connectEditorCommands(host!, palette);
+  try {
+    const rows = [...host.querySelectorAll<HTMLButtonElement>(".tkr-problems-row")];
+    equal(rows.length, 2);
+    equal(rows[0]!.dataset.command, "problems.openLocation");
+    equal(rows[1]!.dataset.command, "problems.openLocation");
+    await act(() => { host!.querySelector<HTMLInputElement>(".tkr-problems-filter")!.focus(); });
+    const noTarget = palette.getCommands().find((command) => command.id === "problems.openLocation");
+    ok(noTarget, "the action stays discoverable while the Problems panel has focus");
+    equal(noTarget.disabled, true, "without a focused row the palette must not silently choose the first row");
+    equal(noTarget.disabledReason, "Focus a problem or bookmark row to choose it.");
+    await act(() => { palette.execute("problems.openLocation"); });
+    deepEqual(opened, [], "a disabled command with no target does not open any program");
+
+    await act(() => { rows[1]!.focus(); });
+    const focusedTarget = palette.getCommands().find((command) => command.id === "problems.openLocation");
+    ok(focusedTarget);
+    equal(focusedTarget.label, "Open: Warning: The label :spare is never used (lint/unused-label), Prg/a.prg line 5, column 3");
+    equal(focusedTarget.disabled, undefined);
+    await act(() => { palette.execute("problems.openLocation"); });
+    deepEqual(opened, [["Prg/a.prg", 5, 3]], "the focused row supplies the exact file position");
+  } finally {
+    disconnect();
+    controller.dispose();
+  }
 });
 
 test("Bookmarks lists comments with task tags and can show only tasks", async () => {
