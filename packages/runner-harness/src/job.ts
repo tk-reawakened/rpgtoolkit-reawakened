@@ -87,6 +87,8 @@ export function goldenJob(
     // Stage 5: script corpus & snapshot restore
     let formattedScriptsGolden: string | undefined;
     if (texts.scriptsGolden !== undefined) {
+      // An absent baseline fails before the corpus runs: the outcome is the same, without running every program.
+      if (!record && !texts.scriptsGolden) throw new Error("golden/scripts/golden.json is absent");
       const results = runAllCorpusPrograms(0);
       if (record) {
         formattedScriptsGolden = formatScriptsGolden(results);

@@ -7,7 +7,7 @@
 // until those epics register the real owners.
 import { test } from "node:test";
 import { deepEqual, equal, ok, throws } from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TextDecoder, TextEncoder } from "node:util";
@@ -70,7 +70,8 @@ import {
   writeDistributionPackage,
 } from "../src/index.ts";
 import { engineEffect, pluginManifestFor, resolveManifestPlugins } from "../src/engine/boot.ts";
-import type { AssetIndex, AssetRoot, Engine, EffectRecord, EngineInit, GameState, InputRecord, PackageCatalogueEntry, PlainData, ResolvedPlugin, SpriteDraw, SpriteRuntime, TickReport } from "../src/index.ts";
+import { markInternalPhaseRegistration } from "../src/engine/internal-phase-registration.ts";
+import type { AssetIndex, AssetRoot, Engine, EffectRecord, EngineInit, GameState, InputRecord, OnRequestEngine, OnRequestTickReport, PackageCatalogueEntry, PlainData, ResolvedPlugin, SpriteDraw, SpriteRuntime, TickReport } from "../src/index.ts";
 import type { MainFileAudioSettings } from "../src/formats/main-file/model.ts";
 import type { AudioCue } from "../src/ports/audio.ts";
 import { BUILTIN_TRACKS } from "../src/audio/model.ts";
@@ -266,7 +267,10 @@ function makeDoubles(
       ],
       cameraTarget: { getPlayerPosition: () => (players.length === 0 ? null : position), getEntityPosition: () => null },
       phaseRegistrations: [
-        { phase: "audio", run: (state) => { latest = state; stageHistory.push(state.engine.boot?.stage ?? "scene"); } },
+        // This observer keeps a state reference and the boot stage; no test reads screen pixels through it, so it takes
+        // the deferred state path instead of making the engine encode every frame into the state
+        // (docs/spec/engine/runners.md#surface-read-and-state-hash).
+        markInternalPhaseRegistration({ phase: "audio", run: (state) => { latest = state; stageHistory.push(state.engine.boot?.stage ?? "scene"); } }),
         ...extraPhases,
       ],
     },
@@ -279,10 +283,12 @@ function makeDoubles(
   };
 }
 
-type RunResult = { readonly report: TickReport; readonly cues: AudioCue[]; readonly requests: string[]; readonly diagnostics: { readonly code: string; readonly file: string; readonly line: number; readonly message: string }[]; readonly ticksRun: number };
+type RunResult<Report = TickReport> = { readonly report: Report; readonly cues: AudioCue[]; readonly requests: string[]; readonly diagnostics: { readonly code: string; readonly file: string; readonly line: number; readonly message: string }[]; readonly ticksRun: number };
 
 /** Play the host: answer every asset request from `files` and keep advancing until `ticks` ran or the engine stops. */
-function run(engine: Engine, files: Files, ticks: number, inputs: readonly InputRecord[] = []): RunResult {
+function run(engine: Engine, files: Files, ticks: number, inputs?: readonly InputRecord[]): RunResult;
+function run(engine: OnRequestEngine, files: Files, ticks: number, inputs?: readonly InputRecord[]): RunResult<OnRequestTickReport>;
+function run(engine: Engine | OnRequestEngine, files: Files, ticks: number, inputs: readonly InputRecord[] = []): RunResult<OnRequestTickReport> {
   const requests: string[] = [];
   const cues: AudioCue[] = [];
   const diagnostics: RunResult["diagnostics"][number][] = [];
@@ -2730,24 +2736,29 @@ test("send arrival places the destination-layout pixel and deactivates the regio
 const legacyRoot = join(repoRoot, "fixtures", "legacy");
 const haveLegacy = existsSync(legacyRoot);
 
-/** Every file under `root`, as `/`-separated paths relative to it (directories are skipped by their read failing). */
+/** Every file under `root`, as sorted `/`-separated paths relative to it. */
 function listFiles(root: string): string[] {
-  const found: string[] = [];
-  for (const entry of readdirSync(root, { recursive: true }).map((path) => path.split("\\").join("/")).sort()) {
-    try {
-      readFileSync(join(root, entry));
-      found.push(entry);
-    } catch {
-      // A directory: its files are listed on their own.
-    }
-  }
-  return found;
+  return readdirSync(root, { recursive: true })
+    .filter((path) => !statSync(join(root, path)).isDirectory())
+    .map((path) => path.split("\\").join("/"))
+    .sort();
 }
 
+/** Each fetched game's files, read from disk once per run (the fixtures are immutable; callers get a fresh map). */
+const sampleFiles = new Map<string, { readonly relativePaths: readonly string[]; readonly bytes: ReadonlyMap<string, Uint8Array> } | null>();
+
 function sampleGame(name: string): { readonly files: Files; readonly index: AssetIndex; readonly startup: string; readonly initBoard: string; readonly initChar: string } | null {
-  const root = join(legacyRoot, name);
-  if (!existsSync(root)) return null;
-  const relativePaths = listFiles(root);
+  if (!sampleFiles.has(name)) {
+    const root = join(legacyRoot, name);
+    if (!existsSync(root)) sampleFiles.set(name, null);
+    else {
+      const relativePaths = listFiles(root);
+      sampleFiles.set(name, { relativePaths, bytes: new Map(relativePaths.map((path) => [path, new Uint8Array(readFileSync(join(root, path)))])) });
+    }
+  }
+  const sample = sampleFiles.get(name);
+  if (sample === null || sample === undefined) return null;
+  const relativePaths = sample.relativePaths;
   const lower = (path: string): string => path.toLowerCase();
   const startup = relativePaths.find((path) => lower(path) === "prg/start.prg");
   const board = relativePaths.find((path) => lower(path) === "boards/start.brd") ?? relativePaths.find((path) => lower(path).startsWith("boards/") && lower(path).endsWith(".brd"));
@@ -2762,7 +2773,8 @@ function sampleGame(name: string): { readonly files: Files; readonly index: Asse
   const files: Files = new Map();
   const paths = ["main.gam", ...relativePaths];
   files.set(assetKey("main.gam"), unwrap(writeMainFile(main)));
-  for (const path of relativePaths) files.set(assetKey(path), new Uint8Array(readFileSync(join(root, path))));
+  // A copy of each file, so a test that edits bytes in place cannot leak into another test.
+  for (const path of relativePaths) files.set(assetKey(path), new Uint8Array(sample.bytes.get(path)!));
   return { files, index: createAssetIndex(paths), startup: "start.prg", initBoard, initChar };
 }
 
@@ -2797,6 +2809,9 @@ for (const pixelMovement of [1, 2]) test(`packaged demo returns through its door
   const runtime = createSpriteRuntime();
   const loader = { index, root: PACKAGE_ROOT, read: (key: AssetKey) => files.get(key) };
   const engine = createEngine({
+    // These fixture walks read sprites, boards and threads, never a state hash or screen pixels, so the engine hashes
+    // only on request and the observer takes the deferred state path (docs/spec/engine/runners.md#surface-read-and-state-hash).
+    stateHashInReports: "on-request",
     seed: 0, assetIndex: index, assetRoot: PACKAGE_ROOT, mainFile: "main.gam", gameIdentity: "demo-door-regression",
     startup: { presence: { hasPlayer: () => runtime.hasPlayer() }, savedGame: { load: () => ({ kind: "missing" }), restored: () => false } },
     width: 640, height: 480, maxTicks: 10000, spriteRuntime: runtime,
@@ -2804,7 +2819,7 @@ for (const pixelMovement of [1, 2]) test(`packaged demo returns through its door
     phaseRegistrations: [
       inputPhaseRegistration({ pixelMovement: packagedMain.pixelMovement }), movementPhaseRegistration({ pixelMovement: packagedMain.pixelMovement }),
       triggerPhaseRegistration({ programRef: (name) => resolveProgram(loader, name) === undefined ? null : fileProgramRef(loader, name) }),
-      { phase: "audio", run: (state) => { latest = state; } },
+      markInternalPhaseRegistration({ phase: "audio", run: (state) => { latest = state; } }),
     ],
   });
   const current = (): GameState => {
@@ -2861,6 +2876,7 @@ for (const obstructed of [false, true]) test(`demo oldman follows its linked pat
   const runtime = createSpriteRuntime();
   const loader = { index: sample.index, root: PACKAGE_ROOT, read: (key: AssetKey) => sample.files.get(key) };
   const engine = createEngine({
+    stateHashInReports: "on-request",
     seed: 0, assetIndex: sample.index, assetRoot: PACKAGE_ROOT, mainFile: "main.gam", gameIdentity: "demo-oldman-patrol",
     startup: { presence: { hasPlayer: () => runtime.hasPlayer() }, savedGame: { load: () => ({ kind: "missing" }), restored: () => false } },
     width: 640, height: 480, maxTicks: 10000, spriteRuntime: runtime,
@@ -2870,11 +2886,11 @@ for (const obstructed of [false, true]) test(`demo oldman follows its linked pat
         if (event.type === "blocked" && event.vector === "test-solid") blockedAttempts += 1;
       } }),
       triggerPhaseRegistration({ programRef: (name) => resolveProgram(loader, name) === undefined ? null : fileProgramRef(loader, name) }),
-      { phase: "audio", run: (state) => {
+      markInternalPhaseRegistration({ phase: "audio", run: (state) => {
         latest = state;
         const actor = state.sprites.items.find((item) => item.source === "oldman.itm");
         if (actor !== undefined) positions.push({ x: actor.x, y: actor.y });
-      } },
+      } }),
     ],
   });
   const current = (): GameState => { if (latest === null) throw new Error("demo has not advanced"); return latest; };
@@ -2906,6 +2922,7 @@ test("demo item activation starts the real oldman program after walking into its
   const runtime = createSpriteRuntime();
   const loader = { index: sample.index, root: PACKAGE_ROOT, read: (key: AssetKey) => sample.files.get(key) };
   const engine = createEngine({
+    stateHashInReports: "on-request",
     seed: 0, assetIndex: sample.index, assetRoot: PACKAGE_ROOT, mainFile: "main.gam", gameIdentity: "demo-oldman-activation",
     startup: { presence: { hasPlayer: () => runtime.hasPlayer() }, savedGame: { load: () => ({ kind: "missing" }), restored: () => false } },
     width: 640, height: 480, maxTicks: 10000, spriteRuntime: runtime,
@@ -2913,7 +2930,7 @@ test("demo item activation starts the real oldman program after walking into its
     phaseRegistrations: [
       inputPhaseRegistration(), movementPhaseRegistration(),
       triggerPhaseRegistration({ programRef: (name) => resolveProgram(loader, name) === undefined ? null : fileProgramRef(loader, name) }),
-      { phase: "audio", run: (state) => { latest = state; } },
+      markInternalPhaseRegistration({ phase: "audio", run: (state) => { latest = state; } }),
     ],
   });
   const current = (): GameState => {

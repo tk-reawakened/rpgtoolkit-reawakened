@@ -23,6 +23,7 @@ import {
   createEmptySpecialMove,
   createEngine,
   fnv1a64,
+  markInternalPhaseRegistration,
   PACKAGE_ROOT,
   registerActorObject,
   TILE_BITMAP_MAGIC,
@@ -86,36 +87,62 @@ class Picture {
   }
 }
 
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let bit = 0; bit < 8; bit += 1) c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
 function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
-  for (const byte of bytes) {
-    crc ^= byte;
-    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-  }
+  for (let i = 0; i < bytes.length; i += 1) crc = (crc >>> 8) ^ CRC_TABLE[(crc ^ bytes[i]!) & 255]!;
   return (crc ^ 0xffffffff) >>> 0;
 }
 
 /** Straight RGBA as a PNG with stored (uncompressed) blocks, so the bytes are the same on every runtime. */
 export function encodePng(width: number, height: number, rgba: Uint8Array): Uint8Array {
-  const scan = new Uint8Array(height * (width * 4 + 1));
-  for (let y = 0; y < height; y += 1) scan.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * (width * 4 + 1) + 1);
-  const zlib: number[] = [0x78, 0x01];
+  const stride = width * 4 + 1;
+  const scan = new Uint8Array(height * stride);
+  for (let y = 0; y < height; y += 1) scan.set(rgba.subarray(y * width * 4, (y + 1) * width * 4), y * stride + 1);
+  const blocks = Math.ceil(scan.length / 65535);
+  const zlib = new Uint8Array(2 + blocks * 5 + scan.length + 4);
+  zlib[0] = 0x78;
+  zlib[1] = 0x01;
+  let at = 2;
   for (let offset = 0; offset < scan.length; offset += 65535) {
     const length = Math.min(65535, scan.length - offset);
-    zlib.push(offset + length === scan.length ? 1 : 0, length & 255, length >>> 8, ~length & 255, (~length >>> 8) & 255);
-    for (let i = 0; i < length; i += 1) zlib.push(scan[offset + i]!);
+    zlib.set([offset + length === scan.length ? 1 : 0, length & 255, length >>> 8, ~length & 255, (~length >>> 8) & 255], at);
+    zlib.set(scan.subarray(offset, offset + length), at + 5);
+    at += 5 + length;
   }
   let a = 1;
   let b = 0;
-  for (const value of scan) { a = (a + value) % 65521; b = (b + a) % 65521; }
+  for (let i = 0; i < scan.length; i += 1) { a = (a + scan[i]!) % 65521; b = (b + a) % 65521; }
   const adler = ((b << 16) | a) >>> 0;
-  zlib.push(adler >>> 24, (adler >>> 16) & 255, (adler >>> 8) & 255, adler & 255);
+  zlib.set([adler >>> 24, (adler >>> 16) & 255, (adler >>> 8) & 255, adler & 255], at);
   const u32 = (value: number): number[] => [value >>> 24, (value >>> 16) & 255, (value >>> 8) & 255, value & 255];
-  const chunk = (name: string, data: readonly number[]): number[] => {
-    const body = new Uint8Array([...[...name].map((ch) => ch.charCodeAt(0)), ...data]);
-    return [...u32(data.length), ...body, ...u32(crc32(body))];
+  const chunk = (name: string, data: Uint8Array): Uint8Array => {
+    const out = new Uint8Array(12 + data.length);
+    out.set(u32(data.length), 0);
+    for (let i = 0; i < 4; i += 1) out[4 + i] = name.charCodeAt(i);
+    out.set(data, 8);
+    out.set(u32(crc32(out.subarray(4, 8 + data.length))), 8 + data.length);
+    return out;
   };
-  return new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, ...chunk("IHDR", [...u32(width), ...u32(height), 8, 6, 0, 0, 0]), ...chunk("IDAT", zlib), ...chunk("IEND", [])]);
+  const parts = [
+    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", new Uint8Array([...u32(width), ...u32(height), 8, 6, 0, 0, 0])),
+    chunk("IDAT", zlib),
+    chunk("IEND", new Uint8Array()),
+  ];
+  const png = new Uint8Array(parts.reduce((total, part) => total + part.length, 0));
+  let offset = 0;
+  for (const part of parts) { png.set(part, offset); offset += part.length; }
+  return png;
 }
 
 type Stance = "rest" | "fight" | "special" | "die";
@@ -672,7 +699,11 @@ export function bootUiRig(options: RigOptions = {}): UiRig {
     maxTicks: 100000,
     bundled: new Map([[assetKey("media/fonts/tkr-8x8.fnt"), font]]),
     packageCatalogue: catalogue(options),
-    phaseRegistrations: [{
+    // The rig reads rule state and surface metadata, never screen pixels from `state` (frames come from
+    // `engine.surfacePixels`), so it takes the deferred state path that the spec allows such registrations
+    // (docs/spec/engine/runners.md#surface-read-and-state-hash). Treating it as an external observer would flush the
+    // battle canvases and encode the whole presented frame into the state on every tick.
+    phaseRegistrations: [markInternalPhaseRegistration({
       phase: "triggers",
       run: (state, post) => {
         latest = state;
@@ -715,7 +746,7 @@ export function bootUiRig(options: RigOptions = {}): UiRig {
           request: null,
         });
       },
-    }],
+    })],
   });
   const diagnostics: { code: string; message: string }[] = [];
   const requested: string[] = [];
