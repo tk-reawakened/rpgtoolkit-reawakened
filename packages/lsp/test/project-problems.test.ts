@@ -35,11 +35,11 @@ function client(): Client {
     onSignatureHelp: () => absent,
     onDocumentFormatting: () => absent,
     showMessage: () => {},
-    onRequest: (method: string, handler: (params: unknown) => unknown) => { requests.set(method, handler); return absent; },
+    onRequest: (method, handler) => { requests.set(method, handler as (params: unknown) => unknown); return absent; },
     onCodeAction: () => absent,
     onNotification: (method, handler) => { notifications.set(method, handler); return absent; },
     sendDiagnostics: () => {},
-  } as ServerConnection;
+  };
   createServer(connection);
   return {
     project: (project, revision = 1) => notifications.get(PROJECT_NOTIFICATION)?.(project.snapshot(revision)),

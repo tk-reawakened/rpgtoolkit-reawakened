@@ -171,6 +171,10 @@ function authoredGame(): { readonly files: Files; readonly paths: string[] } {
 }
 
 const CHUNK = 5;
+// The smallest window that holds every transition this proof compares (fast-test rule): boot and the board music
+// (tick 4), the swap to battle music (tick 8), two battle turns and the first readySound (ticks 42-62) and the
+// engine's first stop of that sound (tick 77). Each advance hashes the whole state, so later turns only repeat these.
+const TICKS = 80;
 
 test("null and real PCM-rendering runners produce identical battle cue streams and per-tick state hashes", () => {
   function run(real: boolean) {
@@ -220,7 +224,7 @@ test("null and real PCM-rendering runners produce identical battle cue streams a
     let inputs: InputRecord[] = [];
     let peak = 0;
     let elapsed = 0;
-    for (let guard = 0; guard < 200 && elapsed < 180; guard += 1) {
+    for (let guard = 0; guard < 200 && elapsed < TICKS; guard += 1) {
       const report = engine.advance(CHUNK, inputs);
       elapsed += report.ticksRun;
       inputs = report.requests.flatMap((request) => request.kind === "asset"
@@ -258,6 +262,9 @@ test("null and real PCM-rendering runners produce identical battle cue streams a
   equal(pcm.turns, silent.turns, "both runners advance the battle to identical turns");
   ok(silent.cues.some((cue) => cue.track === "music" && cue.kind === "media.play"), "battle music was queued");
   ok(silent.cues.some((cue) => cue.track === "ui" && cue.kind === "media.play"), "readySound was queued");
+  ok(silent.cues.some((cue) => cue.track === "music" && cue.kind === "media.stop"), "the board music stopped for the battle");
+  ok(silent.cues.some((cue) => cue.track === "ui" && cue.kind === "media.stop"), "a readySound was stopped");
+  ok(silent.hashes.length >= TICKS / CHUNK, "every advance in the window was hashed");
   deepEqual(pcm.cues, silent.cues, "null and real runners receive identical audio cues");
   deepEqual(pcm.hashes, silent.hashes, "null and real runners produce identical state hashes on every tick");
 });
