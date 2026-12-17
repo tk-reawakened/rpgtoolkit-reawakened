@@ -291,6 +291,10 @@ void test("allocation appending refuses a high-water mark that would overflow si
   });
   ok(!result.ok, result.ok ? "unexpectedly accepted overflow" : JSON.stringify(result.problems));
   ok(result.problems.some(({ path }) => path.startsWith("outputBinding.slots")), JSON.stringify(result.problems));
+  // The refusal is the slot limit itself, not an earlier shape problem with the 32767 existing rows.
+  deepEqual(result.problems.map(({ path, message }) => [path, message]), [
+    ["outputBinding.slots", "Appending these allocations would exceed the signed output-slot limit of 32767."],
+  ]);
 });
 
 void test("reordering keeps a standalone-dash record's dash, anchor and comments with that record", () => {
