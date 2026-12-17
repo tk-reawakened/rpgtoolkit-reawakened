@@ -84,9 +84,15 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
       ? scope.querySelector<HTMLElement>(`${BOARD_SHELF}:not([hidden])`) : null;
     // Nested editor surfaces inherit declared scopes from their own active document, nearest ancestor first.
     const inheritedScopes: HTMLElement[] = [];
-    if (root !== null && activeDocument !== null && activeDocument !== root && activeDocument.contains(root)) {
+    if (root !== null && !surface && root.matches(SCOPE)) {
       for (let parent = root.parentElement; parent !== null; parent = parent.parentElement) {
         if (parent.matches(SCOPE)) inheritedScopes.push(parent);
+        if (parent.matches(SURFACE) || parent.matches(BOARD_SHELF)) break;
+      }
+    }
+    if (root !== null && activeDocument !== null && activeDocument !== root && activeDocument.contains(root)) {
+      for (let parent = root.parentElement; parent !== null; parent = parent.parentElement) {
+        if (parent.matches(SCOPE) && !inheritedScopes.includes(parent)) inheritedScopes.push(parent);
         if (parent === activeDocument) break;
       }
     }
@@ -135,7 +141,7 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
       // Commands captured before a focus/tab change can never act on a scope that is no longer the focused one.
       run: () => {
         if (disposed || active !== root || root === null || !scope.contains(element)
-          || !(root.contains(element) || visibleBoardShelf?.contains(element) === true
+          || !(root.contains(element) || element.contains(root) || visibleBoardShelf?.contains(element) === true
             || (activeDocument !== null && activeDocument.contains(element) && element.contains(root))) || !available(element)) return;
         commandScopeRegistry(element)?.execute(command.id);
       },
