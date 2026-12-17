@@ -228,7 +228,7 @@ test("the command palette does not choose a problem until its row is focused", a
     equal(rows[1]!.dataset.command, "problems.openLocation");
 
     await act(() => { host!.querySelector<HTMLInputElement>(".tkr-problems-filter")!.focus(); });
-    const noTarget = palette.getCommands().find((command) => command.id === "problems.openLocation");
+    const noTarget = palette.filter("> open").find((command) => command.id === "problems.openLocation");
     ok(noTarget, "the location action remains discoverable while the panel has focus");
     equal(noTarget.disabled, true, "without a focused row the palette must not silently choose its first sibling");
     equal(noTarget.disabledReason, "Focus a problem or bookmark row to choose it.");
@@ -236,9 +236,9 @@ test("the command palette does not choose a problem until its row is focused", a
     deepEqual(opened, [], "the command does not open any program without a selected row");
 
     await act(() => { rows[1]!.focus(); });
-    const focusedTarget = palette.getCommands().find((command) => command.id === "problems.openLocation");
+    const focusedTarget = palette.filter("> spare").find((command) => command.id === "problems.openLocation");
     ok(focusedTarget);
-    equal(palette.getCommands().filter((command) => command.id === "problems.openLocation").length, 1);
+    equal(palette.filter("> open").filter((command) => command.id === "problems.openLocation").length, 1);
     equal(focusedTarget.label, "Open: Warning: The label :spare is never used (lint/unused-label), Prg/a.prg line 5, column 3");
     equal(focusedTarget.disabled, undefined);
     await act(() => { palette.execute("problems.openLocation"); });
