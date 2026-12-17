@@ -180,6 +180,7 @@ test("Problems groups by file, orders by line, filters, and opens the program at
   equal(groups.length, 1, "a file with no problems is not listed");
   equal(groups[0]!.querySelector(".tkr-problems-count")!.textContent, "2");
   const rows = [...root.querySelectorAll<HTMLButtonElement>(".tkr-problems-row")];
+  deepEqual(rows.map((row) => row.dataset.command), ["problems.openLocation", "problems.openLocation"]);
   deepEqual(rows.map((row) => row.dataset.severity), ["error", "warning"]);
   equal(rows[0]!.getAttribute("aria-label"), "Error: Expected ) (syntax), Prg/a.prg line 2, column 1");
   equal(root.querySelector(".tkr-problems-summary")!.textContent, "1 error, 1 warning");
@@ -201,7 +202,9 @@ test("Bookmarks lists comments with task tags and can show only tasks", async ()
   const context = { tasksOnly: false, refreshed: 0 };
   let root!: HTMLElement;
   await act(() => { root = mountWith(h(views.BookmarksView, { controller, tasksOnly: false }), context); });
-  deepEqual([...root.querySelectorAll(".tkr-problems-row")].map((row) => row.getAttribute("aria-label")), ["Bookmark: Setup, Prg/a.prg line 1", "TODO task: TODO: shop, Prg/a.prg line 4"]);
+  const rows = [...root.querySelectorAll<HTMLButtonElement>(".tkr-problems-row")];
+  deepEqual(rows.map((row) => row.dataset.command), ["problems.openLocation", "problems.openLocation"]);
+  deepEqual(rows.map((row) => row.getAttribute("aria-label")), ["Bookmark: Setup, Prg/a.prg line 1", "TODO task: TODO: shop, Prg/a.prg line 4"]);
   equal(root.querySelector(".tkr-problems-summary")!.textContent, "1 task");
   await act(() => { render(null, root); root = mountWith(h(views.BookmarksView, { controller, tasksOnly: true }), context); });
   equal(root.querySelectorAll(".tkr-problems-row").length, 1);
