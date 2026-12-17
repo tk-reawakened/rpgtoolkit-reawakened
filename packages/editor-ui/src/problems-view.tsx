@@ -1,6 +1,6 @@
 import { defineCommands } from "@tk-reawakened/editor-model";
 import type { ComponentChildren, JSX } from "preact";
-import { useState } from "preact/hooks";
+import { useMemo, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ProblemsController, ProblemsFile, ProblemsState, ProjectBookmark, ProjectDiagnostic } from "./problems-controller.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -10,7 +10,23 @@ import { useDocumentSnapshot } from "./use-document.ts";
  * Problems view: files with their counts, then each entry by line; choosing an entry opens the program there.
  */
 
-export interface ProblemsCommandContext {
+interface ProblemLocationCommandContext {
+  readonly locationAvailable: true | string;
+  openLocation(): void;
+}
+
+function problemLocationCommand<Context extends ProblemLocationCommandContext>(label: string) {
+  return {
+    id: "problems.openLocation",
+    label,
+    description: "Open this problem or bookmark in its program. Nothing in the program is changed.",
+    category: "Go" as const,
+    enabled: (context: Context) => context.locationAvailable,
+    run: (context: Context) => context.openLocation(),
+  };
+}
+
+export interface ProblemsCommandContext extends ProblemLocationCommandContext {
   /** `true`, or why the project cannot be checked here. */
   readonly available: true | string;
   refresh(): void;
@@ -19,18 +35,13 @@ export interface ProblemsCommandContext {
 }
 
 export const PROBLEMS_COMMANDS = defineCommands<ProblemsCommandContext>([
+  problemLocationCommand<ProblemsCommandContext>("Open focused problem or bookmark"),
   { id: "problems.refresh", label: "Check All Programs Again", description: "Checks every program of the game for errors and warnings, and lists its bookmarks, again. Open programs are checked as typed, the others as saved. Nothing is changed.", category: "View", icon: "refresh",
     enabled: (context) => context.available,
     run: (context) => context.refresh() },
   { id: "bookmarks.tasksOnly", label: "Show Only Tasks in Bookmarks", description: "Switches the Bookmarks list between every comment bookmark and only the TODO, FIXME, HACK and XXX notes. Nothing is changed in the programs.", category: "View",
     enabled: (context) => context.available,
     run: (context) => context.toggleTasksOnly() },
-]);
-interface ProblemLocationCommandContext { open(): void }
-
-const PROBLEM_LOCATION_COMMANDS = defineCommands<ProblemLocationCommandContext>([
-  { id: "problems.openLocation", label: "Open problem or bookmark", description: "Open this problem or bookmark in its program. Nothing in the program is changed.", category: "Go",
-    run: (context) => context.open() },
 ]);
 
 function ProblemLocationButton({ controller, path, line, character, class: className, "aria-label": ariaLabel, "data-severity": severity, "data-task": task, children }: {
@@ -44,8 +55,12 @@ function ProblemLocationButton({ controller, path, line, character, class: class
   readonly "data-task"?: string;
   readonly children: ComponentChildren;
 }) {
-  const commands = useEditorCommands(PROBLEM_LOCATION_COMMANDS, {
-    open: () => controller.open(path, line, character),
+  const locationCommands = useMemo(() => defineCommands<ProblemLocationCommandContext>([
+    problemLocationCommand<ProblemLocationCommandContext>(`Open: ${ariaLabel}`),
+  ]), [ariaLabel]);
+  const commands = useEditorCommands(locationCommands, {
+    locationAvailable: true,
+    openLocation: () => controller.open(path, line, character),
   });
   return <CommandScope commands={commands} as="span"><CommandButton command="problems.openLocation" class={className} aria-label={ariaLabel} {...(severity === undefined ? {} : { "data-severity": severity })} {...(task === undefined ? {} : { "data-task": task })}>{children}</CommandButton></CommandScope>;
 }
