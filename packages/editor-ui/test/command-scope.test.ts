@@ -272,6 +272,37 @@ test("the workbench lists a focused scope's declared commands once, follows focu
   equal(count(shelf), "1", "a command captured before the focus change does not act");
 });
 
+test("a focused child command scope keeps parent commands discoverable and targets that child", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  const opened: string[] = [];
+  const command = (location: string) => createCommandRegistry([{
+    id: "problems.openLocation", label: "Open problem or bookmark", category: "Go",
+    run: () => { opened.push(location); },
+  }]);
+  let refreshed = 0;
+  const parent = createCommandRegistry([{
+    id: "problems.refresh", label: "Check All Programs Again", category: "View", run: () => { refreshed += 1; },
+  }]);
+  const row = (id: string, location: string) => h(toolkit.CommandScope, { commands: command(location), as: "span" },
+    h(toolkit.CommandButton, { command: "problems.openLocation", id }, location));
+  render(h(toolkit.CommandScope, { commands: parent, as: "div" }, [
+    row("first-row", "first.prg:2"), row("second-row", "second.prg:9"),
+  ]), host);
+  const registry = createCommandRegistry();
+  dispose = connectEditorCommands(host, registry);
+
+  await act(() => { host.querySelector<HTMLButtonElement>("#second-row")!.focus(); });
+
+  equal(registry.getCommands().filter(({ id }) => id === "problems.openLocation").length, 1);
+  ok(registry.getCommands().some(({ id }) => id === "problems.refresh"), "the parent panel action stays discoverable");
+  await act(() => { registry.execute("problems.refresh"); });
+  equal(refreshed, 1, "the palette executes the parent action through its original scope");
+  await act(() => { registry.execute("problems.openLocation"); });
+  equal(opened.join(","), "second.prg:9", "the palette command acts on the focused row, not its first sibling");
+});
+
+
 test("nested editor panels and History previews do not take Save from the active document", async () => {
   host = document.createElement("div");
   host.innerHTML = `
