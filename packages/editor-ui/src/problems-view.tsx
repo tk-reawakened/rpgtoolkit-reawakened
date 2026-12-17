@@ -1,7 +1,7 @@
 import { defineCommands } from "@tk-reawakened/editor-model";
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useState } from "preact/hooks";
-import { CommandButton } from "./command-scope.tsx";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ProblemsController, ProblemsFile, ProblemsState, ProjectBookmark, ProjectDiagnostic } from "./problems-controller.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -26,6 +26,29 @@ export const PROBLEMS_COMMANDS = defineCommands<ProblemsCommandContext>([
     enabled: (context) => context.available,
     run: (context) => context.toggleTasksOnly() },
 ]);
+interface ProblemLocationCommandContext { open(): void }
+
+const PROBLEM_LOCATION_COMMANDS = defineCommands<ProblemLocationCommandContext>([
+  { id: "problems.openLocation", label: "Open problem or bookmark", description: "Open this problem or bookmark in its program. Nothing in the program is changed.", category: "Go",
+    run: (context) => context.open() },
+]);
+
+function ProblemLocationButton({ controller, path, line, character, class: className, "aria-label": ariaLabel, "data-severity": severity, "data-task": task, children }: {
+  readonly controller: ProblemsController;
+  readonly path: string;
+  readonly line: number;
+  readonly character: number;
+  readonly class: string;
+  readonly "aria-label": string;
+  readonly "data-severity"?: string;
+  readonly "data-task"?: string;
+  readonly children: ComponentChildren;
+}) {
+  const commands = useEditorCommands(PROBLEM_LOCATION_COMMANDS, {
+    open: () => controller.open(path, line, character),
+  });
+  return <CommandScope commands={commands} as="span"><CommandButton command="problems.openLocation" class={className} aria-label={ariaLabel} {...(severity === undefined ? {} : { "data-severity": severity })} {...(task === undefined ? {} : { "data-task": task })}>{children}</CommandButton></CommandScope>;
+}
 
 export function useProblems(controller: ProblemsController): ProblemsState {
   return useDocumentSnapshot({ getSnapshot: () => controller.getSnapshot(), subscribe: (listener) => controller.subscribe(listener) });
@@ -117,18 +140,20 @@ export function ProblemsView({ controller }: { readonly controller: ProblemsCont
                 const column = diagnostic.range.start.character + 1;
                 return (
                   <li key={index}>
-                    <button
-                      type="button"
+                    <ProblemLocationButton
+                      controller={controller}
+                      path={file.path}
+                      line={diagnostic.range.start.line}
+                      character={diagnostic.range.start.character}
                       class="tkr-problems-row"
                       data-severity={severity.key}
                       aria-label={`${severity.word}: ${diagnostic.message}${diagnostic.code === undefined ? "" : ` (${diagnostic.code})`}, ${file.path} line ${line}, column ${column}`}
-                      onClick={() => controller.open(file.path, diagnostic.range.start.line, diagnostic.range.start.character)}
                     >
                       <span class="tkr-problems-icon" aria-hidden="true" />
                       <span class="tkr-problems-message">{diagnostic.message}</span>
                       {diagnostic.code === undefined ? null : <span class="tkr-problems-code">{diagnostic.code}</span>}
                       <span class="tkr-problems-position">[{line}, {column}]</span>
-                    </button>
+                    </ProblemLocationButton>
                   </li>
                 );
               })}
@@ -169,18 +194,20 @@ export function BookmarksView({ controller, tasksOnly }: { readonly controller: 
             <ul class="tkr-problems-list" aria-label={`Bookmarks in ${file.path}`}>
               {bookmarks.map((bookmark, index) => (
                 <li key={index}>
-                  <button
-                    type="button"
+                    <ProblemLocationButton
+                    controller={controller}
+                    path={file.path}
+                    line={bookmark.line}
+                    character={bookmark.character}
                     class="tkr-problems-row"
-                    data-task={bookmark.task}
+                    {...(bookmark.task === undefined ? {} : { "data-task": bookmark.task })}
                     aria-label={`${bookmark.task === undefined ? "Bookmark" : `${bookmark.task} task`}: ${bookmark.name}, ${file.path} line ${bookmark.line + 1}`}
-                    onClick={() => controller.open(file.path, bookmark.line, bookmark.character)}
                   >
                     <span class="tkr-problems-icon" aria-hidden="true" />
                     {bookmark.task === undefined ? null : <span class="tkr-problems-task">{bookmark.task}</span>}
                     <span class="tkr-problems-message">{bookmark.name}</span>
                     <span class="tkr-problems-position">[{bookmark.line + 1}]</span>
-                  </button>
+                  </ProblemLocationButton>
                 </li>
               ))}
             </ul>
