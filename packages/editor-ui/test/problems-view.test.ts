@@ -157,9 +157,9 @@ function mountWith(element: unknown, context: { tasksOnly: boolean; refreshed: n
   document.body.append(host);
   const registry = createCommandRegistry([
     ...bindCommands(views.PROBLEMS_COMMANDS, () => ({
-      available: true as const,
       locationAvailable: "Focus a problem or bookmark row to choose it.",
       openLocation: () => {},
+      available: true as const,
       refresh: () => { context.refreshed += 1; },
       tasksOnly: context.tasksOnly,
       toggleTasksOnly: () => { context.tasksOnly = !context.tasksOnly; },
@@ -197,8 +197,7 @@ test("Problems groups by file, orders by line, filters, and opens the program at
   controller.dispose();
 });
 
-
-test("the command palette does not choose a problem until its row is focused", async () => {
+test("the palette disables location opening until a problem row gives it a target", async () => {
   const server = fakeServer();
   const opened: [string, number, number][] = [];
   const controller = controllers.createProblemsController({ lease: server.lease, pathOf, open: (...where) => { opened.push(where); } });
@@ -208,9 +207,9 @@ test("the command palette does not choose a problem until its row is focused", a
   host = document.createElement("div");
   document.body.append(host);
   const panelCommands = createCommandRegistry(bindCommands(views.PROBLEMS_COMMANDS, () => ({
-    available: true as const,
     locationAvailable: "Focus a problem or bookmark row to choose it.",
     openLocation: () => {},
+    available: true as const,
     refresh: () => {},
     tasksOnly: false,
     toggleTasksOnly: () => {},
@@ -226,19 +225,17 @@ test("the command palette does not choose a problem until its row is focused", a
     equal(rows.length, 2);
     equal(rows[0]!.dataset.command, "problems.openLocation");
     equal(rows[1]!.dataset.command, "problems.openLocation");
-
     await act(() => { host!.querySelector<HTMLInputElement>(".tkr-problems-filter")!.focus(); });
-    const noTarget = palette.filter("> open").find((command) => command.id === "problems.openLocation");
-    ok(noTarget, "the location action remains discoverable while the panel has focus");
-    equal(noTarget.disabled, true, "without a focused row the palette must not silently choose its first sibling");
+    const noTarget = palette.getCommands().find((command) => command.id === "problems.openLocation");
+    ok(noTarget, "the action stays discoverable while the Problems panel has focus");
+    equal(noTarget.disabled, true, "without a focused row the palette must not silently choose the first row");
     equal(noTarget.disabledReason, "Focus a problem or bookmark row to choose it.");
     await act(() => { palette.execute("problems.openLocation"); });
-    deepEqual(opened, [], "the command does not open any program without a selected row");
+    deepEqual(opened, [], "a disabled command with no target does not open any program");
 
     await act(() => { rows[1]!.focus(); });
-    const focusedTarget = palette.filter("> spare").find((command) => command.id === "problems.openLocation");
+    const focusedTarget = palette.getCommands().find((command) => command.id === "problems.openLocation");
     ok(focusedTarget);
-    equal(palette.filter("> open").filter((command) => command.id === "problems.openLocation").length, 1);
     equal(focusedTarget.label, "Open: Warning: The label :spare is never used (lint/unused-label), Prg/a.prg line 5, column 3");
     equal(focusedTarget.disabled, undefined);
     await act(() => { palette.execute("problems.openLocation"); });
@@ -312,6 +309,57 @@ test("a change of game forgets the other game's list and checks the new one", as
   equal(server.releases, 1);
   equal(controller.getSnapshot().status, "ready");
   controller.dispose();
+});
+
+test("the command palette does not choose a problem until its row is focused", async () => {
+  const server = fakeServer();
+  const opened: [string, number, number][] = [];
+  const controller = controllers.createProblemsController({ lease: server.lease, pathOf, open: (...where) => { opened.push(where); } });
+  controller.setActive(true);
+  await settle();
+
+  host = document.createElement("div");
+  document.body.append(host);
+  const panelCommands = createCommandRegistry(bindCommands(views.PROBLEMS_COMMANDS, () => ({
+    available: true as const,
+    locationAvailable: "Focus a problem or bookmark row to choose it.",
+    openLocation: () => {},
+    refresh: () => {},
+    tasksOnly: false,
+    toggleTasksOnly: () => {},
+  })));
+  const palette = createCommandRegistry();
+  await act(() => {
+    render(h(toolkit.CommandScope, { commands: panelCommands, as: "div", class: "tkr-problems-panel" },
+      h(views.ProblemsView, { controller })), host!);
+  });
+  const disconnect = connectEditorCommands(host!, palette);
+  try {
+    const rows = [...host.querySelectorAll<HTMLButtonElement>(".tkr-problems-row")];
+    equal(rows.length, 2);
+    equal(rows[0]!.dataset.command, "problems.openLocation");
+    equal(rows[1]!.dataset.command, "problems.openLocation");
+
+    await act(() => { host!.querySelector<HTMLInputElement>(".tkr-problems-filter")!.focus(); });
+    const noTarget = palette.filter("> open").find((command) => command.id === "problems.openLocation");
+    ok(noTarget, "the location action remains discoverable while the panel has focus");
+    equal(noTarget.disabled, true, "without a focused row the palette must not silently choose its first sibling");
+    equal(noTarget.disabledReason, "Focus a problem or bookmark row to choose it.");
+    await act(() => { palette.execute("problems.openLocation"); });
+    deepEqual(opened, [], "the command does not open any program without a selected row");
+
+    await act(() => { rows[1]!.focus(); });
+    const focusedTarget = palette.filter("> spare").find((command) => command.id === "problems.openLocation");
+    ok(focusedTarget);
+    equal(palette.filter("> open").filter((command) => command.id === "problems.openLocation").length, 1);
+    equal(focusedTarget.label, "Open: Warning: The label :spare is never used (lint/unused-label), Prg/a.prg line 5, column 3");
+    equal(focusedTarget.disabled, undefined);
+    await act(() => { palette.execute("problems.openLocation"); });
+    deepEqual(opened, [["Prg/a.prg", 5, 3]], "the focused row supplies the exact file position");
+  } finally {
+    disconnect();
+    controller.dispose();
+  }
 });
 
 test("project symbols map to paths and kinds, skip other files, wait briefly for a first snapshot and release the lease (#5219)", async (t) => {
