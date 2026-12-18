@@ -15,17 +15,6 @@ interface ProblemLocationCommandContext {
   openLocation(): void;
 }
 
-function problemLocationCommand<Context extends ProblemLocationCommandContext>(label: string) {
-  return {
-    id: "problems.openLocation",
-    label,
-    description: "Open this problem or bookmark in its program. Nothing in the program is changed.",
-    category: "Go" as const,
-    enabled: (context: Context) => context.locationAvailable,
-    run: (context: Context) => context.openLocation(),
-  };
-}
-
 export interface ProblemsCommandContext extends ProblemLocationCommandContext {
   /** `true`, or why the project cannot be checked here. */
   readonly available: true | string;
@@ -33,6 +22,15 @@ export interface ProblemsCommandContext extends ProblemLocationCommandContext {
   readonly tasksOnly: boolean;
   toggleTasksOnly(): void;
 }
+
+const problemLocationCommand = <Context extends ProblemLocationCommandContext>(label: string) => ({
+  id: "problems.openLocation",
+  label,
+  description: "Opens the focused problem or bookmark in its program. Nothing in the program is changed.",
+  category: "Go" as const,
+  enabled: (context: Context) => context.locationAvailable,
+  run: (context: Context) => context.openLocation(),
+});
 
 export const PROBLEMS_COMMANDS = defineCommands<ProblemsCommandContext>([
   problemLocationCommand<ProblemsCommandContext>("Open focused problem or bookmark"),
