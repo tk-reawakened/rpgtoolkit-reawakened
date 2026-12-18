@@ -166,8 +166,10 @@ function EditorSlot({ onElement, className = "tkr-editor-slot", onFocus }: {
   return <div ref={element} class={className} tabIndex={-1} onFocusCapture={onFocus} />;
 }
 
-function InspectorSlot({ id, label = "Board inspector", onElement, onVisibilityChange }: {
+function InspectorSlot({ id, label = "Board inspector", closed, onElement, onVisibilityChange }: {
   readonly id: string;
+  /** Hide the drawer; its content stays mounted, so reopening keeps what it showed. The board's dock hides its own slot. */
+  readonly closed?: boolean;
   readonly label?: string;
   readonly onElement?: (element: HTMLElement | null) => void;
   readonly onVisibilityChange?: (visible: boolean) => void;
@@ -186,7 +188,7 @@ function InspectorSlot({ id, label = "Board inspector", onElement, onVisibilityC
       onVisibilityChange?.(false);
     };
   }, [onElement, onVisibilityChange]);
-  return <aside id={id} ref={element} class="tkr-workbench-inspector" aria-label={label} />;
+  return <aside id={id} ref={element} class="tkr-workbench-inspector" aria-label={label} {...(closed === undefined ? {} : { hidden: closed })} />;
 }
 
 /**
@@ -246,7 +248,9 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
   // Browser chrome follows the focused editor for its right shelf; other hosts keep the primary editor's shelf.
   const shelfPath = browserHeader ? active : primary;
-  const shelfOwnsInspector = shelfPath !== null && /\.(brd|tbm|tan|tkrart|tem|itm|ene|prg)$/i.test(shelfPath);
+  // These own their right side, or have no use for the tileset browser there: a picture, a sound, an animation and the
+  // tileset's own editor already show what is being worked on.
+  const shelfOwnsInspector = shelfPath !== null && /\.(brd|tbm|tan|tkrart|tem|itm|ene|prg|tst|anm|bmp|png|gif|jpe?g|wav|midi?|mp3|ogg|opus|flac)$/i.test(shelfPath);
   const shelfBoard = shelfPath !== null && /\.brd$/i.test(shelfPath);
   const shelfCharacter = shelfPath !== null && /\.(tem|itm|ene|prg)$/i.test(shelfPath);
   const definitionInspectorLabel = shelfPath !== null && /\.itm$/i.test(shelfPath) ? "Item inspector"
@@ -302,6 +306,10 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     toggleTasksOnly: () => setTasksOnly((previous) => !previous),
   });
   const panelStates = useDocumentSnapshot({ getSnapshot: () => layout.getPanels(), subscribe: (listener) => layout.subscribe(listener) });
+  // One switch for the right drawer (owner, 2026-12-17): the tileset browser and every editor's inspector share it, so it
+  // stays closed from one tab to the next. Without the header's toggle only a program can bring its drawer back.
+  const drawerOpen = panelStates.find((panel) => panel.id === "tileset")?.visible ?? true;
+  const definitionDrawerClosed = !drawerOpen && (browserHeader || (shelfPath !== null && /\.prg$/i.test(shelfPath)));
   const problemsShown = panelStates.some((panel) => (panel.id === "problems" || panel.id === "bookmarks") && panel.visible);
   useEffect(() => {
     problems?.setMain(activeMain ?? main ?? null);
@@ -337,7 +345,9 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       showPanelTogglesInHeader={browserHeader}
       {...(browserHeader && shelfBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
         ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: boardInspectorId } }
-        : {})}
+        : browserHeader && shelfCharacter && onCharacterInspectorElement !== undefined
+          ? { rightInspector: { visible: drawerOpen, toggle: () => layout.toggle("tileset"), controls: characterInspectorId } }
+          : {})}
       tabs={
         <div class="tkr-workbench-tabs">
           <div class="tkr-primary-tab-strip" onPointerDownCapture={() => onEditorFocus?.("primary")} onFocusCapture={() => onEditorFocus?.("primary")}>
@@ -429,7 +439,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
         ) : null}
       </div>
       {onInspectorElement === undefined || !shelfBoard ? null : <InspectorSlot id={boardInspectorId} onElement={onInspectorElement} onVisibilityChange={setBoardInspectorVisible} />}
-      {onCharacterInspectorElement === undefined || !shelfCharacter ? null : <InspectorSlot id={characterInspectorId} label={definitionInspectorLabel} onElement={onCharacterInspectorElement} />}
+      {onCharacterInspectorElement === undefined || !shelfCharacter ? null : <InspectorSlot id={characterInspectorId} label={definitionInspectorLabel} closed={definitionDrawerClosed} onElement={onCharacterInspectorElement} />}
       </div>
     </Workbench>
     </CommandProvider>

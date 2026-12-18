@@ -73,8 +73,16 @@ export interface ProgramViewProps {
   readonly inspector?: HTMLElement;
   /** Open another program of the project at a zero-based position (TOOL-14); absent keeps navigation in this program. */
   readonly openLocation?: (uri: string, line: number, character: number) => void;
-  /** Show the workbench's right drawer, where the quick reference lives when `inspector` is given. */
-  readonly revealInspector?: () => void;
+  /** The workbench's right drawer, where the quick reference lives when `inspector` is given. */
+  readonly inspectorDrawer?: InspectorDrawer;
+}
+
+/** The workbench's right drawer as an editor sees it: closing the quick reference closes the drawer (TOOL-10). */
+export interface InspectorDrawer {
+  isOpen(): boolean;
+  show(): void;
+  hide(): void;
+  subscribe(listener: () => void): () => void;
 }
 
 interface BookmarkRow {
@@ -290,7 +298,7 @@ function entryNamed(entries: readonly CommandReferenceEntry[], name: string): Co
   return entries.find((entry) => entry.name.toLowerCase() === wanted);
 }
 
-export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset, inspector, openLocation, revealInspector }: ProgramViewProps) {
+export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset, inspector, openLocation, inspectorDrawer }: ProgramViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -319,12 +327,20 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const [visualError, setVisualError] = useState<string | null>(null);
   const referenceSearch = useRef<HTMLInputElement>(null);
   const referenceToggleId = `${ids}-reference-toggle`;
+  const drawer = inspector === undefined ? undefined : inspectorDrawer;
   const openReference = (): void => {
-    setShowReference(true);
-    queueMicrotask(() => referenceSearch.current?.focus());
+    if (drawer === undefined) {
+      setShowReference(true);
+      queueMicrotask(() => referenceSearch.current?.focus());
+      return;
+    }
+    drawer.show();
+    // The workbench unhides the drawer in its own render; a hidden field cannot take the focus.
+    setTimeout(() => referenceSearch.current?.focus(), 0);
   };
   const closeReference = (): void => {
-    setShowReference(false);
+    if (drawer === undefined) setShowReference(false);
+    else drawer.hide();
     queueMicrotask(() => document.getElementById(referenceToggleId)?.focus());
   };
   const tracker = useMemo(() => createEditTracker(), []);
@@ -356,7 +372,14 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const [bookmarks, setBookmarks] = useState<readonly BookmarkRow[]>([]);
   const [cursorLine, setCursorLine] = useState(0);
   const [problems, setProblems] = useState(0);
-  const [showReference, setShowReference] = useState(true);
+  const [inlineReference, setShowReference] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(() => drawer?.isOpen() ?? true);
+  useEffect(() => {
+    if (drawer === undefined) return undefined;
+    setDrawerOpen(drawer.isOpen());
+    return drawer.subscribe(() => setDrawerOpen(drawer.isOpen()));
+  }, [drawer]);
+  const showReference = drawer === undefined ? inlineReference : drawerOpen;
   const [showBookmarks, setShowBookmarks] = useState(true);
   const [focusMode, setFocusMode] = useState(false);
   const [query, setQuery] = useState("");
@@ -365,15 +388,14 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const entries = useMemo(() => reference ?? commandReference(), [reference]);
   const visible = useMemo(() => filterCommandReference(entries, query), [entries, query]);
   // TOOL-14: where a definition, reference or built-in leads. The surface keeps one object; it reads the latest props.
-  const navigationTargets = useRef({ entries, openLocation, revealInspector });
-  navigationTargets.current = { entries, openLocation, revealInspector };
+  const navigationTargets = useRef({ entries, openLocation });
+  navigationTargets.current = { entries, openLocation };
   const showCommand = useRef<(name: string) => void>(() => undefined);
   showCommand.current = (name) => {
     const entry = entryNamed(entries, name);
     if (entry === undefined) return;
     setQuery(entry.name);
     setChosen(entry);
-    revealInspector?.();
     openReference();
   };
   const navigationRef = useRef<LanguageNavigation>({
@@ -1148,7 +1170,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
       </div>
       {inspector === undefined ? null : createPortal(
         <section class="tkr-program-inspector" aria-label="Program inspector actions">
-          {showReference ? referencePanel : (
+          {showReference || drawer !== undefined ? referencePanel : (
             <div class="tkr-program-inspector-empty">
               <p>The command reference is hidden.</p>
               <CommandButton command="program.toggleReference">Show command reference</CommandButton>

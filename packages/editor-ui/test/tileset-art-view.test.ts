@@ -422,6 +422,45 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
   } finally { await act(() => handle?.dispose()); el.remove(); }
 });
 
+test("the sheet shows every tile without a saved layout and shares its tile with Tile view", async () => {
+  const identity = createDocumentIdentity("memory-project", PATH);
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: opened.document, services: host }); });
+  const command = (id: string): HTMLButtonElement => el.querySelector<HTMLButtonElement>(`[data-command="${id}"]`)!;
+  const tile = (): string | undefined => el.querySelector<HTMLSelectElement>('select[aria-label="Tile"]')?.value;
+  try {
+    await act(() => handle?.revealTile?.(2, null));
+    await act(() => command("tilesetSurface.openSheet").click());
+    equal(el.querySelector<HTMLInputElement>('input[max="64"]')?.value, "33", "the sheet starts at the tile Tile view showed");
+    equal(command("tilesetSheet.selectCells").getAttribute("aria-pressed"), "true", "the sheet starts ready to select");
+    const column = el.querySelector<HTMLInputElement>('input[max="64"]')!;
+    await act(() => { column.value = "1"; column.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(() => command("tilesetSurface.openTile").click());
+    equal(tile(), "0", "Tile view opens on the tile the sheet's cursor reached");
+
+    // A quick stroke leaves a tile and comes back before the first move's effects have run: outside act, a few
+    // microtasks render each move and leave its effects pending. Tile view must still open on the last tile reached.
+    await act(() => handle?.revealTile?.(2, null));
+    await act(() => command("tilesetSurface.openSheet").click());
+    const quick = el.querySelector<HTMLInputElement>('input[max="64"]')!;
+    for (const value of ["1", "33"]) {
+      quick.value = value;
+      quick.dispatchEvent(new Event("input", { bubbles: true }));
+      for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    }
+    await act(() => undefined);
+    await act(() => command("tilesetSurface.openTile").click());
+    equal(tile(), "1", "the tile follows a move that overtakes the one before it");
+    equal(opened.document.getSnapshot().edits.length, 0, "switching views edits nothing");
+  } finally { await act(() => handle?.dispose()); el.remove(); }
+});
+
 test("undoing an append does not select a different tile later appended to the freed slot", async () => {
   const initial = exampleTileset();
   const host = createMemoryPlatformServices({ files: { [PATH]: initial } });

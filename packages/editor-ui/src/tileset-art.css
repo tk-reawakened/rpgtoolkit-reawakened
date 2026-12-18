@@ -107,78 +107,110 @@
 }
 
 /* Tileset Artwork Editor (.tkr-tileset-art) */
+/* One bar of tools, then the set on the left, the artwork in the middle and its details on the right (T-58).
+   The editor fills its pane; each column scrolls by itself so the artwork stays in view. */
 .tkr-tileset-art {
-  display: grid;
-  gap: 0.625rem;
-  align-content: start;
-  padding: 0.75rem 1rem;
-  color: var(--tkr-fg-primary);
-  font-family: var(--tkr-font-sans);
-  font-size: var(--tkr-text-md);
-}
-
-.tkr-tileset-art-heading {
-  margin: 0;
-  font-size: var(--tkr-text-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.tkr-tileset-art-summary {
-  margin: 0;
-  font-size: var(--tkr-text-xs);
-  font-family: var(--tkr-font-mono);
-  color: var(--tkr-fg-muted);
-}
-
-.tkr-tileset-art-controls {
   display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  container-type: inline-size;
+  color: var(--tkr-fg-primary);
+  background: var(--tkr-bg-panel);
+  font-family: var(--tkr-font-sans);
+  font-size: var(--tkr-text-sm);
+}
+.tkr-tile-bar {
+  display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem 0.5rem;
-  padding: 0.375rem 0.625rem;
-  background: var(--tkr-bg-panel);
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-md);
-}
-
-.tkr-tileset-art-controls label {
-  font-size: var(--tkr-text-xs);
-  font-weight: 500;
-  color: var(--tkr-fg-muted);
-}
-
-.tkr-tileset-art-controls select {
-  min-inline-size: 5.5rem;
-}
-
-.tkr-tileset-art-controls input[type="number"] {
-  inline-size: 4rem;
-}
-
-.tkr-tileset-art-controls input[type="color"] {
-  inline-size: 2.25rem;
-  block-size: 1.75rem;
-  padding: 0.125rem;
-  border-radius: var(--tkr-radius-sm);
-  cursor: pointer;
-}
-
-.tkr-tileset-art-swatch {
-  font-family: var(--tkr-font-mono);
-  font-size: var(--tkr-text-xs);
-}
-
-.tkr-tileset-art-canvas-wrap {
-  display: grid;
-  justify-items: center;
-  align-items: center;
   gap: 0.5rem;
-  min-inline-size: 0;
-  padding: 1rem;
-  background: var(--tkr-bg-stage);
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-md);
+  padding: 0.375rem 0.75rem;
+  border-block-end: 1px solid var(--tkr-border-subtle);
+}
+.tkr-tile-bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.125rem; }
+.tkr-tile-bar-divider { inline-size: 1px; block-size: 1.25rem; margin-inline: 0.375rem; background: var(--tkr-border-subtle); }
+.tkr-tileset-art-state { margin: 0; margin-inline-start: auto; color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); }
+.tkr-tile-bar > .tkr-tile-surface { display: inline-flex; margin-inline-start: auto; padding: 0.125rem; border: 1px solid var(--tkr-border-control); border-radius: var(--tkr-radius-md); }
+.tkr-tile-surface button { min-inline-size: 4rem; border-color: transparent; background: transparent; }
+.tkr-tile-surface button[aria-pressed="true"] { color: var(--tkr-accent-fg); background: var(--tkr-accent); }
+.tkr-tile-notices { display: grid; flex: 0 0 auto; gap: 0.375rem; padding: 0.5rem 0.75rem; }
+.tkr-tile-notices:empty { display: none; }
+.tkr-tile-notices p { margin: 0; }
+.tkr-tile-body { display: grid; flex: 1 1 auto; grid-template-columns: 13rem minmax(0, 1fr) 14rem; min-block-size: 0; }
+.tkr-tile-body[data-surface="sheet"] { grid-template-columns: 13rem minmax(0, 1fr); }
+.tkr-tile-side,
+.tkr-tile-inspector,
+.tkr-tileset-sheet-inspector { display: flex; flex-direction: column; gap: 1.125rem; min-inline-size: 0; padding: 0.875rem; overflow: auto; }
+.tkr-tile-side { border-inline-end: 1px solid var(--tkr-border-subtle); }
+.tkr-tile-inspector,
+.tkr-tileset-sheet-inspector { border-inline-start: 1px solid var(--tkr-border-subtle); }
+.tkr-tile-side > section,
+.tkr-tile-inspector > section { display: flex; flex-direction: column; gap: 0.5rem; min-inline-size: 0; }
+.tkr-tile-side h3,
+.tkr-tile-inspector h3,
+.tkr-tileset-sheet-inspector h3 { margin: 0; font-size: var(--tkr-text-sm); font-weight: 600; }
+.tkr-tile-side p,
+.tkr-tileset-sheet-inspector p { margin: 0; color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); }
+.tkr-tile-file { overflow-wrap: anywhere; }
+.tkr-tile-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
+.tkr-tile-field { display: grid; gap: 0.25rem; }
+.tkr-tile-field select { inline-size: 100%; min-inline-size: 0; }
+.tkr-tile-row label, .tkr-tile-field label, .tkr-tile-row > span { color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); }
+.tkr-tile-row input[type="number"] { inline-size: 3.5rem; }
+.tkr-tile-row input[type="color"] { inline-size: 2.5rem; block-size: 1.75rem; padding: 0.125rem; }
+.tkr-tile-actions { display: flex; flex-direction: column; align-items: stretch; gap: 0.25rem; }
+.tkr-tile-actions > span { display: grid; }
+.tkr-tile-cursor { display: grid; grid-template-columns: auto 1fr auto 1fr; }
+.tkr-tile-cursor input[type="number"] { inline-size: 100%; min-inline-size: 0; }
+.tkr-tile-actions button { text-align: start; }
+.tkr-tile-more { font-size: var(--tkr-text-sm); }
+.tkr-tile-more[open] { display: grid; gap: 0.5rem; }
+.tkr-tile-more summary { padding-block: 0.25rem; cursor: pointer; }
+.tkr-tile-swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; }
+.tkr-tile-swatches button { min-block-size: 0; padding: 0; overflow: hidden; aspect-ratio: 1.4; border: 1px solid var(--tkr-border-control); border-radius: var(--tkr-radius-sm); }
+.tkr-tile-swatches button[aria-checked="true"] { outline: 2px solid var(--tkr-accent); outline-offset: 1px; }
+.tkr-tile-swatches svg { display: block; inline-size: 100%; block-size: 100%; }
+.tkr-tile-swatches path { fill: none; stroke: var(--tkr-danger); stroke-width: 0.75; }
+.tkr-tileset-overview { position: relative; border: 1px solid var(--tkr-border-subtle); background: var(--tkr-bg-stage); }
+.tkr-tileset-overview canvas { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; cursor: pointer; }
+.tkr-tileset-overview svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; }
+.tkr-tileset-overview rect { fill: none; stroke: #f4c85b; stroke-width: 2.5px; filter: drop-shadow(0 0 0.03px #000); vector-effect: non-scaling-stroke; }
+.tkr-tile-work { display: flex; min-inline-size: 0; min-block-size: 0; overflow: auto; background: var(--tkr-bg-stage); }
+.tkr-tile-main { display: flex; flex: 1 1 auto; flex-direction: column; gap: 0.75rem; min-inline-size: 0; padding: 0.875rem 1rem; }
+.tkr-tile-stage-heading,
+.tkr-tile-stage-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); }
+.tkr-tile-stage-heading strong { color: var(--tkr-fg-primary); font-size: var(--tkr-text-sm); }
+.tkr-tile-stage-heading p { margin: 0; margin-inline-start: auto; }
+.tkr-tile-stage-view { display: flex; align-items: center; gap: 0.25rem; }
+.tkr-tile-stage-footer p { flex: 1 1 14rem; margin: 0; }
+.tkr-tileset-art-canvas-wrap { display: grid; place-items: center; min-inline-size: 0; padding: 0.5rem; }
+
+.tkr-tileset-sheet { display: grid; flex: 1 1 auto; grid-template-columns: minmax(0, 1fr) 14rem; min-inline-size: 0; min-block-size: 0; }
+.tkr-tileset-sheet-main { display: flex; flex-direction: column; gap: 0.75rem; min-inline-size: 0; padding: 0.875rem 1rem; overflow: auto; }
+.tkr-tileset-sheet-main > p { margin: 0; }
+.tkr-tileset-sheet-inspector { background: var(--tkr-bg-panel); }
+.tkr-tileset-sheet-actions { display: flex; flex-direction: column; gap: 0.25rem; }
+.tkr-tileset-sheet-scroll { flex: 0 0 auto; min-inline-size: 0; max-block-size: 65vh; overflow: auto; }
+fieldset.tkr-tileset-sheet-fields { padding: 0; border: 0; }
+.tkr-tileset-sheet-fields legend { padding: 0 0 0.375rem; font-weight: 600; }
+.tkr-tileset-sheet-fields .tkr-tileset-sheet-layout-choice { display: grid; justify-content: stretch; }
+.tkr-tileset-sheet-layout-choice select { inline-size: 100%; min-inline-size: 0; }
+
+/* With an effect, import or grabber open on a narrower window, its panel takes the colours' place beside the artwork. */
+@container (max-width: 64rem) {
+  .tkr-tile-body:has(> .tkr-tileset-art-effect-layout) { grid-template-columns: minmax(0, 1fr) 14rem; }
+  .tkr-tile-body:has(> .tkr-tileset-art-effect-layout) > .tkr-tile-side { display: none; }
+}
+
+@container (max-width: 46rem) {
+  .tkr-tile-body,
+  .tkr-tile-body[data-surface="sheet"],
+  .tkr-tileset-sheet { display: flex; flex-direction: column; overflow: auto; }
+  .tkr-tile-side, .tkr-tile-inspector, .tkr-tileset-sheet-inspector, .tkr-tile-work, .tkr-tileset-sheet-main { flex: 0 0 auto; overflow: visible; border-inline: 0; }
+  .tkr-tile-work { order: -1; }
 }
 
 .tkr-tileset-art-effect-layout {
@@ -188,7 +220,7 @@
   gap: var(--tkr-space-3);
 }
 
-.tkr-tileset-art-effect-layout > .tkr-tileset-art-canvas-wrap {
+.tkr-tileset-art-effect-layout > .tkr-tile-main {
   flex: 3 1 18rem;
 }
 
@@ -242,7 +274,7 @@
 
 .tkr-tileset-art-canvas {
   display: block;
-  inline-size: min(100%, 420px);
+  inline-size: min(100%, 36rem, 60vh);
   block-size: auto;
   aspect-ratio: 1;
   image-rendering: pixelated;
@@ -314,11 +346,6 @@
   color: var(--tkr-fg-muted);
 }
 
-.tkr-tileset-art-state {
-  font-weight: 600;
-  color: var(--tkr-fg-primary);
-}
-
 .tkr-tileset-art-error,
 .tkr-tileset-art-conflict [role="alert"] {
   margin: 0;
@@ -370,53 +397,6 @@
 .tkr-tile-destination input {
   max-inline-size: 16rem;
   font: inherit;
-}
-
-.tkr-tileset-art-surface-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--tkr-space-2);
-}
-
-.tkr-tileset-sheet {
-  display: grid;
-  gap: var(--tkr-space-3);
-  container-type: inline-size;
-  min-inline-size: 0;
-  padding: var(--tkr-space-3);
-  background: var(--tkr-bg-panel);
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-md);
-}
-
-.tkr-tileset-sheet > p {
-  margin: 0;
-}
-
-.tkr-tileset-sheet-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--tkr-space-2);
-}
-
-.tkr-tileset-sheet > label {
-  display: inline-grid;
-  gap: var(--tkr-space-1);
-  max-inline-size: 12rem;
-}
-
-.tkr-tileset-sheet-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem);
-  align-items: start;
-  gap: var(--tkr-space-3);
-  min-inline-size: 0;
-}
-
-.tkr-tileset-sheet-scroll {
-  min-inline-size: 0;
-  overflow: auto;
-  max-block-size: 65vh;
 }
 
 .tkr-tileset-sheet-fields {
@@ -489,9 +469,13 @@
 }
 
 .tkr-tileset-sheet-selection {
-  stroke: var(--tkr-focus-ring);
-  stroke-width: 1;
+  stroke: #f4c85b;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 1px #000);
 }
+
+.tkr-tileset-sheet-carry { stroke-dasharray: 6 4; }
+.tkr-tileset-overview canvas:focus-visible { outline: 2px solid var(--tkr-focus-ring); outline-offset: 2px; }
 
 .tkr-tileset-sheet-cursor {
   stroke: CanvasText;
@@ -503,29 +487,10 @@
   outline-offset: 2px;
 }
 
-.tkr-tileset-sheet-inspector {
-  display: grid;
-  gap: var(--tkr-space-2);
-  min-inline-size: 0;
-  padding: var(--tkr-space-2);
-  border: 1px solid var(--tkr-border-subtle);
-  border-radius: var(--tkr-radius-sm);
-}
-
-.tkr-tileset-sheet-inspector p {
-  margin: 0;
-}
-
 .tkr-tileset-sheet-inspector canvas {
   display: block;
   inline-size: min(100%, 6rem);
   block-size: auto;
-}
-
-@container (max-width: 32rem) {
-  .tkr-tileset-sheet-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .tkr-tile-grabber {

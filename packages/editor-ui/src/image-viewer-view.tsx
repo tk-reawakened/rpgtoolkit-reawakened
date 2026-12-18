@@ -196,9 +196,7 @@ export function ImageViewerView({ path, readBytes, onClose, now = pageNow }: Ima
 
   return (
     <CommandScope as="section" class="tkr-image-viewer" aria-label={`${name} (read-only image)`} commands={commands}>
-      <DocumentHeader class="tkr-image-viewer-header" icon="image" trail={["Image", ...documentFolders(path)]} title={name} titleClass="tkr-image-viewer-name">
-        <CommandButton command="imageViewer.close" class="tkr-image-viewer-close">Close</CommandButton>
-      </DocumentHeader>
+      <DocumentHeader class="tkr-image-viewer-header" icon="image" trail={["Image", ...documentFolders(path)]} title={name} titleClass="tkr-image-viewer-name" />
       {load.phase === "loading" ? <p class="tkr-image-viewer-state" role="status">Reading {name}…</p> : null}
       {load.phase === "failed" ? (
         <p class="tkr-image-viewer-failure" role="alert">{name} could not be read: {load.message}</p>

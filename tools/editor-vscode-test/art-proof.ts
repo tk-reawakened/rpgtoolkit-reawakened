@@ -344,6 +344,7 @@ export async function runVscodeSheetProof(page: Page, expect: Expect, workbenchU
   await expectPixel(stage, expect, 31, 8, firstColor, 64);
   await expectPixel(stage, expect, 32, 8, secondColor, 64);
 
+  await frame.getByRole("button", { name: "Pencil", exact: true }).click(); // The sheet opens ready to select.
   await setBrush(frame, "#d234a5");
   await beginStroke(page, stage, 31, 8, 32, 8, 64);
   await page.mouse.up();
@@ -365,6 +366,7 @@ export async function runVscodeSheetProof(page: Page, expect: Expect, workbenchU
 
   const mountedStage = await stage.elementHandle();
   if (mountedStage === null) throw new Error("The sheet canvas was not mounted before growth.");
+  await sheet.locator("summary", { hasText: "Grow layout" }).click();
   await sheet.getByLabel("Sheet columns").fill("3");
   await sheet.getByLabel("Sheet rows").fill("1");
   await sheet.getByRole("button", { name: "Grow sheet", exact: true }).click();

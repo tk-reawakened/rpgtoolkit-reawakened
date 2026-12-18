@@ -99,7 +99,6 @@ export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
     label: "Close Image Viewer",
     description: "Closes the read-only viewer. Nothing was changed, so there is nothing to save or discard.",
     category: "File",
-    keys: "Escape",
     run: (viewer) => viewer.close(),
   },
 ]);

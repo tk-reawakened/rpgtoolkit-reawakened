@@ -18,7 +18,7 @@ Every image the engine loads, whatever its kind, becomes the same pixels, so tha
 
 The editor's read-only asset viewer (T-83) shows a BMP, PNG, GIF or JPEG without opening an editor for it. It is a view, not a
 document: it reads the file's bytes once, draws them, and never writes them, so opening a picture, zooming it, keying a
-colour out of it or closing the viewer leaves the asset byte-for-byte unchanged.
+colour out of it or closing the viewer leaves the asset byte-for-byte unchanged. Each picture opens in its own editor tab.
 
 **Reawakened rule (the viewer uses the engine's decode).** What the viewer draws is exactly the shared decode above —
 `decodeTexture` for a PNG, JPEG or Windows bitmap and `decodeGif` for every page of a GIF — so it cannot disagree with a

@@ -116,6 +116,12 @@ async function canvasPixel(_page: Page, canvas: Locator, x: number, y: number, s
   }, { x, y, columns, rows });
 }
 
+/** Exact numbers are folded away by default; the canvas has its own keys. */
+async function openExactValues(root: Locator): Promise<void> {
+  const details = root.locator("details").filter({ has: root.page().locator("summary", { hasText: "Exact values" }) });
+  if (await details.getAttribute("open") === null) await details.locator("summary").click();
+}
+
 const primary = (page: Page): Locator => page.locator("#settings");
 const surface = (root: Locator): Locator => root.getByRole("img", { name: "Pixel canvas" });
 
@@ -666,6 +672,7 @@ test("actual browser reviews one file crop and overwrites only the named legacy 
   const launcher = main.getByRole("button", { name: "Import Tile Image", exact: true });
   const crop = main.getByRole("img", { name: "Tile image crop", exact: true });
   const tileSelect = main.getByLabel("Tile", { exact: true });
+  await openExactValues(main);
   await tileSelect.selectOption({ label: "2" });
   await launcher.press("Enter");
   await expect(launcher).toBeFocused();
@@ -681,10 +688,12 @@ test("actual browser reviews one file crop and overwrites only the named legacy 
   const y = main.getByLabel("Crop Y", { exact: true });
   const apply = main.getByRole("button", { name: "Replace Tile 2", exact: true });
   await expect(x).toBeFocused();
+  await openExactValues(main);
   await tileSelect.selectOption({ label: "1" });
   await expect(apply).toBeDisabled();
   await expect(main.getByText("The tile or document changed.", { exact: false })).toBeVisible();
   await main.getByRole("region", { name: "Tile image import" }).getByRole("button", { name: "Cancel", exact: true }).click();
+  await openExactValues(main);
   await tileSelect.selectOption({ label: "2" });
   await launcher.press("Enter");
   await expect(x).toBeFocused();
@@ -1148,6 +1157,7 @@ test("actual browser wrap-scroll rejects a blank amount and a full-period scroll
   const errors = observeErrors(page);
   await setup(page);
   const main = primary(page);
+  await main.locator("summary").filter({ hasText: "Cut, skew and scroll" }).click();
   const amount = main.getByLabel("Wrap-scroll pixels");
   const scrollEast = main.getByRole("button", { name: "Wrap-scroll East", exact: true });
   await amount.fill("7");
@@ -1211,6 +1221,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await page.mouse.move(previewBounds.x + 14.5 * previewBounds.width / 32, previewBounds.y + 10.5 * previewBounds.height / 32);
   await expectPixel(page, oneToOne, 12, 10, blue);
 
+  await openExactValues(main);
   const pixelX = main.getByLabel("Pixel X");
   await pixelX.fill("0.5");
   await expect(pixelX).toHaveValue("1");
@@ -1278,6 +1289,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await expectPixel(page, oneToOne, 19, 18, beforeCancel);
 
   const tileSelect = main.getByLabel("Tile", { exact: true });
+  await openExactValues(main);
   await tileSelect.selectOption("1");
   const clearTile = main.locator('[data-command="tilesetArt.clear"]');
   await clearTile.click();
@@ -1295,6 +1307,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await expect(main.getByRole("alert")).toHaveCount(0);
   await page.mouse.move(clearBounds.x + 20.5 * clearBounds.width / 32, clearBounds.y + 18.5 * clearBounds.height / 32);
   await expectPixel(page, oneToOne, 19, 18, [0, 0, 0, 0]);
+  await openExactValues(main);
   await tileSelect.selectOption("0");
   await main.getByRole("button", { name: "Pencil", exact: true }).click();
   const resetBounds = await canvas.boundingBox();
@@ -1302,6 +1315,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await page.mouse.click(resetBounds.x + 2.5 * resetBounds.width / 32, resetBounds.y + 2.5 * resetBounds.height / 32);
   await expectPixel(page, oneToOne, 2, 2, blue);
   await main.getByLabel("Pixel grid").check();
+  await openExactValues(main);
   await main.getByLabel("Pixel X").fill("20");
   await main.getByLabel("Pixel Y").fill("20");
   const cursorEdge = await canvas.evaluate((surface) => {
@@ -1354,27 +1368,28 @@ test("actual browser recalls palette-bank colors and paints an eyedropper sample
   const source = changed(artBytes, [{ x: 3, y: 7, rgba: green }]);
   const folder = await setup(page, source);
   const main = primary(page);
-  const bank = main.getByLabel("Palette bank", { exact: true });
+  const bank = (index: number) => main.getByRole("radiogroup", { name: "Palette bank" }).getByRole("radio").nth(index);
   const color = main.getByLabel("Brush color", { exact: true });
   const canvas = surface(main);
   const original = main.getByRole("img", { name: "Tile at 1:1 pixel size" });
   const dosRed: Rgba = [168, 0, 0, 255]; // Spec palette entry 4.
   const tab = page.getByRole("tab", { name: /^Tiles\/art\.tst(?:, unsaved changes)?$/ });
   const place = async (x: number, y: number): Promise<void> => {
+    await openExactValues(main);
     await main.getByLabel("Pixel X", { exact: true }).fill(String(x));
     await main.getByLabel("Pixel Y", { exact: true }).fill(String(y));
     await canvas.press("Space");
   };
 
   await main.getByLabel("DOS 16 palette", { exact: true }).selectOption("4");
-  await bank.selectOption("1");
+  await bank(1).click();
   await color.fill("#20b0e0");
-  await bank.selectOption("0");
+  await bank(0).click();
   await expect(color).toHaveValue("#a80000");
   await expect(tab).toHaveAttribute("aria-label", "Tiles/art.tst");
   await place(4, 7);
   await expectPixel(page, original, 4, 7, dosRed);
-  await bank.selectOption("1");
+  await bank(1).click();
   await expect(color).toHaveValue("#20b0e0");
   await place(5, 7);
   await expectPixel(page, original, 5, 7, blue);
@@ -2495,6 +2510,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   const mirrorRoot = page.locator("#mirror");
   const mirror = surface(mirrorRoot);
   await expect(mirror).toBeVisible();
+  await openExactValues(mirrorRoot);
   await mirrorRoot.getByLabel("Tile", { exact: true }).selectOption({ label: "2" });
   const canvas = surface(main);
   await expect(canvas).toBeVisible();
@@ -2576,6 +2592,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   const pink: Rgba = [224, 32, 160, 255];
   const tile1Saved = tilePixel(savedArt, 0, 5, 9);
   expect(tile1Saved).not.toEqual(pink);
+  await openExactValues(main);
   await main.getByLabel("Tile", { exact: true }).selectOption({ label: "1" });
   await main.getByLabel("Brush color").fill("#e020a0");
   await beginStroke(page, canvas, 5, 9);
@@ -2584,6 +2601,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   await page.getByRole("tab", { name: "Boards/source.brd", exact: true }).click();
   await visitTile2();
   await expectPixel(page, canvas, 3, 7, blue);
+  await openExactValues(main);
   await main.getByLabel("Tile", { exact: true }).selectOption({ label: "1" });
   await expectPixel(page, canvas, 5, 9, pink);
   await canvas.focus();
@@ -2635,10 +2653,12 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
   await expectPixel(page, tileSeams.locator("canvas"), 183, 117, pink, [288, 288]);
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await openExactValues(main);
   await main.getByRole("combobox", { name: "Tile", exact: true }).selectOption({ value: "1" });
   await tileSeams.getByRole("button", { name: "Repeat", exact: true }).click();
   await expectPixel(page, tileSeams.locator("canvas"), 6, 24, green, [288, 288]);
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
+  await openExactValues(main);
   await main.getByRole("combobox", { name: "Tile", exact: true }).selectOption({ value: "0" });
   const showSheet = async () => {
     await main.getByRole("button", { name: "Sheet", exact: true }).click();
@@ -2648,17 +2668,20 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     return canvas;
   };
   const canvas = await showSheet();
+  await main.getByRole("button", { name: "Pencil", exact: true }).click(); // The sheet opens ready to select.
   const sheetSeams = main.getByRole("region", { name: "Repeat and neighbor preview" });
   const seamCanvas = sheetSeams.locator("canvas");
   await expectPixel(page, seamCanvas, 87, 21, pink, [288, 288]);
   await sheetSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
   await expectPixel(page, seamCanvas, 198, 120, green, [288, 288]);
   await sheetSeams.getByRole("button", { name: "Repeat", exact: true }).click();
+  await openExactValues(main);
   await main.getByLabel("Sheet pixel column", { exact: true }).fill("35");
   await expectPixel(page, seamCanvas, 6, 24, green, [288, 288]);
   await sheetSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
   await expectPixel(page, seamCanvas, 87, 117, pink, [288, 288]);
   await expectPixel(page, seamCanvas, 102, 120, green, [288, 288]);
+  await openExactValues(main);
   await main.getByLabel("Sheet pixel column", { exact: true }).fill("1");
   await sheetSeams.getByRole("button", { name: "Repeat", exact: true }).click();
   const cellGrid = main.getByRole("button", { name: "Cell grid", exact: true });
@@ -2681,8 +2704,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     await expect.poll(async () => [await visiblePixel(31, 6), await visiblePixel(32, 6)]).toEqual([expected, expected]);
   };
   await main.getByLabel("Brush color").fill("#20b0e0");
-  await main.getByRole("button", { name: "More drawing tools", exact: true }).click();
-  await main.getByRole("menuitem", { name: /^Line\b/ }).click();
+  await main.getByRole("button", { name: "Line", exact: true }).click();
   await canvas.press("Enter");
   await canvas.press("ArrowRight");
   await canvas.press("ArrowRight");
@@ -2754,9 +2776,9 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expect.poll(() => tileCanvas.evaluate((element) => {
     if (!(element instanceof HTMLCanvasElement)) throw new Error("Missing Tile canvas");
     return Array.from(element.getContext("2d")!.getImageData(
-      Math.floor(29.5 * element.width / 32), Math.floor(7.5 * element.height / 32), 1, 1,
+      Math.floor(2.5 * element.width / 32), Math.floor(8.5 * element.height / 32), 1, 1,
     ).data);
-  })).toEqual(pink);
+  })).toEqual(green); // The stroke ended in the second tile, so Tile opens on that one.
   await page.getByRole("button", { name: "Close Tiles/art.tst", exact: true }).click();
   await openFile(page, tilePath);
   await showSheet();
@@ -2792,8 +2814,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   })).toEqual([288, 144]);
   await expectPixel(page, seamCanvas, 44, 11, pink, [288, 144]);
   await expectPixel(page, seamCanvas, 51, 12, green, [288, 144]);
-  await main.getByRole("button", { name: "More drawing tools", exact: true }).click();
-  await main.getByRole("menuitem", { name: /^Replace Color\b/ }).click();
+  await main.getByRole("button", { name: "Replace Color", exact: true }).click();
   await main.getByLabel("Brush color").fill("#20b0e0");
   await page.mouse.click(selectionBox.x + 34.5 * selectionBox.width / 96, selectionBox.y + 8.5 * selectionBox.height / 32);
   await expect.poll(() => visiblePixel(34, 8)).toEqual(blue);
@@ -2808,6 +2829,23 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await canvas.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
+  // The canvas does the same by hand: dragging the selection moves it one cell, and so does Alt with an arrow key.
+  await main.getByRole("button", { name: "Select cells", exact: true }).click();
+  const carryFrom = [selectionBox.x + selectionBox.width / 6, selectionY] as const;
+  await page.mouse.move(...carryFrom);
+  await page.mouse.down();
+  await page.mouse.move(carryFrom[0] + selectionBox.width / 3, selectionY, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => visiblePixel(61, 7)).toEqual(pink);
+  await expect.poll(() => visiblePixel(29, 7)).toEqual([0, 0, 0, 0]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect.poll(() => visiblePixel(29, 7)).toEqual([0, 0, 0, 0]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
+  await page.keyboard.press("Shift+ArrowRight");
+  await openExactValues(main);
   await main.getByRole("button", { name: "Move selected cells", exact: true }).click();
   await expect.poll(() => visiblePixel(61, 7)).toEqual(pink);
   await expect.poll(() => visiblePixel(29, 7)).toEqual([0, 0, 0, 0]);
@@ -2815,6 +2853,9 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
   await expect.poll(() => visiblePixel(75, 9)).toEqual(pink);
+  // The selection moved with the pixels, so select the first two cells again, by keys.
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Shift+ArrowRight");
   await main.getByLabel("Brush file name", { exact: true }).fill("ridge");
   await main.getByRole("button", { name: "Save selection as brush", exact: true }).click();
   for (const [index, path] of boards.entries()) {
@@ -2843,6 +2884,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   expect(brush.value.cells.map(({ tile }) => tile)).toEqual(["art.tst1", "", "art.tst2", "", "", ""]);
   await openFile(page, tilePath);
   await showSheet();
+  await main.locator("summary", { hasText: "Grow layout" }).click();
   await main.getByLabel("Sheet columns", { exact: true }).fill("4");
   await main.getByRole("button", { name: "Grow sheet", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
