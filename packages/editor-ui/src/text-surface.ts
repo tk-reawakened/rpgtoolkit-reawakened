@@ -38,6 +38,27 @@ export interface LanguageFeatures {
   readonly uri: string;
   /** What the server said it can do (the `capabilities` of its `initialize` answer): which features to offer, and their triggers. */
   readonly capabilities: Readonly<Record<string, unknown>>;
+  /** Where a definition, reference or built-in leads outside the open program (TOOL-14); absent keeps navigation in it. */
+  readonly navigation?: LanguageNavigation;
+}
+
+/**
+ * TOOL-14 program text, as `lsp/protocol` names it: another program's text for a preview. `editor-ui` does not depend on
+ * the server package (G2); host-web checks the names agree.
+ */
+export const PROGRAM_TEXT_METHOD = "rpgcode/programText";
+
+/** The code editor's navigation actions, as VS Code names its gestures. */
+export type NavigationAction = "definition" | "peekDefinition" | "references" | "symbol";
+
+/** How a surface leaves the open program (docs/spec/engine/rpgcode-tooling.md#tool-14-editor). */
+export interface LanguageNavigation {
+  /** Open another program of the project, by the server's URI, with the cursor at a zero-based position. */
+  open(uri: string, line: number, character: number): void;
+  /** A built-in command's reference text, or `null` when `name` is not a built-in. */
+  documentation(name: string): string | null;
+  /** Show a built-in command in the quick reference. */
+  showDocumentation(name: string): void;
 }
 
 /** Everything a surface is given when it is made, and the callbacks it reports to. */
@@ -75,6 +96,10 @@ export interface TextSurface {
   setPreferences(preferences: ProgramPreferences): void;
   /** Show the server's diagnostics; an empty list clears them. */
   setDiagnostics(diagnostics: readonly SurfaceDiagnostic[]): void;
+  /** Run a code editor navigation at the cursor (TOOL-14); a surface without them has no such method. */
+  runNavigation?(action: NavigationAction): void;
+  /** The word under the cursor, or `null` when there is none. */
+  wordAtCursor?(): string | null;
   /** Connect (or, with `null`, disconnect) the language features. A plain surface has none and ignores this. */
   setLanguage(features: LanguageFeatures | null): void;
   focus(): void;

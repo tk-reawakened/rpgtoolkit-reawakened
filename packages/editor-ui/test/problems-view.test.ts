@@ -310,3 +310,85 @@ test("a change of game forgets the other game's list and checks the new one", as
   equal(controller.getSnapshot().status, "ready");
   controller.dispose();
 });
+
+test("the command palette does not choose a problem until its row is focused", async () => {
+  const server = fakeServer();
+  const opened: [string, number, number][] = [];
+  const controller = controllers.createProblemsController({ lease: server.lease, pathOf, open: (...where) => { opened.push(where); } });
+  controller.setActive(true);
+  await settle();
+
+  host = document.createElement("div");
+  document.body.append(host);
+  const panelCommands = createCommandRegistry(bindCommands(views.PROBLEMS_COMMANDS, () => ({
+    available: true as const,
+    locationAvailable: "Focus a problem or bookmark row to choose it.",
+    openLocation: () => {},
+    refresh: () => {},
+    tasksOnly: false,
+    toggleTasksOnly: () => {},
+  })));
+  const palette = createCommandRegistry();
+  await act(() => {
+    render(h(toolkit.CommandScope, { commands: panelCommands, as: "div", class: "tkr-problems-panel" },
+      h(views.ProblemsView, { controller })), host!);
+  });
+  const disconnect = connectEditorCommands(host!, palette);
+  try {
+    const rows = [...host.querySelectorAll<HTMLButtonElement>(".tkr-problems-row")];
+    equal(rows.length, 2);
+    equal(rows[0]!.dataset.command, "problems.openLocation");
+    equal(rows[1]!.dataset.command, "problems.openLocation");
+
+    await act(() => { host!.querySelector<HTMLInputElement>(".tkr-problems-filter")!.focus(); });
+    const noTarget = palette.filter("> open").find((command) => command.id === "problems.openLocation");
+    ok(noTarget, "the location action remains discoverable while the panel has focus");
+    equal(noTarget.disabled, true, "without a focused row the palette must not silently choose its first sibling");
+    equal(noTarget.disabledReason, "Focus a problem or bookmark row to choose it.");
+    await act(() => { palette.execute("problems.openLocation"); });
+    deepEqual(opened, [], "the command does not open any program without a selected row");
+
+    await act(() => { rows[1]!.focus(); });
+    const focusedTarget = palette.filter("> spare").find((command) => command.id === "problems.openLocation");
+    ok(focusedTarget);
+    equal(palette.filter("> open").filter((command) => command.id === "problems.openLocation").length, 1);
+    equal(focusedTarget.label, "Open: Warning: The label :spare is never used (lint/unused-label), Prg/a.prg line 5, column 3");
+    equal(focusedTarget.disabled, undefined);
+    await act(() => { palette.execute("problems.openLocation"); });
+    deepEqual(opened, [["Prg/a.prg", 5, 3]], "the focused row supplies the exact file position");
+  } finally {
+    disconnect();
+    controller.dispose();
+  }
+});
+
+test("project symbols map to paths and kinds, skip other files, wait briefly for a first snapshot and release the lease (#5219)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const server = fakeServer();
+  const controller = controllers.createProblemsController({ lease: server.lease, pathOf, open: () => {} });
+  const symbol = (name: string, kind: number, uri: string, line: number) => ({ name, kind, location: { uri, range: range(line, 9) } });
+  server.answer = [];
+  const answered = controller.symbols("help");
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    await settle();
+    t.mock.timers.tick(250);
+  }
+  server.answer = [
+    symbol("helper", 12, "file:///project/Prg/lib.prg", 1),
+    symbol("Shop", 5, "file:///project/Prg/shop.prg", 4),
+    symbol("spot", 20, "file:///project/Prg/lib.prg", 7),
+    symbol("outside", 12, "file:///elsewhere/x.prg", 0),
+    symbol("variable", 13, "file:///project/Prg/lib.prg", 2),
+  ];
+  await settle();
+  t.mock.timers.tick(250);
+  const answer = await answered;
+  deepEqual(answer, { ok: true, symbols: [
+    { name: "helper", kind: "function", path: "Prg/lib.prg", line: 1, character: 9 },
+    { name: "Shop", kind: "class", path: "Prg/shop.prg", line: 4, character: 9 },
+    { name: "spot", kind: "label", path: "Prg/lib.prg", line: 7, character: 9 },
+  ] });
+  deepEqual(server.requests, [controllers.PROJECT_SYMBOLS_METHOD, controllers.PROJECT_SYMBOLS_METHOD, controllers.PROJECT_SYMBOLS_METHOD]);
+  equal(server.releases, 1, "the lease is returned once the answer is in");
+  controller.dispose();
+});

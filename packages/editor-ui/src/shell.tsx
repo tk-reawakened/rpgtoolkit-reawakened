@@ -13,7 +13,7 @@ import type { RunSetupStore } from "./run-view.tsx";
 import type { CreatorTestsController } from "./creator-tests-controller.ts";
 import { TestsView } from "./tests-view.tsx";
 import { TilesetBrowser, type TilesetBrowserContext } from "./tileset-browser.tsx";
-import { WorkbenchCommandBar } from "./command-palette.tsx";
+import { WorkbenchCommandBar, type PaletteSymbolSource } from "./command-palette.tsx";
 import { DocumentHistoryView } from "./document-history-view.tsx";
 import { OutputView } from "./output-view.tsx";
 import type { ProblemsController } from "./problems-controller.ts";
@@ -288,6 +288,11 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   });
   const outputCommands = useEditorCommands(OUTPUT_COMMANDS, { clearOutput: () => outputLog?.clear() });
   const [tasksOnly, setTasksOnly] = useState(false);
+  // TOOL-14: the palette's `#` mode searches the focused game's programs through the same language server lease.
+  const paletteSymbols = useMemo<PaletteSymbolSource | undefined>(() => problems === undefined ? undefined : {
+    search: (query) => problems.symbols(query),
+    open: (symbol) => problems.open(symbol.path, symbol.line, symbol.character),
+  }, [problems]);
   const problemsCommands = useEditorCommands(PROBLEMS_COMMANDS, {
     locationAvailable: "Focus a problem or bookmark row to choose it.",
     openLocation: () => {},
@@ -367,6 +372,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           onOpenPath={onOpenPath}
           {...(onOpenPreferences === undefined ? {} : { onOpenPreferences })}
           version={[version, tabsSnapshot.tabs.length]}
+          {...(paletteSymbols === undefined ? {} : { symbols: paletteSymbols })}
         />
         {launcher === undefined ? null : (
           <RunControl

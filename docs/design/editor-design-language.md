@@ -232,11 +232,11 @@ The program editor follows VS Code's conventions wherever they help someone writ
   - One compact bar holds the breadcrumb, the save state and the actions.
   - Bookmarks are an outline: kind, name and line on one row.
   - The quick reference lives in the workbench's right drawer (the Program inspector), never as a column inside the editor (owner, 2026-12-16). The Command reference action shows or hides it there.
-- **Phase 1, the bottom panel:** Problems | Output | Bookmarks | History, shown as tabs, one at a time, as VS Code's panel does.
+- **Phase 1, the bottom panel (#5216):** Problems | Output | Bookmarks | History, shown as tabs, one at a time, as VS Code's panel does. Done except F8 across files, and the counts sit in the header rather than the page's status bar.
   - **Problems** lists every program in the project, not only the open one, grouped by file. Choosing a problem opens the file at its line. F8 and Shift+F8 step through the problems.
   - The status bar shows error and warning counts, and clicking them opens Problems.
   - **Bookmarks** (Tasks) lists `TODO`/`FIXME` comments and comment bookmarks across the project.
-- **Phase 2, navigation:** these follow VS Code's gestures.
+- **Phase 2, navigation (#5219, [TOOL-14](../spec/engine/rpgcode-tooling.md#tool-14)):** these follow VS Code's gestures. The browser may keep Ctrl/Cmd+T for a new tab, so `#` in the palette reaches the same search.
   - ⌘/Ctrl-click and F12 go to a definition, opening another program at the right line when the definition is there.
   - On a built-in command, the same gesture opens that command's documentation.
   - Hover offers "Open documentation".

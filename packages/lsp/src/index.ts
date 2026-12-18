@@ -45,7 +45,7 @@ import {
 } from "@tk-reawakened/script-tools";
 import { documentationText, signatureHelp } from "./signature-help.ts";
 import { documentContext, NO_PROJECT, projectLoader, projectModel, readSnapshot, type DocumentContext, type ProjectModel } from "./project.ts";
-import { PROJECT_NOTIFICATION, PROJECT_PROBLEMS_REQUEST, SCRIPT_TRANSFORM_REQUEST, type ProjectBookmark, type ProjectBookmarkTask, type ProjectProblemsFile, type ProjectProblemsResult, type ScriptTransformParams } from "./protocol.ts";
+import { PROGRAM_TEXT_REQUEST, PROJECT_NOTIFICATION, PROJECT_PROBLEMS_REQUEST, SCRIPT_TRANSFORM_REQUEST, type ProgramTextParams, type ProgramTextResult, type ProjectBookmark, type ProjectBookmarkTask, type ProjectProblemsFile, type ProjectProblemsResult, type ScriptTransformParams } from "./protocol.ts";
 import { encodeSemanticTokens, SEMANTIC_LEGEND } from "./semantic-tokens.ts";
 import { CONFIG_CODE, documentLint, readProjectLintConfig } from "./lint-publish.ts";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -78,7 +78,10 @@ import {
   MessageType,
   type TextEdit,
   type Range,
+  type ReferenceParams,
+  type SymbolInformation,
   type TextDocumentPositionParams,
+  type WorkspaceSymbolParams,
 } from "vscode-languageserver-protocol";
 
 const SEVERITY: { readonly [severity in Severity]: DiagnosticSeverity } = {
@@ -134,7 +137,7 @@ export type LanguageServer = {
 
 type ProjectLint = { readonly files: ReadonlySet<string>; readonly result: LintResult };
 
-export { PROJECT_NOTIFICATION, PROJECT_PROBLEMS_REQUEST, SCRIPT_TRANSFORM_REQUEST } from "./protocol.ts";
+export { PROGRAM_TEXT_REQUEST, PROJECT_NOTIFICATION, PROJECT_PROBLEMS_REQUEST, SCRIPT_TRANSFORM_REQUEST } from "./protocol.ts";
 export type { ScriptTransformId, ScriptTransformParams } from "./protocol.ts";
 export { encodeSemanticTokens, SEMANTIC_LEGEND } from "./semantic-tokens.ts";
 export type { ProjectSnapshot, ProjectSnapshotFile } from "./protocol.ts";
@@ -283,20 +286,7 @@ export function createServer(connection: ServerConnection, options: ServerOption
     const current = project;
     const wholeProjectLint = computeProjectLint();
     const files: ProjectProblemsFile[] = [];
-    const ordered = [...current.pathOfUri.entries()].sort(([, left], [, right]) => {
-      const a = foldAscii(left);
-      const b = foldAscii(right);
-      return a < b ? -1 : a > b ? 1 : 0;
-    });
-    for (const [uri, path] of ordered) {
-      let document = documents.get(uri);
-      if (document === undefined) {
-        const key = current.keyOfUri.get(uri);
-        // Two paths that fold to one key: the resolver reads the first, and only its bytes are kept (TOOL-1).
-        const bytes = key === undefined || current.uriOfKey.get(key) !== uri ? undefined : current.bytes.get(key);
-        if (bytes === undefined) continue;
-        document = TextDocument.create(uri, "rpgcode", 0, decodeCp1252(bytes, 0, bytes.length));
-      }
+    for (const { uri, path, document } of projectPrograms()) {
       files.push({
         uri,
         path,
@@ -308,6 +298,39 @@ export function createServer(connection: ServerConnection, options: ServerOption
       });
     }
     return { revision: current.revision, files };
+  });
+
+  /** The document of one project program: its open buffer, else its snapshot bytes (TOOL-13 "Which text"). */
+  const projectDocument = (uri: string): TextDocument | undefined => {
+    if (project.kind === "none" || !project.pathOfUri.has(uri)) return undefined;
+    const open = documents.get(uri);
+    if (open !== undefined) return open;
+    const key = project.keyOfUri.get(uri);
+    // Two paths that fold to one key: the resolver reads the first, and only its bytes are kept (TOOL-1).
+    const bytes = key === undefined || project.uriOfKey.get(key) !== uri ? undefined : project.bytes.get(key);
+    return bytes === undefined ? undefined : TextDocument.create(uri, "rpgcode", 0, decodeCp1252(bytes, 0, bytes.length));
+  };
+
+  /** Every program of the running project with its text, ordered by ASCII-folded root-relative path. */
+  const projectPrograms = (): { readonly uri: string; readonly path: string; readonly document: TextDocument }[] => {
+    if (project.kind === "none") return [];
+    const ordered = [...project.pathOfUri.entries()].sort(([, left], [, right]) => {
+      const a = foldAscii(left);
+      const b = foldAscii(right);
+      return a < b ? -1 : a > b ? 1 : 0;
+    });
+    const programs: { uri: string; path: string; document: TextDocument }[] = [];
+    for (const [uri, path] of ordered) {
+      const document = projectDocument(uri);
+      if (document !== undefined) programs.push({ uri, path, document });
+    }
+    return programs;
+  };
+
+  /** TOOL-14 program text, for an editor's preview of another program. */
+  connection.onRequest(PROGRAM_TEXT_REQUEST, (params: ProgramTextParams): ProgramTextResult => {
+    const document = typeof params?.uri === "string" ? projectDocument(params.uri) : undefined;
+    return document === undefined ? null : { text: document.getText() };
   });
 
   connection.onNotification(PROJECT_NOTIFICATION, (params) => {
@@ -369,6 +392,8 @@ export function createServer(connection: ServerConnection, options: ServerOption
       signatureHelpProvider: { triggerCharacters: ["(", ","] },
       definitionProvider: true,
       documentSymbolProvider: true,
+      referencesProvider: true,
+      workspaceSymbolProvider: true,
       semanticTokensProvider: { legend: SEMANTIC_LEGEND, full: true },
       codeActionProvider: true,
       documentFormattingProvider: true,
@@ -452,6 +477,69 @@ export function createServer(connection: ServerConnection, options: ServerOption
     const document = documents.get(params.textDocument.uri);
     if (document === undefined) return null;
     return signatureHelp(document.getText(), document.offsetAt(params.position), document.languageId, help);
+  });
+
+  /** The project function a position names, as a call or as its own declaration (TOOL-14 references). */
+  const functionAt = (document: TextDocument, position: Position): Location | null => {
+    const program = indexOf(document);
+    if (program === null) return null;
+    const line = position.line + 1;
+    const column = position.character + 1;
+    const call = ownCalls(program).find((item) => covers(item.pos, line, column));
+    if (call !== undefined) return targetOf(document, program, call);
+    // A declaration's range is its `function` keyword; the author may equally be on the name after it.
+    const text = document.getText({ start: { line: position.line, character: 0 }, end: { line: position.line + 1, character: 0 } });
+    const declared = program.functions.find((fn) => {
+      if (fn.file !== program.key || fn.line !== line || fn.col === undefined) return false;
+      const name = foldAscii(text).indexOf(foldAscii(fn.name), fn.col - 1);
+      return fn.col <= column && column <= (name < 0 ? fn.endCol ?? fn.col : name + fn.name.length);
+    });
+    return declared === undefined ? null : locationOf(document, program, declared);
+  };
+
+  const sameStart = (left: Location, right: Location): boolean =>
+    left.uri === right.uri && left.range.start.line === right.range.start.line && left.range.start.character === right.range.start.character;
+
+  /** TOOL-14 references: every call in the project that resolves to the function at the position. */
+  connection.onRequest("textDocument/references", (params: ReferenceParams): Location[] => {
+    const document = documents.get(params.textDocument.uri);
+    if (document === undefined) return [];
+    const wanted = functionAt(document, params.position);
+    if (wanted === null) return [];
+    const found: Location[] = params.context?.includeDeclaration === true ? [wanted] : [];
+    const programs = project.kind === "none" ? [{ uri: document.uri, path: document.uri, document }] : projectPrograms();
+    for (const { document: candidate } of programs) {
+      const program = indexOf(candidate);
+      if (program === null) continue;
+      const calls = ownCalls(program)
+        .filter((call) => {
+          const target = targetOf(candidate, program, call);
+          return target !== null && sameStart(target, wanted);
+        })
+        .sort((a, b) => a.pos.line - b.pos.line || (a.pos.col ?? 0) - (b.pos.col ?? 0));
+      for (const call of calls) found.push({ uri: candidate.uri, range: lspRange(call.pos.line, call.pos.col, call.pos.endCol) });
+    }
+    return found;
+  });
+
+  /** TOOL-14 project symbols: what each program declares in its own text, filtered by a folded substring. */
+  connection.onRequest("workspace/symbol", (params: WorkspaceSymbolParams): SymbolInformation[] => {
+    const query = foldAscii(typeof params?.query === "string" ? params.query : "");
+    const symbols: { readonly line: number; readonly symbol: SymbolInformation }[][] = [];
+    for (const { uri, path, document } of projectPrograms()) {
+      const program = indexOf(document);
+      if (program === null) continue;
+      const own: { line: number; symbol: SymbolInformation }[] = [];
+      const add = (name: string, kind: SymbolKind, at: { readonly line: number; readonly col?: number; readonly endCol?: number }): void => {
+        if (!foldAscii(name).includes(query)) return;
+        own.push({ line: at.line, symbol: { name, kind, location: { uri, range: lspRange(at.line, at.col, at.endCol) }, containerName: path } });
+      };
+      for (const fn of program.functions) if (fn.file === program.key) add(fn.qualifiedName, SymbolKind.Function, fn);
+      for (const cls of program.classes) if (cls.file === program.key) add(cls.qualifiedName, SymbolKind.Class, cls);
+      for (const label of program.labels) if (label.file === program.key) add(label.name, SymbolKind.Key, label);
+      symbols.push(own.sort((a, b) => a.line - b.line));
+    }
+    return symbols.flat().map((item) => item.symbol);
   });
 
   connection.onDefinition((params) => {

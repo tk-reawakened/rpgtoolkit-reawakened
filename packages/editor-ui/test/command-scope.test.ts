@@ -342,3 +342,44 @@ test("nested editor panels and History previews do not take Save from the active
   registry.execute("file.save");
   equal(saved.join(","), "first,first,second", "Save follows the active tab, never the visible preview or an old command");
 });
+
+test("Ctrl/Cmd+T opens the palette in symbol mode; # lists the project's symbols and choosing one opens it (TOOL-14, #5219)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  host = document.createElement("div");
+  document.body.append(host);
+  const searched: string[] = [];
+  const opened: string[] = [];
+  const symbols = {
+    search: async (query: string) => {
+      searched.push(query);
+      return { ok: true as const, symbols: [{ name: "helper", kind: "function" as const, path: "Prg/lib.prg", line: 1, character: 9 }] };
+    },
+    open: (symbol: { readonly path: string; readonly line: number }) => { opened.push(`${symbol.path}:${symbol.line}`); },
+  };
+  const registry = createCommandRegistry([]);
+  const fs = { list: async () => ({ ok: true as const, value: [] }) };
+  await act(() => {
+    render(h(WorkbenchCommandBar, { layout: createLayoutModel([]), fs, projectLayout: { projectFolder: "" }, onOpenPath: () => {}, commands: registry, symbols }), host);
+  });
+  await act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "t", bubbles: true, cancelable: true, ...(process.platform === "darwin" ? { metaKey: true } : { ctrlKey: true }) }));
+  });
+  const input = host.querySelector<HTMLInputElement>(".tkr-command-palette-input");
+  ok(input !== null, "the palette opened");
+  equal(input.value, "#");
+  equal(host.querySelector(".tkr-command-palette-empty")?.textContent, "Searching the project's programs…");
+  await act(() => {
+    input.value = "#help";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    t.mock.timers.tick(120);
+    await Promise.resolve();
+  });
+  equal(searched.at(-1), "help");
+  const option = host.querySelector<HTMLButtonElement>(".tkr-command-palette-option");
+  equal(option?.querySelector(".tkr-command-palette-label")?.textContent, "helper — Prg/lib.prg:2");
+  await act(() => { option?.click(); });
+  equal(opened.join(), "Prg/lib.prg:1");
+  ok(registry.getCommand("go.symbolInProject") === undefined, "the palette's own registry holds the command, not the host's");
+});

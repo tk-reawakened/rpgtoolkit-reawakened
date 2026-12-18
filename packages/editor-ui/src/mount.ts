@@ -180,6 +180,10 @@ export interface ViewContext {
     readonly describeBoard?: (path: string) => Promise<BoardExitDescription>;
     /** Open a destination board and ask for one arrival point (story 30.5). */
     readonly pickArrival?: (request: BoardArrivalPickRequest) => Promise<BoardArrivalPickOutcome>;
+    /** Open another program by its language server URI at a zero-based position (TOOL-14 go to definition). */
+    readonly openProgramLocation?: (uri: string, line: number, character: number) => void;
+    /** Show the workbench's right drawer, where a program's quick reference lives. */
+    readonly revealInspector?: () => void;
   };
   /**
    * Where views report edits they have accepted but not yet handed to the document, so the host's save, close and revert
@@ -370,6 +374,8 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       ...(ctx.navigation?.pickAsset === undefined ? {} : { pickAsset: ctx.navigation.pickAsset }),
       // The host's right drawer for this view: the quick reference goes there rather than beside the text.
       ...(ctx.characterInspector === undefined ? {} : { inspector: ctx.characterInspector }),
+      ...(ctx.navigation?.openProgramLocation === undefined ? {} : { openLocation: ctx.navigation.openProgramLocation }),
+      ...(ctx.navigation?.revealInspector === undefined ? {} : { revealInspector: ctx.navigation.revealInspector }),
       onRevealReady: (handler) => {
         reveal = handler;
         if (handler !== null && sourceRequest !== null) {

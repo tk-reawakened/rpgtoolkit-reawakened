@@ -27,7 +27,7 @@ import type { Capabilities, DocumentEdited, LanguageConnectOptions, LanguageServ
 import { createPortal } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { leaseLanguageClient, type LanguageClient, type LanguageLease } from "./language-client.ts";
-import { createPlainTextSurface, type SurfaceDiagnostic, type TextChange, type TextSurface, type TextSurfaceFactory } from "./text-surface.ts";
+import { createPlainTextSurface, type LanguageNavigation, type NavigationAction, type SurfaceDiagnostic, type TextChange, type TextSurface, type TextSurfaceFactory } from "./text-surface.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { VisualEventPane, type VisualAssetPicker, type VisualEventAction } from "./visual-event-pane.tsx";
@@ -71,6 +71,10 @@ export interface ProgramViewProps {
    * panels in its side bar, and the text keeps the editor's full width (owner, 2026-12-16).
    */
   readonly inspector?: HTMLElement;
+  /** Open another program of the project at a zero-based position (TOOL-14); absent keeps navigation in this program. */
+  readonly openLocation?: (uri: string, line: number, character: number) => void;
+  /** Show the workbench's right drawer, where the quick reference lives when `inspector` is given. */
+  readonly revealInspector?: () => void;
 }
 
 interface BookmarkRow {
@@ -213,6 +217,10 @@ interface ProgramCommandContext {
   useDisk(): void;
   closeReference(): void;
   insertChosen(): void;
+  /** Whether the code editor can navigate: `true`, or why not. */
+  readonly canNavigate: true | string;
+  navigate(action: NavigationAction): void;
+  openDocumentation(): void;
 }
 
 const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
@@ -238,9 +246,31 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
     run: (context) => context.closeReference() },
   { id: "program.insertCommand", label: "Insert command", description: "Insert the chosen command at the cursor as one undoable edit. Nothing is saved until Save.", category: "Edit",
     enabled: (context) => context.canEdit && context.hasChosen || "Choose a command and make the program editable first.", run: (context) => context.insertChosen() },
+  // TOOL-14 navigation. Monaco binds the keys itself (F12, Alt+F12, Shift+F12, Ctrl/Cmd+Shift+O); these list them.
+  { id: "program.goToDefinition", label: "Go to Definition (F12)", category: "Go",
+    description: "Jump to the function the call under the cursor runs, opening its program in its own tab when another program defines it. On a built-in command, show it in the quick reference instead. Nothing in the program changes.",
+    enabled: (context) => context.canNavigate, run: (context) => context.navigate("definition") },
+  { id: "program.peekDefinition", label: "Peek Definition (Alt+F12)", category: "Go",
+    description: "Show the function the call under the cursor runs in a read-only preview inside this program, without leaving it. Choosing a line there opens that program. Nothing in the program changes.",
+    enabled: (context) => context.canNavigate, run: (context) => context.navigate("peekDefinition") },
+  { id: "program.findReferences", label: "Find All References (Shift+F12)", category: "Go",
+    description: "List every call of the function under the cursor in every program of the game, in a preview inside this program. Choosing one opens its program at the call. The search reads each program once, when asked; nothing changes.",
+    enabled: (context) => context.canNavigate, run: (context) => context.navigate("references") },
+  { id: "program.goToSymbol", label: "Go to Symbol in Program (Ctrl+Shift+O)", category: "Go",
+    description: "Pick a function, class, label or comment bookmark of this program by name and move the cursor to it. Nothing in the program changes.",
+    enabled: (context) => context.canNavigate, run: (context) => context.navigate("symbol") },
+  { id: "program.openDocumentation", label: "Open Documentation for Command", category: "Help",
+    description: "Show the built-in command under the cursor in the RPGCode quick reference, in the right drawer. Does nothing when the word under the cursor is not a built-in command.",
+    run: (context) => context.openDocumentation() },
 ]);
 
-export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset, inspector }: ProgramViewProps) {
+/** The quick reference entry spelled `name`, ignoring ASCII case, as RPGCode names are. */
+function entryNamed(entries: readonly CommandReferenceEntry[], name: string): CommandReferenceEntry | undefined {
+  const wanted = name.toLowerCase();
+  return entries.find((entry) => entry.name.toLowerCase() === wanted);
+}
+
+export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset, inspector, openLocation, revealInspector }: ProgramViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -313,6 +343,30 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const [resolving, setResolving] = useState(false);
   const entries = useMemo(() => reference ?? commandReference(), [reference]);
   const visible = useMemo(() => filterCommandReference(entries, query), [entries, query]);
+  // TOOL-14: where a definition, reference or built-in leads. The surface keeps one object; it reads the latest props.
+  const navigationTargets = useRef({ entries, openLocation, revealInspector });
+  navigationTargets.current = { entries, openLocation, revealInspector };
+  const showCommand = useRef<(name: string) => void>(() => undefined);
+  showCommand.current = (name) => {
+    const entry = entryNamed(entries, name);
+    if (entry === undefined) return;
+    setQuery(entry.name);
+    setChosen(entry);
+    revealInspector?.();
+    openReference();
+  };
+  const navigationRef = useRef<LanguageNavigation>({
+    open: (target, line, character) => {
+      const open = navigationTargets.current.openLocation;
+      if (open === undefined) setLanguageStatus("This editor cannot open another program from here. Open it from the Files panel.");
+      else open(target, line, character);
+    },
+    documentation: (name) => {
+      const entry = entryNamed(navigationTargets.current.entries, name);
+      return entry === undefined ? null : `${entry.syntax}\n\n${entry.summary ?? "No description yet."}`;
+    },
+    showDocumentation: (name) => showCommand.current(name),
+  });
   const readOnly = snapshot.readOnly !== null;
   const settle = settleMs ?? SETTLE_MS;
 
@@ -794,7 +848,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
         if (active?.size !== 1 || !active.has(viewToken) || (message.type !== 1 && message.type !== 2) || !message.message) return;
         setLanguageStatus(message.message);
       }));
-      surface.setLanguage({ uri, capabilities: client.capabilities, request });
+      surface.setLanguage({ uri, capabilities: client.capabilities, request, navigation: navigationRef.current });
       stops.push(client.onNotification("textDocument/publishDiagnostics", (params) => {
         const published = params as { readonly uri?: string; readonly diagnostics?: readonly SurfaceDiagnostic[] };
         if (published.uri !== uri) return;
@@ -940,6 +994,12 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
     useDisk: () => resolve("reload"),
     closeReference,
     insertChosen: () => { if (chosen !== null) insertCommand(chosen); },
+    canNavigate: control.current.surface?.runNavigation === undefined ? "Navigation needs the code editor, which this host does not show." : true,
+    navigate: (action) => control.current.surface?.runNavigation?.(action),
+    openDocumentation: () => {
+      const word = control.current.surface?.wordAtCursor?.() ?? null;
+      if (word !== null) showCommand.current(word);
+    },
   };
   const commands = useEditorCommands(PROGRAM_COMMANDS, commandContext);
 

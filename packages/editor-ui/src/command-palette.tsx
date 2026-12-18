@@ -20,6 +20,17 @@ import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { createPublishedNativeMenus, resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
+import type { ProjectSymbol, ProjectSymbolsAnswer } from "./problems-controller.ts";
+
+/** TOOL-14: the project's symbols for the palette's `#` mode, and how to open one. */
+export interface PaletteSymbolSource {
+  search(query: string): Promise<ProjectSymbolsAnswer>;
+  open(symbol: ProjectSymbol): void;
+}
+
+const SYMBOL_LABELS: Readonly<Record<ProjectSymbol["kind"], string>> = { function: "Function", class: "Class", label: "Label" };
+/** At most this many symbols are listed; a longer query narrows the rest. */
+const SYMBOL_LIMIT = 200;
 
 export type { CommandCategory, CommandPaletteFileEntry, CommandRegistry, WorkbenchCommand };
 
@@ -43,6 +54,8 @@ export interface CommandPaletteProps {
   /** Extra text for the menu button's tooltip, such as the open project's name. */
   readonly menuTitle?: string;
   readonly version?: unknown;
+  /** Searches the project's symbols when the query starts with `#` (Go to Symbol in Project, Ctrl/Cmd+T). */
+  readonly symbols?: PaletteSymbolSource;
 }
 
 let palettesMade = 0;
@@ -97,6 +110,7 @@ export function WorkbenchCommandBar({
   menuIconUrl,
   menuTitle,
   version,
+  symbols,
 }: CommandPaletteProps) {
   const [paletteId] = useState(() => `tkr-palette-${++palettesMade}`);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -216,6 +230,11 @@ export function WorkbenchCommandBar({
           setHelpDocument(fieldHelp);
         } else if (paletteOpen) closePalette();
         else openPalette("");
+      } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing && event.key.toLowerCase() === "t" && symbols !== undefined) {
+        // VS Code's Go to Symbol in Workspace. A browser may keep Ctrl/Cmd+T for a new tab; `#` in the palette is the same.
+        event.preventDefault();
+        event.stopPropagation();
+        openPalette("#");
       } else if (cmdOrCtrl && event.shiftKey && event.key.toLowerCase() === "p") {
         event.preventDefault();
         event.stopPropagation();
@@ -314,7 +333,15 @@ export function WorkbenchCommandBar({
       },
       onOpenPalette: (prefix) => openPalette(prefix),
     });
-    return createCommandRegistry([...standard, ...extraCommands,
+    const symbolCommands: WorkbenchCommand[] = symbols === undefined ? [] : [{
+      id: "go.symbolInProject",
+      category: "Go",
+      label: "Go to Symbol in Project…",
+      shortcut: "Ctrl+T",
+      description: "Find a function, class or label in any of the game's programs by name, and open it. Lists the declarations each program makes in its own text, matching the typed text anywhere in the name, ignoring case; the same as typing # in the command palette.",
+      run: () => openPalette("#"),
+    }];
+    return createCommandRegistry([...standard, ...symbolCommands, ...extraCommands,
       {
         id: "help.rpgcodeReference",
         category: "Help",
@@ -357,7 +384,7 @@ export function WorkbenchCommandBar({
         run: () => setHelpDocument({ title: "What's New", markdown: WHATS_NEW_MARKDOWN }),
       },
     ]);
-  }, [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, extraCommands]);
+  }, [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, extraCommands, symbols]);
 
   const registry = externalRegistry ?? defaultRegistry;
   const commandsSnapshot = useDocumentSnapshot(registry);
@@ -534,7 +561,40 @@ export function WorkbenchCommandBar({
     if (scope !== null && scope !== undefined) return connectEditorCommands(scope, registry);
   }, [registry]);
 
-  const filtered = registry.filter(query, projectFiles, onOpenPath);
+  const symbolMode = symbols !== undefined && query.startsWith("#");
+  const [symbolResults, setSymbolResults] = useState<{ readonly query: string; readonly items: readonly WorkbenchCommand[]; readonly message: string | null } | null>(null);
+  useEffect(() => {
+    if (!paletteOpen || !symbolMode || symbols === undefined) return;
+    let current = true;
+    const wanted = query.slice(1).trim();
+    const timer = setTimeout(() => {
+      void symbols.search(wanted).then((answer) => {
+        if (!current) return;
+        if (!answer.ok) {
+          setSymbolResults({ query, items: [], message: answer.message });
+          return;
+        }
+        const items = answer.symbols.slice(0, SYMBOL_LIMIT).map((symbol, index): WorkbenchCommand => ({
+          id: `symbol:${index}:${symbol.path}:${symbol.line}`,
+          category: "Go",
+          label: `${symbol.name} — ${symbol.path}:${symbol.line + 1}`,
+          description: `${SYMBOL_LABELS[symbol.kind]} ${symbol.name}, declared in ${symbol.path} on line ${symbol.line + 1}.`,
+          run: () => symbols.open(symbol),
+        }));
+        setSymbolResults({ query, items, message: null });
+      });
+    }, 120);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [paletteOpen, symbolMode, query, symbols]);
+  const filtered = symbolMode ? (symbolResults?.items ?? []) : registry.filter(query, projectFiles, onOpenPath);
+  const emptyText = !symbolMode
+    ? "No matching commands or project files."
+    : symbolResults === null || symbolResults.query !== query
+      ? "Searching the project's programs…"
+      : symbolResults.message ?? "No matching functions, classes or labels in the project's programs.";
   const clampedIndex = filtered.length === 0 ? 0 : Math.min(selectedIndex, filtered.length - 1);
 
   const selectedCommandId = filtered[clampedIndex]?.id;
@@ -559,7 +619,7 @@ export function WorkbenchCommandBar({
       menuButtonRef.current?.focus();
     }
     if (registry.getCommand(item.id) !== undefined) registry.execute(item.id);
-    else if (item.id.startsWith("open:")) void item.run();
+    else if (item.id.startsWith("open:") || item.id.startsWith("symbol:")) void item.run();
   };
 
   const categoryItems = registry.byCategory(activeCategory);
@@ -684,7 +744,9 @@ export function WorkbenchCommandBar({
                 aria-activedescendant={filtered.length === 0 ? undefined : `${paletteId}-option-${clampedIndex}`}
                 class="tkr-command-palette-input"
                 aria-label="Search commands and files"
-                placeholder="Type a command or file name (prefix with > for commands only)…"
+                placeholder={symbols === undefined
+                  ? "Type a command or file name (prefix with > for commands only)…"
+                  : "Type a command or file name (> for commands only, # for symbols)…"}
                 value={query}
                 onInput={(event) => {
                   setQuery(event.currentTarget.value);
@@ -694,7 +756,7 @@ export function WorkbenchCommandBar({
             </div>
             <ul id={`${paletteId}-results`} class="tkr-command-palette-list" role="listbox" aria-label="Matching commands and files">
               {filtered.length === 0 ? (
-                <li class="tkr-command-palette-empty">No matching commands or project files.</li>
+                <li class="tkr-command-palette-empty" role="status">{emptyText}</li>
               ) : (
                 filtered.map((item, index) => (
                   <li
