@@ -1370,6 +1370,8 @@ function spySurface(): Spy {
     setLanguage: (value) => { features = value; calls.push(value === null ? "language:off" : "language:on"); },
     focus: () => undefined,
     dispose: () => { calls.push("dispose"); },
+    runNavigation: (action) => { calls.push(`navigate:${action}`); },
+    toggleStickyScroll: () => { calls.push("sticky"); return false; },
   };
   return {
     factory: (_element, host) => {
@@ -1395,6 +1397,32 @@ function languageServer(symbols: readonly unknown[], seen: LanguageMessage[]): N
     else if (message.method === "textDocument/hover") session.push({ jsonrpc: "2.0", id: message.id as number, error: { code: -32603, message: "boom" } });
   };
 }
+
+test("#5221 the breadcrumb names the class and function that hold the cursor, and choosing one lists the symbols", async () => {
+  const seen: LanguageMessage[] = [];
+  const span = (line: number, endLine: number) => ({ start: { line, character: 0 }, end: { line: endLine, character: 1 } });
+  const symbols = [
+    { name: "Hero", kind: 5, range: span(0, 9), children: [{ name: "Hero::walk", kind: 6, range: span(2, 5) }] },
+    { name: "go", kind: 12, range: span(11, 14) },
+    { name: "spot", kind: 20, range: span(12, 12) },
+  ];
+  const s = await setup({ capabilities: ["folderWrite", "languageServer"], onLanguageMessage: languageServer(symbols, seen) });
+  const spy = spySurface();
+  show(s, { createSurface: spy.factory, project: { main: "Main/game.gam" } });
+  await settled();
+  const crumbs = (): string[] => [...s.el.querySelectorAll(".tkr-program-heading .tkr-program-crumb")].map((node) => node.textContent ?? "");
+  deepEqual(crumbs(), ["Prg", "intro.prg", "Hero"], "the cursor starts on the first line");
+  await act(() => spy.host().onCursorLine?.(3));
+  deepEqual(crumbs(), ["Prg", "intro.prg", "Hero", "Hero::walk"]);
+  equal(s.el.querySelector(".tkr-program-heading")?.getAttribute("aria-label"), "Prg/intro.prg › Hero › Hero::walk");
+  await act(() => spy.host().onCursorLine?.(12));
+  deepEqual(crumbs(), ["Prg", "intro.prg", "go"], "a label is not a place the cursor is in");
+  await act(() => spy.host().onCursorLine?.(10));
+  deepEqual(crumbs(), ["Prg", "intro.prg"]);
+  await act(() => spy.host().onCursorLine?.(13));
+  await act(async () => { (s.el.querySelector(".tkr-program-crumb--symbol") as HTMLButtonElement).click(); });
+  ok(spy.calls.includes("navigate:symbol"));
+});
 
 test("with a language service the view opens the document on the server, sends every change, shows diagnostics and lists bookmarks", async () => {
   const seen: LanguageMessage[] = [];

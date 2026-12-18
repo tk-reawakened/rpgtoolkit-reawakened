@@ -447,6 +447,15 @@ function registerProviders(model: monaco.editor.ITextModel, features: LanguageFe
       },
     }));
   }
+  if (has("foldingRangeProvider")) {
+    // The program's brace blocks (TOOL-15); they replace Monaco's indentation folding and feed sticky scroll.
+    disposables.push(monaco.languages.registerFoldingRangeProvider(selector, {
+      async provideFoldingRanges() {
+        const ranges = await features.request<readonly { readonly startLine: number; readonly endLine: number }[] | null>("textDocument/foldingRange", {});
+        return (ranges ?? []).map((item) => ({ start: item.startLine + 1, end: item.endLine + 1 }));
+      },
+    }));
+  }
   if (has("documentFormattingProvider")) {
     disposables.push(monaco.languages.registerDocumentFormattingEditProvider(selector, {
       async provideDocumentFormattingEdits(_model, options) {
@@ -457,6 +466,11 @@ function registerProviders(model: monaco.editor.ITextModel, features: LanguageFe
   }
   return disposables;
 }
+
+/** Sticky scroll is one switch for every code editor of the page (TOOL-15). */
+let stickyScroll = true;
+const stickyEditors = new Set<monaco.editor.IStandaloneCodeEditor>();
+const stickyOptions = (): monaco.editor.IEditorStickyScrollOptions => ({ enabled: stickyScroll, defaultModel: "foldingProviderModel", maxLineCount: 5 });
 
 /** Make the Monaco surface factory for a page. The page imports this module and gives the result to its projects. */
 export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextSurfaceFactory {
@@ -475,6 +489,7 @@ export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextS
       theme: THEME,
       automaticLayout: true,
       minimap: { enabled: false },
+      stickyScroll: stickyOptions(),
       scrollBeyondLastLine: false,
       readOnly: host.readOnly,
       tabSize: 4,
@@ -532,6 +547,8 @@ export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextS
       }
     });
     const blur = editor.onDidBlurEditorText(() => host.onBlur());
+    stickyEditors.add(editor);
+    const cursor = editor.onDidChangeCursorPosition((event) => host.onCursorLine?.(event.position.lineNumber - 1));
 
     const selectOffsets = (from: number, to: number): void => {
       const start = model.getPositionAt(from);
@@ -569,6 +586,12 @@ export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextS
         // Monaco registers these as commands, not editor actions, so `getAction` cannot find them; `trigger` runs them.
         editor.trigger("tkr-command", NAVIGATION_ACTIONS[action], null);
       },
+      toggleStickyScroll() {
+        stickyScroll = !stickyScroll;
+        for (const each of stickyEditors) each.updateOptions({ stickyScroll: stickyOptions() });
+        return stickyScroll;
+      },
+      stickyScroll: () => stickyScroll,
       wordAtCursor() {
         const position = editor.getPosition();
         return position === null ? null : model.getWordAtPosition(position)?.word ?? null;
@@ -604,6 +627,8 @@ export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextS
         undo.dispose();
         redo.dispose();
         blur.dispose();
+        cursor.dispose();
+        stickyEditors.delete(editor);
         changes.dispose();
         editor.dispose();
         model.dispose();

@@ -31,6 +31,7 @@ import {
   transformSource,
   lint,
   classifyProgram,
+  programBlocks,
   programBookmarks,
   projectHelp,
   publicCommandNames,
@@ -397,6 +398,7 @@ export function createServer(connection: ServerConnection, options: ServerOption
       semanticTokensProvider: { legend: SEMANTIC_LEGEND, full: true },
       codeActionProvider: true,
       documentFormattingProvider: true,
+      foldingRangeProvider: true,
     },
   }));
 
@@ -637,18 +639,25 @@ export function createServer(connection: ServerConnection, options: ServerOption
     const program = indexOf(document);
     if (program === null) return [];
     const symbols: DocumentSymbol[] = [];
+    // A function, class or method spans the outermost block that starts on its declaration's line (TOOL-15).
+    const blocks = programBlocks(document.getText(), { commandNames });
+    const extent = (line: number, col: number | undefined, endCol: number | undefined): Range => {
+      const name = lspRange(line, col, endCol);
+      const block = blocks.find((item) => item.startLine === name.start.line);
+      return block === undefined ? name : { start: name.start, end: { line: block.close.line, character: block.close.character + 1 } };
+    };
     for (const fn of program.functions.filter((item) => item.file === program.key)) {
-      symbols.push({ name: fn.qualifiedName, kind: SymbolKind.Function, range: lspRange(fn.line, fn.col, fn.endCol), selectionRange: lspRange(fn.line, fn.col, fn.endCol) });
+      symbols.push({ name: fn.qualifiedName, kind: SymbolKind.Function, range: extent(fn.line, fn.col, fn.endCol), selectionRange: lspRange(fn.line, fn.col, fn.endCol) });
     }
     for (const cls of program.classes.filter((item) => item.file === program.key)) {
       symbols.push({
         name: cls.qualifiedName,
         kind: SymbolKind.Class,
-        range: lspRange(cls.line, cls.col, cls.endCol),
+        range: extent(cls.line, cls.col, cls.endCol),
         selectionRange: lspRange(cls.line, cls.col, cls.endCol),
         children: [
           ...cls.members.map((member) => ({ name: member.name, kind: SymbolKind.Field, range: lspRange(member.line, member.col, member.endCol), selectionRange: lspRange(member.line, member.col, member.endCol) })),
-          ...cls.methods.map((method) => ({ name: method.qualifiedName, kind: SymbolKind.Method, range: lspRange(method.line, method.col, method.endCol), selectionRange: lspRange(method.line, method.col, method.endCol) })),
+          ...cls.methods.map((method) => ({ name: method.qualifiedName, kind: SymbolKind.Method, range: extent(method.line, method.col, method.endCol), selectionRange: lspRange(method.line, method.col, method.endCol) })),
         ],
       });
     }
@@ -661,6 +670,14 @@ export function createServer(connection: ServerConnection, options: ServerOption
       symbols.push({ name: bookmark.name, kind: SymbolKind.String, range, selectionRange: range });
     }
     return symbols.sort((left, right) => left.range.start.line - right.range.start.line || left.range.start.character - right.range.start.character);
+  });
+
+  /** The program's brace blocks, from the text alone, so a program that does not compile still folds (TOOL-15). */
+  connection.onRequest("textDocument/foldingRange", (params: { readonly textDocument: { readonly uri: string } }) => {
+    const uri = params?.textDocument?.uri;
+    const document = typeof uri === "string" ? documents.get(uri) : undefined;
+    if (document === undefined) return [];
+    return programBlocks(document.getText(), { commandNames }).map((block) => ({ startLine: block.startLine, endLine: block.endLine }));
   });
 
   /**

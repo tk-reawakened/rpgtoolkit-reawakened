@@ -242,7 +242,10 @@ The program editor follows VS Code's conventions wherever they help someone writ
   - Hover offers "Open documentation".
   - Shift+F12 finds all references (the language server adds `referencesProvider`).
   - ⌘/Ctrl+Shift+O goes to a symbol in the file, and ⌘/Ctrl+T goes to a symbol in the project.
-- **Phase 3, polish:** sticky scroll, a breadcrumb that shows the enclosing function, and later the debug console.
+- **Phase 3, polish (#5221, [TOOL-15](../spec/engine/rpgcode-tooling.md#tool-15)):** sticky scroll, a breadcrumb that shows the enclosing function, and later the debug console. Sticky scroll and the breadcrumb are done; the debug console is still to come.
+  - The language server folds the program's brace blocks, and each function's symbol spans its whole block.
+  - The first lines of the blocks being scrolled through stay pinned above the text. `program.toggleStickyScroll` turns this off.
+  - The bar's breadcrumb ends with the class and function that hold the cursor. Choosing one lists the program's symbols.
 
 ## Sources
 

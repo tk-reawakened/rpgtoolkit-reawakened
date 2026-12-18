@@ -81,6 +81,8 @@ interface BookmarkRow {
   readonly name: string;
   readonly kind: string;
   readonly line: number;
+  /** The 0-based last line of the symbol's extent (TOOL-15); its own line when it has no block. */
+  readonly endLine: number;
 }
 
 /** LSP symbol kinds the bookmark list names (docs/spec/engine/rpgcode-tooling.md#tool-10). */
@@ -89,7 +91,7 @@ const SYMBOL_KINDS: Readonly<Record<number, string>> = { 5: "Class", 6: "Method"
 interface SymbolNode {
   readonly name: string;
   readonly kind: number;
-  readonly range: { readonly start: { readonly line: number } };
+  readonly range: { readonly start: { readonly line: number }; readonly end?: { readonly line: number } };
   readonly children?: readonly SymbolNode[];
 }
 
@@ -97,12 +99,24 @@ function flatten(symbols: readonly SymbolNode[]): BookmarkRow[] {
   const rows: BookmarkRow[] = [];
   const visit = (nodes: readonly SymbolNode[]): void => {
     for (const node of nodes) {
-      rows.push({ name: node.name, kind: SYMBOL_KINDS[node.kind] ?? "Symbol", line: node.range.start.line });
+      const line = node.range.start.line;
+      rows.push({ name: node.name, kind: SYMBOL_KINDS[node.kind] ?? "Symbol", line, endLine: Math.max(line, node.range.end?.line ?? line) });
       if (node.children !== undefined) visit(node.children);
     }
   };
   visit(symbols);
   return rows.sort((left, right) => left.line - right.line);
+}
+
+/** The kinds whose extent names where the cursor is (TOOL-15). */
+const ENCLOSING_KINDS: ReadonlySet<string> = new Set(["Class", "Function", "Method"]);
+
+/** The class and function or method whose extent holds the 0-based `line`, outermost first (TOOL-15). */
+export function enclosingSymbols(rows: readonly { readonly name: string; readonly kind: string; readonly line: number; readonly endLine: number }[], line: number): string[] {
+  return rows
+    .filter((row) => ENCLOSING_KINDS.has(row.kind) && row.line <= line && line <= row.endLine)
+    .sort((left, right) => left.line - right.line || right.endLine - left.endLine)
+    .map((row) => row.name);
 }
 /** Recover the inverse of a sequential text command while its pre-undo text is available. */
 function inverseTextEdits(base: string, expected: string, command: EditTextCommand): TextChange[] | null {
@@ -221,6 +235,9 @@ interface ProgramCommandContext {
   readonly canNavigate: true | string;
   navigate(action: NavigationAction): void;
   openDocumentation(): void;
+  /** Whether the code editor has sticky scroll: `true`, or why not. */
+  readonly canStickyScroll: true | string;
+  toggleStickyScroll(): void;
 }
 
 const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
@@ -259,6 +276,9 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
   { id: "program.goToSymbol", label: "Go to Symbol in Program (Ctrl+Shift+O)", category: "Go",
     description: "Pick a function, class, label or comment bookmark of this program by name and move the cursor to it. Nothing in the program changes.",
     enabled: (context) => context.canNavigate, run: (context) => context.navigate("symbol") },
+  { id: "program.toggleStickyScroll", label: "Toggle Sticky Scroll", category: "View",
+    description: "Pin, or stop pinning, the first lines of the functions and blocks you are scrolling through at the top of the program, at most five, outermost first. It applies to every program editor on the page. Nothing in the program changes.",
+    enabled: (context) => context.canStickyScroll, run: (context) => context.toggleStickyScroll() },
   { id: "program.openDocumentation", label: "Open Documentation for Command", category: "Help",
     description: "Show the built-in command under the cursor in the RPGCode quick reference, in the right drawer. Does nothing when the word under the cursor is not a built-in command.",
     run: (context) => context.openDocumentation() },
@@ -334,6 +354,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const [surfaceNote, setSurfaceNote] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const [bookmarks, setBookmarks] = useState<readonly BookmarkRow[]>([]);
+  const [cursorLine, setCursorLine] = useState(0);
   const [problems, setProblems] = useState(0);
   const [showReference, setShowReference] = useState(true);
   const [showBookmarks, setShowBookmarks] = useState(true);
@@ -732,6 +753,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
       onEscape() {
         setFocusMode(false);
       },
+      onCursorLine: setCursorLine,
     };
     let surface: TextSurface;
     try {
@@ -996,12 +1018,15 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
     insertChosen: () => { if (chosen !== null) insertCommand(chosen); },
     canNavigate: control.current.surface?.runNavigation === undefined ? "Navigation needs the code editor, which this host does not show." : true,
     navigate: (action) => control.current.surface?.runNavigation?.(action),
+    canStickyScroll: control.current.surface?.toggleStickyScroll === undefined ? "Sticky scroll needs the code editor, which this host does not show." : true,
+    toggleStickyScroll: () => { control.current.surface?.toggleStickyScroll?.(); },
     openDocumentation: () => {
       const word = control.current.surface?.wordAtCursor?.() ?? null;
       if (word !== null) showCommand.current(word);
     },
   };
   const commands = useEditorCommands(PROGRAM_COMMANDS, commandContext);
+  const enclosing = useMemo(() => enclosingSymbols(bookmarks, cursorLine), [bookmarks, cursorLine]);
 
   const bookmarkId = `${ids}-bookmarks`;
   const visualEventsId = `${ids}-visual-events`;
@@ -1055,8 +1080,12 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
         <>
           {/* One compact bar, as in VS Code: the file's breadcrumb, its save state, then the editor's actions. */}
           <div class="tkr-program-bar">
-          <h2 class="tkr-program-heading" aria-label={snapshot.identity.path}>
+          <h2 class="tkr-program-heading" aria-label={[snapshot.identity.path, ...enclosing].join(" › ")}>
             {snapshot.identity.path.split("/").filter((part) => part !== "").map((part, index) => <span key={index} class="tkr-program-crumb">{part}</span>)}
+            {/* The class and function that hold the cursor (TOOL-15); choosing one lists the program's symbols. */}
+            {enclosing.map((name, index) => (
+              <CommandButton key={`symbol:${index}`} command="program.goToSymbol" class="tkr-program-crumb tkr-program-crumb--symbol" title="Go to Symbol in Program">{name}</CommandButton>
+            ))}
           </h2>
           <p class="tkr-program-state" role="status">
             {stateText}
