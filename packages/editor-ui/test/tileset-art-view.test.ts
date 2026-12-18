@@ -443,6 +443,20 @@ test("the sheet shows every tile without a saved layout and shares its tile with
     await act(() => { column.value = "1"; column.dispatchEvent(new Event("input", { bubbles: true })); });
     await act(() => command("tilesetSurface.openTile").click());
     equal(tile(), "0", "Tile view opens on the tile the sheet's cursor reached");
+
+    // A quick stroke leaves a tile and comes back before the first move's effects have run: outside act, a few
+    // microtasks render each move and leave its effects pending. Tile view must still open on the last tile reached.
+    await act(() => handle?.revealTile?.(2, null));
+    await act(() => command("tilesetSurface.openSheet").click());
+    const quick = el.querySelector<HTMLInputElement>('input[max="64"]')!;
+    for (const value of ["1", "33"]) {
+      quick.value = value;
+      quick.dispatchEvent(new Event("input", { bubbles: true }));
+      for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+    }
+    await act(() => undefined);
+    await act(() => command("tilesetSurface.openTile").click());
+    equal(tile(), "1", "the tile follows a move that overtakes the one before it");
     equal(opened.document.getSnapshot().edits.length, 0, "switching views edits nothing");
   } finally { await act(() => handle?.dispose()); el.remove(); }
 });

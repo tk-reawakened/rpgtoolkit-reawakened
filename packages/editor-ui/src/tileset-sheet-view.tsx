@@ -137,6 +137,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
   const tilesetFile = tilesetReference(tilesetPath, browser?.layout);
   const startTile = useRef(tile);
   startTile.current = tile;
+  const reportedTile = useRef(tile);
   const [layout, setLayout] = useState<TilesetSheetLayout | null>(null);
   const [layoutMessage, setLayoutMessage] = useState("");
   const [message, setMessage] = useState("");
@@ -364,7 +365,12 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
   const sheetHeight = layout === null ? 0 : layout.height * snapshot.tileSize;
   const cell = layout === null ? null : layout.cells[Math.floor(cursor.y / snapshot.tileSize) * layout.width + Math.floor(cursor.x / snapshot.tileSize)] ?? null;
   const selectedTile = cell?.tile ?? null;
-  useEffect(() => { if (selectedTile !== null && selectedTile !== startTile.current) onTileFocus(selectedTile); }, [selectedTile]);
+  useEffect(() => {
+    // Compared with the last tile reported, not the `tile` prop: during a quick stroke the prop can still be one report behind.
+    if (selectedTile === null || selectedTile === reportedTile.current) return;
+    reportedTile.current = selectedTile;
+    onTileFocus(selectedTile);
+  }, [selectedTile]);
   useEffect(() => {
     // Choosing a drawing tool, or Select, ends whatever the last tool had begun.
     gesture.current = null;

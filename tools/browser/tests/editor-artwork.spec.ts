@@ -2776,9 +2776,9 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expect.poll(() => tileCanvas.evaluate((element) => {
     if (!(element instanceof HTMLCanvasElement)) throw new Error("Missing Tile canvas");
     return Array.from(element.getContext("2d")!.getImageData(
-      Math.floor(29.5 * element.width / 32), Math.floor(7.5 * element.height / 32), 1, 1,
+      Math.floor(2.5 * element.width / 32), Math.floor(8.5 * element.height / 32), 1, 1,
     ).data);
-  })).toEqual(pink);
+  })).toEqual(green); // The stroke ended in the second tile, so Tile opens on that one.
   await page.getByRole("button", { name: "Close Tiles/art.tst", exact: true }).click();
   await openFile(page, tilePath);
   await showSheet();
