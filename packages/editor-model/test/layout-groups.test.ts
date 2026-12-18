@@ -54,3 +54,14 @@ test("ungrouped panels are unaffected", () => {
   layout.resize("b", 32);
   equal(layout.getPanels().find((panel) => panel.id === "a")!.size, 160);
 });
+
+test("the bottom dock is one panel: Problems, Output, Bookmarks and History, hidden until one is shown (TOOL-13)", () => {
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  deepEqual(layout.getPanels().filter((panel) => panel.group === "panel").map((panel) => panel.title), ["Problems", "Output", "Bookmarks", "History"]);
+  deepEqual(shown(layout), ["game", "tests", "tileset"]);
+  layout.show("output");
+  layout.show("problems");
+  deepEqual(shown(layout), ["game", "tests", "tileset", "problems"]);
+  layout.toggle("history");
+  deepEqual(shown(layout), ["game", "tests", "tileset", "history"]);
+});

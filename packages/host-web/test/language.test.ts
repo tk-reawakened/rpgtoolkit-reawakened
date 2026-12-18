@@ -1,9 +1,11 @@
 // TOOL-10-connect: successful project changes refresh the worker's actual file inventory.
-import { deepEqual, ok } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { createWebLanguageService, notifyOnChange } from "../src/language.ts";
+import { PROJECT_PROBLEMS_METHOD } from "@tk-reawakened/editor-ui";
+import { PROJECT_PROBLEMS_REQUEST } from "@tk-reawakened/lsp/protocol";
+import { createWebLanguageService, notifyOnChange, projectFileUri, projectFilePath } from "../src/language.ts";
 
 test("#2780 deleting or renaming a directory refreshes the language inventory", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -45,4 +47,11 @@ test("#2780 deleting or renaming a directory refreshes the language inventory", 
   ok((await fs.delete("Prg/renamed.folder")).ok);
   t.mock.timers.tick(500);
   deepEqual(await removed, ["file:///project/Prg/main.prg"]);
+});
+
+test("#5216 Problems asks the server by its own request name and maps its URIs back to project paths", () => {
+  equal(PROJECT_PROBLEMS_METHOD, PROJECT_PROBLEMS_REQUEST);
+  for (const path of ["Game/Example/Prg/start.prg", "Prg/with space.prg", "Prg/percent%25.prg"]) equal(projectFilePath(projectFileUri(path)), path);
+  equal(projectFilePath("file:///elsewhere/a.prg"), null);
+  equal(projectFilePath("file:///project/bad%E0.prg"), null);
 });

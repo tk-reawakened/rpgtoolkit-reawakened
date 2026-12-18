@@ -44,6 +44,11 @@ export interface WebProject {
   setRunPresenter(presenter: RunPresenter | null): void;
   /** Retire this project from its host session; accepted operations remain bound to their original project. */
   deactivate(): void;
+  /**
+   * Be told the path of every project write, delete and rename that succeeds, so a view of the whole project (TOOL-13
+   * Problems) can check it again. Present when the session has a language server. The returned function stops it.
+   */
+  onWritten?(listener: (path: string) => void): () => void;
 }
 
 function browserSessionResolver(projectId: string, fallback: BrowserSession): (mainPath: string | null) => BrowserSession {
@@ -248,12 +253,18 @@ export function createStoredFolderProject(storage: ProjectFolderStorage, project
   const capabilities = new Set<Capability>([...FOLDER_CAPABILITIES, ...(storage.capabilities ?? [])]);
   // The language service learns of every write through the same door the documents save through.
   let written: (path: string) => void = () => {};
+  const writeListeners = new Set<(path: string) => void>();
   const { files } = storage;
   // A language service, supplied or worker-backed, learns of writes through the same door the documents save through. A
   // supplied one may not watch them (a test's in-process server reads a fresh project per request), so only the worker's
   // own service is told.
   const fromWorker = options.language === undefined && options.languageWorkerUrl !== undefined;
-  const watchedFiles = fromWorker || options.language !== undefined ? notifyOnChange(files, (path) => written(path)) : files;
+  const watchedFiles = fromWorker || options.language !== undefined
+    ? notifyOnChange(files, (path) => {
+      written(path);
+      for (const listener of [...writeListeners]) listener(path);
+    })
+    : files;
   const fs = bindProjectFileSystem(project.id, {
     ...watchedFiles,
     readBounded: (path, maxBytes, signal) => files.readProjectBounded(project.id, path, maxBytes, signal),
@@ -337,7 +348,15 @@ export function createStoredFolderProject(storage: ProjectFolderStorage, project
     ...(storage.nativeMenu === undefined ? {} : { nativeMenu: storage.nativeMenu }),
   };
   const browserSession = createBrowserSession();
-  made = { services, project, sessionCopy: false, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, isCurrent: () => active, setRunPresenter: (presenter: RunPresenter | null) => { runPresenter = presenter; }, deactivate: () => { active = false; workspace.dispose(); } };
+  made = {
+    services, project, sessionCopy: false, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, isCurrent: () => active, setRunPresenter: (presenter: RunPresenter | null) => { runPresenter = presenter; }, deactivate: () => { active = false; workspace.dispose(); },
+    ...(language === undefined ? {} : {
+      onWritten: (listener: (path: string) => void) => {
+        writeListeners.add(listener);
+        return () => void writeListeners.delete(listener);
+      },
+    }),
+  };
   // Use a disk-backed checkpoint environment: the workspace's history view may expose the open document's unsaved text.
   artworkCheckpoints = createCheckpointGroups(webCheckpointEnvironment(made));
   projectPreferenceModels.set(made, preferences);

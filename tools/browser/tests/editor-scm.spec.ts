@@ -68,6 +68,7 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     await page.getByRole("button", { name: "Open project folder", exact: true }).click();
     await expect(page.getByLabel("Game title")).toBeVisible();
     await page.getByRole("button", { name: "Expand bottom panel" }).click();
+    await page.locator(".tkr-panel-group-tab[data-command='view.show.history']").click();
     await page.getByRole("button", { name: "Source Control", exact: true }).click();
     await expect(page.getByRole("region", { name: "Source control" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toHaveCount(0);

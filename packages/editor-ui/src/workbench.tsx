@@ -1,6 +1,6 @@
 import { defineCommands, PANEL_SIZE_STEP, type LayoutModel, type PanelState } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
-import { useMemo } from "preact/hooks";
+import { useMemo, useRef } from "preact/hooks";
 import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useCommandAvailable, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -127,6 +127,9 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
     states.filter((panel) => panel.side === side && panels[panel.id] !== undefined && panels[panel.id] !== null);
   const shown = (side: PanelState["side"]): PanelState[] => available(side).filter((panel) => panel.visible);
   const tilesetHidden = states.some((panel) => panel.id === "tileset" && !panel.visible);
+  /** The member each group showed last, so collapsing and expanding a side returns to the same tab. */
+  const lastInGroup = useRef(new Map<string, string>());
+  for (const panel of states) if (panel.group !== undefined && panel.visible) lastInGroup.current.set(panel.group, panel.id);
   const toggleSide = (side: PanelState["side"]): void => {
     if (side === "right" && rightInspector !== undefined) {
       rightInspector.toggle();
@@ -135,9 +138,20 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
     const sidePanels = available(side);
     if (sidePanels.length === 0) return;
     const anyVisible = sidePanels.some((panel) => panel.visible);
+    const reopened = new Set<string>();
     for (const panel of sidePanels) {
       if (anyVisible && panel.visible) layout.hide(panel.id);
-      else if (!anyVisible && !panel.visible) layout.show(panel.id);
+      else if (!anyVisible && !panel.visible) {
+        if (panel.group === undefined) {
+          layout.show(panel.id);
+          continue;
+        }
+        // A group reopens on the tab shown last, or its first tab, as VS Code's panel does.
+        if (reopened.has(panel.group)) continue;
+        reopened.add(panel.group);
+        const remembered = lastInGroup.current.get(panel.group);
+        layout.show(sidePanels.some((member) => member.id === remembered && member.group === panel.group) ? remembered! : panel.id);
+      }
     }
   };
   const collapseSideButton = (side: PanelState["side"], inDockHeader: boolean) => {
@@ -235,6 +249,10 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
   const dockHeader = (side: PanelState["side"]) => {
     const sidePanels = available(side);
     if (sidePanels.length === 0) return null;
+    // A side that is one tabbed group (the bottom panel) names its tabs in the group's own switch, and with the toggles in
+    // the header bar there is nothing else to put here.
+    const oneGroup = sidePanels.every((panel) => panel.group !== undefined && panel.group === sidePanels[0]!.group);
+    if (oneGroup && showPanelTogglesInHeader) return null;
     return (
       <CommandScope commands={commands} as="div" class={`tkr-dock-header tkr-dock-header-${side}`}>
         {side === "bottom" ? <span class="tkr-dock-header-title">{sidePanels.map((p) => p.title).join(" / ")}</span> : null}
