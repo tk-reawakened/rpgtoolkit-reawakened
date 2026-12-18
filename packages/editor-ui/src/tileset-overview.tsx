@@ -36,7 +36,7 @@ export function TilesetOverview({ snapshot, tile, onChoose }: {
   const x = tile % layout.width;
   const y = Math.floor(tile / layout.width);
   return <div class="tkr-tileset-overview">
-    <canvas ref={canvas} role="img" tabIndex={0} aria-label={`Sheet overview, tile ${tile + 1} of ${snapshot.tiles.length}`} onKeyDown={(event) => {
+    <canvas ref={canvas} role="img" tabIndex={0} data-editor-commands="exclude" aria-label={`Sheet overview, tile ${tile + 1} of ${snapshot.tiles.length}`} onKeyDown={(event) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       const last = snapshot.tiles.length - 1;
       const next = event.key === "ArrowLeft" ? tile - 1 : event.key === "ArrowRight" ? tile + 1
