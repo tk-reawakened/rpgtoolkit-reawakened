@@ -341,6 +341,16 @@ Cancel leaves both files unchanged. Save checks the source and destination again
 
 **T-37 Tile grabber (image → tiles).** Load an image and review a grid with independent cell width/height, origin, margins, and gaps; inferred layouts are proposals only. Click/drag or use accessible selection. Right-click reanchors the grid. Use the same rectangular pitch in standard and isometric modes; ISO extraction keeps only the `.iso` diamond mask. An optional vertical half-cell offset is available for ISO; alternating-row source staggering is not inferred. Choose standard 32×32, ISO 64×32, or legacy 16×16 output (doubled by the runner). A mismatched source cell requires explicit nearest-neighbor fit opt-in; per axis, output coordinate `d` samples `floor(d × sourceSize / outputSize)`. Partial cells pad transparently by default; authors may skip partial or blank cells. Choose alpha or exact RGB-key transparency. Refuse partial alpha or opaque RGB values that cannot be represented by the selected legacy output; never silently threshold.
 
+<a id="tile-sheet-toggle"></a>
+**Sheet and Tile (owner, 2026-12-17).** A tileset opens in one editor with two views, switched at the end of its toolbar:
+
+- **Sheet** shows every tile together. With no saved layout it shows all tiles in slot order, 8 to a row up to 64 tiles and 16 to a row above that, so every tileset has a sheet. Choosing a saved tile bitmap arranges the same tiles as that bitmap does. Sheet starts with **Select cells**: a drag selects whole tiles and a double-click opens one in Tile. Choosing a drawing tool draws across tiles instead.
+- **Tile** shows one tile enlarged, with the whole set in miniature beside it. Choosing a tile in the miniature shows that tile.
+
+Both canvases and the miniature have their own keys, so no position has to be typed (owner, 2026-12-17). In Tile, and when drawing in Sheet, arrows move one pixel and Enter or Space uses the tool. When selecting in Sheet, arrows go tile by tile, Shift extends the selection, Alt moves the selected pixels one tile, and Enter opens the tile; dragging a selection moves its pixels, and holding Alt when it is dropped copies them instead. In the miniature, arrows, Home and End choose a tile. The same numbers can be typed under **Exact values**, which starts closed.
+
+The two views share the tile: Tile opens on the tile last selected in the sheet, and Sheet starts at the tile shown in Tile. The tools, colours and unsaved work are the same in both, and switching changes no pixels and adds no Undo. **Use on board** makes the selected tile, or a saved layout as a whole stamp, the board brush. The tileset browser is not repeated beside this editor.
+
 **T-38 Tileset editor.**
 * Single-tile conversion: add `.gph` files to a set by wildcard; view a set tile by tile; export a tile to `.gph`; remove duplicates.
 * **Advanced mode:** two tilesets side by side (`.tst ↔ .tst`, `.tst → .iso`, `.iso ↔ .iso`). Insert a tile from the other set, delete, insert blank, move up/down, drag to reorder, set the display width. Edits are made on copies until OK.
@@ -421,6 +431,8 @@ Open a `.bkg` in the browser or VS Code to edit its picture, battle music and fo
 ## 7. Graphics composition editors (T-60 … T-65)
 
 **T-60 Animation editor.** Frame strip navigation (previous, next, append, insert, delete) and playback. Per-frame image (picture, tile or tile bitmap), **per-frame transparent colour** picked from the frame, per-frame sound. Global frame delay (text field and slider). Size from presets, manual entry, or the image's own size.
+
+*Layout (owner, 2026-12-17).* The file name is the title. The current frame is large in the middle, at the largest whole-pixel zoom that fits, with playback under it and then a strip of frame pictures; choosing a picture chooses that frame. The frame's image, sound and transparent colour, and the whole animation's size and delay, are in one column on the right. The two wizards (T-61) stay closed until opened. Saved recovery records belong to Project recovery; the editor shows them only after one of its own writes did not finish. The tileset browser is not shown beside an animation; composing tile frames has its own.
 
 <a id="native-clip-editor"></a>
 
@@ -585,7 +597,7 @@ In Reawakened a `.fnt` opens in its own editor in every host. It shows the chara
 
 **T-82 Registration and file association.** Associates Toolkit extensions with the editor and engine. A rebuild should do this per platform.
 
-**T-83 Asset viewer.** New in Reawakened. Open an image or video asset read-only to see it without an editor. An image is drawn with the engine's own decoding, at crisp whole-pixel zoom (1:1 and larger, or fit) over a transparency checkerboard, with its dimensions. An animated GIF plays with the engine's frame timing — one delay from the first page on the 60 Hz tick — and its pages can be stepped. A colour key is not part of an image file, so the viewer shows the file's own transparency and can preview a chosen key as a view setting that is never saved. A video plays when the host can decode it. A file the viewer cannot show reports its name, size and the reason. Selecting an image in the asset picker shows a thumbnail. Every viewer action is a registered command (ADR 0038), so its buttons, shortcuts and a host's palette run one implementation.
+**T-83 Asset viewer.** New in Reawakened. Open an image or video asset read-only to see it without an editor. An image opens in its own tab beside the other documents, never in a dialog; opening it again reads the file again in that same tab, and closing the tab closes the viewer. An image is drawn with the engine's own decoding, at crisp whole-pixel zoom (1:1 and larger, or fit) over a transparency checkerboard, with its dimensions. An animated GIF plays with the engine's frame timing — one delay from the first page on the 60 Hz tick — and its pages can be stepped. A colour key is not part of an image file, so the viewer shows the file's own transparency and can preview a chosen key as a view setting that is never saved. A video plays when the host can decode it. A file the viewer cannot show reports its name, size and the reason. Selecting an image in the asset picker shows a thumbnail. Every viewer action is a registered command (ADR 0038), so its buttons, shortcuts and a host's palette run one implementation.
 
 ---
 
