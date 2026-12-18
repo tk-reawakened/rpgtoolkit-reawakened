@@ -103,6 +103,7 @@ interface ShellOverrides {
   readonly menuIconUrl?: ShellProps["menuIconUrl"];
   readonly onInspectorElement?: ShellProps["onInspectorElement"];
   readonly onToggleBoardInspector?: ShellProps["onToggleBoardInspector"];
+  readonly onCharacterInspectorElement?: ShellProps["onCharacterInspectorElement"];
   readonly appendToBody?: boolean;
 }
 
@@ -199,6 +200,7 @@ async function setup(
       },
       ...(overrides.onInspectorElement === undefined ? {} : { onInspectorElement: overrides.onInspectorElement }),
       ...(overrides.onToggleBoardInspector === undefined ? {} : { onToggleBoardInspector: overrides.onToggleBoardInspector }),
+      ...(overrides.onCharacterInspectorElement === undefined ? {} : { onCharacterInspectorElement: overrides.onCharacterInspectorElement }),
       onEditorElement: (element) => { slot = element; },
     });
     disposeShell = () => shellHandle.dispose();
@@ -1388,4 +1390,25 @@ test("workbench toolbar keeps one Save control and retains Save All in File and 
   await settle();
   ok(s.el.querySelector('[role="option"]')?.textContent?.includes("Save All Open Documents"),
     "Save All stays registered in the command palette");
+});
+
+test("the right drawer beside a program closes fully and opens again from the header, and stays closed", async () => {
+  const s = await setup(["folderWrite", "openExternal"], { ...FILES, "Prg/hello.prg": new TextEncoder().encode("wait()\r\n") }, {
+    menuIconUrl: "/dist/tkr-32.png",
+    onCharacterInspectorElement: () => undefined,
+  });
+  const opened = await s.tree.open("Prg/hello.prg");
+  ok(opened.ok && opened.via === "document");
+  s.tabs.open(opened.document);
+  await settle();
+  const drawer = (): HTMLElement => s.el.querySelector<HTMLElement>(".tkr-workbench-inspector")!;
+  const toggle = (): HTMLButtonElement => s.el.querySelector<HTMLButtonElement>('[data-command="workbench.collapseSide.right"]')!;
+  equal(drawer().hidden, false);
+  await act(() => toggle().click());
+  await settle();
+  equal(drawer().hidden, true);
+  equal(s.layout.getPanels().find((panel) => panel.id === "tileset")?.visible, false, "the saved layout remembers it");
+  await act(() => toggle().click());
+  await settle();
+  equal(drawer().hidden, false);
 });

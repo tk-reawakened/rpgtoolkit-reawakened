@@ -79,7 +79,7 @@ import type { BoardArtworkVisitContext } from "./source-visit.ts";
 import { TilesetArtView } from "./tileset-art-view.tsx";
 import { AboutDialog, type AboutDialogProps } from "./about-dialog.tsx";
 import { AnimationView, type AnimationViewDocument } from "./animation-view.tsx";
-import { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument } from "./program-view.tsx";
+import { ProgramView, type InspectorDrawer, type ProgramPreferencesSource, type ProgramViewDocument } from "./program-view.tsx";
 import type { TextSurfaceFactory } from "./text-surface.ts";
 import { CharacterWorkspace, EnemyWorkspace, ItemWorkspace } from "./definition-workspace.tsx";
 import { SpecialMoveView, type SpecialMoveViewDocument } from "./special-move-view.tsx";
@@ -182,8 +182,8 @@ export interface ViewContext {
     readonly pickArrival?: (request: BoardArrivalPickRequest) => Promise<BoardArrivalPickOutcome>;
     /** Open another program by its language server URI at a zero-based position (TOOL-14 go to definition). */
     readonly openProgramLocation?: (uri: string, line: number, character: number) => void;
-    /** Show the workbench's right drawer, where a program's quick reference lives. */
-    readonly revealInspector?: () => void;
+    /** The workbench's right drawer, where a program's quick reference lives. */
+    readonly inspectorDrawer?: InspectorDrawer;
   };
   /**
    * Where views report edits they have accepted but not yet handed to the document, so the host's save, close and revert
@@ -375,7 +375,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       // The host's right drawer for this view: the quick reference goes there rather than beside the text.
       ...(ctx.characterInspector === undefined ? {} : { inspector: ctx.characterInspector }),
       ...(ctx.navigation?.openProgramLocation === undefined ? {} : { openLocation: ctx.navigation.openProgramLocation }),
-      ...(ctx.navigation?.revealInspector === undefined ? {} : { revealInspector: ctx.navigation.revealInspector }),
+      ...(ctx.navigation?.inspectorDrawer === undefined ? {} : { inspectorDrawer: ctx.navigation.inspectorDrawer }),
       onRevealReady: (handler) => {
         reveal = handler;
         if (handler !== null && sourceRequest !== null) {

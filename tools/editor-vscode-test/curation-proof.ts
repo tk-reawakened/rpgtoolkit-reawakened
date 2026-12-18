@@ -456,6 +456,7 @@ export async function runVscodeCurationProof(
   await hotExitTst.getByRole("button", { name: "Keep my version", exact: true }).click();
   await expect(hotExitConflict).toBeHidden();
   await expect(hotExitTst.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await hotExitTst.locator("summary", { hasText: "Exact values" }).click();
   await hotExitTst.getByLabel("Tile", { exact: true }).selectOption("0");
   const recoveredTstCanvas = hotExitTst.getByRole("img", { name: "Pixel canvas", exact: true });
   const recoveredCanvasSize = await recoveredTstCanvas.evaluate((element) => ({
@@ -510,6 +511,7 @@ export async function runVscodeCurationProof(
   await expect(journalConflict).toBeVisible();
   await journalOnly.root.getByRole("button", { name: "Keep my version", exact: true }).click();
   await expect(journalOnly.root.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await journalOnly.root.locator("summary", { hasText: "Exact values" }).click();
   await journalOnly.root.getByLabel("Tile", { exact: true }).selectOption("0");
   const journalCanvas = journalOnly.root.getByRole("img", { name: "Pixel canvas", exact: true });
   await expect.poll(() => readPreviewPixel(journalCanvas, sampleX, sampleY)).toEqual(
@@ -561,6 +563,7 @@ export async function runVscodeCurationProof(
     const notices = await writer.locator(".notifications-toasts").innerText().catch(() => "");
     throw new Error(`The independent writer did not resolve its expected disk conflict. Editor text:\n${await writerEditor.innerText()}\nNotices: ${notices}\nJournal trace: ${JSON.stringify(journalTrace())}`, { cause: error });
   }
+  await writerEditor.locator("summary", { hasText: "Exact values" }).click();
   await writerEditor.getByLabel("Tile", { exact: true }).selectOption("0");
   const pencil = writerEditor.getByRole("button", { name: "Pencil", exact: true });
   await expect(pencil).toHaveAttribute("aria-pressed", "true");

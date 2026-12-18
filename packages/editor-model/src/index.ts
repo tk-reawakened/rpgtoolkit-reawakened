@@ -42,7 +42,7 @@ export {
   type TilesetPixelChange,
   type TilesetSheetPixelChange,
 } from "./tileset-art-document.ts";
-export { tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetLayoutCellAt, tilesetSheetMovePixels, tilesetSheetTransformPixels, type TilesetSheetCell, type TilesetSheetLayout, type TilesetSheetLayoutResult, type TilesetSheetMoveResult, type TilesetSheetSelection } from "./tileset-sheet.ts";
+export { tilesetAllTilesLayout, tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetLayoutCellAt, tilesetSheetMovePixels, tilesetSheetTransformPixels, type TilesetSheetCell, type TilesetSheetLayout, type TilesetSheetLayoutResult, type TilesetSheetMoveResult, type TilesetSheetSelection } from "./tileset-sheet.ts";
 export { growTilesetSheet, type TilesetSheetGrowthAction } from "./tileset-sheet-growth.ts";
 export { createSessionMessageLog, type MessageSeverity, type SessionMessage, type SessionMessageInput, type SessionMessageLog } from "./session-message-log.ts";
 export { createSessionNotificationCenter, type SessionNotificationCenter, type SessionNotificationSnapshot } from "./session-notification-center.ts";

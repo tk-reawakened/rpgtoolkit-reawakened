@@ -18,6 +18,7 @@ const png = encodeScenePng({ w: 3, h: 2, rgba });
 const authored = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(new URL(`../../core/test/fixtures/authored/${name}`, import.meta.url)));
 
+let commandScopeRegistry: typeof import("../src/command-scope.tsx")["commandScopeRegistry"];
 let mountImageView: typeof import("../src/mount.ts")["mountImageView"];
 let mountAssetPicker: typeof import("../src/mount.ts")["mountAssetPicker"];
 let act: (callback: () => void | Promise<void>) => Promise<void> | void;
@@ -25,7 +26,7 @@ let act: (callback: () => void | Promise<void>) => Promise<void> | void;
 before(async () => {
   GlobalRegistrator.register();
   ({ act } = await import("preact/test-utils"));
-  ({ mountImageView, mountAssetPicker } = await import("@tk-reawakened/editor-ui"));
+  ({ mountImageView, mountAssetPicker, commandScopeRegistry } = await import("@tk-reawakened/editor-ui"));
 });
 
 after(() => GlobalRegistrator.unregister());
@@ -76,7 +77,7 @@ test("a picture is shown with its name, its dimensions, its size and 1:1 zoom", 
   equal(canvas(el).getAttribute("data-kind"), "still");
   equal(canvas(el).width, 3);
   equal(canvas(el).height, 2);
-  ok(el.querySelector('[data-command="imageViewer.close"]') !== null);
+  equal(el.querySelector('[data-command="imageViewer.close"]'), null, "the viewer is a tab, so its tab closes it");
   deepEqual(png, before, "opening the viewer writes nothing");
 });
 
@@ -170,7 +171,7 @@ test("a still picture has play and step commands disabled with a reason", async 
 test("close runs the declared command and changes nothing", async () => {
   const before = png.slice();
   const { el, closed } = await setup();
-  button(el, "imageViewer.close").click();
+  commandScopeRegistry(el.querySelector(".tkr-image-viewer")!)!.execute("imageViewer.close");
   await settle();
   equal(closed(), 1);
   deepEqual(png, before);

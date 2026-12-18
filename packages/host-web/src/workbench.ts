@@ -504,11 +504,19 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   let curationReviewOrigin: HTMLDialogElement | null = null;
   let closePicker: (() => void) | null = null;
   /** The open read-only image viewer (T-83), so a second image replaces the first instead of stacking dialogs. */
-  let closeImageViewer: (() => void) | null = null;
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
   let runs = 0;
-  /** Each read-only audio player's pane (T-80), by its tab key; the player holds no document and saves nothing. */
+  /** The right drawer as a view sees it; the layout keeps whether it is open. */
+  const inspectorDrawer = {
+    isOpen: () => layout.getPanels().find((panel) => panel.id === "tileset")?.visible ?? true,
+    show: () => layout.show("tileset"),
+    hide: () => layout.hide("tileset"),
+    subscribe: (listener: () => void) => layout.subscribe(listener),
+  };
+  /** Each open image viewer (T-83), by its tab key, so opening the same picture again reads it again in its own tab. */
+  const imageViews = new Map<string, ViewHandle>();
+  /** Each read-only viewer's pane (T-80, T-83), by its tab key; a viewer holds no document and saves nothing. */
   const playerPanes = new Map<string, HTMLElement>();
   let players = 0;
 
@@ -623,7 +631,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           if (!opened.ok) void tell(opened.error.message);
         });
       },
-      revealInspector: () => layout.show("tileset"),
+      inspectorDrawer,
       canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),
       openGameSettings: async (path) => {
         const opened = await workspace.open(path);
@@ -832,33 +840,33 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return show(document);
   };
-  /** Open an image asset read-only (T-83). The viewer holds the bytes it read and never writes them back. */
+  /** Open an image asset read-only in its own tab (T-83). The viewer holds the bytes it read and never writes them back. */
   const showImageViewer = (path: string): void => {
     if (disposed) return;
-    closeImageViewer?.();
-    const doc = element.ownerDocument;
-    const before = doc.activeElement;
-    const overlay = doc.createElement("div");
-    overlay.className = "tkr-picker-overlay tkr-image-viewer-overlay";
-    overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", `${imageViewName(path)} (read-only image)`);
-    doc.body.append(overlay);
-    let handle: ViewHandle | null = null;
-    const close = (): void => {
-      if (closeImageViewer !== close) return;
-      closeImageViewer = null;
-      handle?.dispose();
-      overlay.remove();
-      if (before instanceof HTMLElement) before.focus();
-    };
-    handle = mountImageView(overlay, {
+    const key = `image:${path}`;
+    let pane = playerPanes.get(key);
+    if (pane === undefined) {
+      pane = element.ownerDocument.createElement("div");
+      pane.className = "tkr-editor-pane tkr-image-viewer-pane";
+      playerPanes.set(key, pane);
+    }
+    imageViews.get(key)?.dispose();
+    imageViews.set(key, mountImageView(pane, {
       path,
       readBytes: (requested) => services.fs.readProject(project.project.id, requested),
-      onClose: close,
+      onClose: () => { void tabs.close(key); },
+    }));
+    tabs.openView({
+      key,
+      title: path,
+      kind: "image-viewer",
+      close: () => {
+        imageViews.get(key)?.dispose();
+        imageViews.delete(key);
+        playerPanes.get(key)?.remove();
+        playerPanes.delete(key);
+      },
     });
-    closeImageViewer = close;
-    overlay.querySelector<HTMLElement>("button")?.focus();
   };
   /**
    * Make a bank the owning game's default through its game-settings document (T-80, story 14.22). The edit is ordinary:
@@ -1911,7 +1919,6 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       openNewBoard?.();
       closeScripts?.();
       closePicker?.();
-      closeImageViewer?.();
       packageReads.abort();
       project.setRunPresenter(null);
       launcher.dispose();

@@ -54,7 +54,7 @@ export type { TilesetBrowserContext } from "./tileset-browser.tsx";
 export { TilesetCurationPanel, type TilesetCurationPanelProps } from "./tileset-curation-panel.tsx";
 export type { BoardArtworkVisitContext, SourceVisit } from "./source-visit.ts";
 export type { ShellProps } from "./shell.tsx";
-export { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument, type ProgramViewProps } from "./program-view.tsx";
+export { ProgramView, type InspectorDrawer, type ProgramPreferencesSource, type ProgramViewDocument, type ProgramViewProps } from "./program-view.tsx";
 export { VisualEventPane, VISUAL_EVENT_COMMANDS, type VisualAssetPicker, type VisualEventAction } from "./visual-event-pane.tsx";
 export { createPlainTextSurface, diffText, PROGRAM_TEXT_METHOD, type LanguageFeatures, type LanguageNavigation, type NavigationAction, type SurfaceDiagnostic, type TextChange, type TextSelection, type TextSurface, type TextSurfaceFactory, type TextSurfaceHost } from "./text-surface.ts";
 export { leaseLanguageClient, startLanguageClient, LANGUAGE_IDLE_MS, type LanguageClient, type LanguageLease } from "./language-client.ts";

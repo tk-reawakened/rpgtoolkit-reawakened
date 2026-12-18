@@ -422,6 +422,31 @@ test("a source visit selects its one-based tile in the view only, leaving pixels
   } finally { await act(() => handle?.dispose()); el.remove(); }
 });
 
+test("the sheet shows every tile without a saved layout and shares its tile with Tile view", async () => {
+  const identity = createDocumentIdentity("memory-project", PATH);
+  const initial = exampleTileset();
+  const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
+  const opened = createTilesetArtDocument(host.fs, identity, initial);
+  ok(opened.ok);
+  const el = document.createElement("div");
+  document.body.append(el);
+  let handle: ViewHandle | undefined;
+  await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: opened.document, services: host }); });
+  const command = (id: string): HTMLButtonElement => el.querySelector<HTMLButtonElement>(`[data-command="${id}"]`)!;
+  const tile = (): string | undefined => el.querySelector<HTMLSelectElement>('select[aria-label="Tile"]')?.value;
+  try {
+    await act(() => handle?.revealTile?.(2, null));
+    await act(() => command("tilesetSurface.openSheet").click());
+    equal(el.querySelector<HTMLInputElement>('input[max="64"]')?.value, "33", "the sheet starts at the tile Tile view showed");
+    equal(command("tilesetSheet.selectCells").getAttribute("aria-pressed"), "true", "the sheet starts ready to select");
+    const column = el.querySelector<HTMLInputElement>('input[max="64"]')!;
+    await act(() => { column.value = "1"; column.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(() => command("tilesetSurface.openTile").click());
+    equal(tile(), "0", "Tile view opens on the tile the sheet's cursor reached");
+    equal(opened.document.getSnapshot().edits.length, 0, "switching views edits nothing");
+  } finally { await act(() => handle?.dispose()); el.remove(); }
+});
+
 test("undoing an append does not select a different tile later appended to the freed slot", async () => {
   const initial = exampleTileset();
   const host = createMemoryPlatformServices({ files: { [PATH]: initial } });
