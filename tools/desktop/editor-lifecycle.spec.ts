@@ -241,7 +241,15 @@ test("a desktop run keeps its captured game revision while a second editor windo
       await editorPage.keyboard.press("ControlOrMeta+A");
       await editorPage.keyboard.insertText('mwin("Program fixture after edit")\nwait()\nmwincls()\n');
       await editorPage.keyboard.press("ControlOrMeta+S");
-      await expect.poll(() => readFileSync(program, "utf8")).toBe('mwin("Program fixture after edit")\nwait()\nmwincls()\n');
+      try {
+        await expect.poll(() => readFileSync(program, "utf8")).toBe('mwin("Program fixture after edit")\nwait()\nmwincls()\n');
+      } catch (error) {
+        // What the editor itself says about the save, which the bytes on disk cannot tell.
+        const state = await editorPage.locator(".tkr-program-state").allTextContents();
+        const alerts = await editorPage.getByRole("alert").allTextContents();
+        const text = await editorPage.locator(".monaco-editor .view-lines").first().textContent();
+        throw new Error(`${error instanceof Error ? error.message : String(error)}\neditor state=${JSON.stringify(state)}\nalerts=${JSON.stringify(alerts)}\ntext=${JSON.stringify(text)}`);
+      }
     } catch (error) {
       editingFailure = error;
       throw error;
