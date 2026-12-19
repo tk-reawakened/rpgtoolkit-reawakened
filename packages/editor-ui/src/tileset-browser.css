@@ -2838,7 +2838,13 @@ fieldset.tkr-web-project-controls {
   inline-size: 4.5rem;
 }
 
-/* Compact Keyboard-Accessible Board Cell Matrix (.tkr-board-grid) */
+.tkr-board-canvas:focus-visible,
+.tkr-board-main:has(.tkr-board-grid:focus-within) .tkr-board-canvas {
+  outline: 2px solid var(--tkr-focus-ring);
+  outline-offset: -2px;
+}
+
+/* Screen-reader cell navigation remains available without a second visible surface. */
 .tkr-board-grid {
   display: grid;
   gap: 2px;

@@ -287,12 +287,12 @@ test("layer labels use the one-based title slots without changing the unused zer
   deepEqual(s.doc.getSnapshot().layerTitles, ["unused zero", "Ground", "Canopy"]);
 });
 
-test("the keyboard works on the Board canvas and announces the selected cell without tabbing into the text grid", async () => {
+test("both the Board canvas and screen-reader cell grid can be reached by keyboard", async () => {
   const s = await setup();
   await show(s);
   const canvas = s.el.querySelector<HTMLCanvasElement>(".tkr-board-canvas")!;
   equal(canvas.tabIndex, 0);
-  equal(s.el.querySelectorAll('.tkr-board-cell[tabindex="0"]').length, 0);
+  equal(s.el.querySelectorAll('.tkr-board-cell[tabindex="0"]').length, 1);
   await act(() => {
     canvas.focus();
     canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
@@ -307,6 +307,13 @@ test("the keyboard works on the Board canvas and announces the selected cell wit
     }
   });
   equal(s.el.querySelector(".tkr-board-status-cell")?.textContent, "Column 1, row 2");
+  const current = cell(s.el, 1, 2);
+  equal(current.tabIndex, 0);
+  await act(() => {
+    current.focus();
+    current.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+  });
+  equal(document.activeElement, cell(s.el, 2, 2));
 });
 
 test("board arrow focus follows the committed cell with older passive work still queued", async () => {

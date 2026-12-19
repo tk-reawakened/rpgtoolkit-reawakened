@@ -1335,7 +1335,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
                       type="button"
                       data-editor-commands="exclude"
                       class={active ? "tkr-board-cell tkr-board-cell-selected" : on ? "tkr-board-cell" : "tkr-board-cell tkr-board-cell-off"}
-                      tabIndex={-1}
+                      tabIndex={active ? 0 : -1}
                       aria-disabled={on ? undefined : true}
                       aria-keyshortcuts={active && browser !== undefined ? "L" : undefined}
                       aria-label={`Column ${cx + 1}, row ${cy + 1}: ${on ? (here === null || here === "" ? "empty" : here) : "off the board"}`}
