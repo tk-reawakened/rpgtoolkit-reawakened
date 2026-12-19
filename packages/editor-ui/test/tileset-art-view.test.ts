@@ -1045,7 +1045,9 @@ test("wrap-scroll amount clamps to the reloaded tile dimensions", async () => {
   let handle: ViewHandle | undefined;
   await act(() => { handle = mount(el, { nativeRegionBrushAuthoring: null, document: doc, services: host }); });
   try {
-    const amount = el.querySelector<HTMLInputElement>('input[aria-label="Wrap-scroll pixels"]');
+    const label = Array.from(el.querySelectorAll("label")).find((entry) => entry.textContent === "Wrap-scroll pixels");
+    ok(label);
+    const amount = el.querySelector<HTMLInputElement>(`#${label.htmlFor}`);
     ok(amount);
     await act(() => {
       amount.value = "17";
