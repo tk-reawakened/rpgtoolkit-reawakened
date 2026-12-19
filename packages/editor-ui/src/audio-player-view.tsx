@@ -500,9 +500,9 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, gam
         <div class="tkr-audio-player-body">
           <p class="tkr-audio-player-detail">{audioPlayerDetailOf(load.asset)}</p>
           <div class="tkr-audio-player-toolbar" role="toolbar" aria-label="Playback">
-            <CommandButton command="audioPlayer.play" class="tkr-audio-player-play">Play</CommandButton>
-            <CommandButton command="audioPlayer.stop" class="tkr-audio-player-stop">Stop</CommandButton>
-            <CommandButton command="audioPlayer.toggleLoop" class="tkr-audio-player-loop" aria-pressed={loop}>Loop</CommandButton>
+            <CommandButton command="audioPlayer.play" display="icon" />
+            <CommandButton command="audioPlayer.stop" display="icon" />
+            <CommandButton command="audioPlayer.toggleLoop" display="icon" aria-pressed={loop} />
           </div>
           <p class="tkr-audio-player-position" role="status">
             {audioPlayerPositionText(positionTicks, load.asset.lengthTicks)}
@@ -570,9 +570,9 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, gam
             )}
           </div>
           <div class="tkr-audio-player-toolbar" role="toolbar" aria-label="Playback">
-            <CommandButton command="audioPlayer.play" class="tkr-audio-player-play">Play</CommandButton>
-            <CommandButton command="audioPlayer.stop" class="tkr-audio-player-stop">Stop</CommandButton>
-            <CommandButton command="audioPlayer.toggleLoop" class="tkr-audio-player-loop" aria-pressed={loop}>Loop</CommandButton>
+            <CommandButton command="audioPlayer.play" display="icon" />
+            <CommandButton command="audioPlayer.stop" display="icon" />
+            <CommandButton command="audioPlayer.toggleLoop" display="icon" aria-pressed={loop} />
           </div>
           {lengthTicks === null ? null : (
             <p class="tkr-audio-player-position" role="status">{audioPlayerPositionText(positionTicks, lengthTicks)}</p>

@@ -64,7 +64,7 @@
 }
 
 .tkr-browser-authoring:has(> .tkr-workbench-inspector:not([hidden])) {
-  grid-template-columns: minmax(0, 1fr) minmax(13rem, 21rem);
+  grid-template-columns: minmax(0, 1fr) 6px var(--tkr-panel-size, 21rem);
 }
 
 .tkr-browser-authoring > .tkr-workbench-inspector {
@@ -84,6 +84,10 @@
   .tkr-browser-authoring:has(> .tkr-workbench-inspector:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(12rem, 1fr) minmax(0, auto);
+  }
+
+  .tkr-browser-authoring > .tkr-separator {
+    display: none;
   }
 
   .tkr-browser-authoring > .tkr-workbench-inspector {

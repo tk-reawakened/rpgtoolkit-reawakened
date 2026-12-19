@@ -328,9 +328,8 @@ test("production browser workbench: the lights and shading panel works by keyboa
   await expect(panel).toBeVisible();
   await panel.getByRole("button", { name: "Paint shading on the board" }).click();
 
-  // The cell grid is the keyboard way in: arrow to a cell, Space shades it, one edit.
-  const cell = page.getByRole("button", { name: /^Column 1, row 1:/ });
-  await cell.focus();
+  // Arrow to a cell on the canvas, then Space shades it as one edit.
+  await page.getByRole("img", { name: "The board as the engine draws it", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Space");
   await expect(state(page)).toHaveText("Unsaved changes");

@@ -591,13 +591,13 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
           <span class="tkr-tile-bar-divider" aria-hidden="true" />
           <CommandButton command="tilesetSheet.grid" display="icon" aria-pressed={showGrid} />
           <CommandButton command="tilesetSheet.zoomOut" display="icon" />
-          <span>{zoom === 0 ? "Fit" : `${2 ** zoom}× Fit`}</span>
+          <span>{2 ** zoom}×</span>
           <CommandButton command="tilesetSheet.zoomIn" display="icon" />
         </div>
       </div>
       {message === "" ? null : <p role="status">{message}</p>}
       <div class="tkr-tileset-sheet-scroll">
-      {layout === null ? null : <div class="tkr-tileset-sheet-stage" data-sheet-zoom={zoom}>
+      {layout === null ? null : <div class="tkr-tileset-sheet-stage" style={{ "--tkr-sheet-columns": layout.width, "--tkr-sheet-zoom": 2 ** zoom }}>
         <canvas ref={canvas} class="tkr-tileset-sheet-canvas" role="img" aria-label="Sheet pixel canvas" tabIndex={0}
           onPointerDown={(event) => {
             if ((!enabled && !selectionMode) || !event.isPrimary || event.button !== 0) return;
@@ -741,13 +741,13 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
         <p role="note">{selectionMode ? "Drag to select tiles, then drag the selection to move it (Alt copies). Double-click or Enter opens a tile. Arrow keys go tile by tile; Shift extends, Alt moves." : "Draw across tiles. Arrow keys move one pixel; Enter or Space draws, or starts and ends a shape. Escape cancels."}</p>
         <span>{selectionMode ? "" : `Pixel ${cursor.x}, ${cursor.y} · `}{snapshot.tileSize} px tiles</span>
       </div>
-      <ArtworkRepeatPreview source={() => basePixels.current} version={snapshot.tiles} rect={previewRect}
-        label={selection === null ? "Cursor cell" : "Selected sheet cells"} />
     </div>
       <TilesetInspector target={inspector} source={tilesetPath} tileSize={`${snapshot.tileSize} × ${snapshot.tileSize} px`}
         sheetSize={layout === null ? "—" : `${layout.width} columns × ${layout.height} rows`}
         selection={selection !== null ? `${selection.x1 - selection.x0 + 1} × ${selection.y1 - selection.y0 + 1} tiles` : cell === null ? "Nothing selected" : cell.tile === null ? `Blank cell ${cell.x + 1}, ${cell.y + 1}` : `Tile ${cell.tile + 1} · column ${cell.x + 1}, row ${cell.y + 1}`}>
         {cell === null ? null : <canvas ref={preview} role="img" aria-label="Selected sheet artwork" />}
+        <ArtworkRepeatPreview source={() => basePixels.current} version={snapshot.tiles} rect={previewRect}
+          label={selection === null ? "Cursor cell" : "Selected sheet cells"} />
         <div class="tkr-tileset-sheet-actions">
           <CommandButton command="tilesetSheet.useOnBoard" />
           <CommandButton command="tilesetSheet.openTile" />

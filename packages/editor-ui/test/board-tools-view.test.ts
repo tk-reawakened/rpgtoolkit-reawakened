@@ -267,7 +267,7 @@ for (const [name, system] of LAYOUTS) {
     await key(s, section, { key: "s" });
     await key(s, cell(), { key: " " });
     await key(s, cell(), { key: "ArrowRight" });
-    await key(s, s.el.querySelector('[tabindex="0"].tkr-board-cell')!, { key: " " });
+    await key(s, s.el.querySelector(".tkr-board-canvas")!, { key: " " });
     ok(s.el.querySelector(".tkr-board-selection")?.textContent?.includes("columns"));
     await key(s, section, { key: "Escape" });
     equal(s.host.editedEvents.length, 2, "selecting and cancelling made no edit");
@@ -426,7 +426,7 @@ test("clicking the canvas puts the focus in the board, so Escape, Undo and the t
   await brush(s, GRASS);
   await click(s, s.centre);
   equal(document.activeElement, canvas(s), "the canvas holds the focus after a click on it");
-  equal(canvas(s).getAttribute("tabindex"), "-1", "it is focusable by the pointer without becoming a tab stop");
+  equal(canvas(s).getAttribute("tabindex"), "0", "the same board surface is reachable by Tab");
   await key(s, document.activeElement!, { key: "z", ctrlKey: true });
   equal(tileAt(s, 0, s.centre), "", "Ctrl+Z from the canvas undoes");
   await key(s, document.activeElement!, { key: "e" });
@@ -536,7 +536,7 @@ test("a preference changed with no render in between is the one the next keyboar
   const s = await setup("2d");
   await brush(s, ROCK);
   await act(() => tool(s, "flood").click());
-  const first = (): HTMLButtonElement => s.el.querySelector<HTMLButtonElement>('.tkr-board-cell[tabindex="0"]')!;
+  const first = (): HTMLCanvasElement => s.el.querySelector<HTMLCanvasElement>(".tkr-board-canvas")!;
   // The source changes and Space follows in the same turn: Space on a cell sets the cursor and applies the tool in one
   // handler, so the view has not drawn again since the source changed. A copy taken at the last render would be stale.
   s.prefs = { ...DEFAULT_EDITOR_PREFERENCES, revertToDrawAfterFlood: false, recursiveFlood: true };

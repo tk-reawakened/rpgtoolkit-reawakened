@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { moveBoardCursor } from "./board-keyboard.ts";
 
 // Story 13.24, first slice, in the shipped editor page: from a board cell to that tile's own artwork and back to the same
 // place, using the committed example board, tileset and animated tile.
@@ -45,8 +46,11 @@ test("Edit Tile Artwork opens the pointed-at tile's own editor and returns to th
   const edit = page.getByRole("button", { name: "Edit Tile Artwork", exact: true });
 
   const grass = page.getByRole("button", { name: /^Column \d+, row \d+: village\.tst5$/ }).first();
-  await grass.click();
+  const board = page.getByRole("region", { name: "Board", exact: true });
   const place = await grass.getAttribute("aria-label");
+  const coordinates = /^Column (\d+), row (\d+):/.exec(place ?? "");
+  if (coordinates === null) throw new Error("The fixture has no grass cell");
+  await moveBoardCursor(board, Number(coordinates[1]), Number(coordinates[2]));
   await edit.click();
   await expect(page.getByRole("tab", { name: "Tiles/village.tst" })).toHaveAttribute("aria-selected", "true");
   // The Tile list counts from zero: village.tst5 is its value 4.
@@ -58,7 +62,7 @@ test("Edit Tile Artwork opens the pointed-at tile's own editor and returns to th
   await expect(current).toHaveAttribute("aria-label", place!);
 
   // An animated cell goes to the animated tile editor.
-  await page.getByRole("button", { name: "Column 12, row 2: water.tan", exact: true }).click();
+  await moveBoardCursor(board, 12, 2);
   await edit.click();
   await expect(page.getByRole("tab", { name: "Tiles/water.tan" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Animated tile", exact: true })).toBeVisible();

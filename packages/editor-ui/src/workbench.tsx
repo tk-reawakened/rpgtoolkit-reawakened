@@ -9,6 +9,49 @@ import { useDocumentSnapshot } from "./use-document.ts";
 const STEP = 16;
 const BIG_STEP = 64;
 
+/** One separator for both the dock panels and the editor-owned inspector. */
+export function PanelResizeHandle({ layout, panel, controls, title = panel.title, onHide }: {
+  readonly layout: LayoutModel;
+  readonly panel: PanelState;
+  readonly controls: string;
+  readonly title?: string;
+  readonly onHide?: () => void;
+}) {
+  const drag = useRef<{ pointer: number; start: number; size: number } | null>(null);
+  const bottom = panel.side === "bottom";
+  const sign = panel.side === "left" ? 1 : -1;
+  const position = (event: PointerEvent) => bottom ? event.clientY : event.clientX;
+  return <div class="tkr-separator" data-side={panel.side} role="separator" tabIndex={0}
+    aria-orientation={bottom ? "horizontal" : "vertical"} aria-label={`Resize ${title}`}
+    aria-controls={controls} aria-valuemin={panel.minSize} aria-valuemax={panel.maxSize} aria-valuenow={panel.size}
+    onPointerDown={(event) => {
+      if (event.button !== 0 || drag.current !== null) return;
+      event.preventDefault();
+      event.currentTarget.focus({ preventScroll: true });
+      event.currentTarget.setPointerCapture(event.pointerId);
+      drag.current = { pointer: event.pointerId, start: position(event), size: panel.size };
+    }}
+    onPointerMove={(event) => {
+      const active = drag.current;
+      if (active === null || active.pointer !== event.pointerId) return;
+      const current = layout.getPanels().find(({ id }) => id === panel.id);
+      if (current !== undefined) layout.resize(panel.id, active.size + sign * (position(event) - active.start) - current.size);
+    }}
+    onLostPointerCapture={(event) => { if (drag.current?.pointer === event.pointerId) drag.current = null; }}
+    onKeyDown={(event) => {
+      const decrease = bottom ? "ArrowDown" : panel.side === "left" ? "ArrowLeft" : "ArrowRight";
+      const increase = bottom ? "ArrowUp" : panel.side === "left" ? "ArrowRight" : "ArrowLeft";
+      if (event.key === increase || event.key === decrease) {
+        event.preventDefault();
+        layout.resize(panel.id, (event.key === increase ? 1 : -1) * (event.shiftKey ? BIG_STEP : STEP));
+      } else if (event.key === "Enter" || event.key === "Escape") {
+        event.preventDefault();
+        if (onHide === undefined) layout.hide(panel.id);
+        else onHide();
+      }
+    }} />;
+}
+
 export interface WorkbenchProps {
   readonly layout: LayoutModel;
   /** The content of each panel, by the panel's identifier. A panel with no content here is not drawn (it may be a build that does not have it). */
@@ -198,39 +241,6 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
     show: (panel) => layout.show(panel),
     toggleSide,
   });
-  const separator = (panel: PanelState) => {
-    const vertical = panel.side === "bottom";
-    // The arrow that moves the edge away from the panel grows it: a left panel's edge is on its right, a right panel's on
-    // its left, and a bottom panel's on its top.
-    const grow = (event: KeyboardEvent, amount: number): void => {
-      const away = vertical ? "ArrowUp" : panel.side === "left" ? "ArrowRight" : "ArrowLeft";
-      layout.resize(panel.id, event.key === away ? amount : -amount);
-    };
-    return (
-      <div
-        key={`${panel.id}-sep`}
-        class="tkr-separator"
-        role="separator"
-        tabIndex={0}
-        aria-orientation={vertical ? "horizontal" : "vertical"}
-        aria-label={`Resize ${panel.title}`}
-        aria-controls={`tkr-panel-${panel.id}`}
-        aria-valuemin={panel.minSize}
-        aria-valuemax={panel.maxSize}
-        aria-valuenow={panel.size}
-        onKeyDown={(event) => {
-          const arrows = vertical ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
-          if (arrows.includes(event.key)) {
-            event.preventDefault();
-            grow(event, event.shiftKey ? BIG_STEP : STEP);
-          } else if (event.key === "Enter" || event.key === "Escape") {
-            event.preventDefault();
-            layout.hide(panel.id);
-          }
-        }}
-      />
-    );
-  };
   const dock = (side: PanelState["side"]) => {
     const drawn = new Set<string>();
     return shown(side).flatMap((panel) => {
@@ -242,8 +252,8 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
         const members = available(side).filter((member) => member.group === panel.group);
         content = <Group key={`group-${panel.group}`} name={panel.group} members={members} panels={panels} actions={groupActions?.[panel.group]} />;
       }
-      // The separator sits between the panel and the editor area.
-      return side === "left" ? [content, separator(panel)] : [separator(panel), content];
+      const handle = <PanelResizeHandle key={`resize-${side}`} layout={layout} panel={panel} controls={`tkr-panel-${panel.id}`} />;
+      return panel === shown(side)[0] ? [handle, content] : [content];
     });
   };
   const dockHeader = (side: PanelState["side"]) => {
@@ -292,7 +302,7 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
       </div>
       <div class="tkr-workbench-body">
         {leftAvailable ? (
-          <div class="tkr-dock tkr-dock-left" data-collapsed={leftExpanded ? "false" : "true"}>
+          <div class={`tkr-dock tkr-dock-left${leftExpanded ? ` tkr-size-${shown("left")[0]!.size / PANEL_SIZE_STEP}` : ""}`} data-collapsed={leftExpanded ? "false" : "true"}>
             {dockHeader("left")}
             {dock("left")}
           </div>
@@ -308,7 +318,7 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
           ) : null}
         </main>
         {rightAvailable ? (
-          <div class="tkr-dock tkr-dock-right" data-collapsed={rightExpanded ? "false" : "true"}>
+          <div class={`tkr-dock tkr-dock-right${rightExpanded ? ` tkr-size-${shown("right")[0]!.size / PANEL_SIZE_STEP}` : ""}`} data-collapsed={rightExpanded ? "false" : "true"}>
             {dockHeader("right")}
             {dock("right")}
           </div>

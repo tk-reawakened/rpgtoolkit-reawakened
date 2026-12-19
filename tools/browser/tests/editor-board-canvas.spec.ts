@@ -367,8 +367,14 @@ test("focused editor palette, shared Save and keyboard result visibility", async
   await expect(search).toBeFocused();
   await search.press("Escape");
   // One shared Save drives the real board document and updates its dirty status.
-  await page.locator('.tkr-board-cell-row input').fill("village.tst1");
-  await page.locator('.tkr-board-cell-row input').press("Enter");
+  const canvas = page.getByRole("img", { name: "The board as the engine draws it", exact: true });
+  const tileField = page.getByLabel("Tile for column 2, row 1");
+  await canvas.press("ArrowRight");
+  await expect(canvas).toBeFocused();
+  await canvas.press("Enter");
+  await expect(tileField).toBeFocused();
+  await tileField.fill("village.tst1");
+  await tileField.press("Enter");
   await expect(state(page)).toHaveText("Unsaved changes");
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");

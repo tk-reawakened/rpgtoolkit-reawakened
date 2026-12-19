@@ -71,7 +71,17 @@ test("animation creation and multi-frame recovery survive both native storage re
     reopen: async () => {
       const close = page.getByRole("button", { name: `Close ${ANIMATION_PROOF_PATH}`, exact: true });
       if (await close.count()) await close.click();
-      await openAnimation(page); return editor();
+      await openAnimation(page);
+      const transport = editor().getByRole("group", { name: "Frame playback" });
+      const first = transport.getByRole("button", { name: "First frame", exact: true });
+      const last = transport.getByRole("button", { name: "Last frame", exact: true });
+      if (await editor().getByRole("group", { name: "Frame strip" }).getByRole("button").count() > 1) {
+        await last.click();
+        await expect(last).toBeDisabled();
+        await first.click();
+        await expect(first).toBeDisabled();
+      }
+      return editor();
     },
     restart: async () => {
       await page.getByRole("button", { name: `Close ${ANIMATION_PROOF_PATH}`, exact: true }).click();

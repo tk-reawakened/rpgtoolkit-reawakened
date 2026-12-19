@@ -362,9 +362,24 @@ test("browser workbench chrome keeps the brand, drawer controls and source affor
   await expect(bottom).toHaveAttribute("aria-pressed", "false");
   await bottom.click();
   await expect(bottom).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".tkr-dock-bottom")).toBeVisible();
+  const bottomDrawer = page.locator(".tkr-dock-bottom");
+  const bottomHandle = bottomDrawer.getByRole("separator");
+  const originalHeight = (await bottomDrawer.boundingBox())!.height;
+  const bottomBox = (await bottomHandle.boundingBox())!;
+  await page.mouse.move(bottomBox.x + bottomBox.width / 2, bottomBox.y + bottomBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bottomBox.x + bottomBox.width / 2, bottomBox.y + bottomBox.height / 2 - 64, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await bottomDrawer.boundingBox())!.height).toBe(originalHeight + 64);
+  await bottomHandle.press("ArrowDown");
+  await expect.poll(async () => (await bottomDrawer.boundingBox())!.height).toBe(originalHeight + 48);
   await bottom.click();
   await expect(bottom).toHaveAttribute("aria-pressed", "false");
+
+  const inspectorHandle = page.getByRole("separator", { name: "Resize Inspector", exact: true });
+  const inspectorWidth = (await inspector.boundingBox())!.width;
+  await inspectorHandle.press("ArrowLeft");
+  await expect.poll(async () => (await inspector.boundingBox())!.width).toBe(inspectorWidth + 16);
 
   await expect(page.getByRole("button", { name: "Split editor", exact: true })).toBeEnabled();
   const source = page.getByRole("combobox", { name: "Source" });

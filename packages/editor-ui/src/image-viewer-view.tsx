@@ -209,14 +209,16 @@ export function ImageViewerView({ path, readBytes, onClose, now = pageNow }: Ima
       {view !== null && view.kind !== "unreadable" ? (
         <div class="tkr-image-viewer-body">
           <div class="tkr-image-viewer-toolbar" role="toolbar" aria-label="Image view">
-            <CommandButton command="imageViewer.zoomOut" class="tkr-image-viewer-zoom-out">Zoom out</CommandButton>
-            <CommandButton command="imageViewer.zoomIn" class="tkr-image-viewer-zoom-in">Zoom in</CommandButton>
-            <CommandButton command="imageViewer.actualSize" class="tkr-image-viewer-actual">1:1</CommandButton>
-            <CommandButton command="imageViewer.fitToWindow" class="tkr-image-viewer-fit">Fit</CommandButton>
-            {animated ? <CommandButton command="imageViewer.playPause" class="tkr-image-viewer-play" aria-pressed={playing}>Play/Pause</CommandButton> : null}
-            {animated ? <CommandButton command="imageViewer.previousFrame" class="tkr-image-viewer-previous">Previous frame</CommandButton> : null}
-            {animated ? <CommandButton command="imageViewer.nextFrame" class="tkr-image-viewer-next">Next frame</CommandButton> : null}
-            <CommandButton command="imageViewer.clearColourKey" class="tkr-image-viewer-clear-key">Clear colour key</CommandButton>
+            <CommandButton command="imageViewer.zoomOut" display="icon" />
+            <CommandButton command="imageViewer.zoomIn" display="icon" />
+            <CommandButton command="imageViewer.actualSize" display="icon" />
+            <CommandButton command="imageViewer.fitToWindow" display="icon" />
+            {animated ? <>
+              <CommandButton command="imageViewer.previousFrame" display="icon" />
+              <CommandButton command="imageViewer.playPause" display="icon" aria-pressed={playing} />
+              <CommandButton command="imageViewer.nextFrame" display="icon" />
+            </> : null}
+            <CommandButton command="imageViewer.clearColourKey" display="icon" />
           </div>
           <p class="tkr-image-viewer-dimensions">
             {view.width} × {view.height} pixels · {formatFileSize(bytes?.length ?? 0)} · zoom {zoom}:1
