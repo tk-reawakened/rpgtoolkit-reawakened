@@ -7,7 +7,7 @@ import test, { type TestContext } from "node:test";
 
 import { createGitScmService } from "@tk-reawakened/platform-services";
 
-import { createProjectFiles } from "../src/project-files.ts";
+import { createProjectFiles, replaceFile } from "../src/project-files.ts";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 
@@ -213,6 +213,28 @@ test("a refused write keeps the previous bytes", async (t) => {
   assert.equal(await readFile(join(root, "game.gam"), "utf8"), "before");
   assert.deepEqual(await readdir(root), ["game.gam"]);
   await chmod(join(root, "game.gam"), 0o644);
+});
+
+test("a save on Windows waits out another program's hold on the file", async () => {
+  const run = async (platform: NodeJS.Platform, refusals: number, refusal: string) => {
+    let attempts = 0;
+    let waited = 0;
+    const outcome = await replaceFile("from", "to", {
+      platform,
+      move: async () => {
+        attempts += 1;
+        if (attempts <= refusals) throw Object.assign(new Error(refusal), { code: refusal });
+      },
+      pause: async (ms) => { waited += ms; },
+    }).then(() => "saved", (error: NodeJS.ErrnoException) => error.code);
+    return { outcome, attempts, waited };
+  };
+  for (const refusal of ["EPERM", "EACCES", "EBUSY"]) {
+    assert.deepEqual(await run("win32", 2, refusal), { outcome: "saved", attempts: 3, waited: 30 }, refusal);
+  }
+  assert.deepEqual(await run("win32", Infinity, "EPERM"), { outcome: "EPERM", attempts: 8, waited: 1580 }, "a lasting refusal is reported");
+  assert.deepEqual(await run("win32", 1, "ENOSPC"), { outcome: "ENOSPC", attempts: 1, waited: 0 }, "another error is final");
+  assert.deepEqual(await run("linux", 1, "EPERM"), { outcome: "EPERM", attempts: 1, waited: 0 }, "other systems do not retry");
 });
 
 test("rename does not replace an existing file", async (t) => {
