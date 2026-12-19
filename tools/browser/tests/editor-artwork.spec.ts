@@ -132,10 +132,14 @@ async function expectPixel(page: Page, canvas: Locator, x: number, y: number, rg
 }
 
 async function beginStroke(page: Page, canvas: Locator, x: number, y: number, endX = x, endY = y): Promise<{ x: number; y: number }> {
-  await canvas.scrollIntoViewIfNeeded();
+  const position = await canvas.evaluate((element, { x, y }) => ({
+    x: (x + 0.5) * element.clientWidth / 32,
+    y: (y + 0.5) * element.clientHeight / 32,
+  }), { x, y });
+  // Scroll the intended pixel into view, not just the canvas center.
+  await canvas.hover({ position });
   const box = await canvas.boundingBox();
   if (box === null) throw new Error("The actual pixel canvas has no bounds");
-  await page.mouse.move(box.x + (x + 0.5) * box.width / 32, box.y + (y + 0.5) * box.height / 32);
   await page.mouse.down();
   const end = { x: box.x + (endX + 0.5) * box.width / 32, y: box.y + (endY + 0.5) * box.height / 32 };
   await page.mouse.move(end.x, end.y);
@@ -410,7 +414,8 @@ test("actual browser art gestures stay private until accepted, share history, an
   await page.keyboard.press("Space");
   await expectPixel(page, mirror, 9, 7, pink);
 
-  // Hit the visible first cell just inside its right edge, including any CSS border in the geometry calculation.
+  // Scroll to the first cell before calculating its subpixel right edge.
+  await canvas.hover({ position: { x: 1, y: 1 } });
   const edge = await canvas.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const style = getComputedStyle(element);
@@ -2594,6 +2599,12 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   const canvas = surface(main);
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute("aria-disabled", "false");
+  const editorColumns = main.locator(".tkr-browser-editor-columns");
+  const drawer = tilesetDrawer(page);
+  await expect(drawer).toBeVisible();
+  const editorBox = (await editorColumns.boundingBox())!;
+  const drawerBox = (await drawer.boundingBox())!;
+  expect(drawerBox.y).toBeGreaterThanOrEqual(editorBox.y + editorBox.height);
   await main.getByLabel("Brush color").fill("#20b0e0");
 
   // One asymmetric pixel, undone and redone through the shared document history both views read.
