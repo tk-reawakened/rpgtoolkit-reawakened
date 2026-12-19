@@ -1,4 +1,4 @@
-import { bindCommands, createCommandRegistry, defineCommands, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type SessionMessageLog, type Tabs, type TreeOpenResult, type TreeRow, type Visits, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { bindCommands, createCommandRegistry, defineCommands, kindForPath, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type SessionMessageLog, type Tabs, type TreeOpenResult, type TreeRow, type Visits, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import type { FileSystemService, NativeMenuService, RunHandle } from "@tk-reawakened/platform-services";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
@@ -246,14 +246,18 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
   const browserHeader = nativeMenu === undefined && menuIconUrl !== undefined;
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
-  // Browser chrome follows the focused editor for its right shelf; other hosts keep the primary editor's shelf.
-  const shelfPath = browserHeader ? active : primary;
+  const activeTileset = active !== null && kindForPath(active)?.id === "tileset";
+  const primaryTileset = primary === active ? activeTileset : primary !== null && kindForPath(primary)?.id === "tileset";
+  // Follow focus whenever a tileset may be supplying the drawer; other native shelves keep their primary-tab behavior.
+  const shelfPath = browserHeader || activeTileset || primaryTileset ? active : primary;
+  const shelfTileset = shelfPath === active ? activeTileset : primaryTileset;
   // These own their right side, or have no use for the tileset browser there: a picture, a sound, an animation and the
   // tileset's own editor already show what is being worked on.
-  const shelfOwnsInspector = shelfPath !== null && /\.(brd|tbm|tan|tkrart|tem|itm|ene|prg|tst|anm|bmp|png|gif|jpe?g|wav|midi?|mp3|ogg|opus|flac)$/i.test(shelfPath);
+  const shelfOwnsInspector = shelfTileset || (shelfPath !== null && /\.(brd|tbm|tan|tkrart|tem|itm|ene|prg|anm|bmp|png|gif|jpe?g|wav|midi?|mp3|ogg|opus|flac)$/i.test(shelfPath));
   const shelfBoard = shelfPath !== null && /\.brd$/i.test(shelfPath);
-  const shelfCharacter = shelfPath !== null && /\.(tem|itm|ene|prg)$/i.test(shelfPath);
-  const definitionInspectorLabel = shelfPath !== null && /\.itm$/i.test(shelfPath) ? "Item inspector"
+  const shelfContextual = shelfTileset || (shelfPath !== null && /\.(tem|itm|ene|prg)$/i.test(shelfPath));
+  const definitionInspectorLabel = shelfTileset ? "Tileset inspector"
+    : shelfPath !== null && /\.itm$/i.test(shelfPath) ? "Item inspector"
     : shelfPath !== null && /\.ene$/i.test(shelfPath) ? "Enemy inspector"
     : shelfPath !== null && /\.prg$/i.test(shelfPath) ? "Program inspector" : "Character inspector";
   const [boardInspectorId] = useState(() => `tkr-browser-board-inspector-${crypto.randomUUID()}`);
@@ -345,7 +349,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       showPanelTogglesInHeader={browserHeader}
       {...(browserHeader && shelfBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
         ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: boardInspectorId } }
-        : browserHeader && shelfCharacter && onCharacterInspectorElement !== undefined
+        : browserHeader && shelfContextual && onCharacterInspectorElement !== undefined
           ? { rightInspector: { visible: drawerOpen, toggle: () => layout.toggle("tileset"), controls: characterInspectorId } }
           : {})}
       tabs={
@@ -439,7 +443,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
         ) : null}
       </div>
       {onInspectorElement === undefined || !shelfBoard ? null : <InspectorSlot id={boardInspectorId} onElement={onInspectorElement} onVisibilityChange={setBoardInspectorVisible} />}
-      {onCharacterInspectorElement === undefined || !shelfCharacter ? null : <InspectorSlot id={characterInspectorId} label={definitionInspectorLabel} closed={definitionDrawerClosed} onElement={onCharacterInspectorElement} />}
+      {onCharacterInspectorElement === undefined || !shelfContextual ? null : <InspectorSlot id={characterInspectorId} label={definitionInspectorLabel} closed={definitionDrawerClosed} onElement={onCharacterInspectorElement} />}
       </div>
     </Workbench>
     </CommandProvider>

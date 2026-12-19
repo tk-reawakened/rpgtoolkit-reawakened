@@ -351,6 +351,8 @@ Both canvases and the miniature have their own keys, so no position has to be ty
 
 The two views share the tile: Tile opens on the tile last selected in the sheet, and Sheet starts at the tile shown in Tile. The tools, colours and unsaved work are the same in both, and switching changes no pixels and adds no Undo. **Use on board** makes the selected tile, or a saved layout as a whole stamp, the board brush. The tileset browser is not repeated beside this editor.
 
+In a workbench with a shared right drawer, that drawer shows the tileset inspector when a tileset has focus. In Sheet it shows the active selection, source, tile and sheet sizes, and layout controls. In Tile it shows the current tile, source, size, previews and tile tools. In the browser editor, closing and reopening the drawer leaves the selection and unsaved artwork alone, so the creator can give the canvas more room without losing their place.
+
 **T-38 Tileset editor.**
 * Single-tile conversion: add `.gph` files to a set by wildcard; view a set tile by tile; export a tile to `.gph`; remove duplicates.
 * **Advanced mode:** two tilesets side by side (`.tst ↔ .tst`, `.tst → .iso`, `.iso ↔ .iso`). Insert a tile from the other set, delete, insert blank, move up/down, drag to reorder, set the display width. Edits are made on copies until OK.
