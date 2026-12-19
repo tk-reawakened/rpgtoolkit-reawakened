@@ -12,6 +12,7 @@ import { TilesetArtDestinationInspector } from "./tileset-art-destination-inspec
 import { TilesetArtImportPanel } from "./tileset-art-import-panel.tsx";
 import { documentFileName } from "./document-header.tsx";
 import { TilesetOverview } from "./tileset-overview.tsx";
+import { TilesetInspector } from "./tileset-inspector.tsx";
 import { TilesetSheetView, tileBrush, tilesetReference } from "./tileset-sheet-view.tsx";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import type { BoardArtworkVisitContext } from "./source-visit.ts";
@@ -24,6 +25,7 @@ const DOS_COLOR_LABELS = Array.from({ length: 16 }, (_, index) => {
 });
 
 export interface TilesetArtViewProps {
+  readonly inspector?: HTMLElement;
   readonly doc: ViewDocument<TilesetArtSnapshot, TilesetArtCommand>;
   readonly capabilities: Capabilities;
   readonly pendingEdits: PendingEdits;
@@ -207,7 +209,7 @@ function sameTiles(left: TilesetArtSnapshot["tiles"], right: TilesetArtSnapshot[
 }
 
 /** A tileset pixel editor whose only editable authority is the host's tileset document. */
-export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage, tileDestination, isoExport, browser }: TilesetArtViewProps) {
+export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage, tileDestination, isoExport, browser, inspector }: TilesetArtViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -215,7 +217,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   });
   const [tile, setTile] = useState(0);
   const [visitContext, setVisitContext] = useState<BoardArtworkVisitContext | null>(null);
-  const [surface, setSurface] = useState<"sheet" | "tile">("tile");
+  const [surface, setSurface] = useState<"sheet" | "tile">(inspector === undefined ? "tile" : "sheet");
   // The sheet opens ready to pick tiles; choosing a drawing tool draws on it instead.
   const [selectingCells, setSelectingCells] = useState(true);
   const [cursor, setCursor] = useState({ x: 0, y: 0 });
@@ -1072,19 +1074,18 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     aria-controls={previewOrigin?.kind === "image" ? `${ids}-preview` : undefined} /></span>;
   const grabberButton = <span ref={grabberTrigger}><CommandButton command="tilesetGrabber.open" aria-expanded={previewOrigin?.kind === "grabber" || previewOrigin?.kind === "batch-destination"}
     aria-controls={previewOrigin?.kind === "grabber" || previewOrigin?.kind === "batch-destination" ? `${ids}-preview` : undefined} /></span>;
+  const cancelArtworkInteraction = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.key !== "Escape" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (previewOrigin !== null) {
+      event.preventDefault();
+      closePreview();
+    } else if (shapeAnchor !== null) {
+      event.preventDefault();
+      setShapeAnchor(null);
+    }
+  };
   return (
-    <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={(event) => {
-      if (event.defaultPrevented) return;
-      if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && previewOrigin !== null) {
-        event.preventDefault();
-        closePreview();
-        return;
-      }
-      if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && shapeAnchor !== null) {
-        event.preventDefault();
-        setShapeAnchor(null);
-      }
-    }}>
+    <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={cancelArtworkInteraction}>
       <header class="tkr-tile-bar">
         {hasTiles ? <div class="tkr-tile-bar-tools" role="toolbar" aria-label="Drawing tools">
           {surface === "sheet" ? <CommandButton command="tilesetSheet.selectCells" display="icon" aria-pressed={selectingCells} /> : null}
@@ -1139,7 +1140,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       {isoExportError === null ? null : <p class="tkr-tileset-art-error" role="alert">ISO export failed: {isoExportError}</p>}
       {saveError === null ? null : <p class="tkr-tileset-art-error" role="alert">{saveError}</p>}
       </div>
-      <div class="tkr-tile-body" data-surface={surface}>
+      <div class="tkr-tile-body">
       <aside class="tkr-tile-side" aria-label="Tileset">
         <section>
           <h3>Tileset</h3>
@@ -1256,7 +1257,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
       </aside>
       <div class={previewOrigin === null ? "tkr-tile-work" : "tkr-tile-work tkr-tileset-art-effect-layout"}>
       {hasTiles ? null : <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>}
-      {surface === "sheet" ? <TilesetSheetView snapshot={snapshot} tilesetPath={doc.identity.path} {...(browser === undefined ? {} : { browser })} tool={tool} tile={selectedTile} selecting={selectingCells}
+      {surface === "sheet" ? <TilesetSheetView snapshot={snapshot} tilesetPath={doc.identity.path} {...(browser === undefined ? {} : { browser })} inspector={inspector} tool={tool} tile={selectedTile} selecting={selectingCells}
         onTileFocus={(next) => { setTile(next); setVisitContext(null); }}
         rgba={paintRgba(tool, color, transparentBrush)} enabled={canPaint} onPaint={submitSheet} onSample={(sample) => {
           if (sample[3] === 0) {
@@ -1455,7 +1456,9 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
                 : null}
       </div>}
       </div>
-      {surface === "tile" ? <aside class="tkr-tile-inspector" aria-label="Tile tools">
+      {surface === "tile" ? <TilesetInspector target={inspector} source={doc.identity.path} onKeyDown={cancelArtworkInteraction}
+        selection={active === undefined ? "Nothing selected" : `Tile ${selectedTile + 1} of ${tiles.length}`}
+        tileSize={active === undefined ? "—" : `${active.width} × ${active.height} px`}>
         {active === undefined ? null : <>
         <section>
           <h3>Preview</h3>
@@ -1498,7 +1501,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
             <CommandButton command="tilesetArt.exportIso" />
           </div>
         </section>
-      </aside> : null}
+      </TilesetInspector> : null}
       </div>
     </CommandScope>
   );

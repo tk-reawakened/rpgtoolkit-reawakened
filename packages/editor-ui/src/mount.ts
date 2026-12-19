@@ -192,7 +192,7 @@ export interface ViewContext {
   readonly pendingEdits?: PendingEdits;
   /** The board-editor preferences (flood behaviour); the defaults of the catalogue when the host gives none. */
   readonly boardPreferences?: BoardPreferencesSource;
-  /** The browser workbench's focused-character inspector target; standalone mounts keep the sprite inspector inline. */
+  /** The workbench's contextual inspector target for this view; standalone mounts keep controls inline. */
   readonly characterInspector?: HTMLElement;
   /** The owning host's place for this live canvas's inspector. Standalone/preview boards remain self-contained. */
   readonly boardWorkspace?: BoardWorkspacePort;
@@ -341,6 +341,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       },
       ...(ctx.tileDestination === undefined ? {} : { tileDestination: ctx.tileDestination }),
       ...(ctx.browser === undefined ? {} : { browser: ctx.browser }),
+      ...(ctx.characterInspector === undefined ? {} : { inspector: ctx.characterInspector }),
       ...(ctx.services.imageExport === undefined ? {} : { isoExport: ctx.services.imageExport }),
       ...(ctx.pickTileImage === undefined ? {} : { pickTileImage: ctx.pickTileImage }),
     });

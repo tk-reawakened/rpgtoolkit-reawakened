@@ -1,4 +1,5 @@
 import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
+import { TilesetInspector } from "./tileset-inspector.tsx";
 import { defineCommands, listCandidates, reservedFolder, stampFromBitmap, tilesetAllTilesLayout, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetMovePixels, tilesetSheetTransformPixels, type AssetCandidate, type PixelRgba, type ProjectLayout, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetLayout, type TilesetSheetPixelChange, type TilesetSheetSelection } from "@tk-reawakened/editor-model";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
@@ -70,6 +71,7 @@ const SHEET_COMMANDS = defineCommands<SheetCommandContext>([
 export interface TilesetSheetViewProps {
   readonly snapshot: TilesetArtSnapshot;
   readonly tilesetPath: string;
+  readonly inspector: HTMLElement | undefined;
   readonly browser?: TilesetBrowserContext;
   readonly tool: TilesetArtTool;
   readonly rgba: PixelRgba;
@@ -130,7 +132,7 @@ export function tilesetReference(path: string, layout: ProjectLayout | undefined
 }
 
 /** Sheet artwork surface: every tile in order, or a legacy `.tbm` arrangement of them. It changes only existing `.tst` slots; bitmap layout and board references remain authoritative. */
-export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, enabled, onPaint, onSample, onOpenTile, tile, onTileFocus, selecting: selectionMode }: TilesetSheetViewProps) {
+export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, enabled, onPaint, onSample, onOpenTile, tile, onTileFocus, selecting: selectionMode, inspector }: TilesetSheetViewProps) {
   const assetRevision = useContext(AssetRefreshContext);
   const [sources, setSources] = useState<readonly AssetCandidate[]>([]);
   const [source, setSource] = useState<AssetCandidate | null>(null);
@@ -742,9 +744,9 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
       <ArtworkRepeatPreview source={() => basePixels.current} version={snapshot.tiles} rect={previewRect}
         label={selection === null ? "Cursor cell" : "Selected sheet cells"} />
     </div>
-      <aside class="tkr-tileset-sheet-inspector" aria-label="Sheet selection">
-        <h3>Selection</h3>
-        <p>{selection !== null ? `${selection.x1 - selection.x0 + 1} × ${selection.y1 - selection.y0 + 1} tiles` : cell === null ? "Nothing selected" : cell.tile === null ? `Blank cell ${cell.x + 1}, ${cell.y + 1}` : `Tile ${cell.tile + 1} · column ${cell.x + 1}, row ${cell.y + 1}`}</p>
+      <TilesetInspector target={inspector} source={tilesetPath} tileSize={`${snapshot.tileSize} × ${snapshot.tileSize} px`}
+        sheetSize={layout === null ? "—" : `${layout.width} columns × ${layout.height} rows`}
+        selection={selection !== null ? `${selection.x1 - selection.x0 + 1} × ${selection.y1 - selection.y0 + 1} tiles` : cell === null ? "Nothing selected" : cell.tile === null ? `Blank cell ${cell.x + 1}, ${cell.y + 1}` : `Tile ${cell.tile + 1} · column ${cell.x + 1}, row ${cell.y + 1}`}>
         {cell === null ? null : <canvas ref={preview} role="img" aria-label="Selected sheet artwork" />}
         <div class="tkr-tileset-sheet-actions">
           <CommandButton command="tilesetSheet.useOnBoard" />
@@ -781,6 +783,6 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
         </details>
           </>}
         </section>}
-      </aside>
+      </TilesetInspector>
   </CommandScope>;
 }
