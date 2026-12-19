@@ -18,6 +18,10 @@ risk: low
 - At default zoom, a tile takes up the same space in small and large sheets and in the Tile overview. Larger sheets scroll instead of shrinking; the Sheet zoom buttons and the enlarged Tile drawing canvas still work.
 - Repeat and Source neighbors are available in the Tileset inspector, not below the drawing canvas, in both Sheet and Tile.
 - Tile-only editing tools are available on the workspace side rather than taking up space in the inspector.
+- Animation transport and frame edits, the Image Viewer toolbar, and Audio Player transport use icons with descriptive accessible names and tooltips.
+- Transparent artwork uses the same checkerboard in animation, image, item asset previews and tileset views.
+- Board keyboard editing works directly on the canvas; the duplicate cell grid takes up no visible space.
+- The workbench drawers resize by dragging their divider or using its arrow keys; the bottom drawer's height changes without closing the editor.
 
 ## Verification
 

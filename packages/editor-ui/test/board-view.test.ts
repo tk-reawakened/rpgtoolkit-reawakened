@@ -287,27 +287,26 @@ test("layer labels use the one-based title slots without changing the unused zer
   deepEqual(s.doc.getSnapshot().layerTitles, ["unused zero", "Ground", "Canopy"]);
 });
 
-test("the grid is one tab stop that moves with the arrow keys and carries the selection", async () => {
+test("the keyboard works on the Board canvas and announces the selected cell without tabbing into the text grid", async () => {
   const s = await setup();
   await show(s);
-  const stops = [...s.el.querySelectorAll('.tkr-board-cell[tabindex="0"]')];
-  equal(stops.length, 1, "exactly one cell is in the tab order");
+  const canvas = s.el.querySelector<HTMLCanvasElement>(".tkr-board-canvas")!;
+  equal(canvas.tabIndex, 0);
+  equal(s.el.querySelectorAll('.tkr-board-cell[tabindex="0"]').length, 0);
   await act(() => {
-    cell(s.el, 1, 1).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    canvas.focus();
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+    canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
   });
-  await act(() => {
-    cell(s.el, 2, 1).dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
-  });
-  equal(cell(s.el, 2, 2).getAttribute("tabindex"), "0");
+  equal(document.activeElement, canvas);
   equal(cell(s.el, 2, 2).parentElement?.getAttribute("aria-selected"), "true");
   match(s.el.querySelector('label[for$="-tile"]')?.textContent ?? "", /Tile for column 2, row 2/);
-  const edge = cell(s.el, 2, 2);
   await act(() => {
     for (let step = 0; step < 6; step += 1) {
-      edge.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+      canvas.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
     }
   });
-  equal(cell(s.el, 1, 2).getAttribute("tabindex"), "0", "the selection stops at the board's edge");
+  equal(s.el.querySelector(".tkr-board-status-cell")?.textContent, "Column 1, row 2");
 });
 
 test("board arrow focus follows the committed cell with older passive work still queued", async () => {
@@ -321,13 +320,13 @@ test("board arrow focus follows the committed cell with older passive work still
     const second = cell(s.el, 2, 1);
     second.click();
     await nextTurn();
-    equal(second.tabIndex, 0);
+    equal(second.parentElement?.getAttribute("aria-selected"), "true");
     ok(held.length > 0, "the previous commit must have queued passive work");
     second.focus();
     second.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
     await nextTurn();
     const third = cell(s.el, 3, 1);
-    equal(third.tabIndex, 0);
+    equal(third.parentElement?.getAttribute("aria-selected"), "true");
     equal(document.activeElement === third, true, "the DOM focus must move with the selected cell");
   } finally {
     view.dispose();

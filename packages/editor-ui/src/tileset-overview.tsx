@@ -35,7 +35,7 @@ export function TilesetOverview({ snapshot, tile, onChoose }: {
   }, [layout, size, snapshot.tiles]);
   const x = tile % layout.width;
   const y = Math.floor(tile / layout.width);
-  return <div class="tkr-tileset-overview">
+  return <div class="tkr-tileset-overview-scroll"><div class="tkr-tileset-overview" style={{ "--tkr-sheet-columns": layout.width }}>
     <canvas ref={canvas} role="img" tabIndex={0} data-editor-commands="exclude" aria-label={`Sheet overview, tile ${tile + 1} of ${snapshot.tiles.length}`} onKeyDown={(event) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       const last = snapshot.tiles.length - 1;
@@ -54,5 +54,5 @@ export function TilesetOverview({ snapshot, tile, onChoose }: {
       if (next !== null) onChoose(next);
     }} />
     <svg aria-hidden="true" viewBox={`0 0 ${layout.width} ${layout.height}`}><rect x={x} y={y} width="1" height="1" /></svg>
-  </div>;
+  </div></div>;
 }

@@ -177,7 +177,8 @@
 .tkr-tile-swatches button[aria-checked="true"] { outline: 2px solid var(--tkr-accent); outline-offset: 1px; }
 .tkr-tile-swatches svg { display: block; inline-size: 100%; block-size: 100%; }
 .tkr-tile-swatches path { fill: none; stroke: var(--tkr-danger); stroke-width: 0.75; }
-.tkr-tileset-overview { position: relative; border: 1px solid var(--tkr-border-subtle); background: var(--tkr-bg-stage); }
+.tkr-tileset-overview-scroll { overflow: auto; max-block-size: 12rem; }
+.tkr-tileset-overview { background: var(--tkr-bg-stage); }
 .tkr-tileset-overview canvas { display: block; inline-size: 100%; block-size: auto; image-rendering: pixelated; cursor: pointer; }
 .tkr-tileset-overview svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; pointer-events: none; }
 .tkr-tileset-overview rect { fill: none; stroke: #f4c85b; stroke-width: 2.5px; filter: drop-shadow(0 0 0.03px #000); vector-effect: non-scaling-stroke; }
@@ -287,14 +288,24 @@ fieldset.tkr-tileset-sheet-fields { padding: 0; border: 0; }
   box-shadow: var(--tkr-shadow-stage);
 }
 
+
 .tkr-tileset-art-canvas,
-.tkr-tileset-art-effect-panel canvas {
-  background-color: Canvas;
-  background-image:
-    linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%),
-    linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%);
-  background-position: 0 0, 8px 8px;
-  background-size: 16px 16px;
+.tkr-tileset-art-effect-panel canvas,
+.tkr-tileset-overview canvas,
+.tkr-tileset-art-previews canvas,
+.tkr-tileset-sheet-canvas,
+.tkr-tileset-sheet-inspector > canvas,
+.tkr-artwork-seam-picture,
+.tkr-artwork-pixels,
+.tkr-artwork-pixel-surface,
+.tkr-image-viewer-canvas,
+.tkr-picker-preview-canvas,
+.tkr-animation-preview canvas,
+.tkr-animation-thumb canvas,
+.tkr-tan-frame canvas,
+.tkr-tan-canvas {
+  --tkr-checker-square: color-mix(in srgb, var(--tkr-fg-primary) 20%, var(--tkr-bg-stage));
+  background: repeating-conic-gradient(var(--tkr-checker-square) 0% 25%, var(--tkr-bg-stage) 0% 50%) 0 0 / 16px 16px;
 }
 
 .tkr-tileset-art-canvas:focus-visible {
@@ -325,12 +336,6 @@ fieldset.tkr-tileset-sheet-fields { padding: 0; border: 0; }
 .tkr-tileset-art-previews canvas {
   display: block;
   image-rendering: pixelated;
-  background-color: Canvas;
-  background-image:
-    linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%),
-    linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%);
-  background-position: 0 0, 8px 8px;
-  background-size: 16px 16px;
 }
 
 .tkr-tileset-art-previews canvas[aria-label="Isometric tile preview"] {
@@ -420,15 +425,11 @@ fieldset.tkr-tileset-sheet-fields { padding: 0; border: 0; }
   inline-size: 4em;
 }
 
-.tkr-tileset-sheet-stage {
+.tkr-tileset-sheet-stage,
+.tkr-tileset-overview {
   position: relative;
-  inline-size: min(100%, 64rem);
-  min-inline-size: 0;
+  inline-size: calc(64px * var(--tkr-sheet-columns) * var(--tkr-sheet-zoom, 1));
 }
-
-.tkr-tileset-sheet-stage[data-sheet-zoom="1"] { inline-size: 200%; }
-.tkr-tileset-sheet-stage[data-sheet-zoom="2"] { inline-size: 400%; }
-.tkr-tileset-sheet-stage[data-sheet-zoom="3"] { inline-size: 800%; }
 
 .tkr-tileset-sheet-canvas {
   display: block;
@@ -440,15 +441,7 @@ fieldset.tkr-tileset-sheet-fields { padding: 0; border: 0; }
 }
 
 .tkr-tileset-sheet-canvas,
-.tkr-tileset-sheet-inspector canvas {
-  image-rendering: pixelated;
-  background-color: Canvas;
-  background-image:
-    linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%),
-    linear-gradient(45deg, color-mix(in srgb, CanvasText 12%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in srgb, CanvasText 12%, transparent) 75%);
-  background-position: 0 0, 8px 8px;
-  background-size: 16px 16px;
-}
+.tkr-tileset-sheet-inspector canvas { image-rendering: pixelated; }
 
 .tkr-tileset-sheet-overlay {
   position: absolute;
@@ -490,7 +483,7 @@ fieldset.tkr-tileset-sheet-fields { padding: 0; border: 0; }
   outline-offset: 2px;
 }
 
-.tkr-tileset-sheet-inspector canvas {
+.tkr-tileset-sheet-inspector > canvas {
   display: block;
   inline-size: min(100%, 6rem);
   block-size: auto;
@@ -564,7 +557,6 @@ fieldset.tkr-tileset-sheet-fields { padding: 0; border: 0; }
   position: relative;
   max-inline-size: 100%;
   line-height: 0;
-  background: repeating-conic-gradient(var(--tkr-bg-stage) 0% 25%, var(--tkr-bg-panel) 0% 50%) 0 / 16px 16px;
 }
 
 .tkr-artwork-region-map > .tkr-artwork-seam-preview { grid-column: 1 / -1; }

@@ -55,6 +55,7 @@ export interface BoardCanvasProps {
   readonly picture: BoardPicture | null;
   readonly stamp: Stamp | null;
   readonly preferences: EditorPreferences;
+  readonly onCellKeyDown?: (event: KeyboardEvent) => void;
   readonly startPicking?: boolean;
   readonly startMarker?: { readonly x: number; readonly y: number; readonly layer: number } | null;
   readonly onStartCell?: (cell: Cell) => void;
@@ -494,11 +495,9 @@ export function BoardCanvas(props: BoardCanvasProps) {
       class="tkr-board-canvas"
       role="img"
       aria-label="The board as the engine draws it"
-      aria-description="Editing guides are separate from the game. Use the scene outline to choose a placed object with the keyboard."
+      aria-description="Arrow keys move one cell and Space uses the current tool. Use the scene outline to choose a placed object with the keyboard."
       aria-busy={state.busy}
-      // Focusable by pointer, not a tab stop: the cell grid is the keyboard way in. Clicking the canvas puts the focus in
-      // the board, so tool shortcuts, Undo, Redo and Escape reach it instead of the page body.
-      tabIndex={-1}
+      tabIndex={props.onCellKeyDown === undefined ? -1 : 0}
       width={state.viewport.width}
       height={state.viewport.height}
       onPointerDown={(event) => {
@@ -527,7 +526,10 @@ export function BoardCanvas(props: BoardCanvasProps) {
         if (shadeActive && event.button !== 1) { shadeDown(positionOnCanvas, event); return; }
         editor.pointerDown(positionOnCanvas, modifiers(event), event.button);
       }}
-      onKeyDown={(event) => { if (event.key === "Escape" && gesture.current !== null) { event.stopPropagation(); setGesture(null); } }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && gesture.current !== null) { event.stopPropagation(); setGesture(null); }
+        else props.onCellKeyDown?.(event);
+      }}
       onPointerMove={(event) => {
         if (props.startPicking || props.arrivalPicking || props.colourPicking) return;
         if (shadeActive) shadeMove(position(event), event);
