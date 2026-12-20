@@ -125,6 +125,7 @@ async function openExactValues(root: Locator): Promise<void> {
 
 const primary = (page: Page): Locator => page.locator("#settings");
 const tilesetDrawer = (page: Page): Locator => page.getByRole("complementary", { name: "Tileset inspector", exact: true });
+const tileActions = (page: Page): Locator => primary(page).getByRole("region", { name: "Tile actions", exact: true });
 const surface = (root: Locator): Locator => root.getByRole("img", { name: "Pixel canvas" });
 
 async function expectPixel(page: Page, canvas: Locator, x: number, y: number, rgba: readonly number[], size: PixelSize = 32): Promise<void> {
@@ -532,7 +533,7 @@ test("actual browser exports a separate reopened ISO tileset without changing th
   const folder = await setup(page);
   const main = primary(page);
   const preview = tilesetDrawer(page).getByRole("img", { name: "Isometric tile preview", exact: true });
-  const exportButton = tilesetDrawer(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
+  const exportButton = tileActions(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
   await expect(preview).toBeVisible();
   await expect(exportButton).toBeEnabled();
   const projectionBefore = await preview.evaluate((surface) => {
@@ -588,7 +589,7 @@ test("actual browser offers ISO conversion for an empty tileset", async ({ page 
   if (!emptyTst.ok) throw emptyTst.error;
   const sourceBytes = Array.from(emptyTst.value);
   const folder = await setup(page, sourceBytes);
-  const exportButton = tilesetDrawer(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
+  const exportButton = tileActions(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
   await expect(exportButton).toBeVisible();
   await expect(exportButton).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
@@ -618,7 +619,7 @@ test("actual browser previews tile effects privately, refuses stale pixels and u
   await page.mouse.up();
   await expectPixel(page, canvas, 2, 4, marker);
   const baseline = changed(artBytes, [{ x: 2, y: 4, rgba: marker }]);
-  const launch = tilesetDrawer(page).getByRole("button", { name: "Open Tile Effects", exact: true });
+  const launch = tileActions(page).getByRole("button", { name: "Open Tile Effects", exact: true });
   const kind = main.getByRole("combobox", { name: "Effect", exact: true });
   const preview = main.getByRole("img", { name: "Effect preview", exact: true });
   const apply = main.getByRole("button", { name: "Apply Tile Effect", exact: true });
@@ -752,7 +753,7 @@ test("actual browser reviews one file crop and overwrites only the named legacy 
   const folder = await setup(page);
   const main = primary(page);
   const canvas = surface(main);
-  const launcher = tilesetDrawer(page).getByRole("button", { name: "Import Tile Image", exact: true });
+  const launcher = tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true });
   const crop = main.getByRole("img", { name: "Tile image crop", exact: true });
   const tileSelect = main.getByLabel("Tile", { exact: true });
   await openExactValues(main);
@@ -826,7 +827,7 @@ test("actual browser imports a pixel into an editable tileset session copy", asy
   await main.getByRole("button", { name: "Tile", exact: true }).click();
   await expect(canvas).toBeVisible();
   await expect(main.getByRole("note").filter({ hasText: "Shared tileset:" })).toHaveCount(0);
-  await tilesetDrawer(page).getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
+  await tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
   await expectPixel(page, main.getByRole("img", { name: "Tile image crop" }), 0, 0, pink);
   await expect(main.getByRole("option", { name: "Another tileset", exact: true })).toHaveAttribute("disabled", "");
   await main.getByRole("button", { name: "Replace Tile 1", exact: true }).press("Enter");
@@ -859,7 +860,7 @@ test("actual browser appends a reviewed tile to populated and empty legacy sets"
   await page.getByRole("button", { name: "Open project folder" }).click();
   await openFile(page, "Tiles/art.tst");
   const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
-  const launcher = tilesetDrawer(page).getByRole("button", { name: "Import Tile Image", exact: true });
+  const launcher = tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true });
   const region = main.getByRole("region", { name: "Tile image import" });
   const crop = main.getByRole("img", { name: "Tile image crop", exact: true });
   const destination = main.getByRole("combobox", { name: "Import destination", exact: true });
@@ -938,7 +939,7 @@ test("actual browser saves an image crop into new and existing tilesets without 
   const save = main.locator('[data-command="tilesetDestination.save"]');
   const crop = importPanel.getByRole("img", { name: "Tile image crop" });
   const start = async (name: string): Promise<void> => {
-    await tilesetDrawer(page).getByRole("button", { name: "Import Tile Image", exact: true }).click();
+    await tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true }).click();
     await expectPixel(page, crop, 1, 3, blue);
     await main.getByRole("combobox", { name: "Import destination", exact: true }).selectOption({ label: "Another tileset" });
     await filename.fill(name);
@@ -1022,7 +1023,7 @@ test("actual browser aligns an odd sheet, samples a source key, retains its draf
 
   const folder = await setup(page);
   const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
-  const openGrabber = tilesetDrawer(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
+  const openGrabber = tileActions(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
   const open = async () => {
     await openGrabber.click();
     const panel = main.getByRole("region", { name: "Tile Grabber — 70 × 32" });
@@ -1140,7 +1141,7 @@ test("actual browser saves ISO and legacy-16 tiles and runner renders their save
   }, inputs);
   const folder = await setup(page);
   const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
-  const openGrabber = tilesetDrawer(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
+  const openGrabber = tileActions(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
 
   await openGrabber.click();
   const isoPanel = main.getByRole("region", { name: "Tile Grabber — 64 × 32" });
@@ -1241,7 +1242,7 @@ test("actual browser wrap-scroll rejects a blank amount and a full-period scroll
   const errors = observeErrors(page);
   await setup(page);
   const main = primary(page);
-  const actions = main.getByRole("region", { name: "Tile actions", exact: true });
+  const actions = tileActions(page);
   await actions.locator("summary").filter({ hasText: "Cut, skew and scroll" }).click();
   const amount = actions.getByLabel("Wrap-scroll pixels");
   const scrollEast = actions.getByRole("button", { name: "Wrap-scroll East", exact: true });
