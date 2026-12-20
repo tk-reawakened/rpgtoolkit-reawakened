@@ -10,6 +10,14 @@ Use the owner-selected direction: game-making clarity, flexible document workspa
 
 Authority order: guardrails and accepted ADRs; explicit owner decisions and the resulting `docs/` contracts; validated editor-specific designs; older research proposals and historical captures. This document governs common presentation and interaction placement. [Board authoring](board-authoring.md) governs its specific workflow; the character story writes its T-50–T-54 mapping before implementation. No design document overrides persisted format or runtime semantics. When sources disagree, record the specific conflict and apply the later accepted decision; do not silently resurrect old proposed behavior.
 
+## The IDE workbench
+
+The browser editor takes inspiration from VS Code and other integrated development environments (IDEs). Creators work in one project workspace as they move between boards, characters, artwork and scripts. The [connected editor mockup](connected-editor/README.md) shows how that familiar structure fits game making and sets the visual direction.
+
+- **Keep the workspace stable.** Use the project tree to find resources, tabs to switch documents and split groups to compare them. Switching tools keeps the current document open. Keep the canvas, form or source in the largest working area.
+- **Keep commands within reach.** Put frequent actions beside the work. Offer the same commands through the searchable palette and relevant menus so occasional actions need no permanent toolbar space. Shortcuts let experienced creators repeat them.
+- **Let panels follow the work.** Keep supporting views easy to reopen and respect the creator's layout choices. A test failure can lead to results and back to the affected document. Closing the results leaves the edit in progress.
+
 ## Where things live
 
 These are roles and default locations, not fixed pixel coordinates. Hosts can move or collapse views while preserving their purpose and editing context.
@@ -159,7 +167,7 @@ In a narrow editor group, reduce visible chrome through named disclosures or rel
 
 ## Host mapping
 
-This maps responsibilities, not a claim every proposed shelf already ships. Existing resource editors are native custom-editor **webview panels**, not contributed sidebar views; the precise current inventory is below.
+The IDE conventions above apply to the browser workbench. The VS Code extension is a separate Phase 2 host under [ADR 0049](../adr/0049-browser-editor-is-the-go-live-host.md). The table maps responsibilities across hosts. Existing VS Code resource editors use custom-editor **webview panels**. The inventory below distinguishes those from proposed sidebar views.
 
 | Shared role | Web / standalone | VS Code |
 | --- | --- | --- |
