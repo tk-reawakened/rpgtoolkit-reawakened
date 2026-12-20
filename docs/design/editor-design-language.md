@@ -76,6 +76,18 @@ Persist view state separately from document content. Hiding/recreating a shelf o
 
 Use short action verbs and game-maker nouns. **Open** never means attach; **Choose** never means paint; **Preview** never means a gameplay test passed. Keep code and paths in monospace, normal labels in the UI font. Explain what a command does before technical units and timing. Do not expose implementation machinery in product copy unless it changes the author's choice.
 
+## Interface copy and progressive disclosure
+
+**Owner direction, 2026-12-20:** keep the interface quiet. Show the information and actions needed for the current task; reveal supporting detail when the creator asks for it or when the situation requires it.
+
+- All product-authored interface text is at most **three words per label or message**, and uses phrases rather than full sentences. This includes headings, buttons, menus, field labels, placeholders, empty states, status and error messages, confirmations, tooltips and disclosed interface content. Do not split a sentence into several fragments to evade the limit. Prefer familiar game-making terms over abbreviations.
+- An empty state identifies what is missing in a short phrase and offers the next supported action, for example **No boards** and **Create board**. A failed save can say **Save failed** with **Retry** and **Error details**. Names, values, paths and other user-authored or system-provided data are not product copy and must remain intact.
+- Start with the current task, its primary action and relevant state. Put infrequent controls and optional detail behind clearly named, keyboard-accessible menus, expandable sections or contextual help. Keep a discoverable route back and preserve the current work and context when a disclosure closes. Registered commands remain available through the command palette.
+- Do not hide information needed for a safe, informed choice. Show the affected item and the essential consequence before a destructive or conflicting action; expose available recovery actions when an error occurs. Use concise labels, values and choices, and provide accessible **Details** when further context is needed.
+- Full explanations belong in documentation outside the interface. Help documentation still explains the creator-facing purpose first, followed by technical behavior, units and timing as required by the owner's help-text rule. Interface links to that documentation remain concise. Native host-owned text and game content authored by creators are outside this copy rule.
+
+Review every new or changed interface against the three-word limit and check that progressive disclosure keeps common tasks easy to find, keyboard accessible and understandable without exposing unnecessary detail. Existing screens do not automatically conform; update them as they are redesigned.
+
 ## Visual language
 
 ### The mockup is the visual reference

@@ -207,7 +207,7 @@ Show a control only when it can do something:
 
 ### Principle 6: say a thing once, then put the rest behind `?`
 
-Panels get one short line of guidance at most. Longer explanations move to `HelpTip` or the help document. Empty states keep one sentence and the next action. This follows the owner's help-text rule, because the full explanation is still one click away.
+**Superseded by owner direction, 2026-12-20:** the binding [interface copy and progressive disclosure](editor-design-language.md#interface-copy-and-progressive-disclosure) contract limits product-authored UI labels and messages to three words and prohibits full sentences, including in empty states and disclosed interface content. Full explanations belong in documentation outside the interface.
 
 ### Principle 7: one visual scale
 
