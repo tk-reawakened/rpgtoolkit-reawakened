@@ -1,8 +1,9 @@
-// The eight BASIC DEMO! music cues. Every note below was written for this project: melodies are entered by hand as
+// The nine BASIC DEMO! music cues (the title study among them is not shipped). Every note below was written for this project: melodies are entered by hand as
 // note/beat strings, accompaniment is generated from chord lists and fixed patterns. Nothing is transcribed, sampled or
-// derived from the approved reference MIDI/MP4 or from any other recording.
+// derived from the approved reference MIDI/MP4 or from any other recording; the game-over cue borrows that MIDI's
+// manner at the owner's request, as its own comment records, but none of its notes.
 //
-// Each cue loops (or, for the victory fanfare, plays once) through the shipped TK-16 Classic SoundFont. Loops end on a
+// Each cue loops (or, for the victory fanfare and the game-over cue, plays once) through the shipped TK-16 Classic SoundFont. Loops end on a
 // bar line with every voice released before the end-of-track, because the player rebuilds its synth at the loop point.
 
 import { Score, chord, pitch } from "./score.mjs";
@@ -353,6 +354,105 @@ function victory() {
   return s;
 }
 
+// ------------------------------------------------------------------ game over (plays once)
+// Written to sit beside the owner's title theme: at his request (2026-12-14) it takes that MIDI's manner — B harmonic
+// minor at 136 BPM, square-wave lead with a dotted echo, sparkling upper runs, the octave-pumping synth bass and a
+// chromatic bass climb — but no melody, run or bass line is copied from it. Shape, also the owner's: it opens on the
+// deflating trombone ("womp womp womp"), swells up a lament bass (B A# A G# G F#) to a full-band B minor, sinks back
+// down and ends on the same trombone, a held B minor and one coin-slot glint. One tempo throughout; the swell and the
+// slow-down come from note lengths, velocities and how many voices play.
+function gameOver() {
+  const s = new Score({ name: "Budget exhausted", bpm: 136, bars: 13, key: "B minor", loop: false });
+  s.voice("runs", { channel: 0, program: 80, volume: 96, pan: 40 });
+  s.voice("lead", { channel: 1, program: 80, volume: 100, pan: 70 });
+  s.voice("echo", { channel: 2, program: 80, volume: 46, pan: 100 });
+  s.voice("bass", { channel: 3, program: 38, volume: 88, pan: 64, tailGap: 1 });
+  s.voice("brass", { channel: 4, program: 61, volume: 78, pan: 52, tailGap: 1 });
+  s.voice("trombone", { channel: 5, program: 57, volume: 84, pan: 76, tailGap: 1 });
+  s.voice("bell", { channel: 6, program: 11, volume: 60, pan: 96, tailGap: 1 });
+  s.voice("drums", { channel: 9, program: 0, volume: 66 });
+
+  /** A G major stab on the downbeat, then the trombone lets the air out onto a held B: bars `bar` and `bar + 1`. */
+  const womp = (bar, vel) => {
+    s.add("bass", bar * 4, 0.5, pitch("G1"), vel + 10);
+    for (const key of chord("G3", "M")) s.add("brass", bar * 4, 0.5, key, vel + 4);
+    s.melody("trombone", bar * 4 + 1, "D4/1 C#4/1 C4/1", { vel, legato: 0.88 });
+    s.melody("trombone", (bar + 1) * 4, "B3/3", { vel: vel - 4, legato: 1 });
+  };
+  const pump = (r) => [[0, r], [2, r + 12], [3, r], [4, r], [6, r + 7], [8, r], [10, r + 12], [11, r], [12, r], [14, r + 7]];
+  const onBeats = (r) => [[0, r], [4, r + 12], [6, r], [8, r], [12, r + 7]];
+  const quarters = (down) => (down ? [3, null, null, null, 2, null, null, null, 1, null, null, null, 0, null, null, null] : [0, null, null, null, 1, null, null, null, 2, null, null, null, 3, null, null, null]);
+  const eighths = (down) => (down ? [3, null, 2, null, 1, null, 0, null, 2, null, 1, null, 0, null, 1, null] : [0, null, 1, null, 2, null, 3, null, 1, null, 2, null, 3, null, 4, null]);
+  const rise = [0, 1, 2, 3, 1, 2, 3, 4, 2, 3, 4, 5, 3, 4, 5, 4];
+  const fall = [5, 4, 3, 2, 1, 0, 4, 3, 2, 1, 0, 3, 2, 1, 0, 2];
+
+  // Bars 0-1: womp womp womp, cold.
+  womp(0, 90);
+  s.drums("drums", 0, { k: "x..............." });
+  s.add("bass", 1 * 4, 3.8, pitch("B1"), 80);
+  for (const name of ["D4", "F#4", "B4"]) s.add("brass", 1 * 4, 3.8, pitch(name), 56);
+  s.arp("runs", 1, chord("B5", "m"), quarters(false), { vel: 56, gate: 0.6 });
+  s.drums("drums", 1, { r: "m.......m......." });
+
+  // Bars 2-6: the swell, down the lament bass while everything else climbs and fills in.
+  const swell = [["F#", "M", "A#1"], ["D", "M", "A1"], ["G#", "dim7", "G#1"], ["G", "M", "G1"], ["F#", "M", "F#1"]];
+  swell.forEach(([root, quality, low], i) => {
+    const bar = 2 + i;
+    const r = bassKey(low);
+    const tones = chord(`${root}5`, quality);
+    if (bar < 4) {
+      s.arp("runs", bar, tones, eighths(false), { vel: 64 + i * 8 });
+      s.steps("bass", bar, onBeats(r), { dur: 0.4, vel: 86 + i * 4 });
+      s.drums("drums", bar, { k: "x.......x.......", h: "x...x...x...x...", s: bar === 3 ? "............x.x." : "................" });
+    } else {
+      s.arp("runs", bar, tones, rise, { vel: 76 + (bar - 4) * 5 });
+      s.steps("bass", bar, pump(r), { dur: 0.22, vel: 100 });
+      s.drums("drums", bar, { k: "x.....x.x.....x.", s: "....x.......x...", h: "x.x.x.x.x.x.x.x.", o: "..............o." });
+    }
+  });
+  s.drums("drums", 4, { C: "x..............." });
+  s.drums("drums", 6, { u: "........x.x.....", T: "............x.x." });
+
+  // Bar 7: one more try. The bass climbs chromatically to the dominant, the runs climb the scale, the snare rolls up.
+  s.steps("bass", 7, ["B1", "C2", "C#2", "D2", "D#2", "E2", "F2", "F#2"].map((name, i) => [i * 2, pitch(name)]), { dur: 0.42, vel: 100 });
+  s.melody("runs", 7 * 4, "B5/.5 C#6/.5 D6/.5 E6/.5 F#6/.5 G6/.5 A#6/.5 B6/.5", { vel: 86, legato: 0.8 });
+  s.drums("drums", 7, { s: "gggggmmmmxxxxXXX", k: "x.......x......." });
+
+  // Bar 8: the top of the swell, a full-band B minor, and the runs start tumbling back down.
+  s.drums("drums", 8, { C: "X...............", k: "x.....x.x.....x.", s: "....x.......x...", h: "x.x.x.x.x.x.x.x." });
+  for (const key of chord("B3", "m")) s.add("brass", 8 * 4, 1.4, key, 100);
+  s.steps("bass", 8, pump(bassKey("B1")), { dur: 0.22, vel: 104 });
+  s.arp("runs", 8, chord("B5", "m"), fall, { vel: 90 });
+
+  // Bars 9-10: back down. Eighths, then quarters; the snare and hats drop away.
+  s.arp("runs", 9, chord("E5", "m"), eighths(true), { vel: 72 });
+  s.steps("bass", 9, onBeats(bassKey("E1")), { dur: 0.4, vel: 90 });
+  s.drums("drums", 9, { k: "x.......x.......", h: "x...x...x...x..." });
+  s.arp("runs", 10, chord("F#5", "7"), quarters(true), { vel: 60, gate: 0.6 });
+  s.add("bass", 10 * 4, 3.8, bassKey("F#1"), 84);
+  s.drums("drums", 10, { k: "x...............", r: "x.......m......." });
+
+  // Bars 11-12: womp womp womp again, the last B minor held, one coin-slot glint.
+  womp(11, 96);
+  s.drums("drums", 11, { C: "x...............", k: "x..............." });
+  s.add("runs", 11 * 4, 0.5, pitch("B6"), 84);
+  s.add("bass", 12 * 4, 3, pitch("B1"), 96);
+  for (const name of ["D4", "F#4", "B4"]) s.add("brass", 12 * 4, 3, pitch(name), 70);
+  s.drums("drums", 12, { k: "x..............." });
+  s.melody("bell", 12 * 4 + 1, "B5/.5 F#6/.5 B6/1", { vel: 70 });
+
+  // The lead enters with the swell (bar 2), peaks at bar 8 and fades out by bar 10.
+  const lead = [
+    [2, "C#5/2 A#4/1 F#4/1", 76], [3, "D5/1.5 C#5/.5 A4/2", 84],
+    [4, "G#5/.5 B5/.5 D6/.5 F6/.5 E6/1 D6/1", 92], [5, "D6/1.5 B5/.5 G5/1 B5/1", 96], [6, "A#5/1 C#6/1 F#6/2", 100],
+    [7, "C#6/2 E6/2", 100], [8, "B6/1.5 A#6/.5 B6/.5 F#6/.5 D6/1", 104],
+    [9, "G6/1.5 F#6/.5 E6/1 B5/1", 88], [10, "A#5/2 C#6/1 E5/1", 74],
+  ];
+  for (const [bar, text, vel] of lead) s.melody("lead", bar * 4, text, { vel });
+  s.echo("lead", "echo", 0.75, 0.55);
+  return s;
+}
+
 /**
  * The cue table. `gain` scales the channel volumes (MIDI CC 7) so cues sit at one loudness in the shipped player;
  * it was set from the measurements in reports/audio-levels.json and is checked there.
@@ -366,4 +466,5 @@ export const CUES = [
   { id: "battle", build: battle, gain: 1, role: "Ordinary battle" },
   { id: "boss", build: boss, gain: 1, role: "Boss battle" },
   { id: "victory", build: victory, gain: 1, role: "Victory fanfare" },
+  { id: "game-over", build: gameOver, gain: 1, role: "Game over" },
 ];

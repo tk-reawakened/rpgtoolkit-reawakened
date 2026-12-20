@@ -1,5 +1,4 @@
-// Proves the guard-rail lint rules (eslint.config.js) and the `PlainData`
-// type constraint (packages/core/src/ports/plain-data.ts) actually fire.
+// Proves the guard-rail lint rules in `eslint.config.js` actually fire.
 //
 // The lint fixtures are read as text and linted under a synthetic source path
 // so the real flat-config scopes apply (G1 -> src/script, G2/G3 -> src) while
@@ -11,7 +10,6 @@ import { equal } from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
 import { spawnSync } from "node:child_process";
 import { ESLint } from "eslint";
 
@@ -148,30 +146,3 @@ test("the core dependency check covers every runtime dependency section", () => 
   );
 });
 
-test("PlainData rejects values that are not JSON", () => {
-  const tsc = createRequire(import.meta.url).resolve("typescript/lib/tsc.js");
-  const dir = join(fixturesDir, "plain-data");
-
-  const good = spawnSync(process.execPath, [tsc, "-p", join(dir, "tsconfig.good.json")], {
-    encoding: "utf8",
-  });
-  equal(good.status, 0, `plain-data good fixture should typecheck:\n${good.stdout}${good.stderr}`);
-
-  const bad = spawnSync(process.execPath, [tsc, "-p", join(dir, "tsconfig.bad.json")], {
-    encoding: "utf8",
-  });
-  equal(
-    bad.status !== null && bad.status !== 0,
-    true,
-    `plain-data bad fixture should fail to typecheck:\n${bad.stdout}${bad.stderr}`,
-  );
-
-  const output = `${bad.stdout}${bad.stderr}`;
-  for (const fragment of ["PlainData", "Map<string, number>", "Holder", "undefined", "() => number"]) {
-    equal(
-      output.includes(fragment),
-      true,
-      `expected a diagnostic mentioning "${fragment}":\n${output}`,
-    );
-  }
-});

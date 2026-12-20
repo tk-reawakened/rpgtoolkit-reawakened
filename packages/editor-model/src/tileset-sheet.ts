@@ -80,6 +80,29 @@ export function tilesetSheetLayout(
   return { ok: true, value: { width: bitmap.width, height: bitmap.height, cells } };
 }
 
+/** How many tiles an all-tiles sheet puts in a row: 8 while the set is small, then 16 so it does not become a ribbon. */
+const ALL_TILES_COLUMNS = 8;
+const ALL_TILES_WIDE_COLUMNS = 16;
+
+/**
+ * Every tile of a tileset in slot order, as a sheet that needs no saved `.tbm`. `file` is the tileset's board reference,
+ * such as `grass.tst`. Cells after the last tile are blank.
+ */
+export function tilesetAllTilesLayout(tileCount: number, file: string): TilesetSheetLayout {
+  const width = Math.max(1, Math.min(tileCount, tileCount > ALL_TILES_COLUMNS * ALL_TILES_COLUMNS ? ALL_TILES_WIDE_COLUMNS : ALL_TILES_COLUMNS));
+  const height = Math.max(1, Math.ceil(tileCount / width));
+  return {
+    width,
+    height,
+    cells: Array.from({ length: width * height }, (_, index) => ({
+      x: index % width,
+      y: Math.floor(index / width),
+      reference: index < tileCount ? `${file}${index + 1}` : "",
+      tile: index < tileCount ? index : null,
+    })),
+  };
+}
+
 /** The complete cell at `(x, y)`, or `null` for an outside drawn location. */
 export function tilesetSheetLayoutCellAt(layout: TilesetSheetLayout, x: number, y: number): TilesetSheetCell | null {
   if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= layout.width || y >= layout.height) return null;

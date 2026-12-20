@@ -100,6 +100,11 @@ interface ShellOverrides {
   /** The curator the shelf starts with, and the one it resolves per active game. */
   readonly browserCurationPort?: NonNullable<ShellProps["browser"]>["curationPort"];
   readonly browserCurationPortForPath?: ShellProps["browserCurationPortForPath"];
+  readonly menuIconUrl?: ShellProps["menuIconUrl"];
+  readonly onInspectorElement?: ShellProps["onInspectorElement"];
+  readonly onToggleBoardInspector?: ShellProps["onToggleBoardInspector"];
+  readonly onCharacterInspectorElement?: ShellProps["onCharacterInspectorElement"];
+  readonly appendToBody?: boolean;
 }
 
 async function setup(
@@ -107,7 +112,7 @@ async function setup(
   files: Readonly<Record<string, Uint8Array>> = FILES,
   overrides: ShellOverrides = {},
 ): Promise<Setup> {
-  document.body.replaceChildren();
+  if (overrides.appendToBody !== true) document.body.replaceChildren();
   const host = createMemoryPlatformServices({ files, capabilities });
   const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });
   const tree = createProjectTree({ services: host, workspace });
@@ -174,6 +179,7 @@ async function setup(
       }),
       ...(overrides.browserCurationPortForPath === undefined ? {} : { browserCurationPortForPath: overrides.browserCurationPortForPath }),
       ...(overrides.navigator === true ? { projectName: "Example" } : {}),
+      ...(overrides.menuIconUrl === undefined ? {} : { menuIconUrl: overrides.menuIconUrl }),
       fs: host.fs,
       onOpened: (result) => {
         if (result.via === "document") {
@@ -192,6 +198,9 @@ async function setup(
         downloadCalls.push(artifact.fileName);
         return { ok: true };
       },
+      ...(overrides.onInspectorElement === undefined ? {} : { onInspectorElement: overrides.onInspectorElement }),
+      ...(overrides.onToggleBoardInspector === undefined ? {} : { onToggleBoardInspector: overrides.onToggleBoardInspector }),
+      ...(overrides.onCharacterInspectorElement === undefined ? {} : { onCharacterInspectorElement: overrides.onCharacterInspectorElement }),
       onEditorElement: (element) => { slot = element; },
     });
     disposeShell = () => shellHandle.dispose();
@@ -206,7 +215,7 @@ const key = async (target: Element, name: string, init: KeyboardEventInit = {}):
   await settle();
 };
 const row = (el: HTMLElement, name: string): HTMLElement => {
-  const found = [...el.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((node) => node.textContent?.replace(/^[▸▾] /, "").trim() === name);
+  const found = [...el.querySelectorAll<HTMLElement>('[role="treeitem"]')].find((node) => node.querySelector(".tkr-files-name")?.textContent?.trim() === name);
   if (found === undefined) throw new Error(`no row ${name}: ${[...el.querySelectorAll('[role="treeitem"]')].map((node) => node.textContent).join(", ")}`);
   return found;
 };
@@ -245,6 +254,67 @@ test("hosts without split commands do not render split chrome", async () => {
   const s = await setup();
   equal(s.el.querySelector(".tkr-split-commands"), null);
   equal(s.el.querySelector(".tkr-browser-split-pane"), null);
+});
+test("the browser header brands the application menu and groups available dock controls", async () => {
+  const s = await setup(["folderWrite", "openExternal"], FILES, { menuIconUrl: "/dist/tkr-32.png" });
+  const menu = s.el.querySelector<HTMLButtonElement>(".tkr-app-menu-button");
+  ok(menu);
+  const labelId = menu.querySelector(".tkr-app-menu-label")?.id;
+  const purposeId = menu.getAttribute("aria-labelledby")?.split(" ")[1];
+  ok(labelId);
+  ok(purposeId);
+  equal(menu.getAttribute("aria-labelledby"), `${labelId} ${purposeId}`);
+  equal(menu.querySelector(".tkr-app-menu-label")?.textContent, "Reawakened Editor");
+  equal(menu.querySelector(`[id="${purposeId}"]`)?.textContent, "Application menu");
+  equal(menu.querySelector(".tkr-app-menu-indicator")?.getAttribute("aria-hidden"), "true");
+  equal(menu.querySelector(".tkr-app-menu-brand")?.getAttribute("alt"), "");
+
+  const controls = s.el.querySelector<HTMLElement>('[role="group"][aria-label="Panel visibility"]');
+  ok(controls !== null, "browser dock controls have a named group");
+  deepEqual([...controls.querySelectorAll<HTMLButtonElement>("button")].map((control) => control.getAttribute("aria-label")), [
+    "Collapse left sidebar",
+  ], "only available docks have controls");
+  equal(s.el.querySelector(".tkr-dock-left .tkr-dock-collapse-btn"), null, "browser controls replace the per-dock collapse buttons");
+
+  const left = controls.querySelector<HTMLButtonElement>('[data-command="workbench.collapseSide.left"]')!;
+  equal(left.getAttribute("aria-pressed"), "true");
+  await click(left);
+  equal(left.getAttribute("aria-pressed"), "false");
+  await click(left);
+  equal(left.getAttribute("aria-pressed"), "true");
+});
+
+test("browser inspector controls reference unique slots per shell", async () => {
+  const mountBoardShell = async (appendToBody: boolean): Promise<Setup> => {
+    const s = await setup(["folderWrite", "openExternal"], FILES, {
+      menuIconUrl: "/dist/tkr-32.png",
+      onInspectorElement: () => {},
+      onToggleBoardInspector: () => {},
+      appendToBody,
+    });
+    const opened = await s.tree.open("Boards/village.brd");
+    if (!opened.ok || opened.via !== "document") throw new Error("could not open the board fixture");
+    await act(() => { s.tabs.open(opened.document); });
+    await settle();
+    return s;
+  };
+  const first = await mountBoardShell(false);
+  const second = await mountBoardShell(true);
+  const controlsId = (s: Setup): string => {
+    const button = s.el.querySelector<HTMLButtonElement>('[data-command="workbench.collapseSide.right"]');
+    ok(button, "browser right toggle is rendered for an open board");
+    const id = button.getAttribute("aria-controls");
+    ok(id);
+    equal(s.el.querySelector<HTMLElement>(".tkr-workbench-inspector")?.id, id);
+    return id;
+  };
+  notEqual(controlsId(first), controlsId(second));
+});
+
+test("non-browser workbench keeps collapse controls in dock headers", async () => {
+  const s = await setup();
+  equal(s.el.querySelector('[role="group"][aria-label="Panel visibility"]'), null);
+  ok(s.el.querySelector(".tkr-dock-left .tkr-dock-collapse-btn") !== null);
 });
 
 
@@ -472,7 +542,8 @@ test("the navigator switches between Game and Files, keeping each one's state, a
   await click(navigator.querySelector<HTMLButtonElement>('.tkr-navigator-new > button[aria-label="New"]')!);
   const items = [...s.el.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="New"] [role="menuitem"]')];
   deepEqual(items.map((item) => item.querySelector("span")?.textContent), ["New Board…", "New Animation…", "New Program…", "New Font…", "New Animated Tile…"]);
-  equal(items[1]!.disabled, true, "an action this host does not offer is shown disabled, with the reason");
+  equal(items[1]!.disabled, false, "disabled menu items stay in the menu's keyboard navigation");
+  equal(items[1]!.getAttribute("aria-disabled"), "true", "an action this host does not offer is exposed as disabled");
   match(items[1]!.title, /cannot create animations/);
   await click(items[0]!);
   equal(newBoards, 1);
@@ -1074,23 +1145,31 @@ test("the hidden bottom drawer offers Output, shows session messages and clears 
   const toggle = el.querySelector<HTMLButtonElement>(".tkr-panel-toggles button[aria-label='Expand bottom panel']");
   ok(toggle !== null, "the header keeps a toggle for the hidden bottom drawer");
   equal(toggle!.getAttribute("aria-pressed"), "false");
-  match(toggle!.title, /History, Output/, "the toggle names what the drawer holds");
+  match(toggle!.title, /Output, History/, "the toggle names what the drawer holds");
   await act(() => toggle!.click());
   await settle();
-  ok(el.querySelector("[aria-label='Document history']") !== null, "pressing it restores the existing History panel");
-  ok(layout.getPanels().find((panel) => panel.id === "history")?.visible === true);
-  let output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
+  // The bottom drawer is one tabbed panel (TOOL-13): Output is its first tab here, and History is beside it.
+  ok(layout.getPanels().find((panel) => panel.id === "output")?.visible === true);
+  let output = el.querySelector<HTMLElement>("#tkr-panel-output [aria-label='Output messages']");
   ok(output?.textContent?.includes("Opened Main/example.gam."), "expanding the drawer shows Output's session messages");
   equal(output?.querySelector("li")?.getAttribute("data-severity"), "info");
   const outputSeparator = el.querySelector<HTMLElement>("[role='separator'][aria-label='Resize Output']");
-  ok(outputSeparator !== null, "Output uses the workbench's standard resizable panel");
+  ok(outputSeparator !== null, "the panel uses the workbench's standard resizable edge");
   await key(outputSeparator!, "Enter");
-  const showOutput = button(el, "Show Output panel");
-  ok(showOutput !== null, "the workbench offers its generated Show Output panel command");
-  await act(() => showOutput!.click());
+  equal(el.querySelector(".tkr-dock-bottom"), null, "Enter on the edge folds the panel away");
+  await act(() => el.querySelector<HTMLButtonElement>(".tkr-panel-toggles button[aria-label='Expand bottom panel']")!.click());
   await settle();
-  output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
-  ok(output?.textContent?.includes("Opened Main/example.gam."), "Show Output restores the retained message");
+  ok(el.querySelector("#tkr-panel-output:not([hidden]) [aria-label='Output messages']") !== null, "expanding again returns to the tab shown last");
+  const historyTab = el.querySelector<HTMLButtonElement>(".tkr-panel-group-tab[data-command='view.show.history']");
+  ok(historyTab !== null, "History is a tab of the same panel");
+  await act(() => historyTab!.click());
+  await settle();
+  ok(el.querySelector("#tkr-panel-history:not([hidden]) [aria-label='Document history']") !== null, "the History tab shows the existing History panel");
+  ok(el.querySelector<HTMLElement>("#tkr-panel-output")?.hidden === true, "showing History puts Output away");
+  await act(() => el.querySelector<HTMLButtonElement>(".tkr-panel-group-tab[data-command='view.show.output']")!.click());
+  await settle();
+  output = el.querySelector<HTMLElement>("#tkr-panel-output:not([hidden]) [aria-label='Output messages']");
+  ok(output?.textContent?.includes("Opened Main/example.gam."), "the Output tab keeps the retained message");
   outputLog.append({ text: "A later save failed.", severity: "warning", source: "Browser editor" });
   await settle();
   output = el.querySelector<HTMLElement>("[aria-label='Output messages']");
@@ -1237,8 +1316,9 @@ test("the inspector shelf resolves layout and curation port for the active game'
     ...FILES,
     "Game/A/Tiles/Alpha.tst": sheet(10),
     "Game/B/Tiles/Beta.tst": sheet(20),
-    "Game/A/Prg/a.prg": new TextEncoder().encode("x = 1\n"),
-    "Game/B/Prg/b.prg": new TextEncoder().encode("y = 2\n"),
+    // Game settings tabs: a program now puts its quick reference in the shelf, so the non-board tab is the main file.
+    "Game/A/Main/A.gam": exampleMain(9),
+    "Game/B/Main/B.gam": exampleMain(9),
   }, {
     browserSession: createBrowserSession(),
     browserCurationPort: portA,
@@ -1253,8 +1333,8 @@ test("the inspector shelf resolves layout and curation port for the active game'
     await settle();
     return opened.document;
   };
-  const a = await open("Game/A/Prg/a.prg");
-  const b = await open("Game/B/Prg/b.prg");
+  const a = await open("Game/A/Main/A.gam");
+  const b = await open("Game/B/Main/B.gam");
   const shelf = (): HTMLElement => {
     const found = s.el.querySelector<HTMLElement>('section[aria-label="Tileset browser"]');
     ok(found, "the right inspector shelf renders for a non-board tab");
@@ -1310,4 +1390,25 @@ test("workbench toolbar keeps one Save control and retains Save All in File and 
   await settle();
   ok(s.el.querySelector('[role="option"]')?.textContent?.includes("Save All Open Documents"),
     "Save All stays registered in the command palette");
+});
+
+test("the right drawer beside a program closes fully and opens again from the header, and stays closed", async () => {
+  const s = await setup(["folderWrite", "openExternal"], { ...FILES, "Prg/hello.prg": new TextEncoder().encode("wait()\r\n") }, {
+    menuIconUrl: "/dist/tkr-32.png",
+    onCharacterInspectorElement: () => undefined,
+  });
+  const opened = await s.tree.open("Prg/hello.prg");
+  ok(opened.ok && opened.via === "document");
+  s.tabs.open(opened.document);
+  await settle();
+  const drawer = (): HTMLElement => s.el.querySelector<HTMLElement>(".tkr-workbench-inspector")!;
+  const toggle = (): HTMLButtonElement => s.el.querySelector<HTMLButtonElement>('[data-command="workbench.collapseSide.right"]')!;
+  equal(drawer().hidden, false);
+  await act(() => toggle().click());
+  await settle();
+  equal(drawer().hidden, true);
+  equal(s.layout.getPanels().find((panel) => panel.id === "tileset")?.visible, false, "the saved layout remembers it");
+  await act(() => toggle().click());
+  await settle();
+  equal(drawer().hidden, false);
 });

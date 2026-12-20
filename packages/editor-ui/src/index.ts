@@ -1,11 +1,13 @@
 // The editor's views (ADR 0025). A view is handed to a host as `mount(el, ctx) -> { dispose }`; the host owns the
 // element and the document, the view owns only what it renders into `el`.
-export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountImageView, mountAudioPlayer, mountEmptyExplorer, mountNewBoard, mountNewProject, mountPreferences, mountRun, mountRunControl, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type BoardPreferencesSource, type BoardViewDocument, type CodeEditorContext, type TileBitmapViewDocument, type TileAnimationViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "./mount.ts";
+export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountImageView, mountAudioPlayer, mountEmptyExplorer, mountNewBoard, mountNewProject, mountNotifications, mountPreferences, mountRun, mountRunControl, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, type BoardPreferencesSource, type BoardViewDocument, type CodeEditorContext, type TileBitmapViewDocument, type TileAnimationViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "./mount.ts";
 export type { OpenCurationReview } from "./curation-history.ts";
+export { createNotificationCommands, createOpenOutputCommand, type NotificationFocusReturn, type NotificationsViewProps } from "./notifications.tsx";
 export { mountTerrainScene } from "./mount.ts";
 export { mountFirstBoardTutorial } from "./mount.ts";
 export { mountAboutDialog } from "./mount.ts";
 export { ABOUT_COMMAND_ID, aboutCommands, type AboutBuild, type AboutDialogProps } from "./about-dialog.tsx";
+export { ABOUT_LINKS, ABOUT_LINK_COMMAND_IDS } from "./about-links.ts";
 export { showBoardInspector } from "./mount.ts";
 export { mountBoardInspectorDock, type BoardInspectorDock } from "./board-inspector-dock.tsx";
 export type { BoardInspectorProps } from "./board-inspector.tsx";
@@ -52,11 +54,12 @@ export type { TilesetBrowserContext } from "./tileset-browser.tsx";
 export { TilesetCurationPanel, type TilesetCurationPanelProps } from "./tileset-curation-panel.tsx";
 export type { BoardArtworkVisitContext, SourceVisit } from "./source-visit.ts";
 export type { ShellProps } from "./shell.tsx";
-export { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument, type ProgramViewProps } from "./program-view.tsx";
+export { ProgramView, type InspectorDrawer, type ProgramPreferencesSource, type ProgramViewDocument, type ProgramViewProps } from "./program-view.tsx";
 export { VisualEventPane, VISUAL_EVENT_COMMANDS, type VisualAssetPicker, type VisualEventAction } from "./visual-event-pane.tsx";
-export { createPlainTextSurface, diffText, type LanguageFeatures, type SurfaceDiagnostic, type TextChange, type TextSelection, type TextSurface, type TextSurfaceFactory, type TextSurfaceHost } from "./text-surface.ts";
+export { createPlainTextSurface, diffText, PROGRAM_TEXT_METHOD, type LanguageFeatures, type LanguageNavigation, type NavigationAction, type SurfaceDiagnostic, type TextChange, type TextSelection, type TextSurface, type TextSurfaceFactory, type TextSurfaceHost } from "./text-surface.ts";
 export { leaseLanguageClient, startLanguageClient, LANGUAGE_IDLE_MS, type LanguageClient, type LanguageLease } from "./language-client.ts";
 export { mountHistory } from "./mount.ts";
+export { createProblemsController, PROJECT_PROBLEMS_METHOD, PROJECT_SYMBOLS_METHOD, type ProjectSymbol, type ProjectSymbolsAnswer, type ProblemsController, type ProblemsControllerOptions, type ProblemsFile, type ProblemsLease, type ProblemsState } from "./problems-controller.ts";
 export { createCreatorTestsController, type CreatorTestsController, type CreatorTestsControllerOptions, type CreatorTestsFrame, type CreatorTestsRequest, type CreatorTestsState } from "./creator-tests-controller.ts";
 export { CreatorTestsView, type CreatorTestsViewProps } from "./creator-tests-view.tsx";
 export { VisualFixtureView, type BoardCoordinates, type VisualFixtureDocument, type VisualFixtureViewProps } from "./visual-fixture-view.tsx";

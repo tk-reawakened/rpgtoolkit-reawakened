@@ -54,6 +54,7 @@ window.addEventListener("drop", (event) => {
 });
 
 const bridge: EditorBridge = {
+  windowsPathSemantics: process.platform === "win32",
   initialProject: () => ipcRenderer.invoke(CHANNELS.initialProject),
   openProject: () => ipcRenderer.invoke(CHANNELS.openProject),
   recentProjects: () => ipcRenderer.invoke(CHANNELS.recentProjects),
@@ -62,6 +63,8 @@ const bridge: EditorBridge = {
   activateProject: (request) => ipcRenderer.invoke(CHANNELS.activateProject, request),
   discardProjectEntry: (request) => ipcRenderer.invoke(CHANNELS.discardProjectEntry, request),
   associationGuidance: () => ipcRenderer.invoke(CHANNELS.associationGuidance),
+  aboutVersion: () => ipcRenderer.invoke(CHANNELS.aboutVersion),
+  openAboutLink: (url) => ipcRenderer.invoke(CHANNELS.openAboutLink, url),
   onProjectEntryNotice: (listener) => {
     entryListeners.add(listener);
     for (const notice of pendingEntryNotices) listener(notice);

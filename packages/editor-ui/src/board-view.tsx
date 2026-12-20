@@ -287,7 +287,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     viewsMade += 1;
     return `tkr-board-${viewsMade}`;
   });
-  const [draft, setDraft] = useState("");
+  const [, setDraft] = useState("");
+  const draftRef = useRef("");
   const [refusal, setRefusal] = useState<string | null>(null);
   const [artworkError, setArtworkError] = useState<string | null>(null);
   const [picture, setPicture] = useState<BoardPicture | null>(null);
@@ -637,9 +638,10 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const request = { ...editor.pictureRequest(), ...(settingsPreview === null ? {} : { settings: settingsPreview }), ...(shadeUi.showShading ? {} : { showShading: false }), ...(shadeUi.showLighting ? {} : { showLighting: false }) };
   const requestKey = JSON.stringify(request);
 
-  // The text field follows the cursor cell, and a change the document made under it (undo, a reload) replaces a draft.
-  useEffect(() => {
-    setDraft(tile ?? "");
+  // Update the field before keyboard focus can start editing the newly selected cell.
+  useLayoutEffect(() => {
+    draftRef.current = tile ?? "";
+    setDraft(draftRef.current);
     setRefusal(null);
     setArtworkError(null);
   }, [currentLayer, x, y, tile]);
@@ -659,14 +661,14 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   // Object art and visual board data affect composition; region-only edits need no asset work.
   }, [doc, snapshot.tileMatrix, snapshot.lut, snapshot.shadeLayers, snapshot.lights, snapshot.sprites, snapshot.images, snapshot.properties.backgroundImage, snapshot.properties.backgroundDrawType, snapshot.properties.backgroundColour, snapshot.properties.ambient, settingsPreview, requestKey, assetRevision, publicationRevision]);
 
-  // Move focus only after the new roving tab stop is committed, not in an older passive effect.
+  // Keep focus inside the screen-reader grid when navigating it directly.
   useLayoutEffect(() => {
     if (!focusCell.current) return;
     focusCell.current = false;
-    grid.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+    grid.current?.querySelector<HTMLElement>(".tkr-board-cell-selected")?.focus();
   });
 
-  const put = (tileToPut = draft): Promise<boolean> => {
+  const put = (tileToPut = draftRef.current): Promise<boolean> => {
     if (tileToPut === tile) return Promise.resolve(true);
     const failed = (message: string): boolean => {
       setRefusal(message);
@@ -948,6 +950,40 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     },
     erase: () => { void editor.eraseSelection(); },
   });
+  const onCellKeyDown = (event: KeyboardEvent, cell: Cell, followGrid: boolean): void => {
+    if (event.defaultPrevented) return;
+    switch (event.key) {
+      case "ArrowLeft":
+      case "ArrowRight":
+      case "ArrowUp":
+      case "ArrowDown": {
+        event.preventDefault();
+        const before = editor.getState().cursor;
+        editor.moveCursor(event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0,
+          event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0);
+        if (followGrid && editor.getState().cursor !== before) focusCell.current = true;
+        break;
+      }
+      case "Enter":
+        if (state.mode !== "tiles") break;
+        event.preventDefault();
+        tileField.current?.focus();
+        break;
+      case " ":
+        event.preventDefault();
+        editor.setCursor(cell);
+        if (shadeUi.mode === "shading") shadeKey(cell, event.shiftKey);
+        else void editor.activate({ shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey });
+        break;
+      case "l":
+      case "L":
+        if (!event.ctrlKey && !event.metaKey && !event.altKey && browser !== undefined) {
+          event.preventDefault();
+          browserRoot.current?.querySelector<HTMLSelectElement>("select")?.focus();
+        }
+        break;
+    }
+  };
   const onBoardKeyDown = (event: KeyboardEvent): false | void => {
     if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("dialog[open]") !== null)) return false;
     if (!event.ctrlKey && !event.metaKey && !event.altKey && event.target instanceof Element
@@ -965,7 +1001,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         commands.execute(key === "y" || event.shiftKey ? "board.redo" : "board.undo");
         return false;
       }
-      if (event.target instanceof HTMLSelectElement && !event.altKey && CLIPBOARD_KEYS.has(key)) {
+      if ((event.target instanceof HTMLSelectElement || event.target instanceof HTMLCanvasElement) && !event.altKey && CLIPBOARD_KEYS.has(key)) {
         event.preventDefault();
         commands.execute(({ a: "board.selectAll", c: "board.copy", x: "board.cut", v: "board.paste" } as const)[key as "a" | "c" | "x" | "v"]);
         return false;
@@ -1234,6 +1270,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       <div class="tkr-board-picture">
         <BoardCanvas editor={editor} state={state} board={snapshot} picture={picture} stamp={brush?.kind === "stamp" ? brush.stamp : null}
           preferences={boardPreferences} startPicking={pickingStart} startMarker={startMarker}
+          onCellKeyDown={(event) => onCellKeyDown(event, editor.getState().cursor, false)}
           arrivalPicking={arrivalPicking} onArrivalCell={chooseArrivalCell}
           onStartCell={(cell) => setPlayerStart(cell.x + 1, cell.y + 1, state.layer + 1, startRevision.current ?? undefined)}
           colourPicking={colourPicker !== null} onColourPixel={(colour) => { colourPicker?.(colour); setColourPicker(null); }}
@@ -1250,7 +1287,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           <p class="tkr-board-preview-state" role="status">No picture: {picture.message}</p>
         )}
       </div>
-      {state.mode === "tiles" ? null : <HelpTip label={polygonMode ? "Drawing regions" : "Placing objects"}><p class="tkr-board-note">
+      {state.mode === "tiles" ? <p class="tkr-board-note">On the board, use the arrow keys to move one cell, Space to use the current tool, or Enter to type the tile reference. Escape cancels.</p> : <HelpTip label={polygonMode ? "Drawing regions" : "Placing objects"}><p class="tkr-board-note">
         {polygonMode ? "Click points, then right-click to close (Ctrl+right-click leaves open). Shift constrains; Ctrl reverses grid snapping; Alt removes a nearby point. Select to move points or drag a point-selection box." : "Draw places a default object. Select and drag to move it; use the inspector to choose its source and edit exact coordinates."}
       </p></HelpTip>}
       {pending !== null && pending.kind === "corner" && pending.keyboard ? (
@@ -1277,7 +1314,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       ) : (
         <div
           ref={grid}
-          class="tkr-board-grid"
+          class="tkr-board-grid tkr-visually-hidden"
           role="grid"
           aria-label={`Tiles on layer ${currentLayer + 1}${title === "" ? "" : `, ${title}`}`}
           aria-rowcount={size.height}
@@ -1303,26 +1340,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
                       aria-keyshortcuts={active && browser !== undefined ? "L" : undefined}
                       aria-label={`Column ${cx + 1}, row ${cy + 1}: ${on ? (here === null || here === "" ? "empty" : here) : "off the board"}`}
                       onClick={() => editor.setCursor({ x: cx, y: cy })}
-                      onKeyDown={(event) => {
-                        const step = event.key === "ArrowLeft" ? [-1, 0] : event.key === "ArrowRight" ? [1, 0] : event.key === "ArrowUp" ? [0, -1] : event.key === "ArrowDown" ? [0, 1] : null;
-                        if (step !== null) {
-                          event.preventDefault();
-                          const before = editor.getState().cursor;
-                          editor.moveCursor(step[0]!, step[1]!);
-                          focusCell.current ||= editor.getState().cursor !== before;
-                        } else if (event.key === "Enter") {
-                          event.preventDefault();
-                          tileField.current?.focus();
-                        } else if (event.key === " ") {
-                          event.preventDefault();
-                          editor.setCursor({ x: cx, y: cy });
-                          if (shadeUi.mode === "shading") { shadeKey({ x: cx, y: cy }, event.shiftKey); return; }
-                          void editor.activate({ shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey });
-                        } else if (event.key.toLowerCase() === "l" && !event.ctrlKey && !event.metaKey && !event.altKey && browser !== undefined) {
-                          event.preventDefault();
-                          browserRoot.current?.querySelector<HTMLSelectElement>("select")?.focus();
-                        }
-                      }}
+                      onKeyDown={(event) => onCellKeyDown(event, { x: cx, y: cy }, true)}
                     >
                       {on ? cellText(here) : "×"}
                     </button>
@@ -1341,12 +1359,18 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           id={`${ids}-tile`}
           ref={tileField}
           type="text"
-          value={draft}
+          value={draftRef.current}
           readOnly={readOnly || layers === 0}
           aria-describedby={`${ids}-state${refusal === null ? "" : ` ${ids}-error`}`}
           aria-invalid={refusal === null ? undefined : true}
-          onInput={(event) => setDraft(event.currentTarget.value)}
-          onChange={() => commands.execute("board.paintTile")}
+          onInput={(event) => {
+            draftRef.current = event.currentTarget.value;
+            setDraft(draftRef.current);
+          }}
+          onChange={(event) => {
+            draftRef.current = event.currentTarget.value;
+            commands.execute("board.paintTile");
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter") commands.execute("board.paintTile");
           }}
@@ -1407,7 +1431,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           {snapshot.coordType & 2 ? ", isometric (rotated)" : snapshot.coordType & 1 ? ", isometric (stacked)" : ""}
         </span>
         {layers === 0 ? null : <span class="tkr-board-status-layer">Layer {currentLayer + 1}{title === "" ? "" : ` – ${title}`}</span>}
-        {layers === 0 ? null : <span class="tkr-board-status-cell">Column {x + 1}, row {y + 1}</span>}
+        {layers === 0 ? null : <span class="tkr-board-status-cell" aria-live="polite">Column {x + 1}, row {y + 1}</span>}
         {state.mode === "tiles" ? <span class="tkr-board-brush-state">{brushText}</span> : null}
         <DocumentSaveState
           as="span"

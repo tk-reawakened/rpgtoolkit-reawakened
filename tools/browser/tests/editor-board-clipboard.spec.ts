@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { moveBoardCursor } from "./board-keyboard.ts";
 import { BinaryReader, readBoard, type Board } from "@tk-reawakened/core";
 import { boardToScreen, cellCentre, clampViewport, type BoardShape, type Cell } from "@tk-reawakened/editor-model";
 
@@ -96,8 +97,9 @@ test("production browser workbench: copy a region with the keyboard, paste it on
   await page.mouse.up();
   await expect(state(page)).toHaveText("Unsaved changes");
 
-  // Select all and copy from the keyboard, on the cell grid.
-  await page.getByRole("button", { name: /^Column 1, row 1:/ }).click();
+  // Select all and copy from the keyboard, on the canvas.
+  const board = page.getByRole("region", { name: "Board", exact: true });
+  await moveBoardCursor(board, 1, 1);
   await page.keyboard.press("Control+A");
   await page.keyboard.press("Control+C");
   await expect(page.locator(".tkr-board-message")).toContainText("Copied");
@@ -110,7 +112,7 @@ test("production browser workbench: copy a region with the keyboard, paste it on
 
   // Paste onto layer 2 with the corner on the first cell.
   await page.locator(".tkr-board-layer-row select").selectOption({ index: 1 });
-  await page.getByRole("button", { name: /^Column 1, row 1:/ }).click();
+  await moveBoardCursor(board, 1, 1);
   await page.keyboard.press("Control+V");
   await expect(page.locator(".tkr-board-message")).toContainText("Pasted");
   await save(page);

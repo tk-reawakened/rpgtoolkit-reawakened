@@ -749,3 +749,55 @@ after = []
 hitl = false
 risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3633"]
+
+[[entry]]
+id = 58
+tracker_id = "#5151"
+type = "bug"
+title = "Reconcile archived-art family byte totals"
+description = "Split from #4870. Recompute the three stale archived-pack byte totals from committed manifests, and add a focused check so future byte-total drift is detected; leave the five already-matching rebuilt packs unchanged."
+verify = "The recomputed totals match archived-lighting 144325, archived-street-props 87291 and archived-vehicles 399034 bytes; a focused check fails on a drifted total and the five rebuilt packs remain unchanged."
+covers = []
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4870", "content/library/archived-art.family.json"]
+
+[[entry]]
+id = 59
+tracker_id = "#5148"
+type = "bug"
+title = "Check intermediate manifest-path symlinks on Windows"
+description = "Split from #4870. Normalize the manifest's forward-slash paths before checking every input component, so an intermediate symlink directory cannot bypass the existing check on Windows. Repository-controlled inputs make this low-priority hardening; the output-side guard stays separate."
+verify = "A Windows-shaped regression test proves a forward-slash path through an intermediate symlink is rejected, while existing output-side behavior is unchanged."
+covers = []
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4870", "tools/content/generate.mjs"]
+
+[[entry]]
+id = 60
+tracker_id = "#5156"
+type = "bug"
+title = "BASIC DEMO's first room has no music"
+description = "The home board names no music, so the Demo falls silent after the title. Carry the starter library's quiet-interior cue in the opening pack as Media/music/home.mid, byte for byte with its rights record, and name it as the board's music. Owner chose the cue on 2026-12-14."
+verify = "A wizard-made Demo and its exported game play media/music/home.mid, looping, on the home board on arrival and after a load; the Demo and the music library still install together; the cue is audible in the browser editor."
+covers = ["E2"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5156", "docs/design/basic-demo/opening-contract.md"]
+
+[[entry]]
+id = 61
+tracker_id = "#5197"
+type = "story"
+title = "Add game over music to BASIC DEMO"
+description = "Add an original, play-once game over cue (game-over.mid, \"Budget exhausted\") to the starter-audio library as its eighth original cue, in the title theme's style but with none of its notes; carry it in the opening pack as Media/music/demo-game-over.mid and play it from game-over.prg. Shape agreed with the owner on 2026-12-14: womp womp womp, swell up, back down, womp womp womp."
+verify = "starter-audio ships nine cues and its tests, notice and the packaging spec say so; the cue's loudest 400 ms window sits near -22 dBFS RMS through TK-16 Classic; a Demo that loses a battle plays media/music/demo-game-over.mid once on the defeat screen."
+covers = ["E2"]
+after = []
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5197", "docs/design/basic-demo/adventure-contract.md", "tools/content/starter-audio/README.md"]

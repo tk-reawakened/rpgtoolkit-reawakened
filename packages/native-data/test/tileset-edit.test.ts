@@ -280,9 +280,9 @@ void test("retiring flow JSON slot rows preserves quoted field syntax", () => {
 });
 
 void test("allocation appending refuses a high-water mark that would overflow signed slots", () => {
-  const rows = Array.from({ length: 32767 }, (_, index) => JSON.stringify(index === 0
-    ? { slot: 1, tile: "Tiles/a.tkrtle" }
-    : { slot: index + 1, reserved: true })).join(",");
+  const rows = Array.from({ length: 32767 }, (_, index) => index === 0
+    ? '{"slot":1,"tile":"Tiles/a.tkrtle"}'
+    : `{"slot":${index + 1},"reserved":true}`).join(",");
   const input = source("[{tile: Tiles/a.tkrtle}]", `[${rows}]`);
   const result = editTilesetSource(input, {
     members: ["Tiles/a.tkrtle", "Tiles/new.tkrtle"],
@@ -291,6 +291,10 @@ void test("allocation appending refuses a high-water mark that would overflow si
   });
   ok(!result.ok, result.ok ? "unexpectedly accepted overflow" : JSON.stringify(result.problems));
   ok(result.problems.some(({ path }) => path.startsWith("outputBinding.slots")), JSON.stringify(result.problems));
+  // The refusal is the slot limit itself, not an earlier shape problem with the 32767 existing rows.
+  deepEqual(result.problems.map(({ path, message }) => [path, message]), [
+    ["outputBinding.slots", "Appending these allocations would exceed the signed output-slot limit of 32767."],
+  ]);
 });
 
 void test("reordering keeps a standalone-dash record's dash, anchor and comments with that record", () => {

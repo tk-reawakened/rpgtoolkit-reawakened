@@ -8,6 +8,8 @@
 
 import { resolve, sep } from "node:path";
 
+import { ABOUT_LINKS } from "@tk-reawakened/editor-ui";
+
 import type { FsRequest } from "./ipc.ts";
 
 /** The editor and isolated player origins. */
@@ -17,6 +19,13 @@ export const PLAYER_DOCUMENT_URL = `${PLAYER_ORIGIN}/index.html`;
 
 /** The one document the window loads. In-page navigation may add a query or a fragment. */
 export const EDITOR_DOCUMENT_URL = `${EDITOR_ORIGIN}/index.html`;
+const allowedAboutLinks: ReadonlySet<string> = new Set(Object.values(ABOUT_LINKS));
+
+/** Only the fixed links rendered by the About dialog may leave the editor through the shell. */
+export function isAllowedAboutLink(value: unknown): value is string {
+  return typeof value === "string" && allowedAboutLinks.has(value);
+}
+
 
 /**
  * The editor-page policy. The standalone Monaco exception from ADR 0029 allows own-origin inline styles and fonts;
@@ -120,6 +129,16 @@ function editorUrl(url: string): URL | null {
 export function isEditorDocumentUrl(url: string): boolean {
   return editorUrl(url)?.pathname === "/index.html";
 }
+/** Whether an IPC invocation came from the top-level editor document in the current live window. */
+export function isTrustedEditorIpcSender(
+  frame: { readonly url: string; readonly parent: unknown } | null,
+  senderWindow: object | null,
+  mainWindow: object | null,
+  senderWindowDestroyed: boolean,
+): boolean {
+  return frame !== null && frame.parent === null && isEditorDocumentUrl(frame.url)
+    && senderWindow !== null && senderWindow === mainWindow && !senderWindowDestroyed;
+}
 
 const CLIPBOARD_PERMISSIONS: Readonly<Record<string, true>> = {
   "clipboard-read": true,
@@ -175,6 +194,7 @@ export type FsRequestCheck =
 const OPERATIONS: Readonly<Record<FsRequest["op"], { readonly fields: readonly string[]; readonly root: boolean }>> = {
   list: { fields: ["op", "projectId", "path"], root: true },
   read: { fields: ["op", "projectId", "path"], root: false },
+  readLink: { fields: ["op", "projectId", "path"], root: false },
   readBounded: { fields: ["op", "projectId", "path", "maxBytes"], root: false },
   write: { fields: ["op", "projectId", "path", "bytes"], root: false },
   createFolder: { fields: ["op", "projectId", "path"], root: false },

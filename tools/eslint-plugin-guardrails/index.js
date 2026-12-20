@@ -16,8 +16,9 @@ const GUARD_RAIL_RULES = new Set([
   "no-restricted-imports",
   "no-restricted-properties",
   "no-restricted-syntax",
-  "guardrails/no-unmarked-suppression",
-  "guardrails/no-escaping-relative-import",
+    "guardrails/no-unmarked-suppression",
+    "guardrails/no-escaping-relative-import",
+    "guardrails/no-renderer-module-var",
 ]);
 
 const MARKER = /guardrail-exception:\s*G\d+\s+ADR-\d{4}/;
@@ -84,6 +85,31 @@ function packageRoot(filePath) {
 /** @type {import("eslint").ESLint.Plugin} */
 export const guardrails = {
   rules: {
+    "no-renderer-module-var": {
+      meta: {
+        type: "problem",
+        docs: { description: "disallow module-scoped var declarations in renderers" },
+        schema: [],
+        messages: {
+          moduleVar:
+            "G4.2: renderer implementations must not keep mutable module-level bindings; keep state in the runner and caches in the renderer factory.",
+        },
+      },
+      create(context) {
+        return {
+          "Program:exit"() {
+            const moduleScope = context.sourceCode.scopeManager.scopes.find((scope) => scope.type === "module");
+            for (const variable of moduleScope?.variables ?? []) {
+              for (const definition of variable.defs) {
+                if (definition.type === "Variable" && definition.parent?.kind === "var") {
+                  context.report({ node: definition.node, messageId: "moduleVar" });
+                }
+              }
+            }
+          },
+        };
+      },
+    },
     "no-unmarked-suppression": {
       meta: {
         type: "problem",

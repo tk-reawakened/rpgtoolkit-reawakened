@@ -1,0 +1,2 @@
+let currentFrame = 0;
+export { currentFrame };

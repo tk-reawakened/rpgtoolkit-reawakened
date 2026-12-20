@@ -1,6 +1,6 @@
 import { defineCommands, PANEL_SIZE_STEP, type LayoutModel, type PanelState } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
-import { useMemo } from "preact/hooks";
+import { useMemo, useRef } from "preact/hooks";
 import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useCommandAvailable, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -8,6 +8,49 @@ import { useDocumentSnapshot } from "./use-document.ts";
 /** How far one arrow key moves a panel's edge, and how far with Shift held. */
 const STEP = 16;
 const BIG_STEP = 64;
+
+/** One separator for both the dock panels and the editor-owned inspector. */
+export function PanelResizeHandle({ layout, panel, controls, title = panel.title, onHide }: {
+  readonly layout: LayoutModel;
+  readonly panel: PanelState;
+  readonly controls: string;
+  readonly title?: string;
+  readonly onHide?: () => void;
+}) {
+  const drag = useRef<{ pointer: number; start: number; size: number } | null>(null);
+  const bottom = panel.side === "bottom";
+  const sign = panel.side === "left" ? 1 : -1;
+  const position = (event: PointerEvent) => bottom ? event.clientY : event.clientX;
+  return <div class="tkr-separator" data-side={panel.side} role="separator" tabIndex={0}
+    aria-orientation={bottom ? "horizontal" : "vertical"} aria-label={`Resize ${title}`}
+    aria-controls={controls} aria-valuemin={panel.minSize} aria-valuemax={panel.maxSize} aria-valuenow={panel.size}
+    onPointerDown={(event) => {
+      if (event.button !== 0 || drag.current !== null) return;
+      event.preventDefault();
+      event.currentTarget.focus({ preventScroll: true });
+      event.currentTarget.setPointerCapture(event.pointerId);
+      drag.current = { pointer: event.pointerId, start: position(event), size: panel.size };
+    }}
+    onPointerMove={(event) => {
+      const active = drag.current;
+      if (active === null || active.pointer !== event.pointerId) return;
+      const current = layout.getPanels().find(({ id }) => id === panel.id);
+      if (current !== undefined) layout.resize(panel.id, active.size + sign * (position(event) - active.start) - current.size);
+    }}
+    onLostPointerCapture={(event) => { if (drag.current?.pointer === event.pointerId) drag.current = null; }}
+    onKeyDown={(event) => {
+      const decrease = bottom ? "ArrowDown" : panel.side === "left" ? "ArrowLeft" : "ArrowRight";
+      const increase = bottom ? "ArrowUp" : panel.side === "left" ? "ArrowRight" : "ArrowLeft";
+      if (event.key === increase || event.key === decrease) {
+        event.preventDefault();
+        layout.resize(panel.id, (event.key === increase ? 1 : -1) * (event.shiftKey ? BIG_STEP : STEP));
+      } else if (event.key === "Enter" || event.key === "Escape") {
+        event.preventDefault();
+        if (onHide === undefined) layout.hide(panel.id);
+        else onHide();
+      }
+    }} />;
+}
 
 export interface WorkbenchProps {
   readonly layout: LayoutModel;
@@ -17,6 +60,14 @@ export interface WorkbenchProps {
   readonly tabs: ComponentChildren;
   /** Optional IDE application menu and command palette bar rendered in the workbench header strip. */
   readonly headerBar?: ComponentChildren;
+  /** Put all available dock visibility controls in the header, as the browser workbench does. */
+  readonly showPanelTogglesInHeader?: boolean;
+  /** When the active editor owns the right inspector outside the panel layout, toggle that inspector instead. */
+  readonly rightInspector?: {
+    readonly visible: boolean;
+    readonly toggle: () => void;
+    readonly controls: string;
+  };
   /** Actions shown beside a panel group's switch, by group name, such as the navigator's New menu (story 11.30). */
   readonly groupActions?: Readonly<Record<string, ComponentChildren>>;
   /** The active editor. */
@@ -113,20 +164,62 @@ const SIDE_WORDS = { left: "left sidebar", right: "right inspector", bottom: "bo
  * resize and Enter hides. The keyboard does everything the pointer can. Panels hold views; hiding a panel removes its
  * view and nothing else (ADR 0022 D7.1): the layout holds no document.
  */
-export function Workbench({ layout, panels, tabs, headerBar, groupActions, children }: WorkbenchProps) {
+export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInHeader = false, groupActions, rightInspector, children }: WorkbenchProps) {
   const states = useDocumentSnapshot({ getSnapshot: () => layout.getPanels(), subscribe: (listener) => layout.subscribe(listener) });
   const available = (side: PanelState["side"]): PanelState[] =>
     states.filter((panel) => panel.side === side && panels[panel.id] !== undefined && panels[panel.id] !== null);
   const shown = (side: PanelState["side"]): PanelState[] => available(side).filter((panel) => panel.visible);
   const tilesetHidden = states.some((panel) => panel.id === "tileset" && !panel.visible);
+  /** The member each group showed last, so collapsing and expanding a side returns to the same tab. */
+  const lastInGroup = useRef(new Map<string, string>());
+  for (const panel of states) if (panel.group !== undefined && panel.visible) lastInGroup.current.set(panel.group, panel.id);
   const toggleSide = (side: PanelState["side"]): void => {
+    if (side === "right" && rightInspector !== undefined) {
+      rightInspector.toggle();
+      return;
+    }
     const sidePanels = available(side);
     if (sidePanels.length === 0) return;
     const anyVisible = sidePanels.some((panel) => panel.visible);
+    const reopened = new Set<string>();
     for (const panel of sidePanels) {
       if (anyVisible && panel.visible) layout.hide(panel.id);
-      else if (!anyVisible && !panel.visible) layout.show(panel.id);
+      else if (!anyVisible && !panel.visible) {
+        if (panel.group === undefined) {
+          layout.show(panel.id);
+          continue;
+        }
+        // A group reopens on the tab shown last, or its first tab, as VS Code's panel does.
+        if (reopened.has(panel.group)) continue;
+        reopened.add(panel.group);
+        const remembered = lastInGroup.current.get(panel.group);
+        layout.show(sidePanels.some((member) => member.id === remembered && member.group === panel.group) ? remembered! : panel.id);
+      }
     }
+  };
+  const collapseSideButton = (side: PanelState["side"], inDockHeader: boolean) => {
+    const sidePanels = available(side);
+    const activeRightInspector = side === "right" ? rightInspector : undefined;
+    if (sidePanels.length === 0 && activeRightInspector === undefined) return null;
+    const expanded = activeRightInspector?.visible ?? sidePanels.some((panel) => panel.visible);
+    const label = `${expanded ? "Collapse" : "Expand"} ${SIDE_WORDS[side]}`;
+    const title = inDockHeader
+      ? label
+      : expanded
+        ? `Hide the ${SIDE_WORDS[side]}`
+        : `Show the ${SIDE_WORDS[side]}${sidePanels.length === 0 ? "" : ` (${sidePanels.map((panel) => panel.title).join(", ")})`}`;
+    return (
+      <CommandButton
+        command={`workbench.collapseSide.${side}`}
+        class="tkr-dock-collapse-btn"
+        aria-label={label}
+        aria-pressed={expanded}
+        {...(activeRightInspector === undefined ? {} : { "aria-controls": activeRightInspector.controls })}
+        title={title}
+      >
+        <DockCollapseIcon side={side} />
+      </CommandButton>
+    );
   };
   const definitions = useMemo(() => [
     ...[...new Map(states.filter((panel) => panels[panel.id] !== undefined && panels[panel.id] !== null && !panel.visible).map((panel) => [panel.id, panel])).values()].map((panel) => ({
@@ -139,48 +232,15 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
     ...SIDES.map((side) => ({
       id: `workbench.collapseSide.${side}`,
       label: `Toggle ${SIDE_WORDS[side]}`,
-      description: `Show or hide every panel in the ${SIDE_WORDS[side]}; hidden panels keep their views and nothing else in the layout changes.`,
+      description: `Show or hide every panel in the ${SIDE_WORDS[side]}; the active editor and selection stay open.`,
       category: "View" as const,
       run: (context: WorkbenchCommandContext) => context.toggleSide(side),
     })),
-  ], [states, panels]);
+  ], [states, panels, rightInspector]);
   const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), {
     show: (panel) => layout.show(panel),
     toggleSide,
   });
-  const separator = (panel: PanelState) => {
-    const vertical = panel.side === "bottom";
-    // The arrow that moves the edge away from the panel grows it: a left panel's edge is on its right, a right panel's on
-    // its left, and a bottom panel's on its top.
-    const grow = (event: KeyboardEvent, amount: number): void => {
-      const away = vertical ? "ArrowUp" : panel.side === "left" ? "ArrowRight" : "ArrowLeft";
-      layout.resize(panel.id, event.key === away ? amount : -amount);
-    };
-    return (
-      <div
-        key={`${panel.id}-sep`}
-        class="tkr-separator"
-        role="separator"
-        tabIndex={0}
-        aria-orientation={vertical ? "horizontal" : "vertical"}
-        aria-label={`Resize ${panel.title}`}
-        aria-controls={`tkr-panel-${panel.id}`}
-        aria-valuemin={panel.minSize}
-        aria-valuemax={panel.maxSize}
-        aria-valuenow={panel.size}
-        onKeyDown={(event) => {
-          const arrows = vertical ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
-          if (arrows.includes(event.key)) {
-            event.preventDefault();
-            grow(event, event.shiftKey ? BIG_STEP : STEP);
-          } else if (event.key === "Enter" || event.key === "Escape") {
-            event.preventDefault();
-            layout.hide(panel.id);
-          }
-        }}
-      />
-    );
-  };
   const dock = (side: PanelState["side"]) => {
     const drawn = new Set<string>();
     return shown(side).flatMap((panel) => {
@@ -192,19 +252,17 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
         const members = available(side).filter((member) => member.group === panel.group);
         content = <Group key={`group-${panel.group}`} name={panel.group} members={members} panels={panels} actions={groupActions?.[panel.group]} />;
       }
-      // The separator sits between the panel and the editor area.
-      return side === "left" ? [content, separator(panel)] : [separator(panel), content];
+      const handle = <PanelResizeHandle key={`resize-${side}`} layout={layout} panel={panel} controls={`tkr-panel-${panel.id}`} />;
+      return panel === shown(side)[0] ? [handle, content] : [content];
     });
   };
   const dockHeader = (side: PanelState["side"]) => {
     const sidePanels = available(side);
     if (sidePanels.length === 0) return null;
-    const expanded = sidePanels.some((panel) => panel.visible);
-    const label = side === "left"
-      ? (expanded ? "Collapse left sidebar" : "Expand left sidebar")
-      : side === "right"
-        ? (expanded ? "Collapse right inspector" : "Expand right inspector")
-        : (expanded ? "Collapse bottom panel" : "Expand bottom panel");
+    // A side that is one tabbed group (the bottom panel) names its tabs in the group's own switch, and with the toggles in
+    // the header bar there is nothing else to put here.
+    const oneGroup = sidePanels.every((panel) => panel.group !== undefined && panel.group === sidePanels[0]!.group);
+    if (oneGroup && showPanelTogglesInHeader) return null;
     return (
       <CommandScope commands={commands} as="div" class={`tkr-dock-header tkr-dock-header-${side}`}>
         {side === "bottom" ? <span class="tkr-dock-header-title">{sidePanels.map((p) => p.title).join(" / ")}</span> : null}
@@ -214,15 +272,7 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
             {panel.title}
           </CommandButton>
         ))}
-        <CommandButton
-          command={`workbench.collapseSide.${side}`}
-          class="tkr-dock-collapse-btn"
-          aria-label={label}
-          aria-pressed={expanded}
-          title={label}
-        >
-          <DockCollapseIcon side={side} />
-        </CommandButton>
+        {showPanelTogglesInHeader ? null : collapseSideButton(side, true)}
       </CommandScope>
     );
   };
@@ -238,24 +288,21 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
     <div class="tkr-workbench" data-tileset-hidden={tilesetHidden ? "true" : undefined}>
       <div class="tkr-panel-toggles" role="toolbar" aria-label="Workbench bar">
         {headerBar}
+        {showPanelTogglesInHeader && (SIDES.some((side) => available(side).length > 0) || rightInspector !== undefined) ? (
+          <CommandScope commands={commands} as="div" class="tkr-panel-visibility-controls" role="group" aria-label="Panel visibility">
+            {SIDES.map((side) => collapseSideButton(side, false))}
+          </CommandScope>
+        ) : null}
         {/* The bottom drawer is optional: collapsed, it takes no room at all, and this toggle brings it back. */}
-        {bottomAvailable ? (
+        {!showPanelTogglesInHeader && bottomAvailable ? (
           <CommandScope commands={commands} as="div" class="tkr-bottom-panel-toggle">
-            <CommandButton
-              command="workbench.collapseSide.bottom"
-              class="tkr-dock-collapse-btn"
-              aria-label={bottomExpanded ? "Collapse bottom panel" : "Expand bottom panel"}
-              aria-pressed={bottomExpanded}
-              title={bottomExpanded ? "Hide the bottom panel" : `Show the bottom panel (${available("bottom").map((panel) => panel.title).join(", ")})`}
-            >
-              <DockCollapseIcon side="bottom" />
-            </CommandButton>
+            {collapseSideButton("bottom", false)}
           </CommandScope>
         ) : null}
       </div>
       <div class="tkr-workbench-body">
         {leftAvailable ? (
-          <div class="tkr-dock tkr-dock-left" data-collapsed={leftExpanded ? "false" : "true"}>
+          <div class={`tkr-dock tkr-dock-left${leftExpanded ? ` tkr-size-${shown("left")[0]!.size / PANEL_SIZE_STEP}` : ""}`} data-collapsed={leftExpanded ? "false" : "true"}>
             {dockHeader("left")}
             {dock("left")}
           </div>
@@ -271,7 +318,7 @@ export function Workbench({ layout, panels, tabs, headerBar, groupActions, child
           ) : null}
         </main>
         {rightAvailable ? (
-          <div class="tkr-dock tkr-dock-right" data-collapsed={rightExpanded ? "false" : "true"}>
+          <div class={`tkr-dock tkr-dock-right${rightExpanded ? ` tkr-size-${shown("right")[0]!.size / PANEL_SIZE_STEP}` : ""}`} data-collapsed={rightExpanded ? "false" : "true"}>
             {dockHeader("right")}
             {dock("right")}
           </div>

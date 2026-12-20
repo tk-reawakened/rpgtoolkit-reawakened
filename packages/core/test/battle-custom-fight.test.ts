@@ -59,7 +59,7 @@ import {
   writeCharacter,
   writeEnemy,
   writeMainFile,
-  type Engine,
+  type OnRequestEngine,
   type GameState,
   type InputRecord,
   type PackageCatalogueEntry,
@@ -780,28 +780,44 @@ test("the same seed and program reproduce the same state, diagnostics and hash",
   ok(hashGameState(other.state) !== first.hash, "a different seed gives a different battle");
 });
 
-/** Save at `saveTick`, restore into fresh services, and require the restored run to match the straight one tick by tick. */
-function restoredRunMatches(saveTick: number): void {
+/**
+ * Run the straight battle once, keeping its state hash after every tick and a save at each of `saveTicks`. The run
+ * is deterministic, so this one recording is the reference every restored run is held to (fast-test rule: the
+ * straight run used to be replayed in full for each save point).
+ */
+function straightRun(saveTicks: readonly number[]): { readonly saves: ReadonlyMap<number, ReturnType<typeof snapshot>>; readonly hashes: ReadonlyMap<number, string>; readonly endTick: number; readonly rig: Rig } {
   const rig = makeRig({ mode: "fight-order", seed: 291, players: 2 });
   startCustomRequest(rig, customRequest("fight.prg"));
   const poll = pollAssets(rig);
-  while (rig.state.time.tick < saveTick) tick(rig, poll);
-  const saved = snapshot(rig.state);
-  const layers = createPluginLayers();
-  const scratch = createGameState({ seed: rig.seed });
-  runPackageStartup(scratch, servicesFor(scratch, layers, true), [startupRef], [stockBattlePlugin]);
-  const state = restoreGameState(saved);
-  const services = servicesFor(state, layers, true);
-  verifyRestoredHandles(state.vm, services);
-  const restored: Rig = { ...rig, state, services, layers };
-  const restoredPoll = pollAssets(restored);
-  equal(hashGameState(state), hashGameState(rig.state), `restored at tick ${saveTick}`);
-  for (let elapsed = 0; elapsed < 600 && globals(rig).afterfight !== 1; elapsed += 1) {
+  const saves = new Map<number, ReturnType<typeof snapshot>>();
+  const hashes = new Map<number, string>([[rig.state.time.tick, hashGameState(rig.state)]]);
+  const lastSave = Math.max(...saveTicks);
+  for (let elapsed = 0; elapsed < 600 + lastSave && (rig.state.time.tick <= lastSave || globals(rig).afterfight !== 1); elapsed += 1) {
+    if (saveTicks.includes(rig.state.time.tick)) saves.set(rig.state.time.tick, snapshot(rig.state));
     tick(rig, poll);
-    tick(restored, restoredPoll);
-    equal(hashGameState(state), hashGameState(rig.state), `restored at tick ${saveTick}, then tick ${rig.state.time.tick}`);
+    hashes.set(rig.state.time.tick, hashGameState(rig.state));
   }
   equal(globals(rig).afterfight, 1);
+  deepEqual(rig.services.diagnostics, []);
+  deepEqual([...saves.keys()], [...saveTicks], "every save point lies inside the straight run");
+  return { saves, hashes, endTick: rig.state.time.tick, rig };
+}
+
+/** Restore the save taken at `saveTick` into fresh services and require it to match the straight run tick by tick. */
+function restoredRunMatches(straight: ReturnType<typeof straightRun>, saveTick: number): void {
+  const layers = createPluginLayers();
+  const scratch = createGameState({ seed: straight.rig.seed });
+  runPackageStartup(scratch, servicesFor(scratch, layers, true), [startupRef], [stockBattlePlugin]);
+  const state = restoreGameState(straight.saves.get(saveTick)!);
+  const services = servicesFor(state, layers, true);
+  verifyRestoredHandles(state.vm, services);
+  const restored: Rig = { ...straight.rig, state, services, layers };
+  const restoredPoll = pollAssets(restored);
+  equal(hashGameState(state), straight.hashes.get(saveTick), `restored at tick ${saveTick}`);
+  while (state.time.tick < straight.endTick) {
+    tick(restored, restoredPoll);
+    equal(hashGameState(state), straight.hashes.get(state.time.tick), `restored at tick ${saveTick}, then tick ${state.time.tick}`);
+  }
   equal(globals(restored).afterfight, 1);
   equal(restored.state.battle?.outcome, 2);
   deepEqual(restored.services.diagnostics, []);
@@ -811,7 +827,9 @@ test("a save taken while the custom program waits on its enemy files, inside the
   // With seed 291 the program starts on tick 0, ticks 1 to 3 wait on the three enemy files, ticks 4 to 7 sleep in the
   // stock loop, ticks 8 to 10 sit inside the cancelable damage event, and from tick 12 the outcome adapter waits on
   // the enemy and character files. These save points cross each of those stages.
-  for (const saveTick of [1, 2, 4, 9, 11, 13, 15]) restoredRunMatches(saveTick);
+  const saveTicks = [1, 2, 4, 9, 11, 13, 15];
+  const straight = straightRun(saveTicks);
+  for (const saveTick of saveTicks) restoredRunMatches(straight, saveTick);
 });
 
 // ---- the engine: a whole game boots, a custom request is posted, the program runs -----------------------------
@@ -902,7 +920,7 @@ function stockCatalogue(): readonly PackageCatalogueEntry[] {
 }
 
 type Booted = {
-  readonly engine: Engine;
+  readonly engine: OnRequestEngine;
   readonly files: GameFiles;
   readonly diagnostics: { readonly code: string; readonly message: string }[];
   readonly posted: { rngAtPost: unknown };
@@ -924,6 +942,9 @@ function bootGame(mode: string, program = "fight.prg", extra: Readonly<Record<st
   let seeded = false;
   const posted = { rngAtPost: null as unknown };
   const engine = createEngine({
+    // No proof here reads a report's state hash (the main-file proofs hash their own projection), so the engine
+    // hashes the whole state only when asked rather than after every one-tick advance.
+    stateHashInReports: "on-request",
     seed: options.seed ?? 291,
     assetIndex: createAssetIndex(game.paths),
     assetRoot: PACKAGE_ROOT,

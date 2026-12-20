@@ -396,7 +396,7 @@ test("preflight refuses a directory replaced by a symbolic link during listing b
     },
     async stat(path: string) {
       if (path === "Data" && ++dataStats === 2) {
-        return platformOk({ kind: "link" as const, size: 0, modifiedMs: 0 });
+        return platformOk({ kind: "link" as const, size: 0, modifiedMs: 0, executable: false });
       }
       return host.fs.stat(path);
     },
@@ -422,7 +422,7 @@ test("preflight checks listed file sizes before reading and rechecks the bytes r
     ...first.host.fs,
     async stat(path: string) {
       return path === "Prg/start.prg"
-        ? platformOk({ kind: "file" as const, size: PACKAGE_LIMITS.maxEntryUncompressedBytes + 1, modifiedMs: 0 })
+        ? platformOk({ kind: "file" as const, size: PACKAGE_LIMITS.maxEntryUncompressedBytes + 1, modifiedMs: 0, executable: false })
         : first.host.fs.stat(path);
     },
     async read(path: string) {

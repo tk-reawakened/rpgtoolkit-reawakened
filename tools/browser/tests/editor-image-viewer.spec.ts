@@ -75,6 +75,12 @@ async function openImage(page: Page, name: string): Promise<void> {
   await expect(page.locator(".tkr-image-viewer")).toBeVisible();
 }
 
+/** The viewer is a tab like any document, so its tab closes it. */
+async function closeImage(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: `Close Bitmap/${name}`, exact: true }).click();
+  await expect(page.locator(".tkr-image-viewer")).toHaveCount(0);
+}
+
 const viewer = (page: Page) => page.locator(".tkr-image-viewer");
 const canvas = (page: Page) => viewer(page).locator("canvas.tkr-image-viewer-canvas");
 
@@ -101,6 +107,12 @@ test("the viewer draws BMP, PNG, JPEG and GIF at 1:1 and zoomed, keys a colour i
 
   await openImage(page, "picture.png");
   await expect(viewer(page).locator(".tkr-image-viewer-name")).toHaveText("picture.png");
+  // It is a tab, not a dialog: the other documents stay reachable, and opening it again reuses the tab.
+  const tab = page.getByRole("tab", { name: "Bitmap/picture.png", exact: true });
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await openImage(page, "picture.png");
+  await expect(tab).toHaveCount(1);
   await expect(viewer(page).locator(".tkr-image-viewer-dimensions")).toContainText("3 × 2 pixels");
   await expect(viewer(page).locator(".tkr-image-viewer-dimensions")).toContainText("zoom 1:1");
   await expect(canvas(page)).toHaveAttribute("data-zoom", "1");
@@ -108,13 +120,13 @@ test("the viewer draws BMP, PNG, JPEG and GIF at 1:1 and zoomed, keys a colour i
   expect(await canvasPixel(page, 1, 0)).toEqual([10, 20, 30, 255]);
   expect(await canvas(page).evaluate((element) => (element as HTMLCanvasElement).width)).toBe(3);
   // The stylesheet the viewer's rules live in was actually served: without it the overlay is unstyled and the
-  // proof above still passes. The stage scrolls and carries the transparency checkerboard.
+  // proof above still passes. The stage scrolls and the art carries the transparency checkerboard.
   const stage = viewer(page).locator(".tkr-image-viewer-stage");
   expect(await stage.evaluate((element) => getComputedStyle(element).overflow)).toBe("auto");
-  expect(await stage.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("conic-gradient");
+  await expect(canvas(page)).toHaveCSS("background-image", /repeating-conic-gradient/);
 
   // Zoomed: the canvas keeps the file's pixels and is displayed larger with hard edges.
-  await viewer(page).locator('[data-command="imageViewer.zoomIn"]').click();
+  await viewer(page).getByRole("button", { name: "Zoom In", exact: true }).click();
   await expect(canvas(page)).toHaveAttribute("data-zoom", "2");
   await expect(viewer(page).locator(".tkr-image-viewer-dimensions")).toContainText("zoom 2:1");
   expect(await canvas(page).evaluate((element) => (element as HTMLCanvasElement).width)).toBe(3);
@@ -138,16 +150,15 @@ test("the viewer draws BMP, PNG, JPEG and GIF at 1:1 and zoomed, keys a colour i
   expect(await readProjectFile(page, "Bitmap/picture.png")).toEqual(pngBefore);
 
   // The other three kinds open the same way.
-  await viewer(page).locator('[data-command="imageViewer.close"]').click();
-  await expect(viewer(page)).toBeHidden();
+  await closeImage(page, "picture.png");
   await openImage(page, "picture.bmp");
   await expect(viewer(page).locator(".tkr-image-viewer-dimensions")).toContainText("3 × 2 pixels");
   expect(await canvasPixel(page, 0, 0)).toEqual([100, 110, 120, 255]);
-  await viewer(page).locator('[data-command="imageViewer.close"]').click();
+  await closeImage(page, "picture.bmp");
 
   await openImage(page, "photo.jpg");
   await expect(viewer(page).locator(".tkr-image-viewer-dimensions")).toContainText("2 × 2 pixels");
-  await viewer(page).locator('[data-command="imageViewer.close"]').click();
+  await closeImage(page, "photo.jpg");
 
   // The animated GIF plays on the engine's tick, and its pages can also be stepped by command.
   const gifBefore = await readProjectFile(page, "Bitmap/anim.gif");

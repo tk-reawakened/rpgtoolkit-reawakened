@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { resolve, sep } from "node:path";
 import test from "node:test";
 
+import { ABOUT_LINKS } from "@tk-reawakened/editor-ui";
+
 import {
   CONTENT_SECURITY_POLICY,
   PLAYER_CONTENT_SECURITY_POLICY,
@@ -10,6 +12,7 @@ import {
   MAX_PAYLOAD_BYTES,
   SECURITY_HEADERS,
   appAssetPath,
+  isAllowedAboutLink,
   isAllowedPermission,
   isEditorDocumentUrl,
   projectSegments,
@@ -21,6 +24,18 @@ const PROJECT = "desktop:abc";
 // The resolver joins with the host's separator, so the fixture root must be a host path: on Windows a bare POSIX string
 // would not match the joined result even though the production root comes from `__dirname` and is native already.
 const APP_ROOT = resolve("/srv/tkr/app/renderer");
+
+test("the About shell bridge allows only exact published destinations", () => {
+  for (const url of Object.values(ABOUT_LINKS)) assert.equal(isAllowedAboutLink(url), true, url);
+  for (const url of [
+    "https://example.com/",
+    `${ABOUT_LINKS.license}?redirect=https://example.com/`,
+    `${ABOUT_LINKS.codicons}/../other`,
+    "javascript:alert(1)",
+    null,
+    7,
+  ]) assert.equal(isAllowedAboutLink(url), false, String(url));
+});
 
 /** A request the page is allowed to send, changed per case. */
 function request(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -129,6 +144,7 @@ test("every allowed operation passes the schema and the bound project", () => {
     { op: "list", projectId: PROJECT, path: "" },
     { op: "list", projectId: PROJECT, path: "Main" },
     { op: "read", projectId: PROJECT, path: "Main/game.gam" },
+    { op: "readLink", projectId: PROJECT, path: "Main/link" },
     { op: "readBounded", projectId: PROJECT, path: "Main/game.gam", maxBytes: 0 },
     { op: "readBounded", projectId: PROJECT, path: "Main/game.gam", maxBytes: 4096 },
     { op: "write", projectId: PROJECT, path: "Main/game.gam", bytes: new Uint8Array(0) },

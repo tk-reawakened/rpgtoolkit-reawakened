@@ -1,5 +1,6 @@
 import type { AuditionPanel } from "./board-audition.ts";
 import { CheckpointView } from "./checkpoint-view.tsx";
+import { NotificationsView, type NotificationsViewProps } from "./notifications.tsx";
 import type { AnimationAuthoring, CheckpointGroups } from "@tk-reawakened/editor-model";
 import type { OpenCurationReview } from "./curation-history.ts";
 import {
@@ -78,7 +79,7 @@ import type { BoardArtworkVisitContext } from "./source-visit.ts";
 import { TilesetArtView } from "./tileset-art-view.tsx";
 import { AboutDialog, type AboutDialogProps } from "./about-dialog.tsx";
 import { AnimationView, type AnimationViewDocument } from "./animation-view.tsx";
-import { ProgramView, type ProgramPreferencesSource, type ProgramViewDocument } from "./program-view.tsx";
+import { ProgramView, type InspectorDrawer, type ProgramPreferencesSource, type ProgramViewDocument } from "./program-view.tsx";
 import type { TextSurfaceFactory } from "./text-surface.ts";
 import { CharacterWorkspace, EnemyWorkspace, ItemWorkspace } from "./definition-workspace.tsx";
 import { SpecialMoveView, type SpecialMoveViewDocument } from "./special-move-view.tsx";
@@ -179,6 +180,10 @@ export interface ViewContext {
     readonly describeBoard?: (path: string) => Promise<BoardExitDescription>;
     /** Open a destination board and ask for one arrival point (story 30.5). */
     readonly pickArrival?: (request: BoardArrivalPickRequest) => Promise<BoardArrivalPickOutcome>;
+    /** Open another program by its language server URI at a zero-based position (TOOL-14 go to definition). */
+    readonly openProgramLocation?: (uri: string, line: number, character: number) => void;
+    /** The workbench's right drawer, where a program's quick reference lives. */
+    readonly inspectorDrawer?: InspectorDrawer;
   };
   /**
    * Where views report edits they have accepted but not yet handed to the document, so the host's save, close and revert
@@ -187,6 +192,8 @@ export interface ViewContext {
   readonly pendingEdits?: PendingEdits;
   /** The board-editor preferences (flood behaviour); the defaults of the catalogue when the host gives none. */
   readonly boardPreferences?: BoardPreferencesSource;
+  /** The workbench's contextual inspector target for this view; standalone mounts keep controls inline. */
+  readonly characterInspector?: HTMLElement;
   /** The owning host's place for this live canvas's inspector. Standalone/preview boards remain self-contained. */
   readonly boardWorkspace?: BoardWorkspacePort;
   /** The program editor's code editor, running project and preferences. */
@@ -334,6 +341,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       },
       ...(ctx.tileDestination === undefined ? {} : { tileDestination: ctx.tileDestination }),
       ...(ctx.browser === undefined ? {} : { browser: ctx.browser }),
+      ...(ctx.characterInspector === undefined ? {} : { inspector: ctx.characterInspector }),
       ...(ctx.services.imageExport === undefined ? {} : { isoExport: ctx.services.imageExport }),
       ...(ctx.pickTileImage === undefined ? {} : { pickTileImage: ctx.pickTileImage }),
     });
@@ -365,6 +373,10 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       ...(editor?.project === undefined ? {} : { project: editor.project }),
       ...(editor?.preferences === undefined ? {} : { preferences: editor.preferences }),
       ...(ctx.navigation?.pickAsset === undefined ? {} : { pickAsset: ctx.navigation.pickAsset }),
+      // The host's right drawer for this view: the quick reference goes there rather than beside the text.
+      ...(ctx.characterInspector === undefined ? {} : { inspector: ctx.characterInspector }),
+      ...(ctx.navigation?.openProgramLocation === undefined ? {} : { openLocation: ctx.navigation.openProgramLocation }),
+      ...(ctx.navigation?.inspectorDrawer === undefined ? {} : { inspectorDrawer: ctx.navigation.inspectorDrawer }),
       onRevealReady: (handler) => {
         reveal = handler;
         if (handler !== null && sourceRequest !== null) {
@@ -380,7 +392,9 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       : program;
   } else if (isSpriteView(document)) {
     view = createElement(document.kind === "character" ? CharacterWorkspace : document.kind === "enemy" ? EnemyWorkspace : ItemWorkspace,
-      { doc: document, fs: fs!, capabilities, onEdited, pendingEdits, ...ctx.navigation });
+      { doc: document, fs: fs!, capabilities, onEdited, pendingEdits,
+        ...((document.kind === "character" || document.kind === "item" || document.kind === "enemy") && ctx.characterInspector !== undefined ? { characterInspector: ctx.characterInspector } : {}),
+        ...ctx.navigation });
   } else if (isAnimationView(document)) {
     view = createElement(AnimationView, {
       doc: document,
@@ -484,6 +498,10 @@ export function mountFirstBoardTutorial(el: HTMLElement, props: FirstBoardTutori
 /** Show the modal About dialog in `el`; the host disposes the handle from `onClose`. */
 export function mountAboutDialog(el: HTMLElement, props: AboutDialogProps): ViewHandle {
   return mountElement(el, createElement(AboutDialog, props));
+}
+/** Render the shared status-bar notification view into a host-owned slot. */
+export function mountNotifications(el: HTMLElement, props: NotificationsViewProps): ViewHandle {
+  return mountElement(el, createElement(NotificationsView, props));
 }
 
 /** Put the shared board inspector in a separate native tool view. Re-render to update context without mounting a canvas. */

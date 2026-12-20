@@ -29,6 +29,8 @@ async function showHistory(page: Page): Promise<void> {
   const region = page.getByRole("region", { name: "Document history" });
   const show = page.getByRole("button", { name: "Expand bottom panel", exact: true });
   if (await show.isVisible()) await show.click();
+  // The drawer is one tabbed panel (TOOL-13); History is its own tab.
+  await page.locator(".tkr-panel-group-tab[data-command='view.show.history']").click();
   await expect(region).toBeVisible();
 }
 async function readStoredHistory(page: Page, folderName: string): Promise<readonly { path: string; reason: string; savedAt: number; sha256: string; bytes: number[] }[]> {

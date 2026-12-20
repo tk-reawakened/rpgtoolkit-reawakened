@@ -643,7 +643,8 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
 
   /** VS Code disposes a custom document when its last editor closes; the workbench has already asked about unsaved work. */
   dispose(): void {
-    this.#workspace.release(this.model);
+    this.#disposed = true;
+    this.#workspace.release(this.model, this.#hostSaveWorkflow());
     releaseVscodeTilesetCurationPort(this.curationPort);
     this.#onDispose();
   }
@@ -745,6 +746,11 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
   /** Open the artwork source at `path` and select its one-based tile through the host's own document route. */
   visitSource(path: string, tile: number): Promise<VisitOutcome> {
     return this.#navigation.visitSource(this, path, tile);
+  }
+
+  /** The project-wide visits store drives linked-return availability in host-provided views. */
+  get visits(): Pick<Visits, "getSnapshot" | "subscribe"> {
+    return this.#navigation.visits(this);
   }
 
   /** Go back to where the latest visit started. */
@@ -951,6 +957,13 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
 
   #nextSaveLock = 0;
   readonly #saveLocks = new Set<number>();
+  readonly #saveWorkflowSettlers = new Map<number, Promise<void>>();
+  #disposed = false;
+
+  #hostSaveWorkflow(): Promise<void> | undefined {
+    const active = [...this.#saveWorkflowSettlers.values()];
+    return active.length === 0 ? undefined : Promise.all(active).then(() => undefined);
+  }
 
   /** A late-opening split inherits the active locks before its form becomes editable. */
   activeSaveLocks(): readonly number[] {
@@ -959,13 +972,19 @@ export class GameDocument<Uri extends UriLike> implements BridgedDocument {
 
   /** Keep the views locked until this particular write finishes, even if saves overlap. */
   async withSaveLock<T>(operation: (saveLock: number) => Promise<T>): Promise<T> {
+    if (this.#disposed) throw new Error(`Cannot save disposed document ${this.model.identity.path}.`);
     const saveLock = ++this.#nextSaveLock;
+    let resolveWorkflow!: () => void;
+    const done = new Promise<void>((resolve) => { resolveWorkflow = resolve; });
     this.#saveLocks.add(saveLock);
+    this.#saveWorkflowSettlers.set(saveLock, done);
     try {
       return await operation(saveLock);
     } finally {
       this.#saveLocks.delete(saveLock);
       for (const view of this.#views) view.notify?.({ type: "unlock", saveLock });
+      this.#saveWorkflowSettlers.delete(saveLock);
+      resolveWorkflow();
     }
   }
 
@@ -1070,6 +1089,7 @@ interface DocumentNavigation<Uri extends UriLike> {
   visit(origin: GameDocument<Uri>, path: string, reference: boolean): Promise<VisitOutcome>;
   /** Open `path` and select its one-based tile in the editor the registry gives it; the origin is unchanged. */
   visitSource(origin: GameDocument<Uri>, path: string, tile: number): Promise<VisitOutcome>;
+  visits(origin: GameDocument<Uri>): Pick<Visits, "getSnapshot" | "subscribe">;
   returnFromVisit(origin: GameDocument<Uri>): Promise<ReturnOutcome>;
   setInitialBoard(origin: GameDocument<Uri>, path: string, refusal?: () => string | null): Promise<ReturnOutcome>;
   pickAsset(origin: GameDocument<Uri>, request: AssetPickRequest): Promise<PickOutcome>;
@@ -1192,7 +1212,6 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
    */
   const openVisited = async (origin: GameDocument<Uri>, project: Project, folder: WorkspaceFolderLike<Uri>, path: string, tile: number | null): Promise<VisitOutcome> => {
     const key = createDocumentIdentity(folder.key, path).key;
-    project.visits.begin(origin.model.identity.path, path);
     const liveFor = (): GameDocument<Uri> | undefined => {
       const opened = project.workspace.documents().find((document) => document.identity.key === key);
       return opened === undefined ? undefined : hostDocuments.get(opened);
@@ -1205,11 +1224,11 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     try {
       await port.openEditor(port.uriFor(folder, path));
     } catch (error) {
-      // The editor did not open: forget the visit, so a later return does not go back from a place never reached.
-      project.visits.end();
+      // No visit is recorded until the workbench confirms the target editor opened.
       pendingSourceTiles.delete(key);
       return { ok: false, message: `${path} could not be opened: ${error instanceof Error ? error.message : String(error)}` };
     }
+    project.visits.begin(origin.model.identity.path, path);
     // Whatever happened, the tile is for this visit only; a later ordinary open must not inherit it.
     const pending = pendingSourceTiles.get(key);
     pendingSourceTiles.delete(key);
@@ -1221,6 +1240,10 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
   };
 
   const navigation: DocumentNavigation<Uri> = {
+    visits(origin) {
+      const folder = folderOfDocument(origin);
+      return projectIn(folder, origin.uri).visits;
+    },
     async visit(origin, path, reference) {
       const folder = folderOfDocument(origin);
       const project = projectIn(folder, origin.uri);
@@ -1290,19 +1313,19 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     async returnFromVisit(origin) {
       const folder = folderOfDocument(origin);
       const project = projectIn(folder, origin.uri);
-      const entry = project.visits.end();
-      if (entry === null) return { ok: false, message: "There is no visit to return from." };
-      const wasOpen = project.workspace.documents().some((document) => document.identity.path === entry.originPath);
-      try {
-        await port.openEditor(port.uriFor(folder, entry.originPath));
-      } catch (error) {
-        return { ok: false, message: `${entry.originPath} could not be opened again (${error instanceof Error ? error.message : String(error)}). Nothing was changed.` };
-      }
-      return {
-        ok: true,
-        path: entry.originPath,
-        message: wasOpen ? null : `${entry.originPath} had been closed, so it was opened again from its file. Edits that were not saved before it closed are not in it.`,
-      };
+      const returned = await project.visits.returnFromVisit(async (path, openDocument) => {
+        try {
+          await port.openEditor(port.uriFor(folder, path));
+        } catch (error) {
+          return { ok: false, message: error instanceof Error ? error.message : String(error) };
+        }
+        const document = openDocument ?? project.workspace.documents().find((candidate) => candidate.identity.path === path);
+        return document === undefined
+          ? { ok: false, message: "The workbench did not register the reopened document." }
+          : { ok: true, document };
+      });
+      if (!returned.ok) return { ok: false, message: returned.message };
+      return { ok: true, path: returned.document.identity.path, message: returned.message };
     },
     async setInitialBoard(origin, boardPath, refusal) {
       const folder = folderOfDocument(origin);
@@ -1833,15 +1856,19 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       const folder = port.folderOf(uri);
       if (folder === undefined) return { ok: false, message: "The active file is outside an open project." };
       const project = projectIn(folder, uri);
-      const returned = project.visits.end();
-      if (returned === null) return { ok: false, message: "There is no visit to return from." };
-      const wasOpen = project.workspace.documents().some((document) => document.identity.path === returned.originPath);
-      try {
-        await port.openEditor(port.uriFor(folder, returned.originPath));
-      } catch (error) {
-        return { ok: false, message: `${returned.originPath} could not be opened: ${error instanceof Error ? error.message : String(error)}` };
-      }
-      return { ok: true, path: returned.originPath, message: wasOpen ? null : `${returned.originPath} was reopened.` };
+      const returned = await project.visits.returnFromVisit(async (path, openDocument) => {
+        try {
+          await port.openEditor(port.uriFor(folder, path));
+        } catch (error) {
+          return { ok: false, message: error instanceof Error ? error.message : String(error) };
+        }
+        const document = openDocument ?? project.workspace.documents().find((candidate) => candidate.identity.path === path);
+        return document === undefined
+          ? { ok: false, message: "The workbench did not register the reopened document." }
+          : { ok: true, document };
+      });
+      if (!returned.ok) return { ok: false, message: returned.message };
+      return { ok: true, path: returned.document.identity.path, message: returned.message };
     },
     workspaceFor,
     browserSessionFor(folder, mainPath) {

@@ -45,13 +45,11 @@ const INT16_MAX = 32_767;
 const INT8_MIN = -128;
 const INT8_MAX = 127;
 let viewsMade = 0;
-/** The four starting-stat pairs of the Overview (docs/design/definition-authoring-workspace.md, 29.2); current value first. */
-const STAT_GROUPS = [
-  ["Level and experience", ["level", "experience"]],
-  ["Health", ["hp", "maxHp"]],
-  ["Special-move power", ["smp", "maxSmp"]],
-  ["Combat", ["dp", "fp"]],
-] as const;
+/** The Overview's starting-stat tables (connected-editor mockup): values with a maximum, then single starting values. */
+const STAT_TABLES: readonly { readonly title: string; readonly paired: boolean; readonly rows: readonly (readonly [string, string, readonly (typeof STATS)[number][0][]])[] }[] = [
+  { title: "Vitality", paired: true, rows: [["Health", "HP", ["hp", "maxHp"]], ["Special-move power", "SMP", ["smp", "maxSmp"]]] },
+  { title: "Combat & level", paired: false, rows: [["Fighting power", "FP", ["fp"]], ["Defence", "DP", ["dp"]], ["Level", "", ["level"]], ["Experience", "XP", ["experience"]]] },
+];
 
 export interface CharacterAuthoringViewProps {
   readonly doc: SpriteViewDocument;
@@ -189,8 +187,12 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     if (problem !== null) setFeedback(problem);
   };
   const [drafts, setDrafts] = useState<Drafts>({});
+  const draftsRef = useRef<Drafts>(drafts);
+  const publishDrafts = (next: Drafts): void => { draftsRef.current = next; setDrafts(next); };
   // Field-level number errors, keyed like drafts. An invalid value is never submitted; its text stays for correction.
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const errorsRef = useRef(errors);
+  const [locked, setLocked] = useState(false);
   // `useId` would repeat across separately rendered views (see settings-view.tsx), so take a prefix once.
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -203,14 +205,51 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   const mutationGeneration = useRef(0);
   const observedSnapshot = useRef(snapshot);
   const pendingDraftKeys = useRef(new Map<string, PendingDraft>());
-  const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
+  const draftFlushers = useRef(new Map<string, (drafts: Drafts) => void>());
+  const registerDraftFlusher = useRef<CharacterEditing["registerDraftFlusher"] | null>(null);
+  const flushDrafts = useRef<() => void>(() => {});
+  if (registerDraftFlusher.current === null) {
+    registerDraftFlusher.current = (key, flush) => {
+      draftFlushers.current.set(key, flush);
+      return () => { if (draftFlushers.current.get(key) === flush) draftFlushers.current.delete(key); };
+    };
+  }
+  const disabled = locked || snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
   const projectId = doc.identity.projectId;
   const isDraftPending = (key: string): boolean => {
     const pending = pendingDraftKeys.current.get(key);
     return pending?.generation === mutationGeneration.current && pending.count > 0;
   };
 
-  useLayoutEffect(() => pendingEdits?.register(submitted.current), [pendingEdits]);
+  useLayoutEffect(() => pendingEdits?.register({
+    busy: () => submitted.current.busy(),
+    holdsDraft: () => Object.keys(draftsRef.current).length > 0,
+    lock: setLocked,
+    refusal: (reason) => {
+      if (reason === undefined || reason === "revert" || reason === "query" || reason === "autosave") return null;
+      const keys = Object.keys(draftsRef.current);
+      if (keys.length === 0) return null;
+      for (const key of keys) {
+        const error = errorsRef.current[key];
+        if (error !== undefined) return error;
+      }
+      return "a character field still holds text that could not be applied; correct it or discard it";
+    },
+    idle: async (reason) => {
+      if (reason === "revert") {
+        mutationGeneration.current += 1;
+        pendingDraftKeys.current.clear();
+        draftVersions.current.clear();
+        errorsRef.current = {};
+        publishDrafts({});
+        setErrors({});
+        setFeedback("");
+      } else if (reason === "explicit") {
+        flushDrafts.current();
+      }
+      await submitted.current.idle(reason);
+    },
+  }), [pendingEdits]);
 
   useEffect(() => {
     observedSnapshot.current = doc.getSnapshot();
@@ -222,7 +261,8 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
         mutationGeneration.current += 1;
         pendingDraftKeys.current.clear();
         draftVersions.current.clear();
-        setDrafts({});
+        publishDrafts({});
+        errorsRef.current = {};
         setErrors({});
         setFeedback("Character fields were reloaded from disk.");
       }
@@ -257,11 +297,9 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
         setFeedback("Character change recorded. Save the document to keep it.");
         onEdited({ document: doc.identity.key, editId: result.editId, label: "Edit character" });
         if (clear.length > 0) {
-          setDrafts((current) => {
-            const next = { ...current };
-            for (const [key, submitted] of clear) if (next[key] === submitted) delete next[key];
-            return next;
-          });
+          const next = { ...draftsRef.current };
+          for (const [key, submitted] of clear) if (next[key] === submitted) delete next[key];
+          publishDrafts(next);
         }
       } catch (error) {
         if (generation === mutationGeneration.current) setFeedback(error instanceof Error ? error.message : "The character change could not be applied.");
@@ -284,9 +322,9 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   const text = (key: string, value: string): string => drafts[key] ?? value;
   const editText = (key: string, value: string): void => {
     draftVersions.current.set(key, (draftVersions.current.get(key) ?? 0) + 1);
-    setDrafts((current) => ({ ...current, [key]: value }));
+    publishDrafts({ ...draftsRef.current, [key]: value });
   };
-  const clearDrafts = (keys: readonly string[]): void => setDrafts((current) => keys.reduce(without, current));
+  const clearDrafts = (keys: readonly string[]): void => publishDrafts(keys.reduce(without, draftsRef.current));
   const requestAsset = async (key: string, request: AssetPickRequest): Promise<string | null> => {
     if (pickAsset === undefined) return null;
     const version = draftVersions.current.get(key) ?? 0;
@@ -308,11 +346,11 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   };
   const applyTextValue = (field: TextField, key: string, value: string): void => {
     if (value.includes("\0")) { setFeedback("This text field cannot contain NUL."); return; }
-    if (value === character[field] && !isDraftPending(key)) { setDrafts((current) => without(current, key)); return; }
+    if (value === character[field] && !isDraftPending(key)) { publishDrafts(without(draftsRef.current, key)); return; }
     submit({ type: "set-character-text", field, value }, [[key, value]]);
   };
   const commitText = (field: TextField, key: string, value: string): void => {
-    if (drafts[key] !== value) return;
+    if (draftsRef.current[key] !== value) return;
     applyTextValue(field, key, value);
   };
   const pickProfileReference = async (kind: "bitmaps" | "tiles"): Promise<void> => {
@@ -328,11 +366,23 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     });
     if (reference !== null) applyTextValue("levelUpProgram", "levelUpProgram", reference);
   };
+  const applyVariableValue = (index: number, key: string, value: string): void => {
+    if (value.includes("\0")) { setFeedback("Script variable names cannot contain NUL."); return; }
+    if (value === (character.variableNames[index] ?? "") && !isDraftPending(key)) {
+      publishDrafts(without(draftsRef.current, key));
+      return;
+    }
+    submit({ type: "set-character-variable", index, value }, [[key, value]]);
+  };
   const rangeMessage = (minimum: number, maximum: number): string => `Enter a whole number from ${minimum} to ${maximum}.`;
-  const setError = (key: string, message: string | null): void => setErrors((current) => {
-    if (message === null) return key in current ? without(current, key) : current;
-    return current[key] === message ? current : { ...current, [key]: message };
-  });
+  const setError = (key: string, message: string | null): void => {
+    const current = errorsRef.current;
+    const next = message === null ? key in current ? without(current, key) : current
+      : current[key] === message ? current : { ...current, [key]: message };
+    if (next === current) return;
+    errorsRef.current = next;
+    setErrors(next);
+  };
   const commitInteger = (raw: string, minimum: number, maximum: number, current: number, command: (value: number) => Command, key: string): void => {
     const value = integerValue(raw, minimum, maximum);
     if (value === null) {
@@ -342,11 +392,46 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     }
     setError(key, null);
     if (value === current && !isDraftPending(key)) {
-      setDrafts((draft) => without(draft, key));
+      publishDrafts(without(draftsRef.current, key));
       return;
     }
     submit(command(value), [[key, raw]]);
   };
+  const flushCharacterDrafts = (): void => {
+    const currentDrafts = draftsRef.current;
+    for (const [key, raw] of Object.entries(currentDrafts)) {
+      if (isDraftPending(key)) continue;
+      if (key === "name" || key === "profilePicture" || key === "specialMoveCategory" || key === "levelUpProgram") {
+        applyTextValue(key, key, raw);
+      } else if (key === "movesEnabled") {
+        commitInteger(raw, 0, 1, character.hasSpecialMoves, (value) => ({ type: "set-character-moves-enabled", value }), key);
+      } else if (key.startsWith("variable:")) {
+        const index = Number(key.slice("variable:".length));
+        if (VARIABLES.some(([, candidate]) => candidate === index)) applyVariableValue(index, key, raw);
+      } else if (key.startsWith("stat:")) {
+        const field = STATS.find(([candidate]) => candidate === key.slice("stat:".length))?.[0];
+        if (field !== undefined) {
+          const minimum = field === "experience" || field === "level" || field === "maxHp" || field === "maxSmp" ? 0 : INT32_MIN;
+          commitInteger(raw, minimum, INT32_MAX, character.stats[field], (value) => ({ type: "set-character-stat", field, value }), key);
+        }
+      } else if (key === "growth:firstLevelExp") {
+        commitInteger(raw, 0, snapshot.minor === 3 ? INT8_MAX : INT32_MAX, character.firstLevelExp, (value) => ({ type: "set-character-growth", field: "firstLevelExp", value }), key);
+      } else if (key === "growth:experienceIncrease") {
+        commitInteger(raw, 0, INT16_MAX, character.experienceIncrease, (value) => ({ type: "set-character-growth", field: "experienceIncrease", value }), key);
+      } else if (key === "growth:maxLevel") {
+        commitInteger(raw, 0, INT32_MAX, character.maxLevel, (value) => ({ type: "set-character-growth", field: "maxLevel", value }), key);
+      } else if (key === "growth:levelUpType") {
+        commitInteger(raw, 0, 1, character.levelUpType, (value) => ({ type: "set-character-growth", field: "levelUpType", value }), key);
+      } else if (key.startsWith("increase:")) {
+        const index = Number(key.slice("increase:".length));
+        if (INCREASES.some(([candidate]) => candidate === index)) {
+          commitInteger(raw, 0, INT16_MAX, character.levelIncreases[index] ?? 0, (value) => ({ type: "set-character-increase", index, value }), key);
+        }
+      }
+    }
+    for (const flush of draftFlushers.current.values()) flush(currentDrafts);
+  };
+  flushDrafts.current = flushCharacterDrafts;
   const commitDiscrete = (key: string, value: number, command: Command): void => {
     const encoded = String(value);
     editText(key, encoded);
@@ -361,6 +446,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     error: (key) => errors[key],
     setError,
     isPending: isDraftPending,
+    registerDraftFlusher: registerDraftFlusher.current!,
     submit,
     commitDiscrete,
     requestAsset,
@@ -379,10 +465,11 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   const textInput = (label: string, key: string, value: string, field: TextField): JSX.Element => (
     <label>{label}<input aria-label={label} value={text(key, value)} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => commitText(field, key, event.currentTarget.value)} /></label>
   );
-  const numericInput = (label: string, key: string, value: number, minimum: number, maximum: number, command: (value: number) => Command): JSX.Element => {
+  const numericInput = (label: string, key: string, value: number, minimum: number, maximum: number, command: (value: number) => Command, compact = false): JSX.Element => {
     const error = errors[key];
     const errorId = `${ids}-error-${key.replace(/[^a-zA-Z0-9]/g, "-")}`;
-    return <Fragment key={key}><label>{label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled}
+    const Wrapper = compact ? "div" : Fragment;
+    return <Wrapper key={key} {...(compact ? { class: "tkr-character-stat-cell" } : {})}><label>{compact ? <span class="tkr-sr-only">{label}</span> : label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled}
       aria-invalid={error === undefined ? undefined : "true"} aria-describedby={error === undefined ? undefined : errorId}
       onInput={(event) => {
         const raw = event.currentTarget.value;
@@ -391,7 +478,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
       }}
       onBlur={(event) => commitInteger(event.currentTarget.value, minimum, maximum, value, command, key)} /></label>
       {error !== undefined && <p id={errorId} class="tkr-field-error">{error}</p>}
-    </Fragment>;
+    </Wrapper>;
   };
 
   // In the workspace each group is a tab panel that stays mounted while hidden, so drafts and the selected move slot
@@ -403,34 +490,48 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   return <CommandScope commands={authoringCommands} as="section" class={sections === undefined ? "tkr-character-authoring" : "tkr-character-authoring tkr-character-authoring-sectioned"} aria-label="Character authoring">
     {sections === undefined && <h2>Character</h2>}
     {panel("overview", <>
-    <fieldset disabled={disabled}>
+    {/* Identity: the portrait beside the name and its reference, as in the connected-editor mockup. */}
+    <fieldset class="tkr-character-identity" disabled={disabled}>
       <legend>Identity</legend>
-      {textInput("Character name", "name", character.name, "name")}
-      <p class="tkr-character-section-help">Shown in menus and battle. Changing it never changes the script variables in Advanced.</p>
+      <div class="tkr-character-identity-grid">
+        <div class="tkr-character-profile-frame">
+          <ProfilePicturePreview reference={text("profilePicture", character.profilePicture)} fs={fs} projectId={projectId} documentPath={doc.identity.path} />
+        </div>
+        <div class="tkr-character-identity-fields">
+          {textInput("Character name", "name", character.name, "name")}
+          <label class="tkr-character-reference">Profile picture
+            <span class="tkr-character-reference-row">
+              <input aria-label="Profile picture reference" value={text("profilePicture", character.profilePicture)} disabled={disabled} placeholder="No profile picture" onInput={(event) => editText("profilePicture", event.currentTarget.value)} onBlur={(event) => commitText("profilePicture", "profilePicture", event.currentTarget.value)} />
+            </span>
+          </label>
+          <div role="group" aria-label="Profile picture asset pickers" class="tkr-character-reference-actions">
+            <CommandButton command="character.chooseProfileBitmap" aria-label="Choose profile bitmap…">Choose bitmap…</CommandButton>
+            <CommandButton command="character.chooseProfileTile" aria-label="Choose profile tile…">Choose tile…</CommandButton>
+          </div>
+          {pickAsset === undefined && <p class="tkr-character-section-help">Asset picker unavailable here; type a project reference.</p>}
+        </div>
+      </div>
     </fieldset>
 
+    {/* Starting stats as two compact tables: values with a maximum, then single starting values. */}
     <fieldset class="tkr-character-stats" disabled={disabled}>
       <legend>Starting stats</legend>
-      <p class="tkr-character-section-help">The values this character starts the game with.</p>
-      {STAT_GROUPS.map(([group, fields]) => <div key={group} role="group" aria-label={group} class="tkr-character-stat-pair">
-        <span class="tkr-character-stat-pair-label" aria-hidden="true">{group}</span>
-        {fields.map((field) => {
-          const label = STATS.find(([name]) => name === field)![1];
-          const minimum = field === "experience" || field === "level" || field === "maxHp" || field === "maxSmp" ? 0 : INT32_MIN;
-          return numericInput(label, `stat:${field}`, character.stats[field], minimum, INT32_MAX, (value) => ({ type: "set-character-stat", field, value }));
-        })}
-      </div>)}
-    </fieldset>
-
-    <fieldset disabled={disabled}>
-      <legend>Profile picture</legend>
-      {textInput("Profile picture reference", "profilePicture", character.profilePicture, "profilePicture")}
-      <div role="group" aria-label="Profile picture asset pickers">
-        <CommandButton command="character.chooseProfileBitmap" aria-label="Choose profile bitmap…">Choose profile bitmap…</CommandButton>
-        <CommandButton command="character.chooseProfileTile" aria-label="Choose profile tile…">Choose profile tile…</CommandButton>
+      <div class="tkr-character-stat-columns">
+        {STAT_TABLES.map((table) => <div key={table.title} role="group" aria-label={table.title} class={`tkr-character-stat-table${table.paired ? "" : " tkr-character-stat-table-single"}`}>
+          <div class="tkr-character-stat-heading" aria-hidden="true">
+            <span>{table.title}</span>{table.paired ? <><span>Current</span><span>Maximum</span></> : <span>Starting</span>}
+          </div>
+          {table.rows.map(([name, abbreviation, fields]) => <div key={name} class="tkr-character-stat-row">
+            <span class="tkr-character-stat-name" aria-hidden="true">{name}{abbreviation !== "" && <abbr>{abbreviation}</abbr>}</span>
+            {fields.map((field) => {
+              const label = STATS.find(([candidate]) => candidate === field)![1];
+              const minimum = field === "experience" || field === "level" || field === "maxHp" || field === "maxSmp" ? 0 : INT32_MIN;
+              return numericInput(label, `stat:${field}`, character.stats[field], minimum, INT32_MAX, (value) => ({ type: "set-character-stat", field, value }), true);
+            })}
+          </div>)}
+        </div>)}
       </div>
-      {pickAsset === undefined && <p>Asset picker unavailable here; enter a project reference above.</p>}
-      <ProfilePicturePreview reference={text("profilePicture", character.profilePicture)} fs={fs} projectId={projectId} documentPath={doc.identity.path} />
+      {sections !== undefined && <CommandButton command="character.showAdvanced" class="tkr-character-bindings-link">Script bindings</CommandButton>}
     </fieldset>
     </>)}
 
@@ -442,10 +543,8 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
         const value = character.variableNames[index] ?? "";
         return <label key={index}>{`${label} variable`}<input aria-label={`${label} variable`} value={text(key, value)} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => {
           const next = event.currentTarget.value;
-          if (drafts[key] !== next) return;
-          if (next === value && !isDraftPending(key)) { setDrafts((current) => without(current, key)); return; }
-          if (next.includes("\0")) { setFeedback("Script variable names cannot contain NUL."); return; }
-          submit({ type: "set-character-variable", index, value: next }, [[key, next]]);
+          if (draftsRef.current[key] !== next) return;
+          applyVariableValue(index, key, next);
         }} /></label>;
       })}
     </fieldset>)}

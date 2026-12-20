@@ -5,12 +5,15 @@ import { TILESET_ART_COMMANDS, convertTilesetArtToIso, createEditTracker, decode
 import { DOS_PALETTE, isoSourceOffset, type DecodedTexture } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited, ImageExportService, OutsideFile, PlatformResult } from "@tk-reawakened/platform-services";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CommandButton, CommandMenuButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { TilesetArtEffectsPanel } from "./tileset-art-effects-panel.tsx";
 import { TilesetArtDestinationInspector } from "./tileset-art-destination-inspector.tsx";
 import { TilesetArtImportPanel } from "./tileset-art-import-panel.tsx";
-import { TilesetSheetView } from "./tileset-sheet-view.tsx";
+import { documentFileName } from "./document-header.tsx";
+import { TilesetOverview } from "./tileset-overview.tsx";
+import { TilesetInspector } from "./tileset-inspector.tsx";
+import { TilesetSheetView, tileBrush, tilesetReference } from "./tileset-sheet-view.tsx";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import type { BoardArtworkVisitContext } from "./source-visit.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -22,6 +25,7 @@ const DOS_COLOR_LABELS = Array.from({ length: 16 }, (_, index) => {
 });
 
 export interface TilesetArtViewProps {
+  readonly inspector?: HTMLElement;
   readonly doc: ViewDocument<TilesetArtSnapshot, TilesetArtCommand>;
   readonly capabilities: Capabilities;
   readonly pendingEdits: PendingEdits;
@@ -51,6 +55,10 @@ type TilesetArtViewCommandContext = TilesetArtCommandContext & {
   readonly destinationAvailable: boolean;
   readonly openDestination: () => void;
   readonly openSurface: (surface: "sheet" | "tile") => void;
+  readonly onSheet: boolean;
+  readonly selectCells: () => void;
+  readonly canUseOnBoard: boolean;
+  readonly useOnBoard: () => void;
   readonly grabberAvailable: boolean;
   readonly openGrabber: () => void;
   readonly canSave: boolean;
@@ -67,10 +75,14 @@ type TilesetArtViewCommandContext = TilesetArtCommandContext & {
 
 const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
   ...TILESET_ART_COMMANDS.definitions,
-  { id: "tilesetSurface.openSheet", label: "Sheet", description: "Open the legacy tile-bitmap sheet artwork surface.", category: "Go",
+  { id: "tilesetSurface.openSheet", label: "Sheet", description: "See every tile of the set together, to select tiles and draw across them. Changes only the view.", category: "Go",
     run: (context) => context.openSurface("sheet") },
-  { id: "tilesetSurface.openTile", label: "Tile", description: "Open the focused single-tile artwork surface.", category: "Go",
+  { id: "tilesetSurface.openTile", label: "Tile", description: "Draw on one tile, enlarged. Opens the tile last selected in the sheet. Changes only the view.", category: "Go",
     run: (context) => context.openSurface("tile") },
+  { id: "tilesetSheet.selectCells", icon: "select", label: "Select cells", description: "Drag over the sheet to select whole tiles, to move, copy, mirror or flip them. Drawing resumes when you choose a drawing tool. Selecting changes no pixels.", category: "Edit",
+    enabled: (context) => context.onSheet || "Open the sheet first", run: (context) => context.selectCells() },
+  { id: "tilesetArt.useOnBoard", label: "Use on board", description: "Make this tile the board brush. Nothing is painted until you draw on a board.", category: "Edit",
+    enabled: (context) => context.canUseOnBoard || "Open a project to use this tile on a board", run: (context) => context.useOnBoard() },
   { id: "tilesetDestination.open", label: "Save Tile to Tileset", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
     enabled: (context) => context.destinationAvailable || "Choose a current tile and connect destination tileset saving", run: (context) => context.openDestination() },
   { id: "tilesetArt.save", label: "Save", description: "Write this tile artwork as it is now. Nothing is written when there is nothing new to save.", category: "File",
@@ -86,17 +98,6 @@ const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
   { id: "tilesetGrabber.open", label: "Open Tile Grabber", description: "Extract a grid of tiles from an image and review their destination.", category: "Edit",
     enabled: (context) => context.grabberAvailable || "Connect image picking and tile destination saving", run: (context) => context.openGrabber() },
 ]);
-
-const SHEET_MORE_TOOL_COMMANDS = {
-  fill: "tilesetArt.selectFill",
-  replace: "tilesetArt.selectReplace",
-  line: "tilesetArt.selectLine",
-  rectangle: "tilesetArt.selectRectangle",
-  "rectangle-filled": "tilesetArt.selectFilledRectangle",
-  ellipse: "tilesetArt.selectEllipse",
-  "ellipse-filled": "tilesetArt.selectFilledEllipse",
-} as const;
-const SHEET_MORE_TOOLS = Object.values(SHEET_MORE_TOOL_COMMANDS);
 
 interface Pixel {
   readonly x: number;
@@ -208,7 +209,7 @@ function sameTiles(left: TilesetArtSnapshot["tiles"], right: TilesetArtSnapshot[
 }
 
 /** A tileset pixel editor whose only editable authority is the host's tileset document. */
-export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage, tileDestination, isoExport, browser }: TilesetArtViewProps) {
+export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage, tileDestination, isoExport, browser, inspector }: TilesetArtViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -216,7 +217,9 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   });
   const [tile, setTile] = useState(0);
   const [visitContext, setVisitContext] = useState<BoardArtworkVisitContext | null>(null);
-  const [surface, setSurface] = useState<"sheet" | "tile">("tile");
+  const [surface, setSurface] = useState<"sheet" | "tile">(inspector === undefined ? "tile" : "sheet");
+  // The sheet opens ready to pick tiles; choosing a drawing tool draws on it instead.
+  const [selectingCells, setSelectingCells] = useState(true);
   const [cursor, setCursor] = useState({ x: 0, y: 0 });
   const [color, setColor] = useState("#000000");
   const [transparentBrush, setTransparentBrush] = useState(false);
@@ -349,6 +352,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
   const chooseTool = (next: TilesetArtTool): void => {
     cancelGesture();
     setShapeAnchor(null);
+    setSelectingCells(false);
     setTool(next);
   };
 
@@ -1013,8 +1017,25 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     if (next === "sheet" && previewOrigin !== null) closePreview();
     setSurface(next);
   };
+  const chooseTile = (next: number): void => {
+    cancelGesture();
+    setTile(next);
+    setVisitContext(null);
+    setCursor({ x: 0, y: 0 });
+    setRefusal(null);
+  };
+  const chooseBank = (index: number): void => {
+    const entry = colorBank[index];
+    if (entry === undefined) return;
+    setBankIndex(index);
+    setPaletteChoice(entry === "transparent" ? "transparent" : "custom");
+    setTransparentBrush(entry === "transparent");
+    if (entry !== "transparent") setColor(entry);
+  };
+  /** The tool a drag uses now; none while the sheet is selecting. */
+  const drawing = surface === "sheet" && selectingCells ? null : tool;
   const commands = useEditorCommands(TILESET_ART_VIEW_COMMANDS, {
-    selected: tool,
+    selected: drawing,
     enabled: canPaint,
     transformEnabled: surface === "tile" && canStartEdit,
     scrollEnabled: scrollAmountValid,
@@ -1032,6 +1053,10 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     destinationAvailable: surface === "tile" && tileDestination !== undefined && active !== undefined && canPaint && previewOrigin === null && !pickingImage,
     openDestination,
     openSurface,
+    onSheet: surface === "sheet",
+    selectCells: () => { cancelGesture(); setShapeAnchor(null); setSelectingCells(true); },
+    canUseOnBoard: browser !== undefined && active !== undefined,
+    useOnBoard: () => browser?.session.update({ selection: tileBrush(doc.identity.path, tilesetReference(doc.identity.path, browser.layout), selectedTile) }),
     grabberAvailable: surface === "tile" && pickTileImage !== undefined && tileDestination !== undefined && canImport && previewOrigin === null && !pickingImage,
     openGrabber: openTileGrabber,
     canSave: !saveDisabled,
@@ -1049,46 +1074,50 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     aria-controls={previewOrigin?.kind === "image" ? `${ids}-preview` : undefined} /></span>;
   const grabberButton = <span ref={grabberTrigger}><CommandButton command="tilesetGrabber.open" aria-expanded={previewOrigin?.kind === "grabber" || previewOrigin?.kind === "batch-destination"}
     aria-controls={previewOrigin?.kind === "grabber" || previewOrigin?.kind === "batch-destination" ? `${ids}-preview` : undefined} /></span>;
+  const cancelArtworkInteraction = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || event.key !== "Escape" || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (previewOrigin !== null) {
+      event.preventDefault();
+      closePreview();
+    } else if (shapeAnchor !== null) {
+      event.preventDefault();
+      setShapeAnchor(null);
+    }
+  };
   return (
-    <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={(event) => {
-      if (event.defaultPrevented) return;
-      if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && previewOrigin !== null) {
-        event.preventDefault();
-        closePreview();
-        return;
-      }
-      if (event.key === "Escape" && !event.ctrlKey && !event.metaKey && !event.altKey && shapeAnchor !== null) {
-        event.preventDefault();
-        setShapeAnchor(null);
-      }
-    }}>
-      <h2 class="tkr-tileset-art-heading">Tile artwork</h2>
-      {visitContext === null ? null : <section class="tkr-tileset-art-note" aria-label="Board placement context">
-        <p>{visitContext.boardPath} · layer {visitContext.layer + 1} · {visitContext.tileLabel}</p>
-        <p>{visitContext.selection === null
-          ? `Selected cell: column ${visitContext.focus.x + 1}, row ${visitContext.focus.y + 1}`
-          : `Selected cells: columns ${visitContext.selection.x0 + 1}–${visitContext.selection.x1 + 1}, rows ${visitContext.selection.y0 + 1}–${visitContext.selection.y1 + 1}`}</p>
-        {visitContext.selection === null ? null : <p>Artwork focus: column {visitContext.focus.x + 1}, row {visitContext.focus.y + 1}</p>}
-        <ul>{visitContext.neighbours.map((neighbour) => <li key={`${neighbour.x},${neighbour.y}`}>
-          Column {neighbour.x + 1}, row {neighbour.y + 1}: {neighbour.reference ?? "empty"}{neighbour.selected ? " (selected)" : ""}
-        </li>)}</ul>
-        <h3>Matching placements on this board</h3>
-        <p>{visitContext.knownPlacements.count} matching placements in this board. This is not a project-wide use count; RPGCode may construct asset names dynamically.</p>
-        {visitContext.knownPlacements.entries.length < visitContext.knownPlacements.count
-          ? <p>Showing the first {visitContext.knownPlacements.entries.length} of {visitContext.knownPlacements.count} matching placements.</p>
-          : null}
-        <ul>{visitContext.knownPlacements.entries.map((placement) => <li key={`${placement.layer},${placement.x},${placement.y}`}>
-          Layer {placement.layer + 1}, column {placement.x + 1}, row {placement.y + 1}{placement.selected ? " (selected)" : ""}
-        </li>)}</ul>
-      </section>}
-      <div class="tkr-tileset-art-surface-actions" role="group" aria-label="Artwork surface">
-        <CommandButton command="tilesetSurface.openSheet" aria-pressed={surface === "sheet"} />
-        <CommandButton command="tilesetSurface.openTile" aria-pressed={surface === "tile"} />
-      </div>
+    <CommandScope as="section" commands={commands} class="tkr-tileset-art" aria-label="Tileset artwork" onKeyDown={cancelArtworkInteraction}>
+      <header class="tkr-tile-bar">
+        {hasTiles ? <div class="tkr-tile-bar-tools" role="toolbar" aria-label="Drawing tools">
+          {surface === "sheet" ? <CommandButton command="tilesetSheet.selectCells" display="icon" aria-pressed={selectingCells} /> : null}
+          <CommandButton command="tilesetArt.selectPencil" display="icon" aria-pressed={drawing === "pencil"} />
+          <CommandButton command="tilesetArt.selectEraser" display="icon" aria-pressed={drawing === "eraser"} />
+          <CommandButton command="tilesetArt.selectDropper" display="icon" aria-pressed={drawing === "dropper"} />
+          <CommandButton command="tilesetArt.selectFill" display="icon" aria-pressed={drawing === "fill"} />
+          <CommandButton command="tilesetArt.selectReplace" display="icon" aria-pressed={drawing === "replace"} />
+          <span class="tkr-tile-bar-divider" aria-hidden="true" />
+          <CommandButton command="tilesetArt.selectLine" display="icon" aria-pressed={drawing === "line"} />
+          <CommandButton command="tilesetArt.selectRectangle" display="icon" aria-pressed={drawing === "rectangle"} />
+          <CommandButton command="tilesetArt.selectFilledRectangle" display="icon" aria-pressed={drawing === "rectangle-filled"} />
+          <CommandButton command="tilesetArt.selectEllipse" display="icon" aria-pressed={drawing === "ellipse"} />
+          <CommandButton command="tilesetArt.selectFilledEllipse" display="icon" aria-pressed={drawing === "ellipse-filled"} />
+          {surface === "tile" ? <>
+            <span class="tkr-tile-bar-divider" aria-hidden="true" />
+            <CommandButton command="tilesetArt.rotateCounterclockwise" display="icon" />
+            <CommandButton command="tilesetArt.rotateClockwise" display="icon" />
+            <CommandButton command="tilesetArt.rotate180" display="icon" />
+            <CommandButton command="tilesetArt.mirrorHorizontal" display="icon" />
+            <CommandButton command="tilesetArt.flipVertical" display="icon" />
+          </> : null}
+        </div> : null}
+        <p class="tkr-tileset-art-state" role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
+        <CommandButton command="tilesetArt.save" data-editor-save="true">Save</CommandButton>
+        <div class="tkr-tile-surface" role="group" aria-label="Artwork surface">
+          <CommandButton command="tilesetSurface.openSheet" aria-pressed={surface === "sheet"} />
+          <CommandButton command="tilesetSurface.openTile" aria-pressed={surface === "tile"} />
+        </div>
+      </header>
+      <div class="tkr-tile-notices">
       {readOnly ? <p class="tkr-tileset-art-note" role="note">Read only: {snapshot.readOnly?.message}</p> : null}
-      {hasTiles && !readOnly && capabilities.has("folderWrite") ? <p class="tkr-tileset-art-note" role="note">
-        Shared tileset: saving an edit updates every board that uses that tile. The editor may not know all uses.
-      </p> : null}
       {conflict === null ? null : (
         <div class="tkr-tileset-art-conflict" role="group" aria-label="Changed on disk">
           <p role="alert">{conflict.message}</p>
@@ -1103,32 +1132,67 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           {resolveError === null ? null : <p role="alert">{resolveError}</p>}
         </div>
       )}
-      {hasTiles ? <div class="tkr-tileset-art-controls">
-        {surface === "tile" && <>
-        <label for={`${ids}-tile`}>Tile</label>
-        <select id={`${ids}-tile`} aria-label="Tile" value={String(selectedTile)} disabled={readOnly} onChange={(event) => {
-          cancelGesture();
-          setTile(Number(event.currentTarget.value));
-          setVisitContext(null);
-          setCursor({ x: 0, y: 0 });
-          setRefusal(null);
-        }}>
+      {canvasIssue === null ? null : <p class="tkr-tileset-art-error" role="alert">Pixel canvas unavailable: {canvasIssue}</p>}
+      {editNotice === null ? null : <p class="tkr-tileset-art-error" role="alert">{editNotice}</p>}
+      {refusal === null ? null : <p class="tkr-tileset-art-error" role="alert">The tile edit was refused or failed: {refusal}</p>}
+      {destinationReceipt === null ? null : <p role="status">{destinationReceipt}</p>}
+      {isoExportNotice === null ? null : <p role="status">{isoExportNotice}</p>}
+      {isoExportError === null ? null : <p class="tkr-tileset-art-error" role="alert">ISO export failed: {isoExportError}</p>}
+      {saveError === null ? null : <p class="tkr-tileset-art-error" role="alert">{saveError}</p>}
+      </div>
+      <div class="tkr-tile-body">
+      <aside class="tkr-tile-side" aria-label="Tileset">
+        <section>
+          <h3>Tileset</h3>
+          <p class="tkr-tile-file" title={doc.identity.path}>{documentFileName(doc.identity.path)}</p>
+          {surface === "tile" && hasTiles ? <>
+            <p>Sheet overview</p>
+            <TilesetOverview snapshot={snapshot} tile={selectedTile} onChoose={chooseTile} />
+          </> : null}
+        </section>
+        {hasTiles && surface === "tile" ? <section>
+          <h3>Selection</h3>
+          <p>Tile {selectedTile + 1} of {tiles.length}</p>
+          {browser === undefined ? null : <CommandButton command="tilesetArt.useOnBoard" />}
+          <details class="tkr-tile-more">
+            <summary>Exact values</summary>
+            <div class="tkr-tile-row"><label for={`${ids}-tile`}>Tile</label>
+        <select id={`${ids}-tile`} aria-label="Tile" value={String(selectedTile)} disabled={readOnly} onChange={(event) => chooseTile(Number(event.currentTarget.value))}>
           {tiles.map((_, index) => <option key={index} value={String(index)}>{index + 1}</option>)}
-        </select>
-        </>}
-        <label for={`${ids}-bank`}>Palette bank</label>
-        <select id={`${ids}-bank`} aria-label="Palette bank" value={String(bankIndex)} disabled={!canPaint} onChange={(event) => {
-          const index = Number(event.currentTarget.value);
-          if (!Number.isInteger(index) || index < 0 || index >= colorBank.length) return;
-          setBankIndex(index);
-          const selected = colorBank[index]!;
-          setPaletteChoice(selected === "transparent" ? "transparent" : "custom");
-          setTransparentBrush(selected === "transparent");
-          if (selected !== "transparent") setColor(selected);
-        }}>
-          {colorBank.map((entry, index) => <option key={index} value={String(index)}>{index + 1}: {entry === "transparent" ? "transparent" : entry}</option>)}
-        </select>
-        <label for={`${ids}-color`}>Brush color</label>
+        </select><span>of {tiles.length}</span></div>
+            <div class="tkr-tile-row tkr-tile-cursor">{active === undefined ? null : <>
+          <label for={`${ids}-x`}>Pixel X</label>
+          <input id={`${ids}-x`} aria-label="Pixel X" type="number" min="0" max={String(active.width - 1)} step="1" value={String(cursor.x)} onInput={(event) => {
+            const value = event.currentTarget.valueAsNumber;
+            if (Number.isFinite(value)) setCursor((current) => ({ ...current, x: Math.max(0, Math.min(active.width - 1, Math.round(value))) }));
+          }} onKeyDown={(event) => {
+            if (event.key === "Escape" && shapeAnchor !== null) {
+              event.preventDefault();
+              setShapeAnchor(null);
+            }
+          }} />
+          <label for={`${ids}-y`}>Pixel Y</label>
+          <input id={`${ids}-y`} aria-label="Pixel Y" type="number" min="0" max={String(active.height - 1)} step="1" value={String(cursor.y)} onInput={(event) => {
+            const value = event.currentTarget.valueAsNumber;
+            if (Number.isFinite(value)) setCursor((current) => ({ ...current, y: Math.max(0, Math.min(active.height - 1, Math.round(value))) }));
+          }} onKeyDown={(event) => {
+            if (event.key === "Escape" && shapeAnchor !== null) {
+              event.preventDefault();
+              setShapeAnchor(null);
+            }
+          }} />
+        </>}</div>
+          </details>
+        </section> : null}
+        {hasTiles ? <section>
+          <h3>Colors</h3>
+          <div class="tkr-tile-swatches" role="radiogroup" aria-label="Palette bank">
+            {colorBank.map((entry, index) => <button key={index} type="button" role="radio" data-editor-commands="exclude" disabled={!canPaint}
+              aria-checked={index === bankIndex} aria-label={`Color ${index + 1}: ${entry}`} title={entry} onClick={() => chooseBank(index)}>
+              <svg aria-hidden="true" viewBox="0 0 10 10" preserveAspectRatio="none">{entry === "transparent" ? <path d="M0 10 10 0" /> : <rect width="10" height="10" fill={entry} />}</svg>
+            </button>)}
+          </div>
+          <div class="tkr-tile-row"><label for={`${ids}-color`}>Brush color</label>
         <input id={`${ids}-color`} aria-label="Brush color" type="color" value={color} disabled={!canPaint} onInput={(event) => {
           const next = event.currentTarget.value;
           setPaletteChoice("custom");
@@ -1141,8 +1205,8 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           setColor(next);
           setTransparentBrush(false);
           setColorBank((current) => current.map((entry, index) => index === bankIndex ? next : entry));
-        }} />
-        <label for={`${ids}-dos`}>DOS 16 palette</label>
+        }} /></div>
+          <div class="tkr-tile-field"><label for={`${ids}-dos`}>DOS 16 palette</label>
         <select id={`${ids}-dos`} aria-label="DOS 16 palette" value={paletteChoice} disabled={!canPaint} onChange={(event) => {
           const selected = event.currentTarget.value;
           setPaletteChoice(selected);
@@ -1167,86 +1231,60 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           <option value="custom">Custom RGB</option>
           <option value="transparent">Transparent</option>
           {Array.from({ length: 16 }, (_, index) => <option key={index} value={String(index)}>{index}: {DOS_COLOR_LABELS[index]}</option>)}
-        </select>
-        <CommandButton command="tilesetArt.selectPencil" aria-pressed={tool === "pencil"} />
-        <CommandButton command="tilesetArt.selectEraser" aria-pressed={tool === "eraser"} />
-        <CommandButton command="tilesetArt.selectDropper" aria-pressed={tool === "dropper"} />
-        {surface === "sheet" ? <CommandMenuButton commands={SHEET_MORE_TOOLS} label="More drawing tools">
-          {tool === "pencil" || tool === "eraser" || tool === "dropper" ? "More drawing tools" :
-            `Tool: ${TILESET_ART_COMMANDS.definitions.find((command) => command.id === SHEET_MORE_TOOL_COMMANDS[tool])?.label ?? tool}`}
-        </CommandMenuButton> : <>
-        <CommandButton command="tilesetArt.selectFill" aria-pressed={tool === "fill"} />
-        <CommandButton command="tilesetArt.selectReplace" aria-pressed={tool === "replace"} />
-        <CommandButton command="tilesetArt.selectLine" aria-pressed={tool === "line"} />
-        <CommandButton command="tilesetArt.selectRectangle" aria-pressed={tool === "rectangle"} />
-        <CommandButton command="tilesetArt.selectFilledRectangle" aria-pressed={tool === "rectangle-filled"} />
-        <CommandButton command="tilesetArt.selectEllipse" aria-pressed={tool === "ellipse"} />
-        <CommandButton command="tilesetArt.selectFilledEllipse" aria-pressed={tool === "ellipse-filled"} />
-        </>}
-        {surface === "tile" && <>
-        <fieldset class="tkr-tileset-art-transforms">
-          <legend>Pixel transforms</legend>
-          <CommandButton command="tilesetArt.rotateClockwise" />
-          <CommandButton command="tilesetArt.rotate180" />
-          <CommandButton command="tilesetArt.rotateCounterclockwise" />
-          <CommandButton command="tilesetArt.mirrorHorizontal" />
-          <CommandButton command="tilesetArt.flipVertical" />
-          <CommandButton command="tilesetArt.cutUpperLeft" />
-          <CommandButton command="tilesetArt.cutUpperRight" />
-          <CommandButton command="tilesetArt.cutLowerLeft" />
-          <CommandButton command="tilesetArt.cutLowerRight" />
-          <CommandButton command="tilesetArt.skewRightWrap" />
-          <CommandButton command="tilesetArt.skewLeftWrap" />
-          <CommandButton command="tilesetArt.skewRightBroken" />
-          <CommandButton command="tilesetArt.skewLeftBroken" />
-          <label for={`${ids}-scroll-amount`}>Wrap-scroll pixels</label>
-          <input id={`${ids}-scroll-amount`} aria-label="Wrap-scroll pixels" type="number" min="1" max={String(active?.width ?? 1)} step="1" value={scrollAmountInput} disabled={!canPaint} onInput={(event) => {
-            setScrollAmountInput(event.currentTarget.value);
-          }} />
-          <CommandButton command="tilesetArt.scrollNorth" />
-          <CommandButton command="tilesetArt.scrollSouth" />
-          <CommandButton command="tilesetArt.scrollEast" />
-          <CommandButton command="tilesetArt.scrollWest" />
-        </fieldset>
-        <label><input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.currentTarget.checked)} /> Pixel grid</label>
-        {active === undefined ? null : <>
-          <label for={`${ids}-x`}>Pixel X</label>
-          <input id={`${ids}-x`} aria-label="Pixel X" type="number" min="0" max={String(active.width - 1)} step="1" value={String(cursor.x)} onInput={(event) => {
-            const value = event.currentTarget.valueAsNumber;
-            if (Number.isFinite(value)) setCursor((current) => ({ ...current, x: Math.max(0, Math.min(active.width - 1, Math.round(value))) }));
-          }} onKeyDown={(event) => {
-            if (event.key === "Escape" && shapeAnchor !== null) {
-              event.preventDefault();
-              setShapeAnchor(null);
-            }
-          }} />
-          <label for={`${ids}-y`}>Pixel Y</label>
-          <input id={`${ids}-y`} aria-label="Pixel Y" type="number" min="0" max={String(active.height - 1)} step="1" value={String(cursor.y)} onInput={(event) => {
-            const value = event.currentTarget.valueAsNumber;
-            if (Number.isFinite(value)) setCursor((current) => ({ ...current, y: Math.max(0, Math.min(active.height - 1, Math.round(value))) }));
-          }} onKeyDown={(event) => {
-            if (event.key === "Escape" && shapeAnchor !== null) {
-              event.preventDefault();
-              setShapeAnchor(null);
-            }
-          }} />
-        </>}
-        <CommandButton command="tilesetArt.clear" />
-        <span ref={effectsTrigger}><CommandButton command="tilesetArt.openEffects" aria-expanded={previewOrigin?.kind === "effects"}
-          aria-controls={previewOrigin?.kind === "effects" ? `${ids}-preview` : undefined} /></span>
-        {importButton}
-        {grabberButton}
-        {tileDestination === undefined || active === undefined ? null : <span ref={destinationTrigger}><CommandButton command="tilesetDestination.open" /></span>}
-        <CommandButton command="tilesetArt.exportIso" />
-        </>}
-      </div> : <div>
-        <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>
-        {importButton}
-        {grabberButton}
-        <CommandButton command="tilesetArt.exportIso" />
-      </div>}
-      <div class={previewOrigin === null ? undefined : "tkr-tileset-art-effect-layout"}>
-      {surface === "sheet" ? <TilesetSheetView snapshot={snapshot} tilesetPath={doc.identity.path} {...(browser === undefined ? {} : { browser })} tool={tool}
+        </select></div>
+        </section> : null}
+        {surface === "tile" ? <section aria-label="Tile actions">
+          <h3>Tile actions</h3>
+          <div class="tkr-tile-actions">
+            {active === undefined ? null : <span ref={effectsTrigger}><CommandButton command="tilesetArt.openEffects" aria-expanded={previewOrigin?.kind === "effects"}
+              aria-controls={previewOrigin?.kind === "effects" ? `${ids}-preview` : undefined} /></span>}
+            {importButton}
+            {grabberButton}
+            {tileDestination === undefined || active === undefined ? null : <span ref={destinationTrigger}><CommandButton command="tilesetDestination.open" /></span>}
+            {active === undefined ? null : <CommandButton command="tilesetArt.clear" />}
+            <CommandButton command="tilesetArt.exportIso" />
+          </div>
+          {active === undefined ? null : <details class="tkr-tile-more">
+            <summary>Cut, skew and scroll</summary>
+            <div class="tkr-tile-actions">
+              <CommandButton command="tilesetArt.cutUpperLeft" /><CommandButton command="tilesetArt.cutUpperRight" /><CommandButton command="tilesetArt.cutLowerLeft" /><CommandButton command="tilesetArt.cutLowerRight" /><CommandButton command="tilesetArt.skewRightWrap" /><CommandButton command="tilesetArt.skewLeftWrap" /><CommandButton command="tilesetArt.skewRightBroken" /><CommandButton command="tilesetArt.skewLeftBroken" />
+            </div>
+            <div class="tkr-tile-row"><label for={`${ids}-scroll-amount`}>Wrap-scroll pixels</label>
+              <input id={`${ids}-scroll-amount`} type="number" min="1" max={String(active.width)} step="1" value={scrollAmountInput} disabled={!canPaint} onInput={(event) => {
+                setScrollAmountInput(event.currentTarget.value);
+              }} />
+            </div>
+            <div class="tkr-tile-actions">
+              <CommandButton command="tilesetArt.scrollNorth" /><CommandButton command="tilesetArt.scrollSouth" /><CommandButton command="tilesetArt.scrollEast" /><CommandButton command="tilesetArt.scrollWest" />
+            </div>
+          </details>}
+        </section> : null}
+        {hasTiles && !readOnly && capabilities.has("folderWrite") ? <p class="tkr-tileset-art-note" role="note">
+        Shared tileset: saving an edit updates every board that uses that tile. The editor may not know all uses.
+      </p> : null}
+        {visitContext === null ? null : <section class="tkr-tileset-art-note" aria-label="Board placement context">
+        <p>{visitContext.boardPath} · layer {visitContext.layer + 1} · {visitContext.tileLabel}</p>
+        <p>{visitContext.selection === null
+          ? `Selected cell: column ${visitContext.focus.x + 1}, row ${visitContext.focus.y + 1}`
+          : `Selected cells: columns ${visitContext.selection.x0 + 1}–${visitContext.selection.x1 + 1}, rows ${visitContext.selection.y0 + 1}–${visitContext.selection.y1 + 1}`}</p>
+        {visitContext.selection === null ? null : <p>Artwork focus: column {visitContext.focus.x + 1}, row {visitContext.focus.y + 1}</p>}
+        <ul>{visitContext.neighbours.map((neighbour) => <li key={`${neighbour.x},${neighbour.y}`}>
+          Column {neighbour.x + 1}, row {neighbour.y + 1}: {neighbour.reference ?? "empty"}{neighbour.selected ? " (selected)" : ""}
+        </li>)}</ul>
+        <h3>Matching placements on this board</h3>
+        <p>{visitContext.knownPlacements.count} matching placements in this board. This is not a project-wide use count; RPGCode may construct asset names dynamically.</p>
+        {visitContext.knownPlacements.entries.length < visitContext.knownPlacements.count
+          ? <p>Showing the first {visitContext.knownPlacements.entries.length} of {visitContext.knownPlacements.count} matching placements.</p>
+          : null}
+        <ul>{visitContext.knownPlacements.entries.map((placement) => <li key={`${placement.layer},${placement.x},${placement.y}`}>
+          Layer {placement.layer + 1}, column {placement.x + 1}, row {placement.y + 1}{placement.selected ? " (selected)" : ""}
+        </li>)}</ul>
+      </section>}
+      </aside>
+      <div class={previewOrigin === null ? "tkr-tile-work" : "tkr-tile-work tkr-tileset-art-effect-layout"}>
+      {hasTiles ? null : <p class="tkr-tileset-art-empty" role="status">This tileset contains no tiles.</p>}
+      {surface === "sheet" ? <TilesetSheetView snapshot={snapshot} tilesetPath={doc.identity.path} {...(browser === undefined ? {} : { browser })} inspector={inspector} tool={tool} tile={selectedTile} selecting={selectingCells}
+        onTileFocus={(next) => { setTile(next); setVisitContext(null); }}
         rgba={paintRgba(tool, color, transparentBrush)} enabled={canPaint} onPaint={submitSheet} onSample={(sample) => {
           if (sample[3] === 0) {
             setColorBank((current) => current.map((entry, index) => index === bankIndex ? "transparent" : entry));
@@ -1267,7 +1305,13 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           setCursor({ x: 0, y: 0 });
           setSurface("tile");
         }} /> : null}
-      {surface === "tile" && active === undefined ? null : surface === "tile" && active !== undefined ? <div class="tkr-tileset-art-canvas-wrap">
+      {surface === "tile" && active !== undefined ? <div class="tkr-tile-main">
+        <div class="tkr-tile-stage-heading">
+          <strong>{documentFileName(doc.identity.path)}</strong>
+          <p>Tile {selectedTile + 1} · {active.width} × {active.height} px</p>
+          <div class="tkr-tile-stage-view"><label><input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.currentTarget.checked)} /> Pixel grid</label></div>
+        </div>
+        <div class="tkr-tileset-art-canvas-wrap">
         <canvas
           ref={canvas}
           class="tkr-tileset-art-canvas"
@@ -1389,17 +1433,11 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
             }
           }}
         />
-        <div class="tkr-tileset-art-previews">
-          <div role="group" aria-label="1:1 preview">
-            <p>1:1 preview</p>
-            <canvas ref={oneToOne} aria-label="Tile at 1:1 pixel size" role="img" />
-          </div>
-          <div role="group" aria-label="Isometric preview">
-            <p>Isometric preview</p>
-            <canvas ref={isoPreview} aria-label="Isometric tile preview" role="img" />
-          </div>
         </div>
-        <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{active.width} × {active.height} pixels, enlarged for editing. Arrows move the cursor; Space or Enter activates the selected tool; shape tools use two clicks/presses. Escape cancels.</p>
+        <div class="tkr-tile-stage-footer">
+          <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{isShapeTool(tool) ? "Drag, or press the start and then the end." : "Drag to draw."} Choose another tile in the sheet overview. Arrow keys move one pixel; Enter or Space uses the tool. Escape cancels.</p>
+          <span>Pixel {cursor.x}, {cursor.y} · {active.width} px tiles</span>
+        </div>
       </div> : null}
       {previewOrigin === null ? null : <div id={`${ids}-preview`} class="tkr-tileset-art-effect-panel" ref={previewPanel}>
         {previewOrigin.kind === "effects"
@@ -1438,21 +1476,32 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
                 : null}
       </div>}
       </div>
-      {surface === "tile" && active !== undefined ? <ArtworkRepeatPreview
-        source={() => ({ width: active.width, height: active.height, data: active.pixels })}
-        version={active}
-        rect={[0, 0, active.width, active.height]}
-        label={`Tile ${selectedTile + 1}`}
-      /> : null}
-      {canvasIssue === null ? null : <p class="tkr-tileset-art-error" role="alert">Pixel canvas unavailable: {canvasIssue}</p>}
-      {editNotice === null ? null : <p class="tkr-tileset-art-error" role="alert">{editNotice}</p>}
-      {refusal === null ? null : <p class="tkr-tileset-art-error" role="alert">The tile edit was refused or failed: {refusal}</p>}
-      {destinationReceipt === null ? null : <p role="status">{destinationReceipt}</p>}
-      <p class="tkr-tileset-art-state" role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
-      {isoExportNotice === null ? null : <p role="status">{isoExportNotice}</p>}
-      {isoExportError === null ? null : <p class="tkr-tileset-art-error" role="alert">ISO export failed: {isoExportError}</p>}
-      <CommandButton command="tilesetArt.save" data-editor-save="true">Save</CommandButton>
-      {saveError === null ? null : <p class="tkr-tileset-art-error" role="alert">{saveError}</p>}
+      {surface === "tile" ? <TilesetInspector target={inspector} source={doc.identity.path} onKeyDown={cancelArtworkInteraction}
+        selection={active === undefined ? "Nothing selected" : `Tile ${selectedTile + 1} of ${tiles.length}`}
+        tileSize={active === undefined ? "—" : `${active.width} × ${active.height} px`}>
+        {active === undefined ? null : <>
+        <section>
+          <h3>Preview</h3>
+          <div class="tkr-tileset-art-previews">
+          <div role="group" aria-label="1:1 preview">
+            <p>1:1 preview</p>
+            <canvas ref={oneToOne} aria-label="Tile at 1:1 pixel size" role="img" />
+          </div>
+          <div role="group" aria-label="Isometric preview">
+            <p>Isometric preview</p>
+            <canvas ref={isoPreview} aria-label="Isometric tile preview" role="img" />
+          </div>
+        </div>
+        </section>
+        <ArtworkRepeatPreview
+          source={() => ({ width: active.width, height: active.height, data: active.pixels })}
+          version={active}
+          rect={[0, 0, active.width, active.height]}
+          label={`Tile ${selectedTile + 1}`}
+        />
+        </>}
+      </TilesetInspector> : null}
+      </div>
     </CommandScope>
   );
 }

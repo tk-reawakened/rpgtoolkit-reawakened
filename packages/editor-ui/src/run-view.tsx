@@ -2,6 +2,7 @@ import { defineCommands, listGame, type GameGroup, type LaunchSetup, type Launch
 import type { BoardStart, FileSystemService, Launch, LaunchKind, RunHandle, RunSnapshot, RunStatus } from "@tk-reawakened/platform-services";
 import { Fragment, type ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { releaseFocusIntentWhenStarted, watchRunFocusIntent, type RunFocusIntent } from "./run-focus-intent.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 /** What saving a setup needs from the host: the project's files, and why they cannot be written, if they cannot (ADR 0022 D8.7). */
@@ -31,6 +32,8 @@ export interface RunViewProps {
   readonly store?: RunSetupStore;
   /** The saved setup the form starts from, or `null`/absent for a new one. */
   readonly initial?: LaunchSetup | null;
+  /** The persistent control that opened the form, used to decide whether a launched game still owns focus. */
+  readonly focusOwner?: unknown;
   /** Saves (and deletes) the setup; the control that owns the setups list gives this, so it can read the file again. */
   readonly onSave?: (setup: LaunchSetup, replacing: string | null) => Promise<string | null>;
   readonly onDelete?: (name: string) => Promise<string | null>;
@@ -246,7 +249,7 @@ const startOf = (start: BoardStart | undefined) => start === undefined ? { x: 1,
  * cannot do is disabled with the host's reason. A launch saves the documents first. With a store, the setup can also be
  * named and saved in the project's `.tkr/launch.json`, run again later from the Run button.
  */
-export function RunView({ launcher, fs, layout, active = null, version, store, initial = null, onSave, onDelete, onDone }: RunViewProps) {
+export function RunView({ launcher, fs, layout, active = null, version, store, initial = null, focusOwner, onSave, onDelete, onDone }: RunViewProps) {
   const [activeTab, setActiveTab] = useState<LaunchKind>(initial?.kind ?? "game");
   const [choices, setChoices] = useState<Choices>(NO_CHOICES);
   const [name, setName] = useState(initial?.name ?? "");
@@ -266,7 +269,12 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const mounted = useRef(true);
-  useEffect(() => () => { mounted.current = false; }, []);
+  const focusIntent = useRef<RunFocusIntent | null>(null);
+  const focusIntentHandedOff = useRef(false);
+  useEffect(() => () => {
+    mounted.current = false;
+    if (!focusIntentHandedOff.current) focusIntent.current?.dispose();
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -291,17 +299,37 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const chosenBoard = board === "" && activeBoard !== null ? activeBoard : pick(board, choices.boards);
   const chosenProgram = program === "" && activeProgram !== null ? activeProgram : pick(program, choices.programs);
 
-  const launch = (request: Launch, setup: string | null): void => {
+  const beginFocusIntent = (): RunFocusIntent => {
+    focusIntent.current?.dispose();
+    const owner = focusOwner instanceof Element ? focusOwner : document.activeElement;
+    const intent = watchRunFocusIntent(owner);
+    focusIntent.current = intent;
+    focusIntentHandedOff.current = false;
+    return intent;
+  };
+  const launch = (request: Launch, setup: string | null, intent = beginFocusIntent()): void => {
     setBusy(true);
     setRefusal(null);
-    void launcher.launch(request).then((outcome) => {
-      if (!mounted.current) return;
+    void launcher.launch(request, {
+      focusPlayer: true,
+      focusOwner: intent.owner,
+      isFocusIntentCurrent: intent.isCurrent,
+    }).then((outcome) => {
+      if (!mounted.current) { intent.dispose(); return; }
       setBusy(false);
       if (!outcome.ok) {
+        intent.dispose();
         setRefusal(outcome.message);
         return;
       }
+      focusIntentHandedOff.current = true;
+      releaseFocusIntentWhenStarted(outcome.handle, intent);
       onDone?.({ kind: "launched", handle: outcome.handle, setup });
+    }).catch((error: unknown) => {
+      intent.dispose();
+      if (!mounted.current) return;
+      setBusy(false);
+      setRefusal(error instanceof Error ? error.message : String(error));
     });
   };
   const base = { main: chosenMain, projectFolder: layout.projectFolder };
@@ -337,16 +365,28 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const save = async (andRun: boolean): Promise<void> => {
     if (onSave === undefined) return;
     const trimmed = name.trim();
+    const intent = andRun ? beginFocusIntent() : null;
     setBusy(true);
     setRefusal(null);
-    const problem = await onSave(setupOf(trimmed), initial?.name ?? null);
-    if (!mounted.current) return;
+    let problem: string | null;
+    try {
+      problem = await onSave(setupOf(trimmed), initial?.name ?? null);
+    } catch (error) {
+      intent?.dispose();
+      if (mounted.current) {
+        setBusy(false);
+        setRefusal(error instanceof Error ? error.message : String(error));
+      }
+      return;
+    }
+    if (!mounted.current) { intent?.dispose(); return; }
     setBusy(false);
     if (problem !== null) {
+      intent?.dispose();
       setRefusal(problem);
       return;
     }
-    if (andRun) launch(request(activeTab, trimmed), trimmed);
+    if (andRun) launch(request(activeTab, trimmed), trimmed, intent ?? undefined);
     else onDone?.({ kind: "saved", setup: trimmed });
   };
   const remove = async (): Promise<void> => {

@@ -1,0 +1,83 @@
+# Approved 2026-12-14. Exact launch rules and acceptance are in the epic and inception proposal.
+# Siblings use integer IDs; external repo issues are listed in references (not internal after IDs).
+# Epic 9.38 is a delivered prerequisite (#5117 closed by #5118), cited in story 1 rather than a scheduling gate; its older store row still reads planned.
+
+[[entry]]
+id = 1
+tracker_id = "#5178"
+type = "story"
+title = "Publish a versioned release and resolve it in staging"
+description = "Own the shared release record and promotion seam: exact version, channel, artifact identity, matching player, docs identity/link, and availability; keep immutable tagged artifacts private and wire a single minor link through to a complete staged release."
+verify = "From a tagged staging release, follow its minor link, create and save a disposable project, run it in that release's player, resolve the release record's fixture Help link and restore the exact asset set by digest. An incomplete upload cannot be promoted and the private archive refuses anonymous downloads. Use a fixture docs endpoint here; no Help command changes or live website prerequisite."
+covers = ["WR-1", "WR-3"]
+after = []
+hitl = false
+risk = "medium"
+references = ["Delivered prerequisite: #5117 (9.38), merged in #5118 — existing editor channel origins.", "Code: tools/canary/assemble.mjs and .github/workflows/canary.yml."]
+
+[[entry]]
+id = 2
+tracker_id = "#5179"
+type = "story"
+title = "Keep stable minor pins and projects safe across releases"
+description = "Add the default and stable minor selectors, update notices, and version-safe browser project/session handling. Expose the exact running version and a shared notice path that beta can reuse."
+verify = "Promote a patch and a newer minor in staging. Fresh default and pinned links show the versions they really loaded, the old pin moves only to its patch, and its polite notice points to current stable. An already-open tab keeps its own version, player and unsaved work, including when the creator follows an update link. On the same profile, prove the older pin still finds and saves a compatible project after using a newer minor, without changing the file's format version. Exercise both a fresh incompatible open and a stale save from an already-open old tab after the newer editor rewrites the backing file: neither can write the incompatible bytes or discard pending edits. Cover folder-backed and browser-storage projects, including an installed or cached editor."
+covers = ["WR-1", "WR-2"]
+after = [1]
+hitl = false
+risk = "high"
+references = ["ADR 0022 D2 and D14.2: same-version writers and conflicts; ADR 0048: browser-stored projects; ADR 0038: command registry."]
+
+[[entry]]
+id = 3
+tracker_id = "#5180"
+type = "story"
+title = "Connect editor Help to released documentation"
+description = "Use the release record for online Help links without replacing the bundled Help owned by Epic 33. Website #3 can use a preview release record to prove its links; website #4 consumes staging records and returns matching snapshot and topic URLs. For a public candidate, the product supplies the exact content and topic IDs, and the website acknowledges those deep links before launch. Neither repository waits for the other's production cutover."
+verify = "With two visibly different staging snapshots open, follow the same topic from both editors and reload each URL; the links and search match the selected snapshot. Use representative beta, shared-snapshot and withdrawn records without needing those launch paths already implemented. Bundled Help still works offline. Missing required snapshots or topics prevent public promotion rather than falling back to latest."
+covers = ["WR-3"]
+after = [1]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/website/issues/4 — required external provider; website#3 is its prerequisite.", "https://github.com/tk-reawakened/website/issues/5 — publication ownership; product Help belongs to #4798 and #4799."]
+
+[[entry]]
+id = 4
+tracker_id = "#5181"
+type = "story"
+title = "Publish opt-in betas without exposing stable projects by default"
+description = "Stage named betas at direct URLs on the beta origin and implement the chosen project-copy and beta retention policies. Record the owner's answers on original-folder access and expiry before building this story, including exactly which actions are allowed or refused and what an expired URL shows. Public activation belongs to story 6."
+verify = "Open staged beta.1 by direct URL, publish beta.2 to staging, then confirm beta.1 advertises beta.2 but does not load it or move the stable default. Stable recents and browser-owned projects do not appear in beta. Edit a separately named copy made via the supported folder/ZIP path and prove the original is unchanged. Check both allowed and refused original-folder actions under the approved policy and what a retired beta URL shows."
+covers = ["WR-2", "WR-4"]
+after = [2]
+hitl = true
+risk = "high"
+references = ["#5117 — separate beta origin; use story 2’s notice surface.", "ADR 0048 — browser-stored projects and ZIP backup/import."]
+unknown = "Confirm beta original-folder access (proposed copy-first with compatible opt-in) and beta expiry (proposed end of the target release cycle with an explanatory landing page) before implementation."
+
+[[entry]]
+id = 5
+tracker_id = "#5182"
+type = "story"
+title = "Patch or disable an unsafe hosted build"
+description = "Add a documented, access-controlled and auditable incident procedure that can disable a stable or beta build independently of the stored artifact, move a minor pin to a verified patch on the same line, and avoid giving alternate served URLs a way to launch retired code."
+verify = "Use a staging release-state matrix for the stable default, minor pin, exact beta launch URL, fixture docs and private archive. Exercise normal older-minor retention, same-line replacement, withdrawal with and without a safe alternative, and restoration with a new compatible patch. Check all served launch paths after a documented cache propagation bound, including returning online browsers with an old cached editor. Verify an operator can still retrieve the withdrawn artifact by digest and anonymous access is refused. State and demonstrate the limit for offline copies; do not wipe project data or force-reload active sessions."
+covers = ["WR-5"]
+after = [2, 4]
+hitl = false
+risk = "high"
+references = ["Story 1 owns the private archive and release record; story 4 supplies staged beta URLs."]
+
+[[entry]]
+id = 6
+tracker_id = "#5183"
+type = "story"
+title = "Rehearse public beta and cut over the stable release channel"
+description = "Rehearse promotion, patch, disable and recovery before the first public beta. Require verified docs deep links and a working withdrawal control for every public beta and stable release. Before handing the stable hostname over at the first stable release, remove the canary's redirect step and drain or cancel runs that can still deploy it. Publish the availability, exceptional support and safety withdrawal policy."
+verify = "Rehearse two stable minors and a beta with matching Help, including real beta and retired-release docs links. On the public stable and beta launch paths check shipped security headers and accessible license notices. At stable cutover, reopen online from a profile with the earlier offline editor installed on the stable origin: it reaches tagged stable, stored projects remain accessible, and an already-open dirty session is not force-reloaded. Check first launch, save, Run and Help; confirm a later canary deployment affects only canary."
+covers = ["WR-1", "WR-2", "WR-3", "WR-4", "WR-5"]
+after = [3, 5, "33.43", "33.44"]
+hitl = true
+risk = "high"
+references = ["https://github.com/tk-reawakened/website/issues/5 — actual content republishing for public activation.", "#5117 and .github/workflows/canary.yml — temporary canary redirect to remove before handover."]
+plan_checkpoint = true

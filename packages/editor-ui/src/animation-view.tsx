@@ -1,14 +1,15 @@
 import { createEditTracker, animationTileBitmapBytes, type PendingEdits, type AnimationFrame, type AnimationAuthoring } from "@tk-reawakened/editor-model";
 import { CheckpointView } from "./checkpoint-view.tsx";
-import { ANIMATION_FRAME_LIMIT, listCandidates, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteGifPreview, spritePicturePreview, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, unusableName, type AnimationCommand, type AnimationDocumentSnapshot, type AssetCandidate } from "@tk-reawakened/editor-model";
+import { ANIMATION_FRAME_LIMIT, fitZoom, listCandidates, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteGifPreview, spritePicturePreview, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, unusableName, type AnimationCommand, type AnimationDocumentSnapshot, type AssetCandidate } from "@tk-reawakened/editor-model";
 import type { DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
-import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
 import type { ViewDocument } from "./mount.ts";
 import { TilesetBrowser, type TilesetBrowserContext } from "./tileset-browser.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandAction } from "./command-action.tsx";
+import { DocumentHeader, documentFileName, documentFolders } from "./document-header.tsx";
 
 export interface AnimationViewDocument extends ViewDocument<AnimationDocumentSnapshot, AnimationCommand> {}
 
@@ -36,6 +37,50 @@ function topLeftKey(picture: { readonly rgba: Uint8Array }): { readonly r: numbe
   return { r: picture.rgba[0] ?? 0, g: picture.rgba[1] ?? 0, b: picture.rgba[2] ?? 0 };
 }
 
+interface FramePicture { readonly width: number; readonly height: number; readonly rgba: Uint8Array }
+
+/** One frame drawn on the animation's canvas, as a game draws it; `null` when its image is empty or cannot be read. */
+async function framePicture(fs: AnimationViewProps["fs"], projectId: string, layout: ReturnType<typeof projectLayoutForDocumentPath>, frame: AnimationFrame, width: number, height: number): Promise<FramePicture | null> {
+  const reference = frame.image.trim();
+  if (reference === "") return null;
+  const load = async (path: string): Promise<Uint8Array | null> => {
+    const rooted = path.startsWith("Tiles/") ? `${reservedFolder(layout, "tiles")}/${path.slice(6)}` : path;
+    const read = await fs.readProject(projectId, rooted);
+    return read.ok ? read.value : null;
+  };
+  let source: FramePicture | null = null;
+  if (BITMAP.test(reference)) {
+    const path = referencePath(layout, "bitmaps", reference);
+    const bytes = await load(path);
+    if (bytes !== null && reference.toLowerCase().endsWith(".tbm")) source = await spriteTileBitmapPreviewFromAssets(bytes, path, load);
+    else if (bytes !== null && GIF.test(reference)) source = spriteGifPreview(bytes, path)?.frames[0] ?? null;
+    else if (bytes !== null) source = spritePicturePreview(bytes, path);
+  } else source = await spriteTileFrameFromReference(reference, load);
+  return source === null ? null : spriteAnimationCanvasPreview(source, width, height, frame.transparent, BITMAP.test(reference));
+}
+
+function drawPicture(target: HTMLCanvasElement | null, picture: FramePicture | null): void {
+  if (target === null || picture === null || typeof ImageData === "undefined") return;
+  const context = target.getContext("2d");
+  if (context === null) return;
+  target.width = picture.width;
+  target.height = picture.height;
+  context.putImageData(new ImageData(new Uint8ClampedArray(picture.rgba), picture.width, picture.height), 0, 0);
+}
+
+/** A frame's small picture in the strip. The button beside it names the frame, so the canvas says nothing itself. */
+function FrameThumbnail({ load, version }: { readonly load: () => Promise<FramePicture | null>; readonly version: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [picture, setPicture] = useState<FramePicture | null>(null);
+  useEffect(() => {
+    let active = true;
+    void load().then((next) => { if (active) setPicture(next); }, () => { if (active) setPicture(null); });
+    return () => { active = false; };
+  }, [version]);
+  useEffect(() => drawPicture(canvas.current, picture), [picture]);
+  return <span class="tkr-animation-thumb" aria-hidden="true">{picture === null ? null : <canvas ref={canvas} />}</span>;
+}
+
 /** Story 12.7: author a binary animation in the shared view, with staged image and 4×4 TBM wizards. */
 export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEdits }: AnimationViewProps) {
   const snapshot = useDocumentSnapshot(doc);
@@ -49,6 +94,8 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
   useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
   const [busy, setBusy] = useState(false);
   const [recoveryVersion, setRecoveryVersion] = useState(0);
+  // Recovery records belong to Project recovery; they show here only while a write from this editor is unfinished.
+  const [recoveryNeeded, setRecoveryNeeded] = useState(false);
   const [imageOrder, setImageOrder] = useState<readonly AssetCandidate[]>([]);
   const [selected, setSelected] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -65,6 +112,8 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
   const [stagedTile, setStagedTile] = useState<{ readonly name: string; readonly path: string; readonly bytes: Uint8Array; readonly picture: { readonly width: number; readonly height: number; readonly rgba: Uint8Array } } | null>(null);
   const [tileFrames, setTileFrames] = useState<readonly NonNullable<typeof stagedTile>[]>([]);
   const [brush, setBrush] = useState<BrowserSelection | null>(browser?.session.getSnapshot().selection ?? null);
+  const stage = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tileCanvas = useRef<HTMLCanvasElement>(null);
   const currentIndex = Math.max(0, Math.min(selected, Math.max(0, snapshot.frames.length - 1)));
@@ -88,45 +137,28 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
 
   useEffect(() => {
     let active = true;
-    const reference = current.image.trim();
-    if (reference === "") { setPreview(null); return () => { active = false; }; }
-    const load = async (path: string): Promise<Uint8Array | null> => {
-      const rooted = path.startsWith("Tiles/") ? `${reservedFolder(layout, "tiles")}/${path.slice(6)}` : path;
-      const read = await fs.readProject(identity.projectId, rooted);
-      return read.ok ? read.value : null;
-    };
-    void (async () => {
-      let source: { readonly width: number; readonly height: number; readonly rgba: Uint8Array } | null = null;
-      if (BITMAP.test(reference)) {
-        const path = referencePath(layout, "bitmaps", reference);
-        const bytes = await load(path);
-        if (bytes !== null && reference.toLowerCase().endsWith(".tbm")) source = await spriteTileBitmapPreviewFromAssets(bytes, path, load);
-        else if (bytes !== null && GIF.test(reference)) source = spriteGifPreview(bytes, path)?.frames[0] ?? null;
-        else if (bytes !== null) source = spritePicturePreview(bytes, path);
-      } else source = await spriteTileFrameFromReference(reference, load);
-      if (active) setPreview(source === null ? null : spriteAnimationCanvasPreview(source, snapshot.width, snapshot.height, current.transparent, BITMAP.test(reference)));
-    })().catch((error: unknown) => { if (active) setMessage(`Frame preview unavailable: ${errorMessage(error)}`); });
+    void framePicture(fs, identity.projectId, layout, current, snapshot.width, snapshot.height)
+      .then((picture) => { if (active) setPreview(picture); })
+      .catch((error: unknown) => { if (active) setMessage(`Frame preview unavailable: ${errorMessage(error)}`); });
     return () => { active = false; };
   }, [current.image, current.transparent, fs, identity.path, identity.projectId, snapshot.width, snapshot.height, assetRevision]);
 
-  useEffect(() => {
-    const target = canvas.current;
-    if (target === null || preview === null || typeof ImageData === "undefined") return;
-    const context = target.getContext("2d");
-    if (context === null) return;
-    target.width = preview.width;
-    target.height = preview.height;
-    context.putImageData(new ImageData(new Uint8ClampedArray(preview.rgba), preview.width, preview.height), 0, 0);
+  useEffect(() => drawPicture(canvas.current, preview), [preview]);
+  useEffect(() => drawPicture(tileCanvas.current, stagedTile?.picture ?? null), [stagedTile]);
+  // The preview is as large as whole-pixel zoom lets it be, so every image pixel keeps hard edges.
+  useLayoutEffect(() => {
+    const element = stage.current;
+    if (element === null || preview === null) return undefined;
+    const fit = (): void => {
+      const rect = element.getBoundingClientRect();
+      setZoom(fitZoom(preview.width, preview.height, rect.width - 32, rect.height - 32));
+    };
+    fit();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(fit);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [preview]);
-  useEffect(() => {
-    const target = tileCanvas.current;
-    if (target === null || stagedTile === null || typeof ImageData === "undefined") return;
-    const context = target.getContext("2d");
-    if (context === null) return;
-    target.width = stagedTile.picture.width;
-    target.height = stagedTile.picture.height;
-    context.putImageData(new ImageData(new Uint8ClampedArray(stagedTile.picture.rgba), target.width, target.height), 0, 0);
-  }, [stagedTile]);
 
   useEffect(() => {
     if (!imagesOpen || browser === undefined) return;
@@ -205,7 +237,7 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
       const result = await authoring.commitAnimation({ type: "replace-animation", frames, width: empty ? firstAdded.picture.width : snapshot.width, height: empty ? firstAdded.picture.height : snapshot.height, delay: snapshot.delay }, []);
       if (!result.ok) { setMessage(result.error.message); return; }
       setRecoveryVersion((value) => value + 1);
-      if (result.value.files.some((file) => file.status !== "written")) { setMessage("Creation stopped. Review project recovery and retry remaining files."); return; }
+      if (result.value.files.some((file) => file.status !== "written")) { setRecoveryNeeded(true); setMessage("Creation stopped. Review project recovery and retry remaining files."); return; }
       setSelected(currentIndex); setImagesOpen(false); setImageSelection(new Set()); setImageOrder([]);
       setMessage("Animation created and saved.");
     } finally { setBusy(false); }
@@ -242,7 +274,7 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
       const result = await authoring.commitAnimation({ type: "replace-animation", frames, width: empty ? staged[0]!.picture.width : snapshot.width, height: empty ? staged[0]!.picture.height : snapshot.height, delay: snapshot.delay }, staged);
       if (!result.ok) { setMessage(result.error.message); return; }
       setRecoveryVersion((value) => value + 1);
-      if (result.value.files.some((file) => file.status !== "written")) { setMessage("Creation stopped. Review project recovery and retry remaining files."); return; }
+      if (result.value.files.some((file) => file.status !== "written")) { setRecoveryNeeded(true); setMessage("Creation stopped. Review project recovery and retry remaining files."); return; }
       setSelected(currentIndex); setStagedTile(null); setTileFrames([]); setTileOpen(false);
       setMessage("Tile frames and animation saved.");
     } finally { setBusy(false); }
@@ -250,40 +282,39 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
 
   const disabled = busy || readOnly || snapshot.conflict !== null || snapshot.saving;
   return <main class="tkr-animation-editor" aria-label="Animation editor">
-    <header class="tkr-animation-toolbar">
-      <h1>Animation</h1>
+    <DocumentHeader class="tkr-animation-header" icon="image" trail={["Animation", ...documentFolders(identity.path)]} title={documentFileName(identity.path)}>
       <CommandAction command="animation.save" description="Write this animation as it is now. Nothing is written when the animation is read only or busy." disabled={disabled} run={() => { void save(); }} attributes={{ "data-editor-save": "true" }}>Save</CommandAction>
-      <label>Canvas width <input type="number" min="1" step="1" value={typeValue("width")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, width: value })); void scalar("width", value); }} /></label>
-      <label>Canvas height <input type="number" min="1" step="1" value={typeValue("height")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, height: value })); void scalar("height", value); }} /></label>
-      <label>Global delay (seconds) <input type="number" min="0" step="0.001" value={typeValue("delay")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, delay: value })); void scalar("delay", value); }} /></label>
-      <CommandAction command="animation.playToggle" description="Play the frames in order, or stop the preview. Playback changes no file." disabled={disabled || snapshot.frames.length === 0} run={() => setPlaying((value) => !value)}>{playing ? "Stop playback" : "Play"}</CommandAction>
-    </header>
+    </DocumentHeader>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <p role="alert">Resolve the file conflict before editing this animation.</p>}
-    <section class="tkr-animation-timeline" aria-label="Animation frames">
-      <CommandAction command="animation.previousFrame" description="Show the frame before this one. It changes no file." disabled={disabled || currentIndex === 0} run={() => setSelected((index) => Math.max(0, index - 1))}>Previous frame</CommandAction>
-      <output aria-live="polite">Frame {snapshot.frames.length === 0 ? 0 : currentIndex + 1} of {snapshot.frames.length}</output>
-      <CommandAction command="animation.nextFrame" description="Show the frame after this one. It changes no file." disabled={disabled || currentIndex + 1 >= snapshot.frames.length} run={() => setSelected((index) => Math.min(snapshot.frames.length - 1, index + 1))}>Next frame</CommandAction>
-      <CommandAction command="animation.appendFrame" description="Add an empty frame at the end as one undoable edit. Nothing is saved until Save." disabled={disabled || snapshot.frames.length >= ANIMATION_FRAME_LIMIT} run={() => { void run({ type: "insert-animation-frame", index: snapshot.frames.length, frame: { ...EMPTY_FRAME, transparent: { ...EMPTY_FRAME.transparent } } }).then((added) => { if (added) setSelected(snapshot.frames.length); }); }}>Append frame</CommandAction>
-      <CommandAction command="animation.insertBefore" description="Copy this frame and put the copy before it as one undoable edit. Nothing is saved until Save." disabled={disabled || snapshot.frames.length >= ANIMATION_FRAME_LIMIT} run={() => { void run({ type: "insert-animation-frame", index: currentIndex, frame: { ...current, transparent: { ...current.transparent } } }); }}>Insert before</CommandAction>
-      <CommandAction command="animation.deleteFrame" description="Remove the current frame as one undoable edit. Nothing is saved until Save." disabled={disabled || snapshot.frames.length === 0} run={() => { void run({ type: "delete-animation-frame", index: currentIndex }).then((deleted) => { if (deleted) setSelected((index) => Math.max(0, index - 1)); }); }}>Delete frame</CommandAction>
-      <CommandAction command="animation.moveEarlier" description="Swap this frame with the one before it as one undoable edit. Nothing is saved until Save." disabled={disabled || currentIndex === 0} run={() => { void run({ type: "move-animation-frame", from: currentIndex, to: currentIndex - 1 }).then((moved) => { if (moved) setSelected(currentIndex - 1); }); }}>Move earlier</CommandAction>
-      <CommandAction command="animation.moveLater" description="Swap this frame with the one after it as one undoable edit. Nothing is saved until Save." disabled={disabled || currentIndex + 1 >= snapshot.frames.length} run={() => { void run({ type: "move-animation-frame", from: currentIndex, to: currentIndex + 1 }).then((moved) => { if (moved) setSelected(currentIndex + 1); }); }}>Move later</CommandAction>
-      {snapshot.frames.map((frame, index) => <button type="button" key={index} data-editor-commands="exclude" aria-current={index === currentIndex ? "true" : undefined} onClick={() => setSelected(index)}>Frame {index + 1}: {frame.image || "empty"}</button>)}
-    </section>
-    <section class="tkr-animation-frame-editor" aria-label={`Frame ${currentIndex + 1} properties`}>
-      <label>Image reference <input value={typeValue("image")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, image: value })); void updateFrame("image", value); }} /></label>
-      {/\.tbm$/i.test(current.image.trim()) && browser?.openSource !== undefined && <CommandAction command="animation.openFrameImage" description="Open this frame's tile bitmap in its own editor. Nothing in the animation changes." run={() => {
-        const origin = identity.path;
-        const path = referencePath(layout, "bitmaps", current.image.trim());
-        void browser.openSource?.({ path, tile: null, context: null }).then((message) => { if (doc.identity.path === origin && message !== null) setMessage(message); });
-      }}>Open frame image</CommandAction>}
-      <label>Sound reference <input value={typeValue("sound")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, sound: value })); void updateFrame("sound", value); }} /></label>
-      <fieldset><legend>Transparency key (RGB)</legend>
-        {(["red", "green", "blue"] as const).map((channel) => <label key={channel}>{channel} <input type="number" min="0" max="255" value={typeValue(channel)} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, [channel]: value })); void updateFrame(channel, value); }} /></label>)}
-      </fieldset>
-      <div class="tkr-animation-preview">{preview === null ? <p role="status">No frame preview is available.</p> : <canvas ref={canvas} role="img" aria-label={`Animation frame ${currentIndex + 1} preview`} />}</div>
-    </section>
+    <div class="tkr-animation-body">
+      <div class="tkr-animation-main">
+        <div class="tkr-animation-preview" ref={stage}>{preview === null
+          ? <p role="status">{snapshot.frames.length === 0 ? "This animation has no frames yet. Add some below." : "No frame preview is available."}</p>
+          : <canvas ref={canvas} role="img" aria-label={`Animation frame ${currentIndex + 1} preview`} style={{ width: `${preview.width * zoom}px`, height: `${preview.height * zoom}px` }} />}</div>
+        <section class="tkr-animation-timeline" aria-label="Animation frames">
+          <div class="tkr-animation-transport" role="group" aria-label="Frame playback">
+            <CommandAction command="animation.firstFrame" icon="first" description="Show the first frame. It changes no file." disabled={disabled || currentIndex === 0} run={() => setSelected(0)}>First frame</CommandAction>
+            <CommandAction command="animation.previousFrame" icon="previous" description="Show the frame before this one. It changes no file." disabled={disabled || currentIndex === 0} run={() => setSelected((index) => Math.max(0, index - 1))}>Previous frame</CommandAction>
+            <CommandAction command="animation.playToggle" icon={playing ? "stop" : "play"} description="Play the frames in order, or stop the preview. Playback changes no file." disabled={disabled || snapshot.frames.length === 0} run={() => setPlaying((value) => !value)}>{playing ? "Stop playback" : "Play"}</CommandAction>
+            <CommandAction command="animation.nextFrame" icon="next" description="Show the frame after this one. It changes no file." disabled={disabled || currentIndex + 1 >= snapshot.frames.length} run={() => setSelected((index) => Math.min(snapshot.frames.length - 1, index + 1))}>Next frame</CommandAction>
+            <CommandAction command="animation.lastFrame" icon="last" description="Show the last frame. It changes no file." disabled={disabled || currentIndex + 1 >= snapshot.frames.length} run={() => setSelected(snapshot.frames.length - 1)}>Last frame</CommandAction>
+            <output aria-live="polite">Frame {snapshot.frames.length === 0 ? 0 : currentIndex + 1} of {snapshot.frames.length}</output>
+          </div>
+          <div class="tkr-animation-strip" role="group" aria-label="Frame strip">
+            {snapshot.frames.map((frame, index) => <button type="button" key={index} class="tkr-animation-frame" data-editor-commands="exclude" aria-label={`Frame ${index + 1}: ${frame.image || "empty"}`} title={frame.image || "Empty frame"} aria-current={index === currentIndex ? "true" : undefined} onClick={() => setSelected(index)}>
+              <FrameThumbnail load={() => framePicture(fs, identity.projectId, layout, frame, snapshot.width, snapshot.height)} version={`${frame.image}|${frame.transparent.r},${frame.transparent.g},${frame.transparent.b}|${snapshot.width}x${snapshot.height}|${assetRevision}`} />
+              <span>{index + 1}</span>
+            </button>)}
+          </div>
+          <div class="tkr-animation-frame-actions" role="toolbar" aria-label="Change frames">
+            <CommandAction command="animation.appendFrame" icon="append" description="Add an empty frame at the end as one undoable edit. Nothing is saved until Save." disabled={disabled || snapshot.frames.length >= ANIMATION_FRAME_LIMIT} run={() => { void run({ type: "insert-animation-frame", index: snapshot.frames.length, frame: { ...EMPTY_FRAME, transparent: { ...EMPTY_FRAME.transparent } } }).then((added) => { if (added) setSelected(snapshot.frames.length); }); }}>Append frame</CommandAction>
+            <CommandAction command="animation.insertBefore" icon="insertBefore" description="Copy this frame and put the copy before it as one undoable edit. Nothing is saved until Save." disabled={disabled || snapshot.frames.length >= ANIMATION_FRAME_LIMIT} run={() => { void run({ type: "insert-animation-frame", index: currentIndex, frame: { ...current, transparent: { ...current.transparent } } }); }}>Insert before</CommandAction>
+            <CommandAction command="animation.moveEarlier" icon="moveEarlier" description="Swap this frame with the one before it as one undoable edit. Nothing is saved until Save." disabled={disabled || currentIndex === 0} run={() => { void run({ type: "move-animation-frame", from: currentIndex, to: currentIndex - 1 }).then((moved) => { if (moved) setSelected(currentIndex - 1); }); }}>Move earlier</CommandAction>
+            <CommandAction command="animation.moveLater" icon="moveLater" description="Swap this frame with the one after it as one undoable edit. Nothing is saved until Save." disabled={disabled || currentIndex + 1 >= snapshot.frames.length} run={() => { void run({ type: "move-animation-frame", from: currentIndex, to: currentIndex + 1 }).then((moved) => { if (moved) setSelected(currentIndex + 1); }); }}>Move later</CommandAction>
+            <CommandAction command="animation.deleteFrame" icon="trash" description="Remove the current frame as one undoable edit. Nothing is saved until Save." disabled={disabled || snapshot.frames.length === 0} run={() => { void run({ type: "delete-animation-frame", index: currentIndex }).then((deleted) => { if (deleted) setSelected((index) => Math.max(0, index - 1)); }); }}>Delete frame</CommandAction>
+          </div>
+        </section>
     {browser !== undefined && <section class="tkr-animation-wizards" aria-label="Frame creation wizards">
       <details open={imagesOpen} onToggle={(event) => setImagesOpen(event.currentTarget.open)}>
         <summary>Build from sorted Bitmap images</summary>
@@ -330,7 +361,32 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
         {browser !== undefined && <TilesetBrowser context={browser} />}
       </details>
     </section>}
-    {authoring !== undefined && <CheckpointView groups={authoring} version={recoveryVersion} />}
+      </div>
+      <aside class="tkr-animation-properties" aria-label="Animation properties">
+        <section class="tkr-animation-frame-editor" aria-label={`Frame ${currentIndex + 1} properties`}>
+          <h3>Frame {snapshot.frames.length === 0 ? "" : currentIndex + 1}</h3>
+          <label>Image reference <input value={typeValue("image")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, image: value })); void updateFrame("image", value); }} /></label>
+          {/\.tbm$/i.test(current.image.trim()) && browser?.openSource !== undefined && <CommandAction command="animation.openFrameImage" description="Open this frame's tile bitmap in its own editor. Nothing in the animation changes." run={() => {
+        const origin = identity.path;
+        const path = referencePath(layout, "bitmaps", current.image.trim());
+        void browser.openSource?.({ path, tile: null, context: null }).then((message) => { if (doc.identity.path === origin && message !== null) setMessage(message); });
+      }}>Open frame image</CommandAction>}
+          <label>Sound reference <input value={typeValue("sound")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, sound: value })); void updateFrame("sound", value); }} /></label>
+          <fieldset><legend>Transparency key (RGB)</legend>
+        {(["red", "green", "blue"] as const).map((channel) => <label key={channel}>{channel} <input type="number" min="0" max="255" value={typeValue(channel)} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, [channel]: value })); void updateFrame(channel, value); }} /></label>)}
+      </fieldset>
+        </section>
+        <section class="tkr-animation-settings" aria-label="Whole animation">
+          <h3>Whole animation</h3>
+          <div class="tkr-animation-size">
+          <label>Canvas width <input type="number" min="1" step="1" value={typeValue("width")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, width: value })); void scalar("width", value); }} /></label>
+          <label>Canvas height <input type="number" min="1" step="1" value={typeValue("height")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, height: value })); void scalar("height", value); }} /></label>
+          </div>
+          <label>Global delay (seconds) <input type="number" min="0" step="0.001" value={typeValue("delay")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, delay: value })); void scalar("delay", value); }} /></label>
+        </section>
+      </aside>
+    </div>
+    {authoring !== undefined && recoveryNeeded && <CheckpointView groups={authoring} version={recoveryVersion} />}
     {message !== null && <p role="status">{message}</p>}
   </main>;
 }

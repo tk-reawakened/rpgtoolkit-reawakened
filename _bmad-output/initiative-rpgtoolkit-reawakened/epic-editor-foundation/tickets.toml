@@ -239,6 +239,19 @@ hitl = true
 risk = "medium"
 
 [[entry]]
+id = 40
+tracker_id = "#5209"
+type = "spike"
+title = "P3: Verify symlink targets remain stable across SCM staging"
+description = "Determine whether an external process can retarget a POSIX symlink between stage preflight and the adapter reading its target, so the staged Git tree can differ from the preview. The reviewer traced but did not reproduce the race. No ticket waits on the answer; the owner requested this P3 evidence check after story 11.15 merged."
+verify = "A deterministic selected-folder browser and Electron experiment either reproduces or rules out a preview/index mismatch; evidence and the owner's conclusion are recorded in this issue and the 11.15 plan."
+covers = ["CAP-18"]
+references = ["_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-foundation/story-offer-shared-git-surface-in-browser-and-desktop-hosts-plan.md#review-triage-log"]
+after = [15]
+hitl = true
+risk = "low"
+
+[[entry]]
 id = 19
 tracker_id = "#2182"
 type = "spike"
@@ -422,3 +435,66 @@ references = ["docs/editor-features.md#reawakened-rules-for-the-editor-frame-sto
 after = [30]
 hitl = false
 risk = "low"
+
+[[entry]]
+id = 35
+tracker_id = "#5109"
+type = "story"
+title = "Offer safe, user-controlled updates for the standalone editor"
+description = "Include the editor service-worker source in the cache fingerprint and make a waiting update visible through a persistent, accessible update action. The action must wait for serialized writes, refuse dirty documents or draft-held edits, and activate only when the requesting page is the sole editor client; do not force other tabs to reload or claim them, and retain older shell caches while they may still be in use."
+verify = "A release that changes only the editor worker produces a new tkr-editor-shell cache name; after one active editor has an updated worker waiting, the app shows the update action but does not activate until the user requests it; dirty or draft-held state and a second editor window each prevent activation without reloading or losing work; after the other window closes, a clean explicit request activates and reloads only the requesting page, and old cache cleanup occurs only when no other editor client can use it; player caches and project data are unchanged."
+covers = ["CAP-15", "CAP-18"]
+references = ["code - tools/browser/editor-web/worker.js and tools/browser/build.mjs", "code - tools/browser/editor-web/main.tsx, index.html and tools/browser/tests/editor-update.spec.ts", "related - issue #3148 (installable editor PWA)"]
+after = [24]
+hitl = false
+risk = "high"
+
+[[entry]]
+id = 36
+tracker_id = "#5158"
+type = "bug"
+title = "Hand keyboard focus to the embedded game after Run"
+description = "Let a creator use the keyboard in the embedded game as soon as an explicit Run is ready. Leave focus alone when the creator moves elsewhere during launch. Do not simulate gameplay input or a media gesture."
+verify = "In Chromium, Run an authored game whose startup waits for a key. Send a page keyboard event without focusing or clicking the iframe and observe the startup program advance. No audio resume is requested before that input. Delay a second launch, move focus to editor chrome, release the player, and prove that focus stays in the editor."
+covers = ["CAP-15", "CAP-18", "T-07", "T-41"]
+references = ["docs/editor-features.md#t-07", "docs/adr/0038-every-editor-action-is-a-registered-command.md", "docs/spec/engine/runners.md#input-and-focus"]
+after = [8]
+hitl = false
+risk = "medium"
+
+[[entry]]
+id = 37
+tracker_id = "#5159"
+type = "bug"
+title = "Distinguish focus-paused runs from Running in the editor"
+description = "Tell the creator when the embedded run has actually paused on focus loss. This is separate from keyboard focus handoff, a game-authored input wait and loading a file. Whether this needs a RunState contract change or a focus-derived presentation is an implementation decision."
+verify = "In a real browser, blur and refocus a running embedded game. The editor shows a distinct focus-paused indication while ticks are halted, then Running on resume, without confusing either state with loading or an in-game input wait."
+covers = ["CAP-15", "CAP-18", "T-07"]
+references = ["docs/spec/engine/runners.md#input-and-focus", "docs/editor-features.md#t-07"]
+after = [8]
+hitl = false
+risk = "low"
+
+[[entry]]
+id = 38
+tracker_id = "#5172"
+type = "bug"
+title = "Prove a nonfocusable editor click prevents player focus handoff"
+description = "The post-release iframe-focus assertion already exists; prove it detects loss of pointer-based focus cancellation at both independent layers. Keep this as P3 test-infrastructure work with no product change."
+verify = "With pointer-down cancellation bypassed at both independent layers and other guards intact, the exact Chromium case reaches Running/Stalled then fails at the post-release iframe-not-focused assertion; after restoring code it passes. Keep #5172 open until this evidence is recorded."
+covers = ["CAP-15", "CAP-18", "T-07"]
+after = [36]
+hitl = false
+risk = "low"
+[[entry]]
+id = 39
+tracker_id = "#5204"
+type = "story"
+title = "[11.39] Match navigator chevrons and open Game settings"
+description = "Match Game and Files disclosure icons and make the active game's existing editable settings document reachable from Game navigation."
+verify = "Game groups and Files folders use the same thin line chevron with matching orientation while retaining truthful aria-expanded state and keyboard controls; Game shows an accessible Game settings item before asset groups; its registered command opens the active .gam settings document or explains why it is unavailable; edits save and read back through the existing path; browser evidence shows the route and matched icons, with both navigators usable across themes and narrow layout."
+covers = ["CAP-15", "CAP-18", "T-02"]
+references = ["docs/adr/0038-every-editor-action-is-a-registered-command.md", "docs/design/connected-editor/README.md", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1704", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4886", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/4888", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5204"]
+after = [6, 31, 32]
+hitl = false
+risk = "medium"

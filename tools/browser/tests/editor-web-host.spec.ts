@@ -39,6 +39,7 @@ function sampleProjectFiles(): PickerInput[] {
 }
 const validCharacter = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/character/character_minor8.tem", import.meta.url)));
 const validItem = Array.from(readFileSync(new URL("../../../docs/spec/examples/versions/item/item_minor7.itm", import.meta.url)));
+const characterWorkspaceGif = Array.from(readFileSync(new URL("../../../packages/core/test/fixtures/authored/gif-anim89a.gif", import.meta.url)));
 
 // Keep the action timeline when this intermittently stalls in CI (#2550).
 test.use({ trace: "retain-on-failure" });
@@ -56,7 +57,7 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
   await page.locator("#open-session").setInputFiles("docs/spec/examples/game/Main/example.gam");
   const title = page.getByLabel("Game title");
   await expect(title).toBeVisible();
-  await expect(page.getByText(/as a session copy; changes stay in memory/)).toBeVisible();
+  await expect(page.locator("#host-status").filter({ hasText: /as a session copy; changes stay in memory/ })).toBeVisible();
   // The open project's name leads the status bar and the window title.
   await expect(page.locator("footer.tkr-web-statusbar #project-name")).toHaveText(/\S/);
   await expect(page).toHaveTitle(new RegExp(`^${(await page.locator("#project-name").textContent())!.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — `));
@@ -197,8 +198,182 @@ test("a character's name and stats are edited, left and returned to, saved and r
   await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
   await expect(name).toHaveValue("Keyboard Ada");
   await expect(health).toHaveValue("88");
-  await expect(page.getByRole("heading", { name: "Keyboard Ada", exact: true })).toBeVisible();
+  await expect(page.locator(".tkr-definition-header").getByRole("heading", { name: "Keyboard Ada", exact: true })).toBeVisible();
 });
+
+test("character inspector follows focused view through board and split transitions (#5191)", async ({ page }) => {
+  const characterPath = "Chrs/ada.tem";
+  const files = sampleProjectFiles();
+  const board = files.find(({ path }) => path.toLowerCase().endsWith(".brd"));
+  if (board === undefined) throw new Error("The sample project must include a board.");
+  await installFolderPicker(page, [
+    ...files,
+    { path: characterPath, bytes: validCharacter },
+    { path: "Bitmap/character-workspace.gif", bytes: characterWorkspaceGif },
+    { path: "Misc/character-workspace.gif", bytes: characterWorkspaceGif },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const expand = async (path: string): Promise<void> => {
+    for (const segment of path.split("/").slice(0, -1)) {
+      const row = page.getByRole("treeitem", { name: new RegExp(`^${escapeRegex(segment)}, folder,`) });
+      if (await row.getAttribute("aria-expanded") === "false") await row.press("ArrowRight");
+    }
+  };
+  await expand(characterPath);
+  const characterRow = page.getByRole("treeitem", { name: /^ada\.tem, character editor/ });
+  await characterRow.press("Enter");
+  const characterTab = page.getByRole("tab", { name: characterPath, exact: true });
+  const characterInspector = page.getByRole("complementary", { name: "Character inspector", exact: true });
+  await expect(characterInspector).toBeVisible();
+
+  await expand(board.path);
+  const boardName = board.path.split("/").at(-1)!;
+  const boardRow = page.getByRole("treeitem", { name: new RegExp(`^${escapeRegex(boardName)}, board editor`) });
+  await boardRow.press("Enter");
+  const boardInspector = page.getByRole("complementary", { name: "Board inspector", exact: true });
+  await expect(boardInspector).toBeVisible();
+  await expect(characterInspector).toHaveCount(0);
+
+  await characterTab.click();
+  const primaryPane = page.locator(".tkr-editor-slot-primary");
+  const characterSections = primaryPane.getByRole("tablist", { name: "Character sections" });
+  const characterAppearance = page.getByRole("complementary", { name: "Character inspector", exact: true });
+  const characterAuthoring = primaryPane.getByRole("region", { name: "Character authoring" });
+  const profilePicture = characterAuthoring.getByLabel("Profile picture reference", { exact: true });
+  await profilePicture.fill("character-workspace.gif");
+  await profilePicture.blur();
+  await expect(characterAuthoring.getByRole("img", { name: /^Profile picture/ })).toBeVisible();
+  // The inspector names the file it inspects and, outside Appearance, shows the map sprite (connected-editor mockup).
+  await expect(characterAppearance.locator(".tkr-character-inspector-target")).toHaveText(characterPath.split("/").at(-1)!);
+  await expect(characterAppearance.getByRole("region", { name: "Map sprite", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 640, height: 900 });
+  await expect(characterSections).toHaveCSS("flex-direction", "row");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const section of ["Moves", "Equipment", "Progression", "Advanced"]) {
+    await characterSections.getByRole("tab", { name: section, exact: true }).click();
+    await expect(characterAppearance.getByRole("region", { name: "Map sprite", exact: true })).toBeVisible();
+  }
+  await characterAppearance.getByRole("button", { name: "Edit appearance" }).click();
+  await expect(characterSections.getByRole("tab", { name: "Appearance", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(characterAppearance.getByRole("region", { name: "Assigned animation", exact: true })).toBeVisible();
+  await expect(characterAppearance.getByRole("region", { name: "Map sprite", exact: true })).toHaveCount(0);
+  const appearanceFieldset = characterAppearance.locator("fieldset").first();
+  await expect(appearanceFieldset).toHaveCSS("display", "flex");
+  const families = page.getByRole("group", { name: "Stance families" });
+  // The new-stance form belongs to the Custom family; its draft survives a section change.
+  await families.getByRole("button", { name: "Custom", exact: true }).click();
+  const customNameDraft = primaryPane.getByLabel("New custom stance name", { exact: true });
+  await customNameDraft.fill("Primary stance draft");
+  await characterSections.getByRole("tab", { name: "Overview" }).click();
+  await characterSections.getByRole("tab", { name: "Appearance" }).click();
+  await expect(customNameDraft).toHaveValue("Primary stance draft");
+  await families.getByRole("button", { name: "Idle", exact: true }).click();
+  const idleStances = primaryPane.getByRole("listbox", { name: "Idle stances" });
+  const idleSouth = idleStances.getByRole("option", { name: /^South / });
+  await idleSouth.click();
+  const idleAssignment = characterAppearance.getByRole("group", { name: "Directional idle animations" }).getByLabel("South animation file");
+  await idleAssignment.fill("character-workspace.gif");
+  await idleAssignment.blur();
+  const preview = primaryPane.getByRole("group", { name: "Preview playback" });
+  await expect(page.getByRole("img", { name: /frame 1 of 3/ })).toBeVisible();
+  await preview.getByRole("button", { name: "Next preview frame" }).click();
+  await expect(page.getByRole("img", { name: /frame 2 of 3/ })).toBeVisible();
+  const polygonChoices = characterAppearance.getByRole("group", { name: "Choose a polygon to edit" });
+  await polygonChoices.getByRole("button", { name: "Activation polygon", exact: true }).click();
+  await characterSections.getByRole("tab", { name: "Overview" }).click();
+  await characterSections.getByRole("tab", { name: "Appearance" }).click();
+  await expect(idleSouth).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("img", { name: /frame 2 of 3/ })).toBeVisible();
+  await expect(polygonChoices.getByRole("button", { name: "Activation polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(characterAppearance.getByRole("region", { name: "Assigned animation", exact: true })).toBeVisible();
+  await preview.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+
+  await page.locator('[data-command="browser.splitView"]').click();
+  const splitDocument = page.getByRole("combobox", { name: "Document in second pane", exact: true });
+  const splitPane = page.locator(".tkr-editor-slot-split");
+  await splitDocument.selectOption({ label: board.path });
+  await splitPane.click({ position: { x: 200, y: 160 } });
+  await expect(splitPane).toHaveAttribute("data-active-editor-pane", "true");
+  await expect(boardInspector).toBeVisible();
+
+  await splitDocument.selectOption({ label: characterPath });
+  await splitPane.click({ position: { x: 200, y: 160 } });
+  await expect(characterInspector).toBeVisible();
+  await expect(boardInspector).toHaveCount(0);
+  const splitSections = splitPane.getByRole("tablist", { name: "Character sections" });
+  await splitSections.getByRole("tab", { name: "Appearance" }).click();
+  const splitWalk = splitPane.getByRole("listbox", { name: "Walk stances" }).getByRole("option", { name: /^South / });
+  await expect(splitWalk).toHaveAttribute("aria-selected", "true");
+  await expect(splitPane.getByRole("group", { name: "Preview playback" }).getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await expect(characterAppearance.getByRole("group", { name: "Choose a polygon to edit" }).getByRole("button", { name: "Collision polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await splitPane.getByRole("group", { name: "Stance families" }).getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(splitPane.getByLabel("New custom stance name", { exact: true })).toHaveValue("");
+  await splitSections.getByRole("tab", { name: "Overview" }).click();
+  const splitName = splitPane.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true });
+  await splitName.fill("Split view Ada");
+  await splitName.press("Tab");
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
+  const savedName = async (): Promise<string> => {
+    const bytes = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path: characterPath });
+    if (bytes === null) throw new Error("The saved character is missing.");
+    const parsed = readCharacter(new BinaryReader(Uint8Array.from(bytes), characterPath));
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    return parsed.value.name;
+  };
+  await expect.poll(savedName).toBe("Split view Ada");
+  await characterTab.click();
+  await expect(idleSouth).toHaveAttribute("aria-selected", "true");
+  await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await expect(polygonChoices.getByRole("button", { name: "Activation polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await splitDocument.selectOption({ label: board.path });
+
+  await splitPane.click({ position: { x: 200, y: 160 } });
+  await expect(boardInspector).toBeVisible();
+
+  await characterTab.click();
+  await expect(characterInspector).toBeVisible();
+  await characterSections.getByRole("tab", { name: "Progression" }).click();
+  await expect(characterAppearance.getByRole("region", { name: "Map sprite", exact: true })).toBeVisible();
+  const levelUpProgram = page.getByRole("region", { name: "Character authoring" }).getByLabel("Level-up program", { exact: true });
+  await levelUpProgram.fill("fireball.prg");
+  await levelUpProgram.blur();
+  const openProgram = page.getByRole("region", { name: "Character authoring" }).getByRole("button", { name: "Open level-up program", exact: true });
+  await expect(openProgram).toBeEnabled();
+  await openProgram.click();
+  await expect(page.locator(".tkr-editor-pane:not([hidden]) .monaco-editor")).toContainText("Battle program for the Fireball special move.");
+  await page.getByRole("button", { name: "Return to board", exact: true }).click();
+  await expect(characterInspector).toBeVisible();
+  await expect(characterSections.getByRole("tab", { name: "Progression" })).toHaveAttribute("aria-selected", "true");
+  await characterSections.getByRole("tab", { name: "Appearance" }).click();
+  await expect(idleSouth).toHaveAttribute("aria-selected", "true");
+  await expect(preview.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await expect(polygonChoices.getByRole("button", { name: "Activation polygon", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await primaryPane.getByRole("group", { name: "Stance families" }).getByRole("button", { name: "Custom", exact: true }).click();
+  await expect(customNameDraft).toHaveValue("Primary stance draft");
+  await characterSections.getByRole("tab", { name: "Overview" }).click();
+  const name = page.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true });
+  await name.fill("Primary view Ada");
+  await name.press("Tab");
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
+  await expect.poll(savedName).toBe("Primary view Ada");
+  await page.getByRole("button", { name: "Application menu" }).click();
+  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await expect(characterTab).toHaveCount(0);
+  await characterRow.press("Enter");
+  await expect(page.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true })).toHaveValue("Primary view Ada");
+  // A reopened character shows its portrait on Overview and its map sprite in the inspector.
+  await expect(page.getByRole("region", { name: "Character authoring" }).getByRole("img", { name: /^Profile picture/ })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Character inspector", exact: true }).getByRole("region", { name: "Map sprite", exact: true })).toBeVisible();
+});
+
 
 test("moves and equipment are edited beside their summaries, undone, and saved with sparse slot identity (#2965)", async ({ page }) => {
   const characterPath = "Chrs/ada.tem";
@@ -246,7 +421,7 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
   );
 
   // One Undo reverses the accessory name, not the unrelated body-slot edit.
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
   await expect(equipment.getByRole("status", { name: "Equipment summary" })).toHaveText(
@@ -282,7 +457,7 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
   }));
 
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
   await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
@@ -366,7 +541,7 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await expect(sections.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
   await expect(authoring.getByLabel("Character name", { exact: true })).toHaveValue("Ada");
   await expect(authoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("123");
-  await expect(page.getByRole("heading", { name: "Ada", exact: true })).toBeVisible();
+  await expect(page.locator(".tkr-definition-header").getByRole("heading", { name: "Ada", exact: true })).toBeVisible();
   await sections.getByRole("tab", { name: "Appearance" }).click();
   await expect(page.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue("Misc/ada_walk_s.anm");
   await sections.getByRole("tab", { name: "Advanced" }).click();
@@ -551,13 +726,13 @@ test("browser workbench opens registered assets and packages a project through t
   await board.dblclick();
   await expect(page.getByRole("tab", { name: "Boards/village.brd", exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await page.getByLabel("Release version").fill("1.0.0");
   await packagePanel.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   await expect(page.getByLabel("Release version")).toHaveValue("1.0.0");
@@ -829,6 +1004,14 @@ test("browser editor response header refuses cross-origin framing", async ({ pag
 
 // This browser integration crosses a real WebGL/audio player boundary; a unit test cannot prove a live game reaches its board.
 test("a saved folder game launches in the live player from the editor", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window.top === window || window.AudioContext === undefined) return;
+    const original = window.AudioContext.prototype.resume;
+    window.AudioContext.prototype.resume = function (this: AudioContext) {
+      Reflect.set(window, "__tkrAudioResumeCalls", Number(Reflect.get(window, "__tkrAudioResumeCalls") ?? 0) + 1);
+      return original.call(this);
+    };
+  });
   const root = fileURLToPath(new URL("../../../docs/spec/examples/game", import.meta.url));
   const files: PickerInput[] = [];
   const collect = (folder: string): void => {
@@ -874,7 +1057,10 @@ test("a saved folder game launches in the live player from the editor", async ({
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   const live = async () => frame.locator("#screen").evaluate(() => Reflect.get(window, "__live") as { tick: number; board: string | null; player: unknown; stateHash: string } | undefined);
   await expect.poll(async () => (await live())?.tick ?? 0, { timeout: 30000 }).toBeGreaterThan(30);
-  await frame.locator("#screen").press("Enter");
+  await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
+  expect(await frame.locator("#screen").evaluate(() => Reflect.get(window, "__tkrAudioResumeCalls") ?? 0)).toBe(0);
+  expect((await live())?.board).toBeNull();
+  await page.keyboard.press("Enter");
   await expect.poll(async () => (await live())?.board, { timeout: 30000 }).toContain("village.brd");
   const playing = await live();
   expect(playing?.player).not.toBeNull();
@@ -959,6 +1145,7 @@ test("a board-backed program runs its declared fixture in the real browser playe
       assets: all.filter((command) => command.kind === "blit").map((command) => command.source?.asset) };
   });
   await expect.poll(async () => (await scene()).text?.join(" ") ?? "", { timeout: 30_000 }).toContain("FIXTURE PROGRAM PROOF");
+  await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
   const result = await scene();
   expect(result.live?.board).toContain("village.brd");
   expect(result.live?.player).toEqual({ x: 16, y: 31 });
@@ -1066,6 +1253,186 @@ test("an edit before the player handshake prevents a stale game from starting", 
   release();
   await expect(page.getByLabel("Current run")).toContainText("changed while the run was being prepared");
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+});
+
+test("Run does not take focus after a nonfocusable editor click during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  const point = await page.evaluate(() => {
+    for (let y = 0; y < innerHeight; y += 16) {
+      for (let x = 0; x < innerWidth; x += 16) {
+        const target = document.elementFromPoint(x, y);
+        if (!(target instanceof HTMLElement) || target.closest("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])") !== null) continue;
+        return { x, y };
+      }
+    }
+    return null;
+  });
+  expect(point).not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Run does not take focus back after keyboard focus moves during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  await page.keyboard.press("Tab");
+  await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Run does not take focus back after the browser tab loses visibility during launch", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await requested;
+  // Headless Chromium keeps multiple pages visible, so emulate its visibility lifecycle while the player is still loading.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Run intent expires when a launch setup save is pending", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "New run setup", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "New run setup" });
+  await form.getByRole("textbox", { name: "Setup name" }).fill("Delayed save");
+  await page.evaluate(() => {
+    const hold = Reflect.get(window, "__tkrHoldTestFileWrite") as (target: string) => void;
+    hold("launch.json");
+  });
+  await form.getByRole("button", { name: "Save and run", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => {
+    const requested = Reflect.get(window, "__tkrTestFileWriteRequested") as (target: string) => boolean;
+    return requested("launch.json");
+  })).toBe(true);
+  const point = await page.evaluate(() => {
+    for (let y = 0; y < innerHeight; y += 16) {
+      for (let x = 0; x < innerWidth; x += 16) {
+        const target = document.elementFromPoint(x, y);
+        if (!(target instanceof HTMLElement) || target.closest("button, a[href], input, select, textarea, [tabindex]:not([tabindex='-1'])") !== null) continue;
+        return { x, y };
+      }
+    }
+    return null;
+  });
+  expect(point).not.toBeNull();
+  await page.mouse.click(point!.x, point!.y);
+  await page.evaluate(() => {
+    const release = Reflect.get(window, "__tkrReleaseTestFileWrite") as (target: string) => void;
+    release("launch.json");
+  });
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Escape cancels a pending setup-launch focus handoff after the setup closes", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  let observed!: () => void;
+  let release!: () => void;
+  const requested = new Promise<void>((resolve) => { observed = resolve; });
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/packages/runner-web/app/index.html?editor=1", async (route) => {
+    observed();
+    await gate;
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "New run setup", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "New run setup" });
+  await form.getByRole("textbox", { name: "Setup name" }).fill("Escape pending");
+  await form.getByRole("button", { name: "Save and run", exact: true }).click();
+  await requested;
+  await expect(form).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  release();
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+});
+
+test("Run hands focus to the current game tab, then leaves it when the creator switches away", async ({ page }) => {
+  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  const frame = page.locator('iframe[title="Running game"]');
+  await expect(frame).toHaveCount(1);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(frame).toBeFocused();
+  const mainTab = page.getByRole("tab", { name: "Main/example.gam", exact: true });
+  const runTab = page.getByRole("tab", { name: "Running game", exact: true });
+  await mainTab.click();
+  await expect(mainTab).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
+  await runTab.click();
+  await expect(frame).toBeFocused();
+  await mainTab.click();
+  await expect(mainTab).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(runTab).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(mainTab).toBeFocused();
+  await expect(frame).not.toBeFocused();
 });
 
 test("browser workbench creates a new project in the chosen folder, copies only the ticked starter contents, and opens its main file", async ({ page }) => {
@@ -1193,11 +1560,17 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   const board = page.getByRole("region", { name: "Board", exact: true });
   await expect(board.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
   await board.getByLabel("Layer", { exact: true }).selectOption({ value: "1" });
-  await expect(board.getByRole("grid", { name: "Tiles on layer 2" })).toBeVisible();
-  await board.getByRole("button", { name: /^Column 1, row 1:/ }).press("ArrowRight");
-  const secondCell = board.getByRole("button", { name: /^Column 2, row 1:/ });
+  const cellGrid = board.getByRole("grid", { name: "Tiles on layer 2" });
+  await expect(cellGrid).toHaveCSS("clip-path", "inset(50%)");
+  const gridCell = cellGrid.getByRole("button", { name: /^Column 1, row 1:/ });
+  await expect(gridCell).toHaveAttribute("tabindex", "0");
+  await gridCell.press("ArrowRight");
+  const secondCell = cellGrid.getByRole("button", { name: /^Column 2, row 1:/ });
   await expect(secondCell).toBeFocused();
-  await secondCell.press("Space");
+  await expect(board.locator(".tkr-board-canvas")).toHaveCSS("outline-style", "solid");
+  const boardCanvas = board.getByRole("img", { name: "The board as the engine draws it", exact: true });
+  await boardCanvas.press("Space");
+  await expect(boardCanvas).toBeFocused();
   await expect(secondCell).toHaveAccessibleName("Column 2, row 1: starter.tst1");
   await expect(board.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", ""); // Layers is an open section of the board shelf since #2978.
   const layer1 = board.getByRole("checkbox", { name: "Layer 1", exact: true });
@@ -1644,10 +2017,29 @@ async function installFolderPicker(
     };
     const originalCreateWritable = FileSystemFileHandle.prototype.createWritable;
     const deniedWrites = new Set<string>();
+    const writeGates = new Map<string, { requested: boolean; wait: Promise<void>; release: () => void }>();
+    Reflect.set(window, "__tkrHoldTestFileWrite", (target: string) => {
+      let release!: () => void;
+      const gate = { requested: false, wait: new Promise<void>((resolve) => { release = resolve; }), release };
+      writeGates.set(target, gate);
+    });
+    Reflect.set(window, "__tkrTestFileWriteRequested", (target: string) => writeGates.get(target)?.requested ?? false);
+    Reflect.set(window, "__tkrReleaseTestFileWrite", (target: string) => {
+      const gate = writeGates.get(target);
+      if (gate !== undefined) {
+        writeGates.delete(target);
+        gate.release();
+      }
+    });
     Object.defineProperty(FileSystemFileHandle.prototype, "createWritable", {
       configurable: true,
       value: async function (this: FileSystemFileHandle, ...args: Parameters<typeof originalCreateWritable>) {
         if (deniedWrites.has(this.name)) throw new DOMException("Permission denied", "NotAllowedError");
+        const gate = writeGates.get(this.name);
+        if (gate !== undefined) {
+          gate.requested = true;
+          await gate.wait;
+        }
         return originalCreateWritable.apply(this, args);
       },
     });

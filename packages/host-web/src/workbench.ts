@@ -87,14 +87,14 @@ import {
   type CloseResult,
   type GameSoundFontOutcome,
 } from "@tk-reawakened/editor-model";
-import { createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, listAudioPlayerMidiSongs, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, readGameSoundFontPath, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { createProblemsController, createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, listAudioPlayerMidiSongs, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, readGameSoundFontPath, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
-import { rootFolderOf } from "./language.ts";
-import type { BrowserSession } from "@tk-reawakened/editor-ui";
+import { projectFilePath, rootFolderOf } from "./language.ts";
+
 import { createBrowserSplitState } from "./browser-split.ts";
 import { mountBoardInspectorDock, type BoardInspectorDock, type BoardWorkspacePort } from "@tk-reawakened/editor-ui";
-import { platformError, platformOk } from "@tk-reawakened/platform-services";
+import { platformError, platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
 
 /** The setting that keeps the layout: panel identifiers, sides, visibility and sizes only (ADR 0022 D7.1). */
 const LAYOUT_SETTING = "workbench.layout";
@@ -114,6 +114,7 @@ export interface WorkbenchOptions {
   readonly menuIconUrl?: string;
   /** The shared browser workbench's focus-following inspector slot. */
   readonly onInspectorElement?: (element: HTMLElement | null) => void;
+  readonly onCharacterInspectorElement?: (element: HTMLElement | null) => void;
   /** The active mounted browser editor, or its non-board document, follows actual pane focus. */
   readonly onActiveBoardView?: (view: { readonly viewKey: string; readonly document: AnyDocument | null }) => void;
   /** Creates a per-pane board workspace port; forwarded as the final argument of that pane's mount. */
@@ -288,7 +289,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
   const mountView = options.mountDocumentView ?? mountDocumentView;
   const boardInspectorElements = new Map<string, HTMLElement>();
+  const characterInspectorElements = new Map<string, HTMLElement>();
   let boardInspectorDock: BoardInspectorDock | null = null;
+  let characterInspectorSlot: HTMLElement | null = null;
   let activeBoardViewKey: string | null = null;
   const boardWorkspaceFor = (key: string, document: AnyDocument): BoardWorkspacePort | undefined => {
     if (document.kind !== "board") return undefined;
@@ -372,32 +375,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return ownerForPathSync(path);
   };
-  const primaryBrowserSession: BrowserSession = {
-    getSnapshot: () => sessionForPrimaryGame().getSnapshot(),
-    update: (update) => sessionForPrimaryGame().update(update),
-    subscribe(listener) {
-      let current = sessionForPrimaryGame();
-      let unsubscribeSession = current.subscribe(listener);
-      const refresh = (): void => {
-        const next = sessionForPrimaryGame();
-        if (next === current) return;
-        unsubscribeSession();
-        current = next;
-        unsubscribeSession = current.subscribe(listener);
-        listener([]);
-      };
-      const unsubscribeTabs = tabs.subscribe(refresh);
-      return () => {
-        unsubscribeTabs();
-        unsubscribeSession();
-      };
-    },
+  // The focused document owns the browser shelf's layout and curation port.
+  const activeOwnerForPath = (path: string): ProjectLayoutOwner => {
+    const document = activeDocument();
+    if (document?.kind === "battle-background" && document.identity.path === path) {
+      const owner = ownersByDocument.get(document.identity.key);
+      if (owner !== undefined) return owner;
+    }
+    return shellOwnerForPath(path);
   };
-  function sessionForPrimaryGame(): BrowserSession {
-    const document = primaryDocument();
-    if (document === null) return project.browserSessionForGame(main);
-    return project.browserSessionForGame(shellOwnerForPath(document.identity.path).mainPath);
-  }
+
   const backgroundTarget = (document: BattleBackgroundDocument, controls: AuditionControls, layout: ProjectLayout): BattleBackgroundAuditionTarget => ({
     controls,
     reference: (field) => document.getSnapshot()[field],
@@ -517,11 +504,19 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   let curationReviewOrigin: HTMLDialogElement | null = null;
   let closePicker: (() => void) | null = null;
   /** The open read-only image viewer (T-83), so a second image replaces the first instead of stacking dialogs. */
-  let closeImageViewer: (() => void) | null = null;
   /** Each run's pane, by its tab key. A pane is hidden, never detached, while another tab is in front: moving the player's frame would reload it. */
   const runPanes = new Map<string, HTMLElement>();
   let runs = 0;
-  /** Each read-only audio player's pane (T-80), by its tab key; the player holds no document and saves nothing. */
+  /** The right drawer as a view sees it; the layout keeps whether it is open. */
+  const inspectorDrawer = {
+    isOpen: () => layout.getPanels().find((panel) => panel.id === "tileset")?.visible ?? true,
+    show: () => layout.show("tileset"),
+    hide: () => layout.hide("tileset"),
+    subscribe: (listener: () => void) => layout.subscribe(listener),
+  };
+  /** Each open image viewer (T-83), by its tab key, so opening the same picture again reads it again in its own tab. */
+  const imageViews = new Map<string, ViewHandle>();
+  /** Each read-only viewer's pane (T-80, T-83), by its tab key; a viewer holds no document and saves nothing. */
   const playerPanes = new Map<string, HTMLElement>();
   let players = 0;
 
@@ -557,15 +552,25 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       ? { viewKey: splitEntry.viewKey, document: splitEntry.document }
       : { viewKey: views.get(tabs.getSnapshot().active ?? "")?.viewKey ?? `browser-tab:${tabs.getSnapshot().active ?? "none"}`, document: primary };
     activeBoardViewKey = active.document?.kind === "board" ? active.viewKey : null;
+    const boardVisible = activeBoardViewKey !== null;
     boardInspectorDock?.setTarget(
       activeBoardViewKey === null ? null : boardInspectorElements.get(activeBoardViewKey) ?? null,
-      primary?.kind === "board" || splitEntry !== null,
+      boardVisible,
     );
+    const characterInspector = characterInspectorElements.get(active.viewKey) ?? null;
+    if (characterInspectorSlot !== null && characterInspectorSlot.firstElementChild !== characterInspector) {
+      characterInspectorSlot.replaceChildren(...(characterInspector === null ? [] : [characterInspector]));
+    }
     options.onActiveBoardView?.(active);
   };
 
   const mountLiveView = (document: AnyDocument, container: HTMLElement, owner: ProjectLayoutOwner, viewKey: string): DocumentView => {
     const boardWorkspace = boardWorkspaceFor(viewKey, document);
+    // These views provide content for the same focus-following drawer.
+    const characterInspector = document.kind === "character" || document.kind === "item" || document.kind === "enemy" || document.kind === "program" || document.kind === "tileset"
+      ? element.ownerDocument.createElement("div")
+      : undefined;
+    if (characterInspector !== undefined) characterInspectorElements.set(viewKey, characterInspector);
     return mountView(project, document, container, owner.layout, async (visit) => {
       const result = await visits.visit(document, visit.path, viewKey);
       if (!result.ok) return "message" in result.error ? result.error.message : result.error.error.message;
@@ -614,6 +619,18 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       layout: owner.layout,
       mainPath: owner.mainPath,
+      // TOOL-14: a definition or reference in another program opens it in its own tab, at the position.
+      openProgramLocation: (uri, line, character) => {
+        const path = projectFilePath(uri);
+        if (path === null) {
+          void tell(`${uri} is not a program of this project, so it cannot be opened here.`);
+          return;
+        }
+        void openProgramSource(path, line + 1, character + 1).then((opened) => {
+          if (!opened.ok) void tell(opened.error.message);
+        });
+      },
+      inspectorDrawer,
       canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),
       openGameSettings: async (path) => {
         const opened = await workspace.open(path);
@@ -639,10 +656,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         await show(visited.document);
         return null;
       },
+      visits,
       returnFromVisit: async () => {
-        const returned = await visits.returnFromVisit();
+        let problem: string | null = null;
+        const returned = await visits.returnFromVisit(undefined, async (document, originViewKey) => {
+          problem = await showReturnedVisit(document, originViewKey);
+        });
         if (!returned.ok) return returned.message;
-        const problem = await showReturnedVisit(returned.document, returned.originViewKey);
         return problem ?? returned.message;
       },
       setInitialBoard: async (boardPath) => {
@@ -672,7 +692,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const command = boardUpgradeCommands.find(({ id }) => id === `board.upgrade.${operation}`);
       if (command !== undefined) void command.run();
     }, auditionFor(document), () => freshOwnerForPath(document.identity.path).then((current) => current.layout), boardWorkspace, owner,
-    resolveCurationOwner);
+    resolveCurationOwner, characterInspector);
   };
 
   /** Bring the editors in line with the tabs: the active tab's editor is in the slot, the others are hidden, a closed tab's is gone. */
@@ -688,6 +708,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       if (!open.has(key)) {
         entry.view.dispose();
         boardInspectorElements.delete(entry.viewKey);
+        characterInspectorElements.delete(entry.viewKey);
         views.delete(key);
       }
     }
@@ -730,6 +751,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     if (splitEntry !== null && splitEntry.viewKey !== split?.viewKey) {
       splitEntry.view.dispose();
       boardInspectorElements.delete(splitEntry.viewKey);
+      characterInspectorElements.delete(splitEntry.viewKey);
       splitEntry.lease.dispose();
       splitEntry.container.remove();
       splitEntry = null;
@@ -791,7 +813,13 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return null;
   };
   const showReturnedVisit = async (document: AnyDocument, originViewKey: string | null): Promise<string | null> => {
-    if (originViewKey !== null && splitEntry?.viewKey === originViewKey && splitEntry.document === document) {
+    const primaryOriginView = views.get(document.identity.key);
+    const capturedPrimaryViewClosed = originViewKey !== null
+      && originViewKey !== splitEntry?.viewKey
+      && primaryOriginView?.viewKey !== originViewKey;
+    const splitIsOnlyOrigin = originViewKey === null
+      && !tabs.getSnapshot().tabs.some((tab) => tab.key === document.identity.key);
+    if (splitEntry?.document === document && (originViewKey === splitEntry.viewKey || capturedPrimaryViewClosed || splitIsOnlyOrigin)) {
       focusedPane = "split";
       markActivePane();
       splitState.setFocused(true);
@@ -799,7 +827,9 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       splitSlot?.focus({ preventScroll: true });
       return null;
     }
-    return show(document);
+    const problem = await show(document);
+    if (problem === null) slot?.focus({ preventScroll: true });
+    return problem;
   };
   const openDocument = async (document: AnyDocument): Promise<string | null> => {
     try {
@@ -809,33 +839,33 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return show(document);
   };
-  /** Open an image asset read-only (T-83). The viewer holds the bytes it read and never writes them back. */
+  /** Open an image asset read-only in its own tab (T-83). The viewer holds the bytes it read and never writes them back. */
   const showImageViewer = (path: string): void => {
     if (disposed) return;
-    closeImageViewer?.();
-    const doc = element.ownerDocument;
-    const before = doc.activeElement;
-    const overlay = doc.createElement("div");
-    overlay.className = "tkr-picker-overlay tkr-image-viewer-overlay";
-    overlay.setAttribute("role", "dialog");
-    overlay.setAttribute("aria-modal", "true");
-    overlay.setAttribute("aria-label", `${imageViewName(path)} (read-only image)`);
-    doc.body.append(overlay);
-    let handle: ViewHandle | null = null;
-    const close = (): void => {
-      if (closeImageViewer !== close) return;
-      closeImageViewer = null;
-      handle?.dispose();
-      overlay.remove();
-      if (before instanceof HTMLElement) before.focus();
-    };
-    handle = mountImageView(overlay, {
+    const key = `image:${path}`;
+    let pane = playerPanes.get(key);
+    if (pane === undefined) {
+      pane = element.ownerDocument.createElement("div");
+      pane.className = "tkr-editor-pane tkr-image-viewer-pane";
+      playerPanes.set(key, pane);
+    }
+    imageViews.get(key)?.dispose();
+    imageViews.set(key, mountImageView(pane, {
       path,
       readBytes: (requested) => services.fs.readProject(project.project.id, requested),
-      onClose: close,
+      onClose: () => { void tabs.close(key); },
+    }));
+    tabs.openView({
+      key,
+      title: path,
+      kind: "image-viewer",
+      close: () => {
+        imageViews.get(key)?.dispose();
+        imageViews.delete(key);
+        playerPanes.get(key)?.remove();
+        playerPanes.delete(key);
+      },
     });
-    closeImageViewer = close;
-    overlay.querySelector<HTMLElement>("button")?.focus();
   };
   /**
    * Make a bank the owning game's default through its game-settings document (T-80, story 14.22). The edit is ordinary:
@@ -899,11 +929,14 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const result = await tree.open(path);
     if (result.ok && result.via === "document") {
       const problem = await show(result.document);
-      if (problem !== null) await tell(problem);
+      if (problem !== null) throw new Error(`Could not open ${path}: ${problem}`);
     } else if (result.ok && result.via === "viewer") {
       showImageViewer(result.path);
     } else if (result.ok && result.via === "audio") {
       await showAudioPlayer(result.path);
+    } else if (!result.ok) {
+      const message = "message" in result.error ? result.error.message : result.error.error.message;
+      throw new Error(`Could not open ${path}: ${message}`);
     }
   };
   /** What the tileset browser's "edit source" asks for: the file in a tab at its tile, or why it did not open. */
@@ -1418,6 +1451,40 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     dialog.showModal();
   };
 
+  /** Open the program at `path` in a tab with the cursor at one-based `line` and `column`. */
+  const openProgramSource = async (path: string, line: number, column: number): Promise<PlatformResult<void>> => {
+    if (disposed) return platformError("unavailable", "The project was closed; its program cannot be opened here.");
+    const result = await tree.open(path);
+    if (disposed) return platformError("unavailable", "The project was closed; its program cannot be opened here.");
+    if (!result.ok) return platformError("io-error", "message" in result.error ? result.error.message : result.error.error.message);
+    if (result.via !== "document" || result.document.kind !== "program") return platformError("unavailable", `${path} did not open as a program in this workspace.`);
+    const problem = await show(result.document);
+    if (problem !== null) return platformError("unavailable", problem);
+    const view = views.get(result.document.identity.key)?.view;
+    if (view?.revealSource === undefined) return platformError("unavailable", "The program editor is not available for source navigation.");
+    view.revealSource(line, column);
+    return platformOk(undefined);
+  };
+  // Problems and Bookmarks (TOOL-13): one check of every program, asked for only while a tab that shows it is open.
+  const languageService = services.capabilities.has("languageServer") ? services.language : undefined;
+  const problems = languageService === undefined ? undefined : createProblemsController({
+    lease: async (game) => {
+      // A document outside every game (or one whose game is not known yet) checks the project's first game, as Run does.
+      const target = game ?? (await layouts()).find((owner) => owner.mainPath !== null)?.mainPath ?? null;
+      const leased = await leaseLanguageClient(languageService, target === null ? null : { main: target });
+      return leased.ok
+        ? { ok: true, client: leased.lease.client, release: () => leased.lease.release() }
+        : { ok: false, message: `The language server did not start: ${leased.message}.` };
+    },
+    pathOf: projectFilePath,
+    open: (path, line, column) => {
+      void openProgramSource(path, line, column).then((opened) => {
+        if (!opened.ok) void tell(opened.error.message);
+      });
+    },
+  });
+  const stopProblemsWatch = problems === undefined ? undefined : project.onWritten?.(() => problems.projectChanged());
+
   const creatorTests = createCreatorTestsController({
     fs: services.fs,
     host: {
@@ -1442,19 +1509,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           signal: null,
         });
       },
-      async openSource(path, line, column) {
-        if (disposed) return platformError("unavailable", "The project was closed; its program cannot be opened here.");
-        const result = await tree.open(path);
-        if (disposed) return platformError("unavailable", "The project was closed; its program cannot be opened here.");
-        if (!result.ok) return platformError("io-error", "message" in result.error ? result.error.message : result.error.error.message);
-        if (result.via !== "document" || result.document.kind !== "program") return platformError("unavailable", `${path} did not open as a program in this workspace.`);
-        const problem = await show(result.document);
-        if (problem !== null) return platformError("unavailable", problem);
-        const view = views.get(result.document.identity.key)?.view;
-        if (view?.revealSource === undefined) return platformError("unavailable", "The program editor is not available for source navigation.");
-        view.revealSource(line, column);
-        return platformOk(undefined);
-      },
+      openSource: openProgramSource,
     },
   });
 
@@ -1532,16 +1587,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       id: "browser.splitView",
       category: "View",
       label: "Split editor",
+      icon: "split",
       run: async () => {
         if (splitState.getSnapshot() !== null) return;
         const current = activeDocument();
-        const document = current ?? workspace.documents().find((candidate) => candidate.kind === "board");
-        if (document === undefined) {
+        if (current === null) {
           await tell("Open a document before splitting the editor.");
           return;
         }
         focusedPane = "primary";
-        splitState.open(document.identity.key, document.identity.path);
+        splitState.open(current.identity.key, current.identity.path);
       },
     },
     {
@@ -1567,6 +1622,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     ...workspace,
     historyPanel: {
       files: services.fs,
+      scm: services.scm,
+      projectName: project.project.name,
       openCurationReview,
       mountPreview: async (previewElement: HTMLElement, previewDocument: AnyDocument) => {
         const owner = await ownerForPath(previewDocument.identity.path);
@@ -1596,8 +1653,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     tabs,
     tree,
     projectLayout,
-    projectLayoutForPath: (path) => path === null ? projectLayout : shellOwnerForPath(path).layout,
-    mainForPath: (path) => path === null ? main : shellOwnerForPath(path).mainPath,
+    projectLayoutForPath: (path) => path === null ? projectLayout : activeOwnerForPath(path).layout,
+    mainForPath: (path) => path === null ? main : activeOwnerForPath(path).mainPath,
     fs: services.fs,
     ...(services.nativeMenu === undefined ? {} : { nativeMenu: services.nativeMenu }),
     projectName: project.project.name,
@@ -1608,9 +1665,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     ...(options.helpCommands === undefined ? {} : { contextCommands: options.helpCommands }),
     ...(options.menuIconUrl === undefined ? {} : { menuIconUrl: options.menuIconUrl }),
     splitState,
+    visits,
     onSelectSplitDocument: selectSplitDocument,
     onEditorFocus: setFocusedPane,
     creatorTests,
+    ...(problems === undefined ? {} : { problems }),
     ...(options.main === undefined ? {} : { main: options.main }),
     runSetups: {
       fs: services.fs,
@@ -1623,17 +1682,24 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       },
       set: (name) => { void services.settings.set("user", RUN_SETUP_SETTING, name); },
     },
-    browser: { session: primaryBrowserSession, fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner, resolveCurationOwners) },
-    browserCurationPortForPath: (path) => webTilesetCurationPort(
-      project,
-      path === null ? { mainPath: main, layout: projectLayout } : shellOwnerForPath(path),
-      resolveCurationOwner,
-      resolveCurationOwners,
-    ),
+    browser: { session: project.browserSessionForGame(main), fs: services.fs, layout: projectLayout, openSource, editsAnimatedTiles: true, curationPort: webTilesetCurationPort(project, { mainPath: main, layout: projectLayout }, resolveCurationOwner, resolveCurationOwners) },
+    browserContextForPath: (path) => {
+      const owner = path === null ? { mainPath: main, layout: projectLayout } : activeOwnerForPath(path);
+      return {
+        session: project.browserSessionForGame(owner.mainPath),
+        fs: services.fs,
+        layout: owner.layout,
+        openSource,
+        editsAnimatedTiles: true,
+        curationPort: webTilesetCurationPort(project, owner, resolveCurationOwner, resolveCurationOwners),
+      };
+    },
     onReturnFromVisit: async () => {
-      const returned = await visits.returnFromVisit();
+      let problem: string | null = null;
+      const returned = await visits.returnFromVisit(undefined, async (document, originViewKey) => {
+        problem = await showReturnedVisit(document, originViewKey);
+      });
       if (!returned.ok) return returned.message;
-      const problem = await showReturnedVisit(returned.document, returned.originViewKey);
       return problem ?? returned.message;
     },
     version,
@@ -1642,7 +1708,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       else if (result.via === "viewer") showImageViewer(result.path);
       else if (result.via === "audio") void showAudioPlayer(result.path);
     },
-    onOpenPath: (path) => { void openPath(path); },
+    onOpenPath: (path) => {
+      void openPath(path).catch((error: unknown) => {
+        void tell(error instanceof Error ? error.message : String(error));
+      });
+    },
     onImportBoard: async (path) => {
       const result = await importBoard(path);
       return result.ok ? null : result.error.message;
@@ -1678,10 +1748,18 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     },
     onInspectorElement: (editorElement) => {
       boardInspectorDock?.dispose();
-      boardInspectorDock = editorElement === null ? null : mountBoardInspectorDock(editorElement);
+      boardInspectorDock = editorElement === null ? null : mountBoardInspectorDock(editorElement, {
+        showHideButton: options.menuIconUrl === undefined,
+      });
       if (editorElement !== null) publishActiveView();
       options.onInspectorElement?.(editorElement);
     },
+    onCharacterInspectorElement: (editorElement) => {
+      characterInspectorSlot = editorElement;
+      if (editorElement !== null) publishActiveView();
+      options.onCharacterInspectorElement?.(editorElement);
+    },
+    onToggleBoardInspector: () => boardInspectorDock?.toggle(),
   });
 
   const workbench: Workbench = {
@@ -1709,11 +1787,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       return result;
     },
     async returnFromVisit() {
-      const result = await visits.returnFromVisit();
-      if (result.ok) {
-        const problem = await showReturnedVisit(result.document, result.originViewKey);
-        if (problem !== null) await tell(problem);
-      }
+      let problem: string | null = null;
+      const result = await visits.returnFromVisit(undefined, async (document, originViewKey) => {
+        problem = await showReturnedVisit(document, originViewKey);
+      });
+      if (problem !== null) await tell(problem);
       return result;
     },
     async pickAsset(request, originPath) {
@@ -1840,11 +1918,12 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       openNewBoard?.();
       closeScripts?.();
       closePicker?.();
-      closeImageViewer?.();
       packageReads.abort();
       project.setRunPresenter(null);
       launcher.dispose();
       creatorTests.dispose();
+      stopProblemsWatch?.();
+      problems?.dispose();
       unsubscribeTabs();
       unsubscribeSplit();
       unsubscribeLayout();

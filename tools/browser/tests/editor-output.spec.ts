@@ -25,10 +25,14 @@ test("the Output panel keeps the message from opening a project", async ({ page 
   await page.getByRole("button", { name: "Open project folder", exact: true }).click();
   await expect(page.locator("#host-status")).toContainText("Opened Main/example.gam.");
   await page.getByRole("button", { name: "Expand bottom panel" }).click();
+  // The drawer is one tabbed panel (TOOL-13): Output is a tab, and switching away and back keeps its messages.
+  const outputTab = page.locator(".tkr-panel-group-tab[data-command='view.show.output']");
+  await outputTab.click();
   const output = page.getByLabel("Output messages");
   await expect(output).toContainText("Opened Main/example.gam.");
-  await page.getByRole("separator", { name: "Resize Output" }).press("Enter");
-  await page.getByRole("button", { name: "Show Output panel", exact: true }).click();
+  await page.locator(".tkr-panel-group-tab[data-command='view.show.history']").click();
+  await expect(output).toBeHidden();
+  await outputTab.click();
   await expect(output).toContainText("Opened Main/example.gam.");
   await page.screenshot({ path: testInfo.outputPath("editor-output.png"), fullPage: false });
 });

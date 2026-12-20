@@ -773,6 +773,53 @@ test("registerWritten refreshes its append position after another adapter record
   deepEqual(loaded.files.map((file) => file.status), ["written", "written"]);
 });
 
+test("registerWritten avoids re-reading already-applied progress records and picks up another adapter's writes", async () => {
+  const { host, env } = fixture();
+  const progressReadsA: string[] = [];
+  const fsA: FileSystemService = {
+    ...host.fs,
+    async readProject(project, path) {
+      if (path.includes("/progress/")) progressReadsA.push(path);
+      return host.fs.readProject(project, path);
+    },
+  };
+  const groupsA = createCheckpointGroups({ ...env, fs: fsA });
+  const groupsB = createCheckpointGroups({ ...env, fs: { ...host.fs } });
+  const paths = Array.from({ length: 10 }, (_, index) => `Misc/file-${index}.anm`);
+  const begun = await groupsA.begin(paths);
+  ok(begun.ok);
+  const groupId = begun.value.id;
+
+  for (let index = 0; index < 5; index++) {
+    const recorded = await groupsA.registerWritten(groupId, paths[index]!, bytes(`item-${index}`));
+    ok(recorded.ok);
+    for (let writtenIndex = 0; writtenIndex <= index; writtenIndex++) {
+      equal(recorded.value.files[writtenIndex]!.status, "written");
+    }
+    for (let pendingIndex = index + 1; pendingIndex < paths.length; pendingIndex++) {
+      equal(recorded.value.files[pendingIndex]!.status, "pending");
+    }
+  }
+  equal(progressReadsA.length, 0);
+
+  ok((await groupsB.registerWritten(groupId, paths[5]!, bytes("item-5"))).ok);
+  const afterB = await groupsA.registerWritten(groupId, paths[6]!, bytes("item-6"));
+  ok(afterB.ok);
+  deepEqual(progressReadsA, [`.tkr-history/progress/${groupId}/6.json`]);
+  const progress = await host.fs.listProject(env.projectId, `.tkr-history/progress/${groupId}`);
+  ok(progress.ok);
+  deepEqual(
+    progress.value.map((entry) => entry.name).sort((a, b) => Number(a.slice(0, -5)) - Number(b.slice(0, -5))),
+    ["1.json", "2.json", "3.json", "4.json", "5.json", "6.json", "7.json"],
+  );
+  for (let index = 0; index <= 6; index++) {
+    equal(afterB.value.files[index]!.status, "written");
+  }
+  for (let index = 7; index < paths.length; index++) {
+    equal(afterB.value.files[index]!.status, "pending");
+  }
+});
+
 test("retry checks prerequisite bytes on disk, refuses stale authority, and resumes a valid partial group", async () => {
   const { host, env } = fixture();
   const tilesetPath = "Tiles/roof.tst";

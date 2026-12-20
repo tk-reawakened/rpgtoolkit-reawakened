@@ -5,8 +5,9 @@
 // file first and is renamed over the target, so a failed save leaves the old bytes.
 
 import { constants } from "node:fs";
-import { access, lstat, mkdir, open, readdir, realpath, rename, rm, unlink } from "node:fs/promises";
+import { access, lstat, mkdir, open, readdir, readlink, realpath, rename, rm, unlink } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { platformError, platformOk, type DirectoryEntry, type FileStat, type PlatformResult } from "@tk-reawakened/platform-services";
 
@@ -17,6 +18,7 @@ export interface ProjectFiles {
   readonly root: string;
   list(path: string): Promise<PlatformResult<readonly DirectoryEntry[]>>;
   read(path: string): Promise<PlatformResult<Uint8Array>>;
+  readLink(path: string): Promise<PlatformResult<string>>;
   readBounded(path: string, maxBytes: number): Promise<PlatformResult<Uint8Array>>;
   write(path: string, bytes: Uint8Array): Promise<PlatformResult<void>>;
   createFolder(path: string): Promise<PlatformResult<void>>;
@@ -57,6 +59,37 @@ function failure(error: unknown, path: string): PlatformResult<never> {
 }
 
 const invalid = (path: string): PlatformResult<never> => platformError("invalid-path", `Invalid project path: ${path}`);
+
+/** What Windows answers while another program has a file open: a virus scanner, the search indexer, a second editor. */
+const IN_USE: ReadonlySet<string> = new Set(["EACCES", "EPERM", "EBUSY"]);
+/** The waits between attempts, in milliseconds: about 1.6 s in all, then the save reports the refusal. */
+const REPLACE_WAITS_MS: readonly number[] = [10, 20, 50, 100, 200, 400, 800];
+
+export interface ReplaceFileOptions {
+  readonly platform?: NodeJS.Platform;
+  readonly move?: (from: string, to: string) => Promise<void>;
+  readonly pause?: (ms: number) => Promise<unknown>;
+}
+
+/**
+ * Rename a finished temporary file over the file it replaces. Windows refuses that while another program has either file
+ * open, which usually lasts a moment, so there it is tried again for a short, fixed time. Other systems allow it, so a
+ * refusal there is final, as is any other error.
+ */
+export async function replaceFile(temporary: string, target: string, options: ReplaceFileOptions = {}): Promise<void> {
+  const move = options.move ?? rename;
+  const pause = options.pause ?? delay;
+  const waits = (options.platform ?? process.platform) === "win32" ? REPLACE_WAITS_MS : [];
+  for (const wait of waits) {
+    try {
+      return await move(temporary, target);
+    } catch (error) {
+      if (!IN_USE.has(errno(error))) throw error;
+    }
+    await pause(wait);
+  }
+  await move(temporary, target);
+}
 
 /** Make a rename durable. Windows cannot open a folder to sync it, and its rename needs no such step. */
 async function syncFolder(folder: string): Promise<void> {
@@ -159,6 +192,15 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       }
     },
     read: (path) => readFile(path, null),
+    async readLink(path) {
+      const parts = projectSegments(path, false);
+      if (parts === null) return invalid(path);
+      try {
+        return platformOk(await readlink(await locate(parts, true)));
+      } catch (error) {
+        return failure(error, path);
+      }
+    },
     async readBounded(path, maxBytes) {
       if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
         return platformError("invalid-request", "Bounded read limit must be a non-negative safe integer.");
@@ -194,7 +236,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
         } finally {
           await handle.close();
         }
-        await rename(temporary, target);
+        await replaceFile(temporary, target);
         temporary = null;
         await syncFolder(dirname(target));
         return platformOk(undefined);
@@ -220,7 +262,7 @@ export async function createProjectFiles(folder: string): Promise<ProjectFiles> 
       try {
         const info = await lstat(await locate(parts, true));
         const kind = info.isSymbolicLink() ? "link" : info.isDirectory() ? "directory" : "file";
-        return platformOk({ kind, size: kind === "file" ? info.size : 0, modifiedMs: info.mtimeMs });
+        return platformOk({ kind, size: kind === "file" ? info.size : 0, modifiedMs: info.mtimeMs, executable: kind === "file" && (info.mode & 0o111) !== 0 });
       } catch (error) {
         return failure(error, path);
       }

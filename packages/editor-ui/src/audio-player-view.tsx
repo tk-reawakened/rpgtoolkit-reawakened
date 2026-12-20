@@ -32,6 +32,7 @@ import {
 import type { AudioOutputService, PlatformResult } from "@tk-reawakened/platform-services";
 import { bankPresets, missingPatches, type BankPreset } from "@tk-reawakened/synth/patch";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { DocumentHeader, documentFolders } from "./document-header.tsx";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { AudioMidiSong } from "./audio-player-banks.ts";
 
@@ -490,19 +491,18 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, gam
 
   return (
     <CommandScope as="section" class="tkr-audio-player" aria-label={`${name} (read-only audio)`} commands={commands}>
-      <header class="tkr-audio-player-header">
-        <h2 class="tkr-audio-player-name">{name}</h2>
+      <DocumentHeader class="tkr-audio-player-header" icon="audio" trail={["Audio", ...documentFolders(path)]} title={name} titleClass="tkr-audio-player-name">
         <CommandButton command="audioPlayer.close" class="tkr-audio-player-close">Close</CommandButton>
-      </header>
+      </DocumentHeader>
       {load.phase === "loading" ? <p class="tkr-audio-player-state" role="status">Reading {name}…</p> : null}
       {load.phase === "failed" ? <p class="tkr-audio-player-failure" role="alert">{load.message}</p> : null}
       {load.phase === "ready" ? (
         <div class="tkr-audio-player-body">
           <p class="tkr-audio-player-detail">{audioPlayerDetailOf(load.asset)}</p>
           <div class="tkr-audio-player-toolbar" role="toolbar" aria-label="Playback">
-            <CommandButton command="audioPlayer.play" class="tkr-audio-player-play">Play</CommandButton>
-            <CommandButton command="audioPlayer.stop" class="tkr-audio-player-stop">Stop</CommandButton>
-            <CommandButton command="audioPlayer.toggleLoop" class="tkr-audio-player-loop" aria-pressed={loop}>Loop</CommandButton>
+            <CommandButton command="audioPlayer.play" display="icon" />
+            <CommandButton command="audioPlayer.stop" display="icon" />
+            <CommandButton command="audioPlayer.toggleLoop" display="icon" aria-pressed={loop} />
           </div>
           <p class="tkr-audio-player-position" role="status">
             {audioPlayerPositionText(positionTicks, load.asset.lengthTicks)}
@@ -570,9 +570,9 @@ export function AudioPlayerView({ path, readBytes, loadBanks, listMidiSongs, gam
             )}
           </div>
           <div class="tkr-audio-player-toolbar" role="toolbar" aria-label="Playback">
-            <CommandButton command="audioPlayer.play" class="tkr-audio-player-play">Play</CommandButton>
-            <CommandButton command="audioPlayer.stop" class="tkr-audio-player-stop">Stop</CommandButton>
-            <CommandButton command="audioPlayer.toggleLoop" class="tkr-audio-player-loop" aria-pressed={loop}>Loop</CommandButton>
+            <CommandButton command="audioPlayer.play" display="icon" />
+            <CommandButton command="audioPlayer.stop" display="icon" />
+            <CommandButton command="audioPlayer.toggleLoop" display="icon" aria-pressed={loop} />
           </div>
           {lengthTicks === null ? null : (
             <p class="tkr-audio-player-position" role="status">{audioPlayerPositionText(positionTicks, lengthTicks)}</p>

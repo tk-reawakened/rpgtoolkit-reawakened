@@ -1,7 +1,7 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { TILE_BITMAP_MAGIC, writeTileBitmap, type TileBitmap, type TileBitmapCell } from "@tk-reawakened/core";
-import { tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetMovePixels, tilesetSheetTransformPixels } from "../src/tileset-sheet.ts";
+import { tilesetAllTilesLayout, tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetMovePixels, tilesetSheetTransformPixels } from "../src/tileset-sheet.ts";
 import { stampFromBitmap } from "../src/board-tools.ts";
 
 test("legacy sheet layout uses drawn bitmap cells in visual rows and stable TST slots", () => {
@@ -162,4 +162,14 @@ test("a sheet reference selects the game's exact tileset, not a matching basenam
   const layout = (tile: string) => tilesetSheetLayout({ width: 1, height: 1, cells: [{ tile, r: 0, g: 0, b: 0 }] }, path, 1, project);
   ok(layout("NORTH\\ROOF.TST1").ok);
   ok(!layout("roof.tst1").ok);
+});
+
+test("every tileset has a sheet without a saved layout, in slot order with blanks after the last tile", () => {
+  const ten = tilesetAllTilesLayout(10, "roof.tst");
+  deepEqual([ten.width, ten.height], [8, 2]);
+  equal(tilesetSheetCellAt(ten, 1, 1), 9);
+  equal(ten.cells[9]?.reference, "roof.tst10");
+  equal(tilesetSheetCellAt(ten, 2, 1), null);
+  deepEqual([tilesetAllTilesLayout(3, "a.tst").width, tilesetAllTilesLayout(64, "a.tst").width, tilesetAllTilesLayout(65, "a.tst").width], [3, 8, 16]);
+  deepEqual([tilesetAllTilesLayout(0, "a.tst").width, tilesetAllTilesLayout(0, "a.tst").height], [1, 1]);
 });

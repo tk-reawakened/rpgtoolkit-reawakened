@@ -42,6 +42,7 @@ stockMenu = {
     w: 0,
     h: 0,
     screen: 0,
+    buffer: 0,
     stash: 0,
     stashOn: 0,
     savedFont: 0,
@@ -72,20 +73,22 @@ stockMenu = {
     saveCount: 0,
 
     // ---- drawing ---------------------------------------------------------------------------------------------
+    // A redraw can take more script steps than one tick allows. Everything is drawn into `buffer`, and `present` copies
+    // the finished panel to the overlay in one command, so a half-drawn screen is never shown.
     box: (x1, y1, x2, y2, r, g, b) => {
         colorrgb(r, g, b)
-        fillrect(x1, y1, x2, y2, stockMenu.screen)
+        fillrect(x1, y1, x2, y2, stockMenu.buffer)
         return 0
     },
     frame: (x1, y1, x2, y2, r, g, b) => {
         colorrgb(r, g, b)
-        drawrect(x1, y1, x2, y2, stockMenu.screen)
+        drawrect(x1, y1, x2, y2, stockMenu.buffer)
         return 0
     },
     words: (x, y, text, size, r, g, b) => {
         colorrgb(r, g, b)
         fontsize(size)
-        pixeltext(x, y, text, stockMenu.screen)
+        pixeltext(x, y, text, stockMenu.buffer)
         return 0
     },
     panel: () => {
@@ -95,7 +98,7 @@ stockMenu = {
             graphic = stockMenu.context.menu.graphic
         }
         if (graphic != 0 && graphic != "") {
-            stockMenu.context.menu.drawGraphic(8, 8, stockMenu.w - 16, stockMenu.h - 16, stockMenu.screen)
+            stockMenu.context.menu.drawGraphic(8, 8, stockMenu.w - 16, stockMenu.h - 16, stockMenu.buffer)
         }
         stockMenu.frame(8, 8, stockMenu.w - 9, stockMenu.h - 9, stockMenu.lineR, stockMenu.lineG, stockMenu.lineB)
         return 0
@@ -114,7 +117,7 @@ stockMenu = {
         }
         if (focused != 0) {
             stockMenu.box(16, y - 4, stockMenu.w - 17, y + 19, stockMenu.barR, stockMenu.barG, stockMenu.barB)
-            __menu_draw_hand(8, y, stockMenu.screen)
+            __menu_draw_hand(8, y, stockMenu.buffer)
             r = stockMenu.markR
             g = stockMenu.markG
             b = stockMenu.markB
@@ -137,6 +140,10 @@ stockMenu = {
     },
     clearPanel: () => {
         stockMenu.panel()
+        return 0
+    },
+    present: () => {
+        canvasdrawpart(stockMenu.buffer, 8, 8, 8, 8, stockMenu.w - 16, stockMenu.h - 16, stockMenu.screen)
         return 0
     },
 
@@ -186,6 +193,7 @@ stockMenu = {
         }
         stockMenu.pager(selection, rows, cap)
         stockMenu.footer()
+        stockMenu.present()
         return 0
     },
     // A screen with no rows: a header and one line of text.
@@ -197,6 +205,7 @@ stockMenu = {
         stockMenu.header(title)
         stockMenu.words(stockMenu.labelX, stockMenu.rowTop + 4, text, 16, stockMenu.inkR, stockMenu.inkG, stockMenu.inkB)
         stockMenu.footer()
+        stockMenu.present()
         return 0
     },
 
@@ -204,7 +213,7 @@ stockMenu = {
     begin: (context, screenName) => {
         local(parent) = {
             context: stockMenu.context, screenName: stockMenu.screenName, w: stockMenu.w, h: stockMenu.h,
-            screen: stockMenu.screen, stash: stockMenu.stash, stashOn: stockMenu.stashOn,
+            screen: stockMenu.screen, buffer: stockMenu.buffer, stash: stockMenu.stash, stashOn: stockMenu.stashOn,
             savedFont: stockMenu.savedFont, savedR: stockMenu.savedR, savedG: stockMenu.savedG, savedB: stockMenu.savedB,
             message: stockMenu.message, charCache: stockMenu.charCache, itemCache: stockMenu.itemCache
         }
@@ -229,9 +238,11 @@ stockMenu = {
         }
         rendernow(1)
         stockMenu.screen = cnvrendernow
+        stockMenu.buffer = createcanvas(w, h)
         return parent
     },
     close: (parent) => {
+        killcanvas(stockMenu.buffer)
         clear(stockMenu.screen)
         if (stockMenu.stash != 0) {
             drawcanvas(stockMenu.stash, 0, 0, stockMenu.w, stockMenu.h, stockMenu.screen)
@@ -251,6 +262,7 @@ stockMenu = {
         stockMenu.w = parent.w
         stockMenu.h = parent.h
         stockMenu.screen = parent.screen
+        stockMenu.buffer = parent.buffer
         stockMenu.stash = parent.stash
         stockMenu.stashOn = parent.stashOn
         stockMenu.savedFont = parent.savedFont
@@ -736,7 +748,7 @@ stockMenu = {
             stockMenu.words(44, y, caption, 16, stockMenu.inkR, stockMenu.inkG, stockMenu.inkB)
             portrait = stockMenu.characterData(member.source, member.id).portrait
             if (portrait != 0 && portrait != "") {
-                setimage(portrait, 24, y, 16, 16, stockMenu.screen)
+                setimage(portrait, 24, y, 16, 16, stockMenu.buffer)
             }
             y = y + 18
         }
@@ -748,6 +760,7 @@ stockMenu = {
             stockMenu.row(y, labels[index], values[index], selection == index, dims[index])
             y = y + stockMenu.rowH
         }
+        stockMenu.present()
         return 0
     },
     mainScreen: (context) => {

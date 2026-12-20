@@ -19,6 +19,7 @@ export interface ProjectCommandContext {
   readonly downloadArchive?: () => void;
   readonly refreshFiles: () => void;
   readonly collapseFolders: () => void;
+  readonly openGameSettings?: () => void;
 }
 
 const offered = (action: (() => void) | undefined, what: string): true | string =>
@@ -26,6 +27,15 @@ const offered = (action: (() => void) | undefined, what: string): true | string 
 const hasPanel = (layout: LayoutModel, id: string): boolean => layout.getPanels().some((panel) => panel.id === id);
 
 export const PROJECT_COMMANDS = defineCommands<ProjectCommandContext>([
+  {
+    id: "game.openSettings",
+    label: "Game settings",
+    description: "Open the editable settings for the active game.",
+    category: "View",
+    icon: "settings",
+    enabled: (project) => project.openGameSettings === undefined ? "Open a game to edit its settings" : true,
+    run: (project) => project.openGameSettings?.(),
+  },
   {
     id: "view.show.game",
     label: "Show Game in Navigator",
@@ -41,6 +51,38 @@ export const PROJECT_COMMANDS = defineCommands<ProjectCommandContext>([
     category: "View",
     enabled: (project) => hasPanel(project.layout, "files") || "This workbench has no Files list",
     run: (project) => project.layout.show("files"),
+  },
+  {
+    id: "view.show.problems",
+    label: "Show Problems",
+    description: "Lists the errors and warnings in every program of the game, including programs that are not open, grouped by file. Choosing one opens its program at that line. It shows in the bottom panel and puts Output, Bookmarks and History away.",
+    category: "View",
+    enabled: (project) => hasPanel(project.layout, "problems") || "This workbench has no Problems list",
+    run: (project) => project.layout.show("problems"),
+  },
+  {
+    id: "view.show.output",
+    label: "Show Output",
+    description: "Shows the messages the editor and runs have written this session, newest last. It shows in the bottom panel and puts Problems, Bookmarks and History away.",
+    category: "View",
+    enabled: (project) => hasPanel(project.layout, "output") || "This workbench has no Output panel",
+    run: (project) => project.layout.show("output"),
+  },
+  {
+    id: "view.show.bookmarks",
+    label: "Show Bookmarks",
+    description: "Lists the comments that start a line in every program of the game, grouped by file, with TODO, FIXME, HACK and XXX notes marked as tasks. Choosing one opens its program at that line. It shows in the bottom panel and puts Problems, Output and History away.",
+    category: "View",
+    enabled: (project) => hasPanel(project.layout, "bookmarks") || "This workbench has no Bookmarks list",
+    run: (project) => project.layout.show("bookmarks"),
+  },
+  {
+    id: "view.show.history",
+    label: "Show History",
+    description: "Shows the saved versions of the active document, so an earlier one can be compared or restored. It shows in the bottom panel and puts Problems, Output and Bookmarks away.",
+    category: "View",
+    enabled: (project) => hasPanel(project.layout, "history") || "This workbench has no History panel",
+    run: (project) => project.layout.show("history"),
   },
   {
     id: "file.new.board",

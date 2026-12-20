@@ -2,16 +2,16 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "basic-demo-opening",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "kind": "demo",
-  "title": "BASIC DEMO! opening",
-  "summary": "The home interior with Mum, Rowan's fencing foil and varsity jacket, a Packed Lunch, and Destiny's message and main objective saved as ordinary game state.",
+  "title": "BASIC DEMO! adventure",
+  "summary": "Playable six-board adventure across home, hometown, shop, woodland, rival clubhouse, and display room with Pip, visible battles, specials, gear, quests, music, and defeat handler.",
   "dependsOn": [],
   "compatibility": {
     "tileSize": 32,
     "actorCell": "32x64",
     "view": "640x480",
-    "notes": "Made for the archived Hero and Mum art; mixing other scales is not promised."
+    "notes": "Made for the archived Hero/Mum and library scenery scales; mixing other scales is not promised."
   },
   "licences": [
     {
@@ -23,16 +23,29 @@
       "id": "mit-content",
       "spdx": "MIT",
       "statement": "Game data and programs written for this project, under the repository's MIT licence."
+    },
+    {
+      "id": "project-dedication",
+      "spdx": "CC0-1.0",
+      "statement": "Music and sound effects written for BASIC DEMO with Anthropic's Claude in coding sessions directed by Jensen Chappell, dedicated to the public domain under CC0 1.0 Universal only to the extent the project holds rights in them. Both Anthropic's Consumer Terms section 4 and Commercial Terms section B assign Anthropic's interest, if any, in outputs to the user or customer; which account's terms governed the sessions was not recorded, so the dedication is bounded to the extent held and is not a warranty that no other rights exist."
     }
   ],
   "sources": [
     {
-      "id": "interior-recipe",
+      "id": "library-scenery-composed",
       "method": "procedural",
-      "tool": "tools/content/basic-demo-opening/home-scene.mjs (this repository)",
-      "terms": null,
-      "inputs": [],
-      "modifications": "PLACEHOLDER STUDY, not release art. Drawn by integer rules with fixed hashed texture and sliced into unique 32 by 32 tiles; no third-party image is used. Owner review (2026-12-05) found it does not visually match the Hero/Mum/Brookvale reference, so it must be replaced by reviewed interior art before the opening claims polished acceptance.",
+      "tool": "tools/content/basic-demo-opening/scenes.mjs composing verified CC0 packs (interiors, buildings, terrain-outdoor, nature-plants, world-props-additions)",
+      "terms": "All composed tiles and stamps are read and hash-verified from the CC0-1.0 library packs in content/library/.",
+      "inputs": [
+        "content/library/interiors/files/Bitmap/library/scenery/terrain-interior.png",
+        "content/library/interiors/files/Bitmap/library/scenery/furniture.png",
+        "content/library/buildings/files/Bitmap/library/scenery/buildings.png",
+        "content/library/buildings/files/Bitmap/library/scenery/architecture-archive.png",
+        "content/library/terrain-outdoor/files/Bitmap/library/scenery/terrain-outdoor.png",
+        "content/library/nature-plants/files/Bitmap/library/scenery/nature.png",
+        "content/library/world-props-additions/files/Bitmap/library/props/world-props-additions.png"
+      ],
+      "modifications": "Composed at 32-pixel scale with authored solid and walk-behind geometry, sliced into deduplicated 24-bit tilesets and two battle backdrops.",
       "licence": "cc0-art"
     },
     {
@@ -45,16 +58,42 @@
         "media/basic-demo/Misc/characters/mum",
         "media/basic-demo/Bitmap/characters"
       ],
-      "modifications": "None. Only the clips and frames this scene uses are included.",
+      "modifications": "None. Only the clips and frames for Rowan and Mum world movement are included at their opening-contract paths.",
+      "licence": "cc0-art"
+    },
+    {
+      "id": "cast-creature-art",
+      "method": "imported",
+      "tool": "Copied from media/basic-demo (CC0-1.0 project artwork; see media/basic-demo/workbench/people-creatures/README.md for per-asset generation records).",
+      "terms": "Dedicated CC0-1.0 to the extent the project holds rights in it, per owner direction (2026-12-06 / 2026-12-07).",
+      "inputs": [
+        "media/basic-demo/Misc/characters",
+        "media/basic-demo/Misc/creatures",
+        "media/basic-demo/Misc/battle",
+        "media/basic-demo/Bitmap"
+      ],
+      "modifications": "Placed under demo/ namespaces with frame references updated so library packs never collide with the Demo.",
+      "licence": "cc0-art"
+    },
+    {
+      "id": "library-icons-effects",
+      "method": "imported",
+      "tool": "Copied from verified CC0-1.0 packs content/library/item-icons and content/library/combat-effects.",
+      "terms": "CC0-1.0 per the source library packs' manifests.",
+      "inputs": [
+        "content/library/item-icons",
+        "content/library/combat-effects"
+      ],
+      "modifications": "Placed under demo/ namespaces with pickup animations and a procedural display-case plaque marker.",
       "licence": "cc0-art"
     },
     {
       "id": "authored-data",
       "method": "procedural",
-      "tool": "tools/content/basic-demo-opening/author.mjs with the repository's board, character, item and tileset writers",
+      "tool": "tools/content/basic-demo-opening/author.mjs with the repository's board, character, item, enemy, special-move, and battle-background writers",
       "terms": null,
       "inputs": [],
-      "modifications": "Layout, stats, collision and item data written from the opening contract.",
+      "modifications": "Layout, stats, collision, encounters, items, specials, and battle backgrounds written from the opening and adventure contracts.",
       "licence": "mit-content"
     },
     {
@@ -63,8 +102,19 @@
       "tool": null,
       "terms": null,
       "inputs": [],
-      "modifications": "Supplied opening lines (Mum/Rowan and Destiny) are kept verbatim from the starter-game concept. Mum's lunch wording, the objective sentence and the optional banter are added production copy pending owner review; they assert no character identity, ancestry or appearance.",
+      "modifications": "Supplied lines from starter-game-concept.md are preserved alongside authored adventure, battle, shop, and defeat scripts.",
       "licence": "mit-content"
+    },
+    {
+      "id": "home-music",
+      "method": "procedural",
+      "tool": "tools/content/starter-audio/lib/cues.mjs and score.mjs (hand-entered note/beat strings and chord lists), run by Node.js",
+      "terms": "Anthropic Consumer Terms section 4, https://www.anthropic.com/legal/consumer-terms, and Commercial Terms section B, https://www.anthropic.com/legal/commercial-terms (both assign Anthropic's interest, if any, in Outputs to the user or customer; the governing account was not recorded). No generative audio model produced any note. The TK-16 SoundFont plays the MIDI and is not embedded.",
+      "inputs": [
+        "content/library/starter-audio/pack.json (verified CC0-1.0 music and SFX)"
+      ],
+      "modifications": "Byte-for-byte copies of verified cues and sound effects from starter-audio under demo-prefixed filenames (plus home.mid).",
+      "licence": "project-dedication"
     }
   ],
   "files": [
@@ -154,29 +204,29 @@
     },
     {
       "path": "Bitmap/characters/hero/west-01.png",
-      "bytes": 2632,
-      "sha256": "2eb41dc02f19023d21e694e290f28c1f5eeb2a7b3998b0952562fec10b50edf1",
+      "bytes": 2602,
+      "sha256": "f8cb78843a630f153c936de76ce1637f0a0a93a9e3eddd5fe8ed6039de87ed7b",
       "purpose": "Hero or Mum frame from the archived artwork.",
       "source": "hero-mum-archive"
     },
     {
       "path": "Bitmap/characters/hero/west-02.png",
-      "bytes": 2992,
-      "sha256": "3bed145f705e535a339f099fa3d51c192a261019d1ba3dff225c24449a3b5aec",
+      "bytes": 3022,
+      "sha256": "6ceb71c877d30ea60c0b6349dc4f4119bb7c20d192b97cbd4b0cca3e5aea099b",
       "purpose": "Hero or Mum frame from the archived artwork.",
       "source": "hero-mum-archive"
     },
     {
       "path": "Bitmap/characters/hero/west-03.png",
-      "bytes": 2615,
-      "sha256": "ee094388483c6801d4ec6d03eb678642f20881c3a9a1cd43409228fc20e737c0",
+      "bytes": 2621,
+      "sha256": "325205d4cbc76cdae9bac1f602e112e25fde5ae50c5540c72ff66d6e9447ec85",
       "purpose": "Hero or Mum frame from the archived artwork.",
       "source": "hero-mum-archive"
     },
     {
       "path": "Bitmap/characters/hero/west-04.png",
-      "bytes": 2890,
-      "sha256": "5253c4ce5d2d10221095b4b42971ed3facc5a22085a49966f532a87bb69e69bf",
+      "bytes": 3030,
+      "sha256": "6cd8c0f55b02bc4c431b22b77228b242138e0d23d187da2617ebc2da5c7f1940",
       "purpose": "Hero or Mum frame from the archived artwork.",
       "source": "hero-mum-archive"
     },
@@ -188,9 +238,51 @@
       "source": "hero-mum-archive"
     },
     {
+      "path": "Bitmap/characters/mum/east-02.png",
+      "bytes": 3362,
+      "sha256": "78c5a281f8f4007499e72dac7eff16cb0263e0063b7a1f1d9dde155eca77f992",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/east-03.png",
+      "bytes": 3136,
+      "sha256": "ca7a82c837ce0d5d0c3ca0e6320057be971190c4688d645457251598573e9208",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/east-04.png",
+      "bytes": 3221,
+      "sha256": "a1cd8dfc38fdf2b553d5f965611f5950c15a6cb7ce4abfdec24fc362a2fd8f49",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
       "path": "Bitmap/characters/mum/north-01.png",
       "bytes": 3462,
       "sha256": "abdef4fba3032b9aeb0c90ef5cd8cce24c5419d8585b486160f62ebde054b01d",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/north-02.png",
+      "bytes": 3440,
+      "sha256": "7f28401b59f7ddaa5e032d171110ed3299ada7e57912e92bcddd8f90a621fba0",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/north-03.png",
+      "bytes": 3468,
+      "sha256": "6fd1566a77f25a610c453dc4685518d03822a4029d0baf2f79b57c59fc4585e7",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/north-04.png",
+      "bytes": 3477,
+      "sha256": "d1ec705f2285f25a8cb3184cb76dd81d2547890531daf832bfbd4ac7b4daf7cb",
       "purpose": "Hero or Mum frame from the archived artwork.",
       "source": "hero-mum-archive"
     },
@@ -202,6 +294,27 @@
       "source": "hero-mum-archive"
     },
     {
+      "path": "Bitmap/characters/mum/south-02.png",
+      "bytes": 3439,
+      "sha256": "f5ef062bfe20a6c9b4768bfe681020363dc15d38373ebdf3ba4d21c4bd7f5580",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/south-03.png",
+      "bytes": 3540,
+      "sha256": "2dac4ef98b8af1fcb3d1dcfa467a120d9b9fca44df913c3be7ce1493ac8c08b6",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/south-04.png",
+      "bytes": 3416,
+      "sha256": "1ec9c265bed86a173737b602d6e4f4ea03dee1ce39e8c6ecf20ff7ba0cdf1ab5",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
       "path": "Bitmap/characters/mum/west-01.png",
       "bytes": 3033,
       "sha256": "d9b033187500f3f64e1dfa18d15eff4c266b0bc95e53bdd159b0433a9fdec8f4",
@@ -209,46 +322,1866 @@
       "source": "hero-mum-archive"
     },
     {
+      "path": "Bitmap/characters/mum/west-02.png",
+      "bytes": 3293,
+      "sha256": "9bae7bc84f2eddc49d0a7c96fa3f97aa778578c78ae3f2fd9d27bdf13820d3be",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/west-03.png",
+      "bytes": 2999,
+      "sha256": "0b81542764d0c0c54b3264859c4cf60dd2739cff63da4875551d22e83257fdd3",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/characters/mum/west-04.png",
+      "bytes": 3223,
+      "sha256": "16bce481bd2b76e7b308a3daa3e07ee41e589eb2b43f1fa7f69798be4324ac56",
+      "purpose": "Hero or Mum frame from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Bitmap/demo/battle-clubhouse.png",
+      "bytes": 89493,
+      "sha256": "b71c75d94a6000a899e4dc712754bf7df3b20c9df49f7992cb8764a48b83e1f2",
+      "purpose": "Clubhouse boss battle backdrop composed from library interiors.",
+      "source": "library-scenery-composed"
+    },
+    {
+      "path": "Bitmap/demo/battle-woodland.png",
+      "bytes": 48120,
+      "sha256": "a47a2e4dc00fd6cd2544ff75a40bfe23381212ca54065e10a34df1001115928e",
+      "purpose": "Woodland battle backdrop composed from library nature and terrain.",
+      "source": "library-scenery-composed"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/defend-01.png",
+      "bytes": 720,
+      "sha256": "17e5679d8efc1a58bc8aa004e13ec5cdce5f7bb0e85c8c1154693759b7c91938",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/defend-02.png",
+      "bytes": 720,
+      "sha256": "9a6d51a9872f3deb654e0fc8f48c6922f691d052118fd9f5f36cad97ef280d77",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/die-01.png",
+      "bytes": 610,
+      "sha256": "31347d0881728743d60fd2f4ba29f45fa80bf5c34af5ea029eb13236bf5608a8",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/die-02.png",
+      "bytes": 565,
+      "sha256": "669c0024da75435d3d152e76facc20ebd90c971f0a9ee503bf6e88eb9fb9b469",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/die-03.png",
+      "bytes": 549,
+      "sha256": "2aefffe4fbcea678cbedbba9dc0edcb8bd28bd5e620d32e8ef6dbfed8ea01776",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/fight-01.png",
+      "bytes": 718,
+      "sha256": "1cbc4a582c310c1e4f5adb31f0ada253dea03575c7900ef4ab36e303bd8ef73d",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/fight-02.png",
+      "bytes": 823,
+      "sha256": "65697b13bb16de4c219b739866529ef6421c7f4945e1fdadc055ca076f231022",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/fight-03.png",
+      "bytes": 728,
+      "sha256": "fff8861bfba5d91f5e4f3d86fdd50497c5e4e9a11f125c7341e6bf32f1525a34",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/rest-01.png",
+      "bytes": 796,
+      "sha256": "7a294d010fb5b3f9a5d00b6acbc25e250ce52edb26f414087bb1b60282634a54",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/rest-02.png",
+      "bytes": 713,
+      "sha256": "9295d4b54db8b9bcb852a602b05f98e4a04c8a0a037648c21836dacfd20d80e0",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/special-01.png",
+      "bytes": 853,
+      "sha256": "3b2837c8bf721dc2340d8c2673e0f78f583f717e07b144c447304e9983d32998",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/special-02.png",
+      "bytes": 901,
+      "sha256": "de533680b1e26ed532492e219d93cf15c27e30c1375e57fcb24afce98699b55b",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/bat/special-03.png",
+      "bytes": 881,
+      "sha256": "8918c131ca538e5418d2d5f69b84a12df2aa0dd23cf7cfbf3260024aba64a3ac",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/defend-01.png",
+      "bytes": 5174,
+      "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/defend-02.png",
+      "bytes": 5174,
+      "sha256": "d9449a2fa8fd7fe0900b8595e14623dc0bb23a51bab1d1e1455a1367496e7c56",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/die-01.png",
+      "bytes": 1484,
+      "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/die-02.png",
+      "bytes": 1484,
+      "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/die-03.png",
+      "bytes": 1484,
+      "sha256": "78cab3a94a8121d3dcc680fa8874e7b036c71e0c60b142954fb15b4c6f896d4a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/fight-01.png",
+      "bytes": 5579,
+      "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/fight-02.png",
+      "bytes": 5579,
+      "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/fight-03.png",
+      "bytes": 5579,
+      "sha256": "30bd19744c47bfe43c3c00c69d420067b6d2e365b68cd9f2abf8a71fa3c315ae",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/rest-01.png",
+      "bytes": 4002,
+      "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/rest-02.png",
+      "bytes": 4002,
+      "sha256": "907df092aec4635a0302c63550df745126f0bbd28d4066b4e1071cd48a3caa0d",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/special-01.png",
+      "bytes": 6462,
+      "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/special-02.png",
+      "bytes": 6462,
+      "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/darren-enemy/special-03.png",
+      "bytes": 6462,
+      "sha256": "ef5e18a0d936abd92dbbd1e96f8dbbf317a5f97885806e28d36718c1bcaeb8b2",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/defend-01.png",
+      "bytes": 4240,
+      "sha256": "5ed7c7e4eefd57348457262a7180e3ce7141b294d6e4c02407b389381ae088ac",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/defend-02.png",
+      "bytes": 3451,
+      "sha256": "2bd55296b9d7cf7f0d3bd63b83521044d0f260642dd6d88a12d056a911803c06",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/die-01.png",
+      "bytes": 4178,
+      "sha256": "733fc2c45f2053579fbb60f144b0e7d14594eff5208aef5130b567f577a6bba6",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/die-02.png",
+      "bytes": 4024,
+      "sha256": "5eeb59ead7e4dcd486b8a8c687199087be47e514da595476b25951da4d8eef09",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/die-03.png",
+      "bytes": 3247,
+      "sha256": "379b99c94035bbf91d393a0ecd51722b2d8aeb5ccd97d2e3ca91f333ce5a6aec",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/fight-01.png",
+      "bytes": 3223,
+      "sha256": "b154ff1cd6dc3f4836ec11c5873bc06de1a2a5a1ec717ad113489ee1c50b5cca",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/fight-02.png",
+      "bytes": 3751,
+      "sha256": "73fe8f39d10f308c0c2b0baf94480ff6ffde4e8bb83390828f0bcdc499406ac4",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/fight-03.png",
+      "bytes": 3361,
+      "sha256": "9a22083bd0f8ff057844307e70844fc8b58fc87cef7c830c250cd3f401f0a1b4",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/rest-01.png",
+      "bytes": 2702,
+      "sha256": "5c34def858145037f48dea0a69b22c8a427bbaefad29aff85a8aef15edc5a046",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/rest-02.png",
+      "bytes": 2653,
+      "sha256": "5d5a9cdfd86721f5e5e0f2e149ba589f09db55686e058f9032172931a8839d71",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/special-01.png",
+      "bytes": 3992,
+      "sha256": "4c010da615faa62814c73ab98b729d306a9a52484330564eaf16afde1659ea7d",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/special-02.png",
+      "bytes": 4604,
+      "sha256": "5faf35754606d32cdcd1b235450babc3730f772e3659fbf38491c4897577ea2f",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/hero/special-03.png",
+      "bytes": 4228,
+      "sha256": "804ae735e2e75895ef5fbe287ea7f2c9d1760d92ce9bf65b3abcbb5b7284678e",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/defend-01.png",
+      "bytes": 3342,
+      "sha256": "42a9e03a636edee7e5a23bb8a2eb7f17ecae46305f96ba8f50188fe0269d7c9d",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/defend-02.png",
+      "bytes": 3187,
+      "sha256": "ea3898c771335b37529ea569c6e48f49556a16e959aab49546a3840e1dba3dc1",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/die-01.png",
+      "bytes": 3406,
+      "sha256": "cba750c6d7dbbf8d79ecde617b0eaec11a8662b9243cbab8aa90555f5979f34c",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/die-02.png",
+      "bytes": 3194,
+      "sha256": "bcd4fd9f57751698465469a979eeb739829a4321d60e2d20788e17356ca201a1",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/die-03.png",
+      "bytes": 2604,
+      "sha256": "6b063876f553590debb2b9d43676e98daa738ee06f7764341b770a544dcb5274",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/fight-01.png",
+      "bytes": 3223,
+      "sha256": "de81a0910ce635cf550e00f3c9e95b5cf0be22056436a9ad6b14d79a88fc00e4",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/fight-02.png",
+      "bytes": 3462,
+      "sha256": "58e825545b981935ac90148d23e6cd94f6f24cb480c1addfec9191ba0d2ec7c4",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/fight-03.png",
+      "bytes": 3173,
+      "sha256": "81d679ec551a1c26db4389a2b3c523fd9319c0a5eb1200e8ed69b3c52008be6a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/rest-01.png",
+      "bytes": 2853,
+      "sha256": "8475d2e9501732244aefbab4dadc8131840731b12c15cf09f12c323b6ef136d3",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/rest-02.png",
+      "bytes": 2853,
+      "sha256": "8475d2e9501732244aefbab4dadc8131840731b12c15cf09f12c323b6ef136d3",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/special-01.png",
+      "bytes": 3334,
+      "sha256": "8e61d4b6a3395e73165fdc17d0dfa7b2bac9886c3cb3b9867c933d16d69052c0",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/special-02.png",
+      "bytes": 3440,
+      "sha256": "43c55a749e7d26903abae0898f7e16dfb21a5098e16fd0fde86dc33c8a34200c",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/pip/special-03.png",
+      "bytes": 3443,
+      "sha256": "6d4929a10a36414a196f169b8a68a01460e36b8360f9f2a8dbf83d504a6c3f9c",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/defend-01.png",
+      "bytes": 561,
+      "sha256": "4e8028c7906bc960180f7796fdc57682de3f8afde28828a1c31f448012aa97ba",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/defend-02.png",
+      "bytes": 580,
+      "sha256": "9769021bbcabede5b792595fda3c0529514099e1a7a568c471f4ecc62c5707ad",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/die-01.png",
+      "bytes": 448,
+      "sha256": "c5b98fb962ce1dc9bdbb58259d5f542886527152d682b9e5c5169c39d7d58bbb",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/die-02.png",
+      "bytes": 385,
+      "sha256": "cb55aece022d09cf11cbb87d5df74c1a8621121208999a395bb453b661c2a620",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/die-03.png",
+      "bytes": 357,
+      "sha256": "366adb0a9d2015f67e5244590832ceeb8d1a43961bd59bd5e77efaf885ac5b3b",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/fight-01.png",
+      "bytes": 604,
+      "sha256": "bc693df963f03dec4f022fac72ff68fbef72840668af069e3904c5ca02c9a40a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/fight-02.png",
+      "bytes": 599,
+      "sha256": "0a9a27de2c2e3034aacda84b70501168533d5fd72c2002c89f28c22b0b965cc5",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/fight-03.png",
+      "bytes": 596,
+      "sha256": "71b2827d401625d3860b48170bcf8d32941a83a5c7d51e077809a37d08475d73",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/rest-01.png",
+      "bytes": 608,
+      "sha256": "7a7b1b124b0eb2aaf95bacafaccdca9fe7448ab18a2b2a758b70ad8a54144246",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/rest-02.png",
+      "bytes": 623,
+      "sha256": "ef5cf1b54405e608d4118b4000a55e02d14a7247ec504bc2636cd76166dcf01f",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/special-01.png",
+      "bytes": 675,
+      "sha256": "d720aac39b37c12c4e5d436ca355c9d2bbd4ff55f72045f35c8935780a7902e7",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/special-02.png",
+      "bytes": 685,
+      "sha256": "35470ee27b3065f11a115159c3d209fb56966a585a99fb272dfb294bbc786ffc",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/battle/slime/special-03.png",
+      "bytes": 747,
+      "sha256": "d1dcb973d377dd8798093d5a16d43e3d5e95dfa6729a2284f44b146546afcee3",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/east-01.png",
+      "bytes": 3282,
+      "sha256": "f3f610c4b5e0fb1e2f0c31701a4dd29577fa47f41cc14141457a1977e63d04d6",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/east-02.png",
+      "bytes": 3197,
+      "sha256": "8ecb9b9cccaf031c1c3f1eb453ed5cf5be84df0523c26348f1073eae4ae42884",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/east-03.png",
+      "bytes": 3466,
+      "sha256": "16b9f2117912239901daffe2790e5b65d22604ccdb9dc8fb6b58a4a695ac2068",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/east-04.png",
+      "bytes": 3348,
+      "sha256": "e7b5279e010eacd12649e8ff259c42b14ca2b50bf6be90f43a757489ab60f29f",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/north-01.png",
+      "bytes": 3008,
+      "sha256": "5bf19c0befda7507b98e6c80edb6d3ed7a223a1774e472df320740379c35c347",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/north-02.png",
+      "bytes": 2959,
+      "sha256": "29d8dc6bccd7677a891d466141f0b8fbf362a0d28bcb7e9955a21fb2da2a1b45",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/north-03.png",
+      "bytes": 3031,
+      "sha256": "7a7522c04f9b3a49ab1adf9f600f94c71b07d0cc9898161aadd89a165ee068b2",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/north-04.png",
+      "bytes": 2947,
+      "sha256": "a405ecfc681da2208463681b354770b708014e72e12849ad76fa6291d63c2972",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/south-01.png",
+      "bytes": 3324,
+      "sha256": "93dcd1a200bf971fb12f3a4c2776c67c1fedd1971fc99f6a1fc5b03f4c0a6ef7",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/south-02.png",
+      "bytes": 3174,
+      "sha256": "8b742473bf8e6644e541c1a81727407b6b524b26b13a69bdb24f84be21e7dfd6",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/south-03.png",
+      "bytes": 3246,
+      "sha256": "d82c67893412e768897f3f072de687fc4aa2bbc60c65e63b7bdee3b98ff6f2c8",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/south-04.png",
+      "bytes": 3226,
+      "sha256": "cee1aae01eb1b3bcad80ba2bfa6bcfe05f2b9988fe231f9ce6ca5fef7c7e1a6a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/west-01.png",
+      "bytes": 3327,
+      "sha256": "668ceaa9d5a93a3b444d69188abbfc2deac35bb64c42fd43e132f9a341b254f2",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/west-02.png",
+      "bytes": 3172,
+      "sha256": "ff83bdeb2f45e9ce1afc1adcc39f4c74207a9053579bb1a1145229e5e6fff421",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/west-03.png",
+      "bytes": 3378,
+      "sha256": "df5242782c4194bfeced14cc988b80c8776019647a35c310c3a3ed5fe07d56ed",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/darren/west-04.png",
+      "bytes": 3268,
+      "sha256": "0cc0eeeae7d8fca6a15a3277f348d524d3a14fc641e5256fecf294de06e49d39",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/east-01.png",
+      "bytes": 3199,
+      "sha256": "0023ff6c79cac288c71de099ce17be34df27e56d37624534fccfdcb2dc0dcec1",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/east-02.png",
+      "bytes": 3318,
+      "sha256": "3aedd1cce2deb2220c0e1f6286ee83b2081a550ddaa96551b17f17ec2da793ff",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/east-03.png",
+      "bytes": 2733,
+      "sha256": "5471f198be277c6e8605aa013497b9fb0cf149cb3b298e71141683f4f7e6a0e2",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/east-04.png",
+      "bytes": 2810,
+      "sha256": "4dd8d6b998fe593945ed4d33fbb1e3cc38cf28c8186039b21e74e2d76bb430ff",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/idle-east-01.png",
+      "bytes": 2778,
+      "sha256": "2ec262c3531fc673370a520ca483b57f64305cd76a043922b01a2620e054d0da",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/idle-north-01.png",
+      "bytes": 2805,
+      "sha256": "5ee3b9b298db255291a0d6892b0322bac33e939ebc90eaf5cb32fb2eb6f37d09",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/idle-south-01.png",
+      "bytes": 3513,
+      "sha256": "77497c20b29d1fb62d8e9776de6bf1fd01d2358ef3b530586a95f5447b33cecf",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/idle-west-01.png",
+      "bytes": 2854,
+      "sha256": "ca50033be2297f31a2fcd8ff09b6188ee618e29fb1c354e9c03615f22e4dcd81",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/north-01.png",
+      "bytes": 3005,
+      "sha256": "351983d6b4ea4db3f983b2b240822984e6a9d3c963e2c8c60e312cc7c02643d7",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/north-02.png",
+      "bytes": 3030,
+      "sha256": "4a4a6f6d4f5d1ccc851e645236fabd759663eeb85c68cb1e265657ef5285c96f",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/north-03.png",
+      "bytes": 2995,
+      "sha256": "fedd18910429c43c9fdde0de1411c4fce7690fab7953163ebb9fbc5477ad2306",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/north-04.png",
+      "bytes": 2980,
+      "sha256": "0b544cd3a08ba985ee754f633f9de9d10a9d48345b386dd838dcb8774625fb06",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/south-01.png",
+      "bytes": 3364,
+      "sha256": "573b5c7c9637b2a9f378f41e2795ec5658b64f407be24adbef2ccd6590f37924",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/south-02.png",
+      "bytes": 3417,
+      "sha256": "d52d1db9c8fbce39f3b3c721344290ef96df6015ed059ddb61dcbaeff6bf36cf",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/south-03.png",
+      "bytes": 3341,
+      "sha256": "422b9ece2da1bc9e23e0f664caecc9e6147906c53a5b22da8dc054a1b8b0fd37",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/south-04.png",
+      "bytes": 3348,
+      "sha256": "548de88454ba2ddb89b737a1cc8970d385d3acde370ab7c391902b2e8f99673b",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/west-01.png",
+      "bytes": 3511,
+      "sha256": "9120fc1dad436b4765c672f4b794dcd8ca384429e6a3e0a99da2cde6c62508f7",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/west-02.png",
+      "bytes": 3422,
+      "sha256": "3bd75d4d44f4159d0014fbd40cacd9fee3e27a050d4abe5a53bf83a33c85cd74",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/west-03.png",
+      "bytes": 3067,
+      "sha256": "4788bc0d0137b7de0feb00f5f5bda23e5286a3034b789a40d7958bbaa70b5de9",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/destiny/west-04.png",
+      "bytes": 3384,
+      "sha256": "4d45f19d02edb6ce5fdf2d349742e89f965a3c69d00869625c47baadf07b86c1",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/east-01.png",
+      "bytes": 2464,
+      "sha256": "bce9876cc7f1b56ebacff938a7fd24c61d9dd3f75496d0a34928aaa208e6f4ff",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/east-02.png",
+      "bytes": 2887,
+      "sha256": "82cbe062f65e59b1c1eb1e3f3d4a7ebba64df397f96703322ff6e29489a67e15",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/east-03.png",
+      "bytes": 2571,
+      "sha256": "cf7bd5cff82db1820db9c156e0773eae8e1634f400b11fd271f53df50450949e",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/east-04.png",
+      "bytes": 3013,
+      "sha256": "d7816a7c685508846882a867529bc4dedbe7ab5ef7e970317de8035f946233b0",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/idle-south-01.png",
+      "bytes": 3470,
+      "sha256": "345ea9ba6f455a6877830ed520c3eeb4f86a828324e779e8164e2ce7e2f186ac",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/north-01.png",
+      "bytes": 2940,
+      "sha256": "7cd2f5522806604cf12a12153dbe377c1fe59e0dacb992c5ea98c365f90edb9c",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/north-02.png",
+      "bytes": 2679,
+      "sha256": "051a96652583072e0dd12e913ca9288c2b991518fd939bc2f932bed107ba7ba4",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/north-03.png",
+      "bytes": 2769,
+      "sha256": "0d05e4b0a328976e5e894ca14b8a5624ecf11c5d4480ba520b655989faac4b6e",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/north-04.png",
+      "bytes": 2684,
+      "sha256": "4168aff4930af7f21e30ff31f91306694c25610040cb85413648a50e4c7fcc8d",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/south-01.png",
+      "bytes": 3275,
+      "sha256": "e640a133b7b6928f2f88f12c019543a6dec6c21a6f89e5649e61a7f3f640372a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/south-02.png",
+      "bytes": 3288,
+      "sha256": "022716bb37c503f9de34d3c8a0a91e7789ae9800663a9ae103d31ee42b0bc580",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/south-03.png",
+      "bytes": 3242,
+      "sha256": "1f68cd9126e357a2a023ea5ce38ce31c1a78102c71da49bfe89d3c8de8fdd06a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/south-04.png",
+      "bytes": 3219,
+      "sha256": "865b261a537f40c6ba1e254fbcafb195654aa9002f06a123bc9162a7a4185d6f",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/west-01.png",
+      "bytes": 2395,
+      "sha256": "303ad4e207b4dd383a2b51d5eebd94e7f362fa0fc860dfaf68e5ece1662d7213",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/west-02.png",
+      "bytes": 2946,
+      "sha256": "9f7e8b31ed89ab8a93ddccae6ccf62e94735cac1082012093661a0f21a1d9492",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/west-03.png",
+      "bytes": 2631,
+      "sha256": "1243f5dd657c8b5b9ec7b411c5c405d3d03fd71e55bf7ab6ee01be31af3baf52",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/pip/west-04.png",
+      "bytes": 3099,
+      "sha256": "caec1c2b6c786a628665c37f579a3ecea8c48e9ab6f4f425736a67801887da2c",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/east-01.png",
+      "bytes": 3166,
+      "sha256": "9791bfc950ae1d03771f6af78f8d16871504eb6e0c3b803a89c9685390ca6881",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/east-02.png",
+      "bytes": 3299,
+      "sha256": "69e37b90a6fe0a98cb08084816a1785518f6ddeb2cf4c1091102aa5a22a34c88",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/east-03.png",
+      "bytes": 3109,
+      "sha256": "cca72ace6f501c004a3592f82b5b7ef0b2f0fd26eaf8451f0db4e383d6d4614e",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/east-04.png",
+      "bytes": 3222,
+      "sha256": "e23edd0afd712e0252612b9efd8b9f7ee2aa40248796cd506c2d85359e5df54d",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/north-01.png",
+      "bytes": 3461,
+      "sha256": "8dd3b6b3154879d658d69d9138a2a11af8368bfe778d05b1dc7af55b69e32405",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/north-02.png",
+      "bytes": 3426,
+      "sha256": "5fd753aa03169d8db53a119426885459eddcef2588ecf1fb8bd6278d26823acb",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/north-03.png",
+      "bytes": 3553,
+      "sha256": "9486addacae8f8e9f11c2eee1800f528c1ec01f70e01b113ceed989efa5d66ff",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/north-04.png",
+      "bytes": 3529,
+      "sha256": "8ff04ee6b58b9bc5d4b63d03d133e1343af3fa0bd0516a1664b2b2dcf334e516",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/south-01.png",
+      "bytes": 3698,
+      "sha256": "b1d19e7ab17bade65de768ac667f58cdfa8b2b89e2689d60baf9d72db371a7af",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/south-02.png",
+      "bytes": 3576,
+      "sha256": "d3a2982563c6b9fb223293a1a29118ecb44fff1ac65890d45ba2a963674c9ef0",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/south-03.png",
+      "bytes": 3634,
+      "sha256": "b19f25e592215de10b79120621bea923432c9fa2356ffbd16c95f20e26f9abdd",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/south-04.png",
+      "bytes": 3685,
+      "sha256": "1f51eb7f0b4f103631580c0553d14c4508ad0e157ddadc1bbbb2f9c80130cdee",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/west-01.png",
+      "bytes": 3245,
+      "sha256": "8263ae542463696698993d274fb23b611262d3ec7d6d17a9bc55f5df4741c345",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/west-02.png",
+      "bytes": 3355,
+      "sha256": "e316d3d505fc71a22e1d0c3a205b35be22fdc9dc7f4846c328f33a57e0f0dedd",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/west-03.png",
+      "bytes": 3232,
+      "sha256": "9747d549b0335fece8aab3b21913de42b3ccc473ba5f37242dcc2a23a9cd0c13",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-shopkeeper/west-04.png",
+      "bytes": 3407,
+      "sha256": "9644899c61e5af55118916d296c6db59f91656fe0b171620f1e8269fb881bfd4",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/east-01.png",
+      "bytes": 3075,
+      "sha256": "7d30a1d52ffa28298dbff22f0241e9cbe3e57028c43b157584ba928f2db29f78",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/east-02.png",
+      "bytes": 2778,
+      "sha256": "6c2500e978ad7ed4b42877cc8608ce2c1e9982ec2a42e204673c64be3cbfbcb0",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/east-03.png",
+      "bytes": 2975,
+      "sha256": "1fc1316e4b942b350162b22ddaaa2259abcd3bf4ef719cddf053d33cbe747afa",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/east-04.png",
+      "bytes": 2823,
+      "sha256": "1ac16aca6c63ea8089589153c70e333ea9e061d57b06ee4eb518b70c94e3df57",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/idle-east-01.png",
+      "bytes": 3106,
+      "sha256": "6fede2fc6249ce7db5ed0cbcac0bead8f32717043f8eae7c04cdefbbc7f6f867",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/idle-north-01.png",
+      "bytes": 3157,
+      "sha256": "4c50efed3db3204314cf786dd7096f17967eb9199ef0474a9ea5c5131b70df21",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/idle-south-01.png",
+      "bytes": 3427,
+      "sha256": "e7877538c1e539f93b9d1191f61ba75c21e05166a7c579fdebbe062d6425f709",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/idle-west-01.png",
+      "bytes": 2969,
+      "sha256": "c1c2055942e4892ae28dda72b7d9b228cc0c768ab95873d664bcf1d63892b54f",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/north-01.png",
+      "bytes": 3288,
+      "sha256": "4f1c520720dfb9e6d5156372cb3a7c5944193d15c9ace2f470f2f924e215d3c4",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/north-02.png",
+      "bytes": 3166,
+      "sha256": "d7135cfd2870e8130c92fe9e197a00bcd88fe1cf8c4b51ef9cf9194845adf14f",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/north-03.png",
+      "bytes": 3270,
+      "sha256": "392087eec0b7eb72eabfc7d8fbbdb44b64257a0cc022f58964295ea446fd2d57",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/north-04.png",
+      "bytes": 3201,
+      "sha256": "468bafc91d7a26a554e6fb4b91dfa1105dca12a7c41c50c22015804f9d67a675",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/south-01.png",
+      "bytes": 3513,
+      "sha256": "3c1736c91e26657ae47e03e2c046e15ab607a8a4796821ed24dfe4419cfcdaab",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/south-02.png",
+      "bytes": 3345,
+      "sha256": "cb769f9dafa5277fd22039ffe967e9515e3ce1c08aa7fed9d37920e6b8aaeee1",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/south-03.png",
+      "bytes": 3391,
+      "sha256": "c9a3a19e91ed3b4ae682541a886f43a1247e5d68d967c63446c158b93323489a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/south-04.png",
+      "bytes": 3306,
+      "sha256": "ee0e0c1c81123def754ddb44c1792483c8ae40860abd259d55f1ceb8394fccf4",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/west-01.png",
+      "bytes": 3041,
+      "sha256": "1f4ceb1bd72c1c93b20ef5ac6dfd5868c1563bf816fc1841b78d3d7e7db3ad3c",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/west-02.png",
+      "bytes": 2792,
+      "sha256": "499ac0b611c6df6f9d2111afd79e40924d1d2114449aab937f7b85fdf1ac3a42",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/west-03.png",
+      "bytes": 2961,
+      "sha256": "8286433bfd8c1dbc66feaea8a57168814a7afc588acbd76b3b8446290dcf16bf",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/characters/townsperson-villager/west-04.png",
+      "bytes": 2823,
+      "sha256": "4a800a1a7af58c7def6d5d1676f14b39838995baba6a12f9bcdc1af3cfec7e43",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/east-01.png",
+      "bytes": 600,
+      "sha256": "0561384f2ab534ae3e841d90cb10260c9ff04fd95754ea650e97764ede2a713f",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/east-02.png",
+      "bytes": 526,
+      "sha256": "ea6fae684b21e841ca34714d127797e4197f02ff5fd8d4f3f28eb8b14309277b",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/east-03.png",
+      "bytes": 575,
+      "sha256": "708dd7638b05349db4f074140189da373a4ce1f7cad5aa7c97ba82779e9ad32e",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/east-04.png",
+      "bytes": 526,
+      "sha256": "ea6fae684b21e841ca34714d127797e4197f02ff5fd8d4f3f28eb8b14309277b",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/north-01.png",
+      "bytes": 518,
+      "sha256": "4bddefe3abb6736aa1ad3b9e0aaabdea2aaa015ff95faf62e68b2ed04b70cd73",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/north-02.png",
+      "bytes": 509,
+      "sha256": "d4cf3961a081c7b7811fc973bd3e5d3814fe0e6a0c02fa1014d89e16960db3d2",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/north-03.png",
+      "bytes": 531,
+      "sha256": "b2fc8bc5b5193455afd3cff27d0e8dc7bb5d3db44e1a7adb76827afd271dc4dd",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/north-04.png",
+      "bytes": 509,
+      "sha256": "d4cf3961a081c7b7811fc973bd3e5d3814fe0e6a0c02fa1014d89e16960db3d2",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/south-01.png",
+      "bytes": 614,
+      "sha256": "48345ecddce7c9bbf68b104d777d106f093544908d14a7707205bb1643cb1b76",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/south-02.png",
+      "bytes": 613,
+      "sha256": "cf64ff64785e6d74d678ee6c5bad4b8974697d2b4222fb58371a68d33cb0de49",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/south-03.png",
+      "bytes": 611,
+      "sha256": "52ba9d6b76b7a9eec354f603f38676e24c3b15f6b53b9ed6507ff23b4889cf4c",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/south-04.png",
+      "bytes": 613,
+      "sha256": "cf64ff64785e6d74d678ee6c5bad4b8974697d2b4222fb58371a68d33cb0de49",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/west-01.png",
+      "bytes": 591,
+      "sha256": "d9f475d84fda63356aee9a41b09f5348d9fe0d61d2e6aada845afb0a1250b16e",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/west-02.png",
+      "bytes": 526,
+      "sha256": "0b6e50ae3051c3d994c95a5c813bf980ca0b5a58d950f332ff51ad7a6d2c1fc5",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/west-03.png",
+      "bytes": 607,
+      "sha256": "6341872ab9324783a5b14f6f0e9d00eaeb6a4ee0d952e3967edadfe84629d81b",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/bat/west-04.png",
+      "bytes": 526,
+      "sha256": "0b6e50ae3051c3d994c95a5c813bf980ca0b5a58d950f332ff51ad7a6d2c1fc5",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/east-01.png",
+      "bytes": 410,
+      "sha256": "4b86b21aeaf8a09840888ae232384a5076cfb1dcb11fae91fc67544b5f331283",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/east-02.png",
+      "bytes": 439,
+      "sha256": "fa433babadebfc18069ebba397b54154a7e762b959be26611728c9de5c3d0dad",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/east-03.png",
+      "bytes": 414,
+      "sha256": "362d8279f4ff192daacf4252866645308cfa8d8d8f57b97c2daf19e2632a4094",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/east-04.png",
+      "bytes": 439,
+      "sha256": "fa433babadebfc18069ebba397b54154a7e762b959be26611728c9de5c3d0dad",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/north-01.png",
+      "bytes": 383,
+      "sha256": "536b3e6f244b45cebb9c7a2bad76c25f6379765d93255936c6c0a87729c2fa32",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/north-02.png",
+      "bytes": 402,
+      "sha256": "633ff06a071b74f8920dd02380775b97eadb9fd607e0a2d63f086001ed71cbde",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/north-03.png",
+      "bytes": 352,
+      "sha256": "be5847e4ea18bef2fcdac93ee3a833bff9684fc60fa88c05bb9ec5dd9dbd9cd9",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/north-04.png",
+      "bytes": 402,
+      "sha256": "633ff06a071b74f8920dd02380775b97eadb9fd607e0a2d63f086001ed71cbde",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/south-01.png",
+      "bytes": 405,
+      "sha256": "bcb1523ff3974524ebd0e3591fa236e92c1e54c575fd61c2d54224c216ee0b40",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/south-02.png",
+      "bytes": 426,
+      "sha256": "11355ac0e4cb33cfeb2e144a257bbf43deb52d5d7bfd0d56d26501ade010d404",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/south-03.png",
+      "bytes": 407,
+      "sha256": "e27be5ae24c3c34f86a022cf55e5d1ee505c4bb97bf4c6f680f2bce4fdf4cf42",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/south-04.png",
+      "bytes": 426,
+      "sha256": "11355ac0e4cb33cfeb2e144a257bbf43deb52d5d7bfd0d56d26501ade010d404",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/west-01.png",
+      "bytes": 402,
+      "sha256": "d407a3d95a51e0ed83a7c61e2d64cf42aae430c8117314f2149ad90a9cf4b176",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/west-02.png",
+      "bytes": 427,
+      "sha256": "05e5cf7d7b3512a8e83233e741c73591cb2c614f5ec247256ad00c48aa1fe86a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/west-03.png",
+      "bytes": 418,
+      "sha256": "db02ca0018ce6bd504e818e5970b1f7aa76a39d6ea16ca8f7e406636de750120",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/creatures/slime/west-04.png",
+      "bytes": 427,
+      "sha256": "05e5cf7d7b3512a8e83233e741c73591cb2c614f5ec247256ad00c48aa1fe86a",
+      "purpose": "Cast, creature, or battle frame from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Bitmap/demo/effects/arcane-ward/arcane-ward-01.png",
+      "bytes": 301,
+      "sha256": "4a481bcb0e1d94afdfcfbc4b64d0c0623bb3fb0385945eed3be01ca479ec39c6",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/arcane-ward/arcane-ward-02.png",
+      "bytes": 1530,
+      "sha256": "70811bbcc52289da69b94c50ec08d76adee99a79790a6176223930db3759c023",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/arcane-ward/arcane-ward-03.png",
+      "bytes": 2639,
+      "sha256": "34128a37ecfb015ee74db546ecbf8e8f0640832e7f09581ff83e5ae8ccf5f856",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/arcane-ward/arcane-ward-04.png",
+      "bytes": 3451,
+      "sha256": "fc752266703baf0a2cae6bb3fba1fc9e79f1034e5cbd05debc515bbd650c8c6e",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/arcane-ward/arcane-ward-05.png",
+      "bytes": 2305,
+      "sha256": "b4c402e8918a1d3f111b116002143495315cb8481c405afd82a814719209efcf",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/arcane-ward/arcane-ward-06.png",
+      "bytes": 486,
+      "sha256": "13d64e5149a61afebc5be039ddc0a47bd52deb0b827325a3b53ccf0f382083dc",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/focus-sparks/focus-sparks-01.png",
+      "bytes": 245,
+      "sha256": "e2d824376ce9d631388fe2c2bd544cdb96ff27c077eee18ea99ad2fd277b600d",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/focus-sparks/focus-sparks-02.png",
+      "bytes": 442,
+      "sha256": "7e6420be867337af8e7b8856617bd9e24cab85846f7a77d13a6fe0b46ea74bf4",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/focus-sparks/focus-sparks-03.png",
+      "bytes": 1196,
+      "sha256": "7b4238fa5147e48b5322d9499ff1bfac28884dec6e09c0bf9bcc29687c221d75",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/focus-sparks/focus-sparks-04.png",
+      "bytes": 2338,
+      "sha256": "f01971d8939015ce8b670fa4dc4b6aa4f8a62e44fa59abc6cdc837947ce9aded",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/focus-sparks/focus-sparks-05.png",
+      "bytes": 814,
+      "sha256": "b0180918b1b3fd790e65148909326dce9280e44d42bdca4102647ae0366a47b8",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/focus-sparks/focus-sparks-06.png",
+      "bytes": 193,
+      "sha256": "523cc5b04d4c71829689cc4e5b1784d5ddfc5c1c43a026fdf4edc5f1b3962c93",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/sunburst-heal/sunburst-heal-01.png",
+      "bytes": 235,
+      "sha256": "36313c9129c103eb7851b27c284b9f43c2795daf108b98dc8c81f4ede00bc6fd",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/sunburst-heal/sunburst-heal-02.png",
+      "bytes": 944,
+      "sha256": "5128e559c4262aa6465271b24af68f7cb18db1107d8089c2a97df1b7d22d74b3",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/sunburst-heal/sunburst-heal-03.png",
+      "bytes": 1703,
+      "sha256": "f0a5c309db06d4752e012d1aa183707b3a1631f6ea441c95613f8804ac804151",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/sunburst-heal/sunburst-heal-04.png",
+      "bytes": 2648,
+      "sha256": "a236e23f7f5b55885229c175e0bb1f9fc10b47cede38cb3e2fc2122caf556bd1",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/sunburst-heal/sunburst-heal-05.png",
+      "bytes": 1443,
+      "sha256": "bf34aba506ff1b8bf4304e1db687486664a2777a2754d3238cd5e413b2a39801",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/effects/sunburst-heal/sunburst-heal-06.png",
+      "bytes": 257,
+      "sha256": "1469b6fc667e9965b094651c52c16eb4d284b59a2283020d92f9f67c96128452",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/icons/chest-treasure.png",
+      "bytes": 1588,
+      "sha256": "1cdb6e7fc5ad4006936a018d5218289088e8fc4c6b797bc73fe8a189b570c2da",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/icons/herb-moonleaf.png",
+      "bytes": 1581,
+      "sha256": "e368fa87f4227f3a2585d0f300fbc386b3e2cce1db76a28ef0486ff82b70b929",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/icons/herb-redcap.png",
+      "bytes": 879,
+      "sha256": "46b2f2c8156767bb7bcde92ac21d5d762b4ec28af89bf7d70240d2aa82b53876",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/icons/herb-sunbell.png",
+      "bytes": 1727,
+      "sha256": "5f0e601fe836d255d133bff48fdd84a14469f02ed032ec63b71d6ea5ebd9a436",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bitmap/demo/icons/plaque-marker.png",
+      "bytes": 137,
+      "sha256": "9dda7f570a9b97a6cfc9e6f5f6061f5ec2c88a86bd9c3d8a8d8e8de895d6c97f",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Bkrounds/boss-clubhouse.bkg",
+      "bytes": 155,
+      "sha256": "3d4b7cb53d0148001b2a7197d76c1c51039cb80c04e407f114585928926ac54e",
+      "purpose": "Darren boss fight background.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Bkrounds/woodland-battle.bkg",
+      "bytes": 156,
+      "sha256": "50324f22dbd58784020e7ed0bd9f7d46a6c955136987189fe423830da9ee2c8a",
+      "purpose": "Ordinary woodland fight background.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Boards/clubhouse.brd",
+      "bytes": 4023,
+      "sha256": "994c7c88640f9d26a6eadfd301aeb5509ebe471cdd15ea3f5a0bbf50c525736e",
+      "purpose": "Rival clubhouse interior with Darren's boss encounter.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Boards/display-room.brd",
+      "bytes": 4195,
+      "sha256": "c6b009d821f7e7632a02604bfa38e22d5d290ea0a7368e2dbc4eaac968e50c7b",
+      "purpose": "High school display room where the recovered mascot is returned.",
+      "source": "authored-data"
+    },
+    {
       "path": "Boards/home.brd",
-      "bytes": 3631,
-      "sha256": "7d46f5b660b3dee84db89f1a6664df8ad4b3676cb06ccab11873637a771e99b2",
-      "purpose": "The home interior board: tiles, collision, walk-behind, Mum's placement and the enter program.",
+      "bytes": 2263,
+      "sha256": "4ae2d9c70605c3a6b721eb4000803aae10ad278b02b26b7438a9d9a43d25be65",
+      "purpose": "Home interior board with Mum, opening trigger, and south exit to hometown.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Boards/shop.brd",
+      "bytes": 3172,
+      "sha256": "44384d3b00a53d97c4be6312ea682b73419aa61c0ffb771b9059f25654065355",
+      "purpose": "Corner shop interior with the Shopkeeper and south exit.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Boards/town.brd",
+      "bytes": 7117,
+      "sha256": "20fc2eb6fa7eeb274b70a2574010b43a87e6a5045085cc30bc0a87bc460a8982",
+      "purpose": "Hometown plaza with Home, Shop, High School, Destiny, and east woodland trail.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Boards/woodland.brd",
+      "bytes": 10618,
+      "sha256": "2bc301aced2ef47e1e9c850281f1a9c51b3e063c197fe90793fccf0bd6a865bf",
+      "purpose": "Woodland path with three herbs, side-path chest, Pip, and two visible encounters.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Chrs/pip.tem",
+      "bytes": 2842,
+      "sha256": "0cab412095f79451ce81636cdbe7c1478dc61d831f34202c662766214de5649d",
+      "purpose": "Pip, the recruitable rival-school healer companion.",
       "source": "authored-data"
     },
     {
       "path": "Chrs/rowan.tem",
-      "bytes": 2666,
-      "sha256": "100647a1f4f9b4b3291acf72a330b0bb9970f245f346045e6deecd4dc2c828ce",
-      "purpose": "Rowan, the first character.",
+      "bytes": 2849,
+      "sha256": "1cd01f7ea6e7644366947860abd38b453b3d4fe1bbcf6259b08cae62dba1a56a",
+      "purpose": "Rowan, the starting hero character.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Enemy/bat-guard.ene",
+      "bytes": 252,
+      "sha256": "32f3e3657519051f8e51ab70a61af537a2fc4fdeb26b82e9056c8b6456b84b8b",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Enemy/darren.ene",
+      "bytes": 299,
+      "sha256": "505ea1c299aaa9db34e3b2268d8184cea1c112aadcb9b2133e61ccd2ede5069f",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Enemy/slime-attendant.ene",
+      "bytes": 222,
+      "sha256": "0a44e9a1de1f97d90524f7940d500922c7b3d05df82e3280c214a759524ff413",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Enemy/slime-guard.ene",
+      "bytes": 218,
+      "sha256": "18d6e3592f1342fb9a8fb7ed7256ed42d18b1939d80519870173c7672d624792",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Enemy/slime-scout.ene",
+      "bytes": 265,
+      "sha256": "329dcb61c6a496e0001b04a7a5ed2babc265462e3ce879ce2c3b28e2d81d467f",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/darren-npc.itm",
+      "bytes": 575,
+      "sha256": "6c757764b2764fddc52fefa44aa5bb5b667c03333472a94d7e19350eafb36313",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/destiny.itm",
+      "bytes": 560,
+      "sha256": "dfab2a5229c27ce93c3e8a356c7074a4fd4fccc4d479c1c7b4d2baf262e9d25e",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/display-case.itm",
+      "bytes": 517,
+      "sha256": "1fa9d3b180002514ebcfb74e92989000cb058fddc4958ca324481041d3e9501c",
+      "purpose": "Authored game item, sprite, or enemy definition.",
       "source": "authored-data"
     },
     {
       "path": "Item/fencing-foil.itm",
+      "bytes": 285,
+      "sha256": "3240df7bef50e1dfd1202f6a3783643b186c4429e44628766d0dad98ad4322fb",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/health-potion.itm",
       "bytes": 326,
-      "sha256": "0dbea3b93d3f629285dfa838d1546a14e7df8b0399b9d105f9191fe43b1ad867",
-      "purpose": "Starting equipment: right-hand weapon.",
+      "sha256": "bc21eda892087a0abcfb39a4429374aee8244972ccc718abb20ad1578c6f0b2f",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/herb-moonleaf-pickup.itm",
+      "bytes": 513,
+      "sha256": "ed54f48c3803550d117c90b5e6e607fc2d4ac7be875609f92af3a894dca4900e",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/herb-moonleaf.itm",
+      "bytes": 300,
+      "sha256": "527dd6c4732e0ff505f592b70a7c006fea7d640ac444bf4cebf89b36eb7e45ec",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/herb-redcap-pickup.itm",
+      "bytes": 493,
+      "sha256": "5c1e06fd04f2bb47f6aa21e85a8a40cf5ab1a16d5d78dcc31871946468bb8ef1",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/herb-redcap.itm",
+      "bytes": 304,
+      "sha256": "0be0a210ae0230f44730d86c55a5613daf4a1c2a6ca815baf94e8c01f0589138",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/herb-sunbell-pickup.itm",
+      "bytes": 503,
+      "sha256": "3399ac0c4ecd57797caeb212f5808fad5ae2d9598328c55af3ab2b277c294b02",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/herb-sunbell.itm",
+      "bytes": 301,
+      "sha256": "771ddb401d2260b86b7407ad8625c98a0d1abfe097480148297ff1d28fde1d7c",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/magic-tonic.itm",
+      "bytes": 323,
+      "sha256": "1ee47bdde82d56087accc24ca50e97dc54a504373cd9a408ebad6d6663b310ba",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/mascot-trophy.itm",
+      "bytes": 320,
+      "sha256": "c0485f014e452789ee9a411cc699647e68eb72cc414bbc889ed2b8c0990f272c",
+      "purpose": "Authored game item, sprite, or enemy definition.",
       "source": "authored-data"
     },
     {
       "path": "Item/mum.itm",
-      "bytes": 506,
-      "sha256": "d09af16f56fc8cd4a2136483acf5c45470c36652d2e26e66b580ca9154672c9a",
-      "purpose": "Mum as a board sprite with her conversation program.",
+      "bytes": 516,
+      "sha256": "cd96d61b575d6c6382dba14a244bb50adde68c342965faabd990894d33ab47cf",
+      "purpose": "Authored game item, sprite, or enemy definition.",
       "source": "authored-data"
     },
     {
       "path": "Item/packed-lunch.itm",
-      "bytes": 335,
-      "sha256": "68c64e355dd3a8418701f8271c6b254c5c6fdc155cfe6d185993191111287216",
-      "purpose": "The Packed Lunch, usable from the menu and in battle.",
+      "bytes": 328,
+      "sha256": "8c6379e6086bd4f8a396a1e8f40653b9db705ee5a1b077b99ce84b6a2a2367a0",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/pendant-chest.itm",
+      "bytes": 521,
+      "sha256": "d85ad532376234c230f308377c81749ca5c4d8623ef90508bc1beb4b2262e198",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/pendant-potential.itm",
+      "bytes": 318,
+      "sha256": "995104f7e7f4ccda6cfab49a5adb2fe0e38a0c52309e2273126adcfb42168a5d",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/pip-npc.itm",
+      "bytes": 528,
+      "sha256": "d4dd0b60f0d798c922b91a64c5fd087546a0d355f50af042c71c8492ab576fbd",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/shopkeeper.itm",
+      "bytes": 686,
+      "sha256": "1b881fd2bcd8a1e200990bffca2b0610dc199b68bf100e770c78ab76ef49d01c",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/slime-patrol.itm",
+      "bytes": 552,
+      "sha256": "92241cd755dbe35b65f79fa33ffb971b4d69d6ab3433b12c24ae0bef4ff78ce5",
+      "purpose": "Authored game item, sprite, or enemy definition.",
       "source": "authored-data"
     },
     {
       "path": "Item/varsity-jacket.itm",
-      "bytes": 328,
-      "sha256": "568877c93776d0cb41d5170a7b4b218d82093e3f168e1e9c8f5f7ac82eaca2f2",
-      "purpose": "Starting equipment: body armour.",
+      "bytes": 285,
+      "sha256": "45a2e19c1af9cdb4c3ff6eefdfbe021a47cff80364aedeb6d638101e514a2038",
+      "purpose": "Authored game item, sprite, or enemy definition.",
       "source": "authored-data"
+    },
+    {
+      "path": "Item/villager.itm",
+      "bytes": 666,
+      "sha256": "44651e12723adfce8ca7924b4acf3028f6c3824b0d0d2d550b1fec0ac346b7fd",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Item/woodland-ambush.itm",
+      "bytes": 536,
+      "sha256": "0bf41b45a1f469c745de36a827164d8c2322767120e025732ce54296890adba3",
+      "purpose": "Authored game item, sprite, or enemy definition.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Media/music/demo-battle.mid",
+      "bytes": 7823,
+      "sha256": "e459c3e1b84fc7fcee02ca97be992dfe200c5811ba85783a07202508e827464d",
+      "purpose": "Ordinary battle music, looping.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/music/demo-boss.mid",
+      "bytes": 14925,
+      "sha256": "95747762217a3fb740a70b638f9093c303340470fdeb3f51220dfa05061fc1e9",
+      "purpose": "Darren boss battle music, looping.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/music/demo-clubhouse.mid",
+      "bytes": 1864,
+      "sha256": "6b1dda7aa7778d6afbf99441ae29b743a10d08d9be2faebaf1c68a37fa33bacb",
+      "purpose": "Rival clubhouse music, looping.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/music/demo-game-over.mid",
+      "bytes": 3602,
+      "sha256": "e298c1415fc9d523466c3f13d22f4ecc86fda501ca7616036dccd3a8ad0554d8",
+      "purpose": "Game over cue for the defeat screen, played once.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/music/demo-town.mid",
+      "bytes": 5519,
+      "sha256": "d7c3966e2547a25381db2415bb911f5fa269d2417a33e967a2ea15f56171ab09",
+      "purpose": "Hometown music, looping.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/music/demo-victory.mid",
+      "bytes": 3673,
+      "sha256": "d501d54debc515bb74efd3ee24dbbfe2277dbba83e09d85beb2a16c5a78fbe2e",
+      "purpose": "Victory fanfare cue for the ending.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/music/demo-woodland.mid",
+      "bytes": 3485,
+      "sha256": "fee2cadeaa097b0d32996224eecf14796950a58cf6bb4e341ee991ea19f07cb1",
+      "purpose": "Woodland trail music, looping.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/music/home.mid",
+      "bytes": 2281,
+      "sha256": "d1d8de375b5e4dfa827907dfe60334d1b49352b3cc4852f75f3a11d5555eec6b",
+      "purpose": "Quiet home, shop, and display-room music, looping.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/sfx/demo-door.wav",
+      "bytes": 35324,
+      "sha256": "b81148907a937d9cbacfc3eb8d4a3af6d75d741f90aad13f4ce23f58f704bd37",
+      "purpose": "Door transition sound effect.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/sfx/demo-pickup.wav",
+      "bytes": 28268,
+      "sha256": "38867e9c96cc50958edee7034a7562e72ca0da2ccd50c4e50f361b4f76a24239",
+      "purpose": "Herb and chest pickup sound effect.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/sfx/demo-quest.wav",
+      "bytes": 66194,
+      "sha256": "8ba64f47a6af5104160578f20582085a79312c3002bc0f2ef67aaf0edef2700d",
+      "purpose": "Quest, companion, and victory reward sound effect.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/sfx/demo-ui-confirm.wav",
+      "bytes": 15038,
+      "sha256": "9348816b91ea8ce47d8b5161a06ab726909dfec365f7110d6fc9225c18d10bc7",
+      "purpose": "Battle menu confirm and ready sound effect.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/sfx/demo-ui-denied.wav",
+      "bytes": 26504,
+      "sha256": "7b1f64113ed77b3238041ab966f3dbd9d2d0ceb1a861dfad43db534b5a753b8c",
+      "purpose": "Battle menu denied sound effect.",
+      "source": "home-music"
+    },
+    {
+      "path": "Media/sfx/demo-ui-move.wav",
+      "bytes": 6218,
+      "sha256": "f070d716b1ac35619618f5b262a4166fec5fb7454e259ac0d2a5737ac4a9885e",
+      "purpose": "Battle menu cursor sound effect.",
+      "source": "home-music"
     },
     {
       "path": "Misc/characters/hero/idle-east.anm",
@@ -335,32 +2268,963 @@
       "source": "hero-mum-archive"
     },
     {
+      "path": "Misc/characters/mum/walk-east.anm",
+      "bytes": 166,
+      "sha256": "196c8b543507aed611692cc92375cccf146e48d0e8047164df33d0098ad9e1c4",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/mum/walk-north.anm",
+      "bytes": 170,
+      "sha256": "18122e9f5fab4175571df2d0a7f090037fd78fe134557076f8b04b9395102f02",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/mum/walk-south.anm",
+      "bytes": 170,
+      "sha256": "c37a2f22140bf189e38bb134ba883080c9a90b11d1aec5eb9079e30c78e4f12c",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/mum/walk-west.anm",
+      "bytes": 166,
+      "sha256": "61cbf8d3ab375a4fe3e2f09ca700f6891003db6a8d8f82e1b41f82fd3562266d",
+      "purpose": "Hero or Mum clip from the archived artwork.",
+      "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/demo/battle/bat/defend.anm",
+      "bytes": 108,
+      "sha256": "e95395f38454bca480807fa83ae20810cf246839ded6ced45b3c91b0384e444e",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/bat/die.anm",
+      "bytes": 134,
+      "sha256": "8208e3cba17d792ff5863de073a58f3ce13f05c95d0b82d872ac3ed0cab4728c",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/bat/fight.anm",
+      "bytes": 140,
+      "sha256": "5f0dcfa4fa1b4116ff9e6927f905479e02d45ff95623fd051724b5035483b51d",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/bat/rest.anm",
+      "bytes": 104,
+      "sha256": "97ef686e3c952895281cb3489ac36a50637b17897418cdcc66411c6efbfdf020",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/bat/special.anm",
+      "bytes": 146,
+      "sha256": "2bbbcc08685336674058d82e9d49f74298d51ea70d3eda88ba5b1a3d21e7f0f0",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/darren-enemy/defend.anm",
+      "bytes": 126,
+      "sha256": "a232edb4d4ef2b1a08246ebce3c8f524edcd303db58a6dca09b00db68225f554",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/darren-enemy/die.anm",
+      "bytes": 161,
+      "sha256": "42867052cf71dbe56cb0241fa0eabf61951dcb9f5b3a785ce3a35a20d8154833",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/darren-enemy/fight.anm",
+      "bytes": 167,
+      "sha256": "8ca3203448045fb4804b3cae91dc8764c67fd16165e5d4979ac9b04ada6b5145",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/darren-enemy/rest.anm",
+      "bytes": 122,
+      "sha256": "d6cba137340fd5d0b3b4266a2c3ac38bc72e742194a74f10194169c939daf4f6",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/darren-enemy/special.anm",
+      "bytes": 173,
+      "sha256": "59c4c364c7d446d8f0e8d30e8b5b9ceed47ffca4c2f25ea5f73acdddac01d1fe",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/hero/defend.anm",
+      "bytes": 110,
+      "sha256": "c150a5d3484c2bb85f98539e464d7b1bbe429020d569ade77a0c320a7bc845a0",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/hero/die.anm",
+      "bytes": 137,
+      "sha256": "b7a57926e86e24e448add48b7b12baf2e898df35c732dcdc31a6f6d059fe7e35",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/hero/fight.anm",
+      "bytes": 143,
+      "sha256": "898d664d6fb722d785e3767c33534f3e63373601497dff96c0ad0378512ecb26",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/hero/rest.anm",
+      "bytes": 106,
+      "sha256": "746394c8a4745bcb70e17c5ffab916fc34290a0b1d18cb7f0de30d12312cefc4",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/hero/special.anm",
+      "bytes": 149,
+      "sha256": "3441d16e4ae990252396771d2d4ff7221a7cb6e3e1c033c5640f384c8289fa43",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/pip/defend.anm",
+      "bytes": 108,
+      "sha256": "928e4110ddc524d24fd23e1a33e01e8f184470f86e8576acd799faa435b9e307",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/pip/die.anm",
+      "bytes": 134,
+      "sha256": "69dda6d0c22cd460926d8844d1d4d6351c2d52b24af914232e7ea0f1ea941124",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/pip/fight.anm",
+      "bytes": 140,
+      "sha256": "303800d4beda5b4bed71818a8ec52e5e06aae558363e195df3141029002f5048",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/pip/rest.anm",
+      "bytes": 104,
+      "sha256": "584c33432bba579db504a9af83439b2bd51aca6a6bbced852e8c55e5893d0f3e",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/pip/special.anm",
+      "bytes": 146,
+      "sha256": "1c4a3ab455fcf822a8d7a1e55fac10ef74253c8e96c8635d0cfff58306e620bb",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/slime/defend.anm",
+      "bytes": 112,
+      "sha256": "4c5a4889e118fcab0bd13c3deadfa3145ae989da6b11bb0718bb3e0a2b3bae27",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/slime/die.anm",
+      "bytes": 140,
+      "sha256": "51d01f8f79682005addeffb403763b9fa5c355de0974ede13861f2b2e9f96874",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/slime/fight.anm",
+      "bytes": 146,
+      "sha256": "8c09d3d6abce0316ce9e1453ed4781d98d8b89e69545313773ee13ff105bb827",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/slime/rest.anm",
+      "bytes": 108,
+      "sha256": "2461529b2d77c07ee5e982f2e3fa36d06574b0dda2fe1145f7afe32ff6394c41",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/battle/slime/special.anm",
+      "bytes": 152,
+      "sha256": "d3a73291ff549553e44268d58adf350714db8147263bda6c8dcc6c3bd88b4a4d",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/darren/idle-east.anm",
+      "bytes": 78,
+      "sha256": "5cd1ce32d13098cdfb17f3f942bad72746a5d5752f1207be8dd893aca3b12881",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/darren/idle-north.anm",
+      "bytes": 79,
+      "sha256": "2b81cef4770ccab46e4701668ce2015f192c14b69482f42ceb10f634da533a52",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/darren/idle-south.anm",
+      "bytes": 79,
+      "sha256": "d9653af7f12ab257029e63d075a2b02b9ca6696524a64bc5b5b9333930e19abe",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/darren/idle-west.anm",
+      "bytes": 78,
+      "sha256": "148b631e3e760dce68abc605a18c684acbd297cc22a38463d95c0f30840f3fcb",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/darren/walk-east.anm",
+      "bytes": 198,
+      "sha256": "e3068588f73cf4e60623fcae438e8a7a75a6a7653264d93ed5bdd2ee391410c7",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/darren/walk-north.anm",
+      "bytes": 202,
+      "sha256": "6c559a953db0b8293d6f5699ed0a10ac2611397fe171ce459a8a1b3114fcf10c",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/darren/walk-south.anm",
+      "bytes": 202,
+      "sha256": "81a82a736b7e797d4ae117727eabe71c59b5803e83b7234013f39139bfca91a0",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/darren/walk-west.anm",
+      "bytes": 198,
+      "sha256": "8c3cf86b985ccfc068d24e0bceb1c7a5eeacdefa0e0541ab2406baa6b2f0f3bb",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/destiny/idle-east.anm",
+      "bytes": 84,
+      "sha256": "decf91b6be01e3f65c9105a7d96b9204cec9d6d192809bf84ef28f9f4893cd17",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/destiny/idle-north.anm",
+      "bytes": 85,
+      "sha256": "cc14cd66c614b76bbbb87a1015ff068ee813c5129700f740deb8f6f1769ae3ce",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/destiny/idle-south.anm",
+      "bytes": 85,
+      "sha256": "8e3bdaf22e0ab29db131e63b50132b3140b23d0880c3075d61a52f66ef3c6350",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/destiny/idle-west.anm",
+      "bytes": 84,
+      "sha256": "2204098848d54818967cbce39657e1b223e0e23ac0b58faeb725d688bff4bdbf",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/destiny/walk-east.anm",
+      "bytes": 202,
+      "sha256": "74b487afc76eb66ff2896fdeab97097d64484552e212a74013c1825ff1f913d0",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/destiny/walk-north.anm",
+      "bytes": 206,
+      "sha256": "678d240552a82ae65fa09c14ba46d6ba9ad25dae99be19f88b5918117ad52f81",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/destiny/walk-south.anm",
+      "bytes": 206,
+      "sha256": "142d3986c6f8516d272b3ccf877bd0eb27b293de643c08cef2e3db0d0ddf0ba1",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/destiny/walk-west.anm",
+      "bytes": 202,
+      "sha256": "602f1c1826d066ee42e4862cc286fd7c5ab468b14aa12318e0f0607eb4737921",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/pip/idle-east.anm",
+      "bytes": 75,
+      "sha256": "ed6e60063ed91693c12cb5679df4b162d5a554cd3cb723ac514236117ec44759",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/pip/idle-north.anm",
+      "bytes": 76,
+      "sha256": "2723df6e0fb1d3fca5f684f2cd2a6dd6faa5751b025a449ce56423743b7dc648",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/pip/idle-south.anm",
+      "bytes": 81,
+      "sha256": "68deb4d25372cd5f6bae30d5c4d92862954a20c2ba34f68c4c9e8fa082dd00db",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/pip/idle-west.anm",
+      "bytes": 75,
+      "sha256": "aa5dec1000c72375e8298895283127509b487d3f7565aba941b843f546d932d1",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/pip/walk-east.anm",
+      "bytes": 186,
+      "sha256": "83ab558a0b3e4831a5dfd7ce7b55c2f9997d081a1e3edc3d41829855cfe5f955",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/pip/walk-north.anm",
+      "bytes": 190,
+      "sha256": "a480a2bf2f6fd4ff4b50f7a01771bd20bb694499dbf34508ba63aebcabc192c5",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/pip/walk-south.anm",
+      "bytes": 190,
+      "sha256": "c8f40a3537d73e874ffc5170cdadb7579e3561f7a7d9f2ae0e8b09731025335b",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/pip/walk-west.anm",
+      "bytes": 186,
+      "sha256": "3dccb8472d7ee52610e0125e1440778241205344834089130a13b586dffacdb3",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-shopkeeper/idle-east.anm",
+      "bytes": 94,
+      "sha256": "cf9d51bbf4d689891f3d0b64ab437e90ef3890e50aaeb9b0f4ae9c7378823679",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-shopkeeper/idle-north.anm",
+      "bytes": 95,
+      "sha256": "0e37e5c86ba155c1280624884ba666e43d0a96bb20949a5be1570788b0479ea6",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-shopkeeper/idle-south.anm",
+      "bytes": 95,
+      "sha256": "7234e939c531f6dd516cd18a270338fd2d8baf96f15f6f8bd9b28fe9f27b000b",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-shopkeeper/idle-west.anm",
+      "bytes": 94,
+      "sha256": "be4a2c8bf840f00985d50ce9711d8f84a6d20d4d6fb26177975f117df83e92eb",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-shopkeeper/walk-east.anm",
+      "bytes": 262,
+      "sha256": "fdca48bfa949c96b5a01d20ff9706570c266e70eeb3e86f9cee0fee0f60960d2",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-shopkeeper/walk-north.anm",
+      "bytes": 266,
+      "sha256": "62faa08b84aef028c99008e60514a50d4e30e7b49d6154f5bda6fdca2278011c",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-shopkeeper/walk-south.anm",
+      "bytes": 266,
+      "sha256": "b0f3279ed6d5f330aa035e8df2a02f7ae7b10dd180aee7ef6b3f885ced7ef644",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-shopkeeper/walk-west.anm",
+      "bytes": 262,
+      "sha256": "73a06f9a7be458773331ebf4c77f529323d0fdbd919691ae25e7f309bf1742c3",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-villager/idle-east.anm",
+      "bytes": 97,
+      "sha256": "6a1400810a574e12df8fbe9deb00d813f84f25a8f79969c7eb810965f5f07318",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-villager/idle-north.anm",
+      "bytes": 98,
+      "sha256": "de8f8bc5d0f88527412a7c6f2e09935e6a9c7300bf70e6bea31bf8233cfdbc86",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-villager/idle-south.anm",
+      "bytes": 98,
+      "sha256": "5bb4438b1b55190a86c99990c5bae1ead65a8e90c4fceae2a88e491a3adb5e43",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-villager/idle-west.anm",
+      "bytes": 97,
+      "sha256": "76227c55190a38941873cc5dce2328a0449ef09bcd1f1f393f9ab3457a03f5dd",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-villager/walk-east.anm",
+      "bytes": 254,
+      "sha256": "6cbefaa09fca7bc28609b6d528b2b8904e92ed06cf3c167fbfbc8bf6b18b13cd",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-villager/walk-north.anm",
+      "bytes": 258,
+      "sha256": "5f9d5426190ce72ef80d742a3e71737134e8549d327a0cf68ce5d08ea7819423",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-villager/walk-south.anm",
+      "bytes": 258,
+      "sha256": "170d8465ad9baecec8c63fce6c7bca63fc5f85a20dfd707d232d2cfa2773111c",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/characters/townsperson-villager/walk-west.anm",
+      "bytes": 254,
+      "sha256": "8cbf724d9a100103cc48df39cc1096ffc0fadb238a08e8ea6fbe22adde51a09f",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/bat/idle-east.anm",
+      "bytes": 74,
+      "sha256": "cf98296af8e094fd0331e84ae706608866d61027d2a0f213d09c03169e95c4e4",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/bat/idle-north.anm",
+      "bytes": 75,
+      "sha256": "4838bd8d0808f49c3b65a6c1af6f8757fa754a6bc8e885fc7c3b003f49d0a70b",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/bat/idle-south.anm",
+      "bytes": 75,
+      "sha256": "985a07d33f6ff572e60ac4882cc8e7660bcc9407b2a22fd71a5cce9ea5fb508d",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/bat/idle-west.anm",
+      "bytes": 74,
+      "sha256": "223c92e456f1ffd1b9786c40a1e1eb0af1135265c54bd8db60b32393c66e3221",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/bat/walk-east.anm",
+      "bytes": 182,
+      "sha256": "8105e4b1ad44cf5ddc7734121e71bb36269eb3d8d91440932375d0e12cb0c699",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/bat/walk-north.anm",
+      "bytes": 186,
+      "sha256": "c0b33f5c49ef8cb1cf504219951c4f3eb5a84cff5ca51ca5411e1ee81dba0d88",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/bat/walk-south.anm",
+      "bytes": 186,
+      "sha256": "edb51ae279a1c34f8f5a349c2970a8173525ab8fba65f3ca0dbda323d29edc58",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/bat/walk-west.anm",
+      "bytes": 182,
+      "sha256": "074c7f550b7a6574bfb3d189ab75b82db57f6ede2f551bae33abdf595868339e",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/slime/idle-east.anm",
+      "bytes": 76,
+      "sha256": "2c60b80d93f15e2a69ea9c1a9967ad3c43102e6b3d87fba1e94e35ca126c6743",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/slime/idle-north.anm",
+      "bytes": 77,
+      "sha256": "7513cf3088787e92a5812d043d5706a44a6149507d25770e6815a829ad4bf921",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/slime/idle-south.anm",
+      "bytes": 77,
+      "sha256": "a6dee28b0e0b5e7b8cc77ae5de2ee7e3d2ed59e4b9c7c2ab352247b3ad596ad2",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/slime/idle-west.anm",
+      "bytes": 76,
+      "sha256": "21f5cd8f46f02f825a145dcc1c02687986a69f3d7bfde50e9de8515705f2b287",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/slime/walk-east.anm",
+      "bytes": 190,
+      "sha256": "001adab4243b36aea80c5ed4f93f2d443c6e7e5ad64785fa3406acfb046436b3",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/slime/walk-north.anm",
+      "bytes": 194,
+      "sha256": "49cea6867e0e50ad39002f5114af4a43dea50ecc7e473b20b9f7dcb70e2c3e8b",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/slime/walk-south.anm",
+      "bytes": 194,
+      "sha256": "7f8e2d3ef68db27e4e728dab5e2c6595930516096e445be86736e2c8287949c4",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/creatures/slime/walk-west.anm",
+      "bytes": 190,
+      "sha256": "fbed28cded5857e7630b950a3d4e61eef017fcb4b6940693cd2587f610157102",
+      "purpose": "Cast, creature, or battle clip from archived project art.",
+      "source": "cast-creature-art"
+    },
+    {
+      "path": "Misc/demo/effects/arcane-ward.anm",
+      "bytes": 332,
+      "sha256": "13fe2ebe18a0f291a5e2fd56574d3fb3a8394d4a61f60bf0beebe4c58c41b1ac",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Misc/demo/effects/focus-sparks.anm",
+      "bytes": 344,
+      "sha256": "eff2e096a653c8b174bec5d429fd9d550918743713547736eda968be064d4a6b",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Misc/demo/effects/sunburst-heal.anm",
+      "bytes": 356,
+      "sha256": "eb0245b17ac24adf7db39767a986a7566dcfd0744ff7311c1e56cc43bc015c1d",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Misc/demo/pickups/chest-treasure.anm",
+      "bytes": 73,
+      "sha256": "950691c77ea73d1bd3eb8f729b5a1422f4b2d6461e415f08c668b03ce885f714",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Misc/demo/pickups/herb-moonleaf.anm",
+      "bytes": 72,
+      "sha256": "e8565b4e0bf8fd2880455e775e9d0cb1f6d6c105d969dd4543390d87f11b4246",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Misc/demo/pickups/herb-redcap.anm",
+      "bytes": 70,
+      "sha256": "da5a66c5dc66b275d2829008c7458f882ba7c00ec4ec5519ebe60bca8c9f5355",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Misc/demo/pickups/herb-sunbell.anm",
+      "bytes": 71,
+      "sha256": "9b3df5eaa167a7ed51adf6b5b49eaf868dc08775295fb1ffc5b5919bdbc6f1a7",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
+      "path": "Misc/demo/pickups/plaque-marker.anm",
+      "bytes": 72,
+      "sha256": "472dee9c8d9e39ebe0852cabfcfdd230e1c21a3adfe1e21367d3aa672ebe45e4",
+      "purpose": "Effect or pickup icon asset from verified CC0 library packs.",
+      "source": "library-icons-effects"
+    },
+    {
       "path": "Notices/basic-demo-opening.md",
-      "bytes": 3199,
-      "sha256": "e0bd723c6cf91df5d6264986f0d180f1ff576792580adeef6438cf2fc756b465",
+      "bytes": 6081,
+      "sha256": "06d9d7bc0a951ad661a5f7d663d0b4b18054a467153faf9e38815aa0f07432cf",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "authored-programs"
     },
     {
+      "path": "Prg/boss-darren-run.prg",
+      "bytes": 107,
+      "sha256": "e8f935eed8c3881df4741c8de36e03e2f04b89ac1cdd1be0517ab6cd0e19d52e",
+      "purpose": "Darren boss escape handler.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/boss-darren-win.prg",
+      "bytes": 595,
+      "sha256": "0bc6a078fb15ca6de7a6be80406b84aad83adbd419cf7e35a889d1ad92abc763",
+      "purpose": "Darren boss win handler awarding the mascot trophy.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/boss-darren.prg",
+      "bytes": 563,
+      "sha256": "7b483928dd9660e11d908be3f795b9ff1e32d4652747f3ce03283479339a5722",
+      "purpose": "Boss encounter with Darren and his Slime Attendant.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/chest-pendant.prg",
+      "bytes": 351,
+      "sha256": "0d67cdc0f50bc5855e8aeaa0cec6a69e78075fde2f91d47b274a276507b3c896",
+      "purpose": "One-time treasure chest granting Pendant of Slightly More Potential.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/clubhouse-enter.prg",
+      "bytes": 136,
+      "sha256": "07340bc57e43716484107be22b7b51bc37f07dc17a77eb1b0afb83ae6fbe32f5",
+      "purpose": "Clubhouse enter program: hides Darren once defeated.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/darren-ai.prg",
+      "bytes": 773,
+      "sha256": "c62ce9ce03b1574bec034418829199dbe55b8d1a5fc4fe68766e82c6d44659ff",
+      "purpose": "Darren's custom AI with telegraphed Cape Slam.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/destiny.prg",
+      "bytes": 1489,
+      "sha256": "3b534d31a940629b84605b95b371390d73c6b845adfae31011bb07f44ebf37e4",
+      "purpose": "Destiny's town briefing and stage reminders.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/display-case.prg",
+      "bytes": 1329,
+      "sha256": "18501391fda9ec2c194d2b4261fc78845ead48445b005ba2f1882e747c1b64d4",
+      "purpose": "School display case interaction and Scope Creep ending.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/display-room-enter.prg",
+      "bytes": 44,
+      "sha256": "903aa42cf4c01f60d0cc888e123c440be99f9a1bff44c40bf1bb1f10deec2751",
+      "purpose": "Display room enter program.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-clubhouse-to-woodland.prg",
+      "bytes": 129,
+      "sha256": "bfcbdc83e00698c2a66fc48cb52659612b5dbacc3159f7fb4c8a21e0fc452d0f",
+      "purpose": "Door transition from clubhouse back to the woodland.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-display-to-town.prg",
+      "bytes": 121,
+      "sha256": "4967cedd863b66c83a1af817c5d8d0cda333b0ba88458c9bd625be4f2f0cd086",
+      "purpose": "Door transition from display room to hometown.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-home-to-town.prg",
+      "bytes": 120,
+      "sha256": "3333c9179810b289a3f61e450fbe8a255e5d2b09b98d0be011ce955abfc47a99",
+      "purpose": "Door transition from home to hometown.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-shop-to-town.prg",
+      "bytes": 121,
+      "sha256": "192b3771a93515354e6c30f51f84aee1844ac2bc504cbb6d887f68b0890a3303",
+      "purpose": "Door transition from corner shop to hometown.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-town-to-display.prg",
+      "bytes": 137,
+      "sha256": "b0456fb14b1811736b737c1949fe1086b5a77b8bb25a917ecc8a8df1707c4b22",
+      "purpose": "Door transition from hometown to display room.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-town-to-home.prg",
+      "bytes": 121,
+      "sha256": "0fc693eb52c220bc442b6042844605a1d67e6ac4f85585fc895a5d6ac8a72657",
+      "purpose": "Door transition from hometown to home.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-town-to-shop.prg",
+      "bytes": 121,
+      "sha256": "91482ed9e5f2c125b1d0b35f03b5c0f476141e86a58047e97133e0bf90a526f1",
+      "purpose": "Door transition from hometown to corner shop.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-town-to-woodland.prg",
+      "bytes": 69,
+      "sha256": "67cd8c202f7e16af852941aaf71f7793481495976eed4e0d5f94760ff53be339",
+      "purpose": "Trail transition from hometown east into the woodland.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-woodland-to-clubhouse.prg",
+      "bytes": 131,
+      "sha256": "c8d49720d81a729fca08f16215675114698059d9acd35d9dba59486345f1b362",
+      "purpose": "Door transition from woodland into the rival clubhouse.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/door-woodland-to-town.prg",
+      "bytes": 62,
+      "sha256": "9689e6001a2213565508dab39c240d15fd9e809ab2b7bbefaf3235a5d8e5ac5c",
+      "purpose": "Trail transition from woodland west into hometown.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/enc-woodland-1-win.prg",
+      "bytes": 85,
+      "sha256": "41f150b3811e02cb390a7b6664ace1eedfb0bb2a18aced061034a60dfea45202",
+      "purpose": "Encounter 1 win handler.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/enc-woodland-1.prg",
+      "bytes": 230,
+      "sha256": "d1674241acecc34477366526c912678ec87a0bc6c211a9af3be34505970dfe88",
+      "purpose": "Visible encounter 1 on the woodland trail.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/enc-woodland-2-win.prg",
+      "bytes": 88,
+      "sha256": "46609dfb96b0cf33d0a1c1d1d4fa7d5bcbcb2525a11ce078255c9d4384c689e0",
+      "purpose": "Encounter 2 win handler.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/enc-woodland-2.prg",
+      "bytes": 265,
+      "sha256": "69412e4c8c82092a050e9dceebea904f57ceb2bd1be01cc1514ae1230c313549",
+      "purpose": "Visible encounter 2 guarding the rival clubhouse.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/enc-woodland-run.prg",
+      "bytes": 183,
+      "sha256": "5bc9a5d376ec0c329fc4df31126a80ee85b6242cfd36d9ef790ee5b32da6a1dc",
+      "purpose": "Escape handler leaving visible encounters active.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/game-over.prg",
+      "bytes": 2114,
+      "sha256": "16e275d7cbd04252f0f07c453f32ca1e0cadb53a126413811fb197ccbe5067b8",
+      "purpose": "Defeat screen with unsaved-progress warning and Load Save / Restart.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/herb-moonleaf.prg",
+      "bytes": 282,
+      "sha256": "527720b72e79ecfe4c14f0ae923ab06b5afaacb8e6479386b6a1f6507858091a",
+      "purpose": "One-time pickup for Moonleaf Herb.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/herb-redcap.prg",
+      "bytes": 272,
+      "sha256": "0974b4ccd52df58007d910c6c6e5352fb98e913e3dd84cca4eb8e0e3d733b4be",
+      "purpose": "One-time pickup for Redcap Herb.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/herb-sunbell.prg",
+      "bytes": 277,
+      "sha256": "34762912d5147f185b3a061710696cc89bb08da7a160a049bbc064cd313cf3b2",
+      "purpose": "One-time pickup for Sunbell Herb.",
+      "source": "authored-programs"
+    },
+    {
       "path": "Prg/home-enter.prg",
-      "bytes": 2035,
-      "sha256": "09d87c1d92593517eedcc394274f88392c4b6c5cb4847905a1ef632918d180f4",
-      "purpose": "The opening: starting gear, Destiny's message and the main objective.",
+      "bytes": 2146,
+      "sha256": "a700cabd88ba1cd4b9502f4f5e92c7a3b0cc887817d1b8d3dd9d5d7fe13e6945",
+      "purpose": "The opening: starting gear, supplies, Destiny's message, and main objective.",
       "source": "authored-programs"
     },
     {
       "path": "Prg/mum.prg",
-      "bytes": 934,
-      "sha256": "f2fcd907d844b278a0af500bce65a70b52914f3ab91e30c3c2eb46c6d21302d7",
-      "purpose": "Mum's conversation and the one Packed Lunch.",
+      "bytes": 1221,
+      "sha256": "25915eac591782fc54a3aa814921248f2981c683ecef9124e0037f2a16daf0a0",
+      "purpose": "Mum's conversation, one Packed Lunch, Pip cameo, and optional banter.",
       "source": "authored-programs"
     },
     {
+      "path": "Prg/pip-recruit.prg",
+      "bytes": 684,
+      "sha256": "659532989e6e9421b18f8c5e64078869303af3ac4880f6035011749afab59c40",
+      "purpose": "Pip joins the party before the clubhouse guard battle.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/shop-enter.prg",
+      "bytes": 31,
+      "sha256": "f1a7aa56d9a02d3ebae801fe3b7adb62cc66aa4986ceae78082136397db5352c",
+      "purpose": "Corner shop enter program.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/shopkeeper.prg",
+      "bytes": 1320,
+      "sha256": "1ba8485554bc864013fc9f2c10fc781be0f8e1266b7d285b2f89e73a9dca6c3f",
+      "purpose": "Shopkeeper intro, one-time 3-herb exchange, and stock shop.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/special-thunderstorm.prg",
+      "bytes": 382,
+      "sha256": "ad8731c536998158b0de09190e0bce7ac93d2f8da485fb3a710b4dae2bbb2835",
+      "purpose": "Rowan's Budget Storm multi-target special program.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/town-enter.prg",
+      "bytes": 179,
+      "sha256": "8f784e0fe5ac0a3ebd5955fe7924a79d2361d63f79923f685e9e539ee87fd1bf",
+      "purpose": "Hometown enter program.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/villager.prg",
+      "bytes": 346,
+      "sha256": "46985f62b29de86b4d1adfde45f6551a318ae042f479e08c1d7c1ad9e7866f38",
+      "purpose": "Townsperson hint dialogue.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "Prg/woodland-enter.prg",
+      "bytes": 625,
+      "sha256": "af32ef5c721d04d704a70d7717b84b43ce6733d3d2c31d101617809f248b786f",
+      "purpose": "Woodland enter program: hides collected pickups, recruited Pip, and cleared fights.",
+      "source": "authored-programs"
+    },
+    {
+      "path": "SpcMove/pip-hotfix.spc",
+      "bytes": 136,
+      "sha256": "121f0234bfb15497d93ab355a51faa9cd41ba0928ff197f903a5f1b9794e58ad",
+      "purpose": "Pip's ally-healing special move.",
+      "source": "authored-data"
+    },
+    {
+      "path": "SpcMove/rowan-dramatic-slash.spc",
+      "bytes": 138,
+      "sha256": "ed6fda7e5ec69bce220e215c0e74446d660d891e75caebf80f9e43566d1acae2",
+      "purpose": "Rowan's strong single-target special move.",
+      "source": "authored-data"
+    },
+    {
+      "path": "SpcMove/rowan-thunderstorm.spc",
+      "bytes": 147,
+      "sha256": "711dfa8ba167cd84241a8e6c6b4c98b4ac4cece01dfd9d82fdfb553655b23bd4",
+      "purpose": "Rowan's multi-target lightning special move.",
+      "source": "authored-data"
+    },
+    {
+      "path": "Tiles/demo-exteriors.tst",
+      "bytes": 949254,
+      "sha256": "39df3f3fab66391f53480cb0aa296812a21f51bd8bbd5d98d72042d9aff56358",
+      "purpose": "Shared 32 by 32 tileset for hometown and woodland.",
+      "source": "library-scenery-composed"
+    },
+    {
+      "path": "Tiles/demo-interiors.tst",
+      "bytes": 427014,
+      "sha256": "ffdab11a879b1385f1a7561b7767b73d3fe6468994f60c895d02b208f6509a73",
+      "purpose": "Shared 32 by 32 tileset for shop, clubhouse, and display room.",
+      "source": "library-scenery-composed"
+    },
+    {
       "path": "Tiles/home-interior.tst",
-      "bytes": 384006,
-      "sha256": "a70ede40e8ffdc2bc067686825981dbe588e68c1ad231c5e0f38a737da2a770a",
-      "purpose": "The interior's 32 by 32 tiles.",
-      "source": "interior-recipe"
+      "bytes": 172038,
+      "sha256": "c36722947635783cf6ec9b536e3afabaec74b0362a209a086f0a7bbc39ebdfce",
+      "purpose": "Home interior 32 by 32 tileset composed from library interiors.",
+      "source": "library-scenery-composed"
     }
   ],
   "start": {
@@ -369,6 +3233,7 @@
     "startupPrg": "",
     "menuPlugin": "tk3menu.dll",
     "fightPlugin": "tk3fight.dll",
+    "gameOverPrg": "game-over.prg",
     "fightingDisabled": 1
   },
   "state": [
@@ -423,9 +3288,29 @@
       "meaning": "The text of phone message 3."
     },
     {
+      "key": "phone_msg_4_from$",
+      "type": "string",
+      "meaning": "The sender of phone message 4."
+    },
+    {
+      "key": "phone_msg_4_text$",
+      "type": "string",
+      "meaning": "The text of phone message 4."
+    },
+    {
+      "key": "phone_msg_5_from$",
+      "type": "string",
+      "meaning": "The sender of phone message 5."
+    },
+    {
+      "key": "phone_msg_5_text$",
+      "type": "string",
+      "meaning": "The text of phone message 5."
+    },
+    {
       "key": "quest_main_stage",
       "type": "number",
-      "meaning": "0 no objective yet, 1 the objective Destiny gives in the opening."
+      "meaning": "0 unset, 1 opening, 2 briefed, 3 mascot recovered, 4 returned/complete."
     },
     {
       "key": "quest_main_title$",
@@ -436,6 +3321,86 @@
       "key": "quest_main_objective$",
       "type": "string",
       "meaning": "The next step in plain language."
+    },
+    {
+      "key": "demo_destiny_briefed",
+      "type": "number",
+      "meaning": "1 once Destiny has delivered the town briefing."
+    },
+    {
+      "key": "demo_shop_intro",
+      "type": "number",
+      "meaning": "1 once the shopkeeper's intro banter has played."
+    },
+    {
+      "key": "demo_herb_quest_stage",
+      "type": "number",
+      "meaning": "0 unoffered, 1 active, 2 three herbs exchanged for two potions."
+    },
+    {
+      "key": "demo_herb_moonleaf",
+      "type": "number",
+      "meaning": "1 once Moonleaf Herb has been collected."
+    },
+    {
+      "key": "demo_herb_redcap",
+      "type": "number",
+      "meaning": "1 once Redcap Herb has been collected."
+    },
+    {
+      "key": "demo_herb_sunbell",
+      "type": "number",
+      "meaning": "1 once Sunbell Herb has been collected."
+    },
+    {
+      "key": "demo_chest_pendant",
+      "type": "number",
+      "meaning": "1 once the Pendant chest has been opened."
+    },
+    {
+      "key": "demo_enc_woodland_1",
+      "type": "number",
+      "meaning": "1 once woodland encounter 1 is defeated."
+    },
+    {
+      "key": "demo_pip_recruited",
+      "type": "number",
+      "meaning": "1 once Pip has joined the party."
+    },
+    {
+      "key": "demo_mum_pip_chat",
+      "type": "number",
+      "meaning": "1 once Mum has reacted to Pip."
+    },
+    {
+      "key": "demo_enc_woodland_2",
+      "type": "number",
+      "meaning": "1 once woodland encounter 2 is defeated."
+    },
+    {
+      "key": "demo_boss_darren_cleared",
+      "type": "number",
+      "meaning": "1 once Darren's boss battle is won."
+    },
+    {
+      "key": "demo_mascot_recovered",
+      "type": "number",
+      "meaning": "1 while the mascot trophy is carried."
+    },
+    {
+      "key": "demo_ending_done",
+      "type": "number",
+      "meaning": "1 once the mascot is returned and the Scope Creep ending played."
+    },
+    {
+      "key": "demo_darren_turn",
+      "type": "number",
+      "meaning": "Turn counter for Darren's telegraphed boss AI."
+    },
+    {
+      "key": "demo_darren_charged",
+      "type": "number",
+      "meaning": "1 when Darren telegraphed Executive Cape Slam on his previous turn."
     }
   ]
 }

@@ -32,6 +32,7 @@ export interface ImageViewerCommandContext {
 export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
   {
     id: "imageViewer.zoomIn",
+    icon: "plus",
     label: "Zoom In",
     description: "Shows the picture larger, one whole pixel step at a time, so every image pixel becomes a square block with hard edges. Technically, steps through 1, 2, 3, 4, 6, 8, 12 and 16 screen pixels per image pixel; the file itself is never resampled or changed.",
     category: "View",
@@ -40,6 +41,7 @@ export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
   },
   {
     id: "imageViewer.zoomOut",
+    icon: "minus",
     label: "Zoom Out",
     description: "Shows the picture smaller, one whole pixel step at a time, never below actual size. Technically, steps back through 16, 12, 8, 6, 4, 3, 2 and 1 screen pixels per image pixel; the file is never resampled or changed.",
     category: "View",
@@ -48,6 +50,7 @@ export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
   },
   {
     id: "imageViewer.actualSize",
+    icon: "actualSize",
     label: "Actual Size (1:1)",
     description: "Shows one image pixel as one screen pixel, the picture's own size. Technically, sets the zoom to 1:1 regardless of the window size.",
     category: "View",
@@ -56,6 +59,7 @@ export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
   },
   {
     id: "imageViewer.fitToWindow",
+    icon: "fit",
     label: "Fit to Window",
     description: "Shows the whole picture in the viewer at the largest whole-pixel zoom that fits. Technically, nothing smaller than 1:1 and nothing larger than 16:1; a picture larger than the window is then scrolled rather than shrunk below actual size.",
     category: "View",
@@ -64,6 +68,7 @@ export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
   },
   {
     id: "imageViewer.playPause",
+    icon: "playPause",
     label: "Play or Pause Animation",
     description: "Starts or stops an animated GIF. It plays with the engine's timing: one frame delay taken from the first page, advanced on the 60 Hz tick (docs/spec/formats/animation.md#animated-gif). A still picture cannot play.",
     category: "View",
@@ -72,6 +77,7 @@ export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
   },
   {
     id: "imageViewer.nextFrame",
+    icon: "next",
     label: "Next Frame",
     description: "Pauses an animated GIF and shows its next page, wrapping from the last page to the first. It changes only what this view shows; the file is never changed.",
     category: "View",
@@ -80,6 +86,7 @@ export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
   },
   {
     id: "imageViewer.previousFrame",
+    icon: "previous",
     label: "Previous Frame",
     description: "Pauses an animated GIF and shows its previous page, wrapping from the first page to the last. It changes only what this view shows; the file is never changed.",
     category: "View",
@@ -88,6 +95,7 @@ export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
   },
   {
     id: "imageViewer.clearColourKey",
+    icon: "clearColourKey",
     label: "Clear Colour Key",
     description: "Stops keying out a colour in this view and shows every pixel the file holds again. The key is a view setting only: it is never written to the image, the project or the file.",
     category: "View",
@@ -99,7 +107,6 @@ export const IMAGE_VIEWER_COMMANDS = defineCommands<ImageViewerCommandContext>([
     label: "Close Image Viewer",
     description: "Closes the read-only viewer. Nothing was changed, so there is nothing to save or discard.",
     category: "File",
-    keys: "Escape",
     run: (viewer) => viewer.close(),
   },
 ]);

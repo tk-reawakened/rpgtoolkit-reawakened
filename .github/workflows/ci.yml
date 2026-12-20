@@ -138,6 +138,9 @@ jobs:
     needs: [changes]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: read
     env:
       NODE_OPTIONS: --max-semi-space-size=128
     steps:
@@ -179,7 +182,7 @@ jobs:
       - run: pnpm typecheck
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       # These content authoring proofs are `.mjs`, outside the TypeScript unit shards; keep them on the Node 24 checks lane.
-      - run: node --test tools/content/test/generate-outputs.test.mjs tools/content/test/title-author-proof.test.mjs
+      - run: node --test tools/content/test/generate-outputs.test.mjs tools/content/test/title-author-proof.test.mjs tools/content/test/extras-rights.test.mjs
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm lint
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
@@ -199,12 +202,17 @@ jobs:
       - run: pnpm provenance
       - run: pnpm graph:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - run: pnpm guardrails:probes:test
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm graph
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm release:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       # The editor canary's stamp, site assembly and split-file Worker (#5070).
       - run: pnpm canary:test
+        if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      # The demo page's assembly, start screen and byte-range Worker (#5162).
+      - run: pnpm demo:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm fixtures:fetch
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
@@ -226,6 +234,10 @@ jobs:
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: pnpm no-skips:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
+      - run: node tools/guardrails/check-exceptions.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
       - run: pnpm make-package:test
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - run: node tools/no-skips/run.mjs --verify-groups
@@ -252,6 +264,9 @@ jobs:
     needs: [changes]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: read
     # The slowest observed shard was 9m13s; allow over 3x that time, then fail closed instead of waiting six hours.
     timeout-minutes: 30
     # Heavy core tests allocate many short-lived buffers; a larger young generation cuts the GC time (#1885).
@@ -300,7 +315,10 @@ jobs:
       # Every shard runs once with legacy fixtures present, under the no-skips guard
       # and with V8 coverage enabled. `gate` merges the shard LCOV files and checks
       # the repository-wide line and branch thresholds.
-      - run: node tools/no-skips/run.mjs --shard ${{ matrix.shard }} --lcov coverage/lcov-shard-${{ matrix.shard }}.info
+      - run: node tools/no-skips/run.mjs --shard ${{ matrix.shard }} --duration-ledger tools/guardrails/exceptions.json --lcov coverage/lcov-shard-${{ matrix.shard }}.info
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
       - uses: actions/upload-artifact@v6
         if: needs.changes.result != 'success' || needs.changes.outputs.full != 'false'
@@ -591,6 +609,9 @@ jobs:
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
         timeout-minutes: 10
         run: pnpm editor:tracer
+      - name: Install X11 keyboard injection for the native menu accelerator proof
+        if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
+        run: sudo apt-get install -y --no-install-recommends xdotool
       - name: Prove the desktop editor saves across a restart under Xvfb
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
         timeout-minutes: 10
@@ -605,6 +626,7 @@ jobs:
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os == 'Linux'
         timeout-minutes: 10
         run: xvfb-run -a pnpm editor:security
+
       # The document lifecycle (15.3): outside changes seen live, and the system save window held to the project.
       - name: Prove the desktop editor's document lifecycle
         if: (needs.changes.result != 'success' || needs.changes.outputs.full != 'false') && runner.os != 'Linux'
@@ -1136,6 +1158,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Required jobs and classifier verdict
+        if: ${{ always() }}
         env:
           RESULTS: "${{ join(needs.*.result, ' ') }}"
           NEEDS: "${{ toJSON(needs) }}"
@@ -1144,9 +1167,29 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | select(.value.result != "success") | "\(.key): \(.value.result)"'
           [ -n "$RESULTS" ] || { echo "no results"; exit 1; }
+          # macos-skip:start
+          # macOS hosted runners keep cancelling the desktop legs before a step runs (owner, 2026-12-16; #5217). A desktop
+          # matrix (result cancelled or abandoned) whose only non-success legs are cancelled macos-15 legs counts as passed, with a warning. A failed
+          # macOS leg, or any other leg that did not succeed, still fails the gate. Remove this block with #5217.
+          for job in desktop desktop-editor-package; do
+            case "$(echo "$NEEDS" | jq -r --arg j "$job" '.[$j].result')" in cancelled|abandoned) ;; *) continue ;; esac
+            legs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=latest&per_page=100" \
+              --jq ".jobs[] | select(.name | startswith(\"$job (\")) | \"\(.name)|\(.conclusion)\"") \
+              || { echo "gate failed: cannot list the $job legs"; exit 1; }
+            printf '%s\n' "$legs"
+            other=$(printf '%s\n' "$legs" | awk -F'|' 'NF && !($2 == "success" || ($1 ~ /[(]macos-15[)]$/ && $2 == "cancelled"))')
+            macos=$(printf '%s\n' "$legs" | awk -F'|' '$1 ~ /[(]macos-15[)]$/ && $2 == "cancelled"')
+            if [ -n "$macos" ] && [ -z "$other" ]; then
+              echo "::warning::$job: its macos-15 leg was cancelled; skipped while macOS runners are unavailable (#5217)"
+              NEEDS=$(echo "$NEEDS" | jq -c --arg j "$job" '.[$j].result = "success"')
+            fi
+          done
+          RESULTS=$(echo "$NEEDS" | jq -r '[.[].result] | join(" ")')
+          # macos-skip:end
           for r in $RESULTS; do [ "$r" = success ] || { echo "gate failed: $NEEDS"; exit 1; }; done
           # The classifier (ADR 0016) must have produced a verdict, and a defer must carry its inert-paths evidence.
           case "$FULL" in

@@ -695,9 +695,10 @@ test("the source derives the same identity and manifest as the whole-memory path
 // ---------------------------------------------------------------------------------------------------------------------
 
 test("the archive arrives in chunks and is read back from staging in bounded steps, never whole", async () => {
+  const largeBytes = noise(1_400_000, 21);
   const large = makeFixture([
     { path: "Main/game.gam", bytes: text("main") },
-    { path: "Media/large.bin", bytes: noise(1_400_000, 21) },
+    { path: "Media/large.bin", bytes: largeBytes },
   ]);
   const state = remote(large.bytes);
   const staged = memoryStaging();
@@ -710,7 +711,7 @@ test("the archive arrives in chunks and is read back from staging in bounded ste
     equal(source.stats().memoryBytes, 4, "only the main file is held after validation");
     equal(source.stats().networkReads, 1, "the network was asked for the probe alone");
     await source.stream();
-    ok(same(await source.read("Media/large.bin"), noise(1_400_000, 21)));
+    ok(same(await source.read("Media/large.bin"), largeBytes));
   } finally {
     await source.close();
   }

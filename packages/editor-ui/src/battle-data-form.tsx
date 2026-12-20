@@ -677,16 +677,16 @@ export function LinkRow<Command>({ form, id, label, value, hint, kind, extension
     choose: () => { void choose(); },
     open: () => { void openLinked(); },
   });
-  return <CommandScope commands={rowCommands} as="fieldset">
+  return <CommandScope commands={rowCommands} as="fieldset" class="tkr-battle-data-link">
     <legend>{label}</legend>
     <p>
-      <label>{label} file
+      <label><span class="tkr-sr-only">{label} file</span>
         <input type="text" aria-label={`${label} file`} value={shown(form, id, value)} disabled={busy} readOnly={form.locked} onInput={(event) => { setDraft(id, event.currentTarget.value); if (!form.locked) void commit(event.currentTarget.value, true); }} onChange={(event) => form.leave(id, event.currentTarget.value, commit)} onBlur={() => form.endGesture(id)} />
       </label>
       {hint !== undefined && <small> {hint}</small>}
       <HeldNote form={form} id={id} />
     </p>
-    <p>
+    <p class="tkr-battle-data-link-actions">
       {navigation.pickAsset !== undefined && <CommandButton command={`battleData.chooseFile.${rowId}`} aria-label={`Choose ${label.toLowerCase()}`}>Choose…</CommandButton>}
       {canOpen && <CommandButton command={`battleData.openFile.${rowId}`} aria-label={`Open ${label.toLowerCase()}`}>Open</CommandButton>}
     </p>

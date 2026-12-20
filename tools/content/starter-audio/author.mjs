@@ -1,4 +1,4 @@
-// The BASIC DEMO! reusable audio library: seven original music cues, the owner's supplied title theme and eighteen sound
+// The BASIC DEMO! reusable audio library: eight original music cues, the owner's supplied title theme and eighteen sound
 // effects, from the sources in `lib/` and the supplied MIDI (docs/design/basic-demo/starter-contract.md, "Music and
 // sound"; story 33.6 / #4384, reconciled from draft PR #4553).
 //
@@ -6,9 +6,9 @@
 //   node tools/content/starter-audio/author.mjs --check    fail when the committed pack differs from a rebuild
 //
 // The composed title study from PR #4553 is deliberately not here: the Demo's title music is the owner's supplied MIDI, and
-// a stand-in must never replace it (docs/design/basic-demo/title-contract.md). The library's eighth cue is that supplied
+// a stand-in must never replace it (docs/design/basic-demo/title-contract.md). The library's ninth cue is that supplied
 // MIDI itself, copied byte for byte as `Media/music/title-theme.mid`: it is checked against the recorded SHA-256 before it
-// is copied, never edited, and its rights wording is read from the title pack's committed manifest. The seven other cues
+// is copied, never edited, and its rights wording is read from the title pack's committed manifest. The eight other cues
 // and all eighteen effects are the original work recorded in tools/content/starter-audio/README.md.
 
 import { createHash } from "node:crypto";
@@ -23,7 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
 export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content", "library", "starter-audio");
 export const PACK_ID = "starter-audio";
-export const PACK_VERSION = "1.1.0";
+export const PACK_VERSION = "1.2.0";
 /** The cue PR #4553 wrote for the title; excluded because the Demo's title music is the owner's supplied MIDI. */
 export const EXCLUDED = ["title"];
 
@@ -34,7 +34,7 @@ export const TITLE_THEME_PATH = "Media/music/title-theme.mid";
 const TITLE_PACK_MANIFEST = join(repoRoot, "content", "basic-demo", "title", "pack.json");
 
 const CUES_USED = CUES.filter((cue) => !EXCLUDED.includes(cue.id));
-if (CUES_USED.length !== 7) throw new Error(`expected seven library cues after excluding ${EXCLUDED.join(", ")}, found ${CUES_USED.length}`);
+if (CUES_USED.length !== 8) throw new Error(`expected eight library cues after excluding ${EXCLUDED.join(", ")}, found ${CUES_USED.length}`);
 if (EFFECTS.length !== 18) throw new Error(`expected eighteen effects, found ${EFFECTS.length}`);
 
 const PURPOSE = {
@@ -46,6 +46,7 @@ const PURPOSE = {
   battle: "Ordinary battle, looping.",
   boss: "Boss battle, looping.",
   victory: "Victory fanfare, played once.",
+  "game-over": "Game over: a deflating trombone, a swell and the trombone again, played once.",
   "ui-move": "Cursor movement; fires often, so it sits lower.",
   "ui-confirm": "A choice accepted.",
   "ui-cancel": "A screen or choice cancelled.",
@@ -111,7 +112,7 @@ export const SOURCES = [
     tool: "tools/content/starter-audio/lib/cues.mjs and score.mjs (hand-entered note/beat strings and chord lists), run by Node.js",
     terms: "Anthropic Consumer Terms section 4, https://www.anthropic.com/legal/consumer-terms, and Commercial Terms section B, https://www.anthropic.com/legal/commercial-terms (both assign Anthropic's interest, if any, in Outputs to the user or customer; the governing account was not recorded). No generative audio model produced any note. The TK-16 SoundFont plays the MIDI and is not embedded.",
     inputs: [],
-    modifications: "None: every cue is an original written for this project. Levels were set by channel volume (CC 7) and velocity from measurements; see gains.mjs.",
+    modifications: "None: every cue is an original written for this project. At the owner's request (2026-12-14) game-over.mid takes the title theme's key, tempo, instruments and gestures, but copies none of its notes. Levels were set by channel volume (CC 7) and velocity from measurements; see gains.mjs.",
     licence: "project-dedication",
   },
   {
@@ -141,7 +142,7 @@ function notice() {
     "",
     `This notice travels with the files of the \`${PACK_ID}\` pack. It is copied into your project so your game keeps it when you package it.`,
     "",
-    "Seven of the eight music cues and all eighteen sound effects are original work written for this project and dedicated under CC0 1.0 to the extent the project holds rights. The eighth cue, `title-theme.mid`, is the owner's supplied title music, copied byte for byte, and is dedicated under CC0 1.0 by the owner himself, to the extent he holds rights in it; the Demo's title pack carries the same file.",
+    "Eight of the nine music cues and all eighteen sound effects are original work written for this project and dedicated under CC0 1.0 to the extent the project holds rights. The ninth cue, `title-theme.mid`, is the owner's supplied title music, copied byte for byte, and is dedicated under CC0 1.0 by the owner himself, to the extent he holds rights in it; the Demo's title pack carries the same file.",
     "",
     "## Licences",
     "",
@@ -188,7 +189,7 @@ export function build() {
     version: PACK_VERSION,
     kind: "library",
     title: "BASIC DEMO! music and sound effects",
-    summary: "Eight music cues (seven original ones and the owner's supplied title theme) and eighteen original sound effects for ordinary games, playable with the stock audio commands and the bundled TK-16 SoundFont.",
+    summary: "Nine music cues (eight original ones and the owner's supplied title theme) and eighteen original sound effects for ordinary games, playable with the stock audio commands and the bundled TK-16 SoundFont.",
     dependsOn: [],
     compatibility: { tileSize: null, actorCell: null, view: null, notes: "Audio only. MIDI plays through the player's SoundFont; the bundled default is media/soundfonts/TK-16.sf2. Effects are mono 16-bit 44.1 kHz WAV." },
     licences: LICENCES,

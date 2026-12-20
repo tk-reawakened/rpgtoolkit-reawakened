@@ -186,6 +186,7 @@ test("goldenJob detects batching disagreement without throwing", () => {
       setPointerMovementSuppressed(_suppressed) {},
       reportUnknownAction(_action) {},
       customTouchControlsDeclared() { return false; },
+      activeTextPrompt() { return null; },
       hostFeatures() { return { touch: false, pointer: "none", keyboard: false, gamepad: false, haptics: false, orientation: null }; },
       gamepadPolicy() { return null; },
       hostDisplayGeometry() { return { content: { width: 320, height: 240 }, game: { x: 0, y: 0, width: 320, height: 240 }, safeArea: { top: 0, right: 0, bottom: 0, left: 0 } }; },
@@ -222,11 +223,13 @@ test("goldenJob detects batching disagreement without throwing", () => {
     equal(outcome.lines[2], "batching: tick 3: n=1 and n=3 mismatch");
   }
 });
+// Recording runs the whole script corpus, so both scriptsGolden tests share one recording (fast-test rule).
+let scriptsRecording: ReturnType<typeof goldenJob> | undefined;
+const recordScriptsGolden = (): ReturnType<typeof goldenJob> =>
+  scriptsRecording ??= goldenJob({ vectors: VALID_VECTORS, run: VALID_RUN, scriptsGolden: "" }, true);
+
 test("goldenJob records and compares scriptsGolden", () => {
-  const recordOutcome = goldenJob(
-    { vectors: VALID_VECTORS, run: VALID_RUN, scriptsGolden: "" },
-    true,
-  );
+  const recordOutcome = recordScriptsGolden();
   equal(recordOutcome.ok, true);
   if (!recordOutcome.ok) return;
 
@@ -245,10 +248,7 @@ test("goldenJob records and compares scriptsGolden", () => {
 });
 
 test("goldenJob fails when scriptsGolden differs or is missing", () => {
-  const recordOutcome = goldenJob(
-    { vectors: VALID_VECTORS, run: VALID_RUN, scriptsGolden: "" },
-    true,
-  );
+  const recordOutcome = recordScriptsGolden();
   if (!recordOutcome.ok || !recordOutcome.scriptsGolden) throw new Error("record failed");
 
   const mutated = recordOutcome.scriptsGolden.replace(

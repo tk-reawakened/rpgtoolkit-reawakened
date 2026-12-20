@@ -1,6 +1,6 @@
-// Story 33.6 (#4384), reconciled from draft PR #4553: the seven original music cues and eighteen sound effects play
+// Story 33.6 (#4384), reconciled from draft PR #4553: the original music cues and eighteen sound effects play
 // through the ordinary audio path in a real game, and the Demo's chosen title cue is not among them
-// (docs/design/basic-demo/title-contract.md; story-06-plan.md "Delivery notes"). The library's eighth cue is the owner's
+// (docs/design/basic-demo/title-contract.md; story-06-plan.md "Delivery notes"). The library's ninth cue is the owner's
 // supplied title MIDI itself (`title-theme.mid`), checked here byte for byte and played through the same stock path.
 //
 // fast-test exception (AGENTS.md "Tests stay fast"; docs/guardrails.md#logging-exceptions): this boots the real engine to
@@ -97,8 +97,13 @@ test("the cues and effects the New Project wizard installs play in the project i
   const onDisk = new Map<string, Uint8Array>();
   walk(PACK, "", onDisk);
   for (const [path, bytes] of onDisk) deepEqual(files.get(path), bytes, `${path} was installed byte for byte`);
-  equal([...files.keys()].filter((path) => path.startsWith("Media/music/")).length, 8);
-  equal([...files.keys()].filter((path) => path.startsWith("Media/sfx/")).length, 18);
+  // The library's nine cues plus the Demo's own copies (home.mid and seven demo-*.mid), under their own names so neither
+  // pack overwrites the other.
+  equal([...files.keys()].filter((path) => path.startsWith("Media/music/")).length, 17);
+  deepEqual(files.get("Media/music/demo-game-over.mid"), files.get("Media/music/game-over.mid"), "the Demo's defeat music is the library's game over cue");
+  deepEqual(files.get("Media/music/home.mid"), files.get("Media/music/interior.mid"), "the Demo's home music is the library's quiet-interior cue");
+  // The library's eighteen effects plus the Demo's six demo-*.wav copies.
+  equal([...files.keys()].filter((path) => path.startsWith("Media/sfx/")).length, 24);
   ok(!files.has("Media/music/title.mid"), "the wizard installs no composed title study");
   deepEqual(files.get("Media/music/title-theme.mid"), new Uint8Array(readFileSync(join(repoRoot, "docs", "design", "basic-demo-title", "Neon-Classic-Rebalanced.mid"))), "the wizard installs the owner's supplied title music, unchanged");
   files.set("Prg/audio-check.prg", Uint8Array.from(PROGRAM, (character) => character.charCodeAt(0)));

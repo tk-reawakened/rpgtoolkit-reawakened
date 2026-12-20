@@ -27,10 +27,14 @@ import "monaco-editor/editor/contrib/multicursor/browser/multicursor";
 import "monaco-editor/editor/contrib/parameterHints/browser/parameterHints";
 import "monaco-editor/editor/standalone/browser/quickAccess/standaloneCommandsQuickAccess";
 import "monaco-editor/editor/standalone/browser/quickAccess/standaloneGotoSymbolQuickAccess";
+// The peek of Find All References and Peek Definition (TOOL-14): without it the gestures find results and show nothing.
+import "monaco-editor/editor/standalone/browser/referenceSearch/standaloneReferenceSearch";
 import "monaco-editor/editor/contrib/readOnlyMessage/browser/contribution";
 import "monaco-editor/editor/contrib/semanticTokens/browser/viewportSemanticTokens";
 import "monaco-editor/editor/contrib/smartSelect/browser/smartSelect";
 import "monaco-editor/editor/contrib/snippet/browser/snippetController2";
+// The pinned block headers of TOOL-15.
+import "monaco-editor/editor/contrib/stickyScroll/browser/stickyScrollContribution";
 import "monaco-editor/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode";
 import "monaco-editor/editor/contrib/tokenization/browser/tokenization";
 import "monaco-editor/editor/contrib/wordHighlighter/browser/wordHighlighter";

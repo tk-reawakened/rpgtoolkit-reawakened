@@ -147,8 +147,19 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await page.keyboard.press("Enter");
     await expect(page.getByRole("tab", { name: "Boards/home.brd" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("20 × 15 cells · 2 layers")).toBeVisible();
-    await expect(page.getByRole("combobox", { name: "Source" })).toHaveValue(/home-interior/);
+    const source = page.getByRole("combobox", { name: "Source" });
+    await expect(source).toHaveValue(/\.tst$/);
+    await source.selectOption("Tiles/home-interior.tst");
+    await expect(source).toHaveValue(/home-interior/);
     await expect(page.locator(".tkr-editor-slot canvas").first()).toBeVisible();
+    const boardInspector = page.getByRole("complementary", { name: "Board inspector", exact: true });
+    await expect(boardInspector).toBeVisible();
+    const hideInspector = boardInspector.getByRole("button", { name: "Hide Board Inspector", exact: true });
+    await expect(hideInspector).toBeVisible();
+    await hideInspector.click();
+    await expect(page.locator(".tkr-workbench-inspector")).toBeHidden();
+    await page.locator(".tkr-board-open-inspector").click();
+    await expect(boardInspector).toBeVisible();
     await page.screenshot({ path: join(root, "test-results", "editor-workbench.png") });
     expect(problems).toEqual([]);
 
@@ -532,6 +543,7 @@ test("desktop workspace preferences and language services survive restart and sh
     await reopened.keyboard.type("@");
     await expect(reopened.locator(".tkr-program-state")).toContainText("1 problem");
     // The restarted window must start its own workers, not inherit the first window's URLs.
+    for (const worker of reopened.workers()) reopenedWorkers.add(worker.url());
     await expect.poll(() => [...reopenedWorkers]).toEqual(expect.arrayContaining([
       expect.stringMatching(/monaco-editor\.worker\.js$/),
       expect.stringMatching(/language-worker\.js$/),

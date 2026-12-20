@@ -98,7 +98,7 @@ test("character authoring edits bindings, starting stats, picture, move conditio
     const unavailablePicker = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Choose profile bitmap…"]');
     ok(unavailablePicker);
     equal(unavailablePicker.disabled, true);
-    ok(setupView.el.textContent?.includes("Asset picker unavailable here; enter a project reference above."));
+    ok(setupView.el.textContent?.includes("Asset picker unavailable here; type a project reference."));
     await editInput(setupView.el, "Character name", "Ariadne");
     await editInput(setupView.el, "Experience variable", "Hero[experience]!");
     await editInput(setupView.el, "Health (HP)", "125");
@@ -601,6 +601,111 @@ test("items expose no character-only authoring fields", async () => {
   }
 });
 
+test("explicit settlement applies a still-focused character field draft", async () => {
+  const pendingEdits = createPendingEdits();
+  const setupView = await setup(exampleCharacter(), { pendingEdits });
+  try {
+    const input = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Character name"]');
+    ok(input);
+    await act(() => {
+      input.focus();
+      input.value = "Grace Hopper";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await settle();
+    equal(setupView.doc.getSnapshot().character?.name === "Ada Lovelace", false, "typing alone leaves a draft");
+    ok(pendingEdits.holdsDraft(), "the focused value is not yet part of the document");
+    const outcome = await pendingEdits.settle("explicit");
+    ok(outcome.ok);
+    await settle();
+    equal(setupView.doc.getSnapshot().character?.name, "Grace Hopper");
+    equal(pendingEdits.holdsDraft(), false);
+  } finally {
+    setupView.unmount();
+    setupView.el.remove();
+  }
+});
+
+
+test("explicit settlement applies a still-focused accessory draft", async () => {
+  const pendingEdits = createPendingEdits();
+  const setupView = await setup(exampleCharacter(), { pendingEdits });
+  try {
+    const input = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Accessory 1 slot name"]');
+    ok(input);
+    const previous = setupView.doc.getSnapshot().character?.accessorySlots[1];
+    ok(previous !== "Crown");
+    await act(() => {
+      input.focus();
+      input.value = "Crown";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const outcome = await pendingEdits.settle("explicit");
+    ok(outcome.ok);
+    equal(setupView.doc.getSnapshot().character?.accessorySlots[1], "Crown");
+    equal(pendingEdits.holdsDraft(), false);
+  } finally {
+    setupView.unmount();
+    setupView.el.remove();
+  }
+});
+
+test("explicit settlement applies valid special-move slot drafts", async () => {
+  const pendingEdits = createPendingEdits();
+  const setupView = await setup(exampleCharacter(), { pendingEdits });
+  try {
+    const slot = setupView.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]');
+    const file = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Special-move file"]');
+    const minimum = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Minimum level"]');
+    ok(slot); ok(file); ok(minimum);
+    await act(() => {
+      slot.value = "12";
+      slot.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(() => {
+      file.focus();
+      file.value = "meteor.spc";
+      file.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => {
+      minimum.value = "9";
+      minimum.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const outcome = await pendingEdits.settle("explicit");
+    ok(outcome.ok);
+    deepEqual(setupView.doc.getSnapshot().character?.specialMoves[12], {
+      file: "meteor.spc", minExp: 0, minLevel: 9, condVar: "", condValue: "",
+    });
+  } finally {
+    setupView.unmount();
+    setupView.el.remove();
+  }
+});
+
+test("explicit settlement refuses an invalid focused character field", async () => {
+  const pendingEdits = createPendingEdits();
+  const setupView = await setup(exampleCharacter(), { pendingEdits });
+  try {
+    const input = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Health (HP)"]');
+    ok(input);
+    const previous = setupView.doc.getSnapshot().character?.stats.hp;
+    await act(() => {
+      input.focus();
+      input.value = "0.5";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const outcome = await pendingEdits.settle("explicit");
+    ok(!outcome.ok);
+    equal(outcome.kind, "held");
+    equal(setupView.doc.getSnapshot().character?.stats.hp, previous);
+    equal(input.getAttribute("aria-invalid"), "true");
+    equal(pendingEdits.holdsDraft(), true);
+  } finally {
+    setupView.unmount();
+    setupView.el.remove();
+  }
+});
+
 test("a save waits for every submitted character edit while acknowledgements are held (#2613)", async () => {
   const pendingEdits = createPendingEdits();
   const setupView = await setup(exampleCharacter(), { pendingEdits });
@@ -842,7 +947,7 @@ test("equipment groups position eligibility and accessory names, and every edit 
     await settle();
     const summary = view.el.querySelector('[aria-label="Equipment summary"]')?.textContent ?? "";
     equal(summary, "Wearable body slots: Head, Neck, Left hand, Right hand, Body, Legs. Named accessory positions: Accessory 1 (Ring).");
-    ok(view.el.textContent?.includes("They do not give the character any item, show what is worn, or change its stats."));
+    ok(view.el.textContent?.includes("Which positions this character can equip"));
     const legs = view.el.querySelector<HTMLInputElement>('input[aria-label="Legs body slot used"]');
     ok(legs);
     equal(legs.checked, true);

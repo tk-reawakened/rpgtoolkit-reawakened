@@ -353,6 +353,81 @@ test("a visit opens the linked document and returns to its origin; a closed orig
   equal(visits.getSnapshot().stack.length, 0, "a visit that did not open is not recorded");
 });
 
+test("overlapping asynchronous returns admit only one operation at a time", async () => {
+  const { workspace } = setup();
+  const originPath = "Boards/village.brd";
+  const opened = await workspace.open(originPath);
+  ok(opened.ok);
+  await workspace.close(opened.document);
+
+  type OpenResult = Awaited<ReturnType<typeof workspace.open>>;
+  const pending: ((result: OpenResult) => void)[] = [];
+  const delayedWorkspace = new Proxy(workspace, {
+    get(target, property, receiver) {
+      if (property !== "open") return Reflect.get(target, property, receiver);
+      return (path: string): Promise<OpenResult> => path === originPath
+        ? new Promise((resolve) => pending.push(resolve))
+        : target.open(path);
+    },
+  });
+  const visits = createVisits(delayedWorkspace);
+  visits.begin("Chrs/hero.tem", originPath);
+  visits.begin(originPath, "Boards/caves/mine.brd");
+
+  const first = visits.returnFromVisit();
+  equal(visits.getSnapshot().canReturn, false, "a return in progress is not available a second time");
+  deepEqual(await visits.returnFromVisit(), {
+    ok: false,
+    reason: "nothing-to-return-to",
+    message: "A linked-board return is already in progress.",
+  });
+  equal(pending.length, 1, "only the first return reopens the origin");
+
+  const reopened = await workspace.open(originPath);
+  ok(reopened.ok);
+  pending[0]!(reopened);
+  const outcome = await first;
+  ok(outcome.ok);
+  deepEqual(visits.getSnapshot().stack, [{ originPath: "Chrs/hero.tem", targetPath: originPath, originViewKey: null }]);
+  equal(visits.getSnapshot().canReturn, true, "the older visit is available after the first return finishes");
+  const older = await visits.returnFromVisit();
+  ok(older.ok);
+  equal(older.document.identity.path, "Chrs/hero.tem");
+  equal(visits.getSnapshot().canReturn, false);
+});
+
+test("a host-owned reopen stays single-flight until the editor appears", async () => {
+  const { workspace } = setup();
+  const originPath = "Boards/village.brd";
+  const opened = await workspace.open(originPath);
+  ok(opened.ok);
+  await workspace.close(opened.document);
+
+  const visits = createVisits(workspace);
+  visits.begin("Chrs/hero.tem", originPath);
+  visits.begin(originPath, "Boards/caves/mine.brd");
+  type OpenerResult = Awaited<ReturnType<NonNullable<Parameters<typeof visits.returnFromVisit>[0]>>>;
+  let finish: (result: OpenerResult) => void = () => { throw new Error("the host opener did not start"); };
+  const pending = visits.returnFromVisit((path, current) => {
+    equal(path, originPath);
+    equal(current, null);
+    return new Promise((resolve) => { finish = resolve; });
+  });
+  equal(visits.getSnapshot().canReturn, false);
+  const overlapping = await visits.returnFromVisit();
+  ok(!overlapping.ok);
+  equal(overlapping.reason, "nothing-to-return-to");
+  equal(visits.end(), null, "the host cannot consume a second visit while its editor open is pending");
+
+  const reopened = await workspace.open(originPath);
+  ok(reopened.ok);
+  finish({ ok: true, document: reopened.document });
+  const returned = await pending;
+  ok(returned.ok && returned.reopened);
+  equal(visits.getSnapshot().canReturn, true);
+  deepEqual(visits.getSnapshot().stack, [{ originPath: "Chrs/hero.tem", targetPath: originPath, originViewKey: null }]);
+});
+
 test("a character's level-up program and special move open as their own documents and return to the character (#2609)", async () => {
   const moveBytes = writeSpecialMove(createEmptySpecialMove());
   ok(moveBytes.ok);

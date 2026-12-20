@@ -11,10 +11,22 @@ import { gpuFallbackArgs } from "./gpu-retry.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
+type ElectronLaunchOptions = Omit<Parameters<typeof electron.launch>[0], "executablePath">;
+type ElectronLauncher = (options: ElectronLaunchOptions) => ReturnType<typeof electron.launch>;
+type LaunchEditorOverrides = {
+  launch?: ElectronLauncher;
+  removeTemp?: typeof rmSync;
+};
+
 /** Launch the built editor (`pnpm editor:build`) at project entry, with a project, or with a directly-opened `.gam`. */
-export async function launchEditor(project: string | null, userData: string, gameFile?: string): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({
-    executablePath: electronBinary(),
+export async function launchEditor(
+  project: string | null,
+  userData: string,
+  gameFile?: string,
+  overrides: LaunchEditorOverrides = {},
+): Promise<{ app: ElectronApplication; page: Page }> {
+  const launch = overrides.launch ?? ((options) => electron.launch({ ...options, executablePath: electronBinary() }));
+  const app = await launch({
     args: [...gpuFallbackArgs(), join(root, "packages/host-desktop/dist"), ...(project === null ? [] : gameFile === undefined ? ["--project", project] : [gameFile]), "--user-data-dir", userData],
     env: {
       ...process.env,
@@ -24,8 +36,13 @@ export async function launchEditor(project: string | null, userData: string, gam
       ...(process.platform === "linux" ? { ELECTRON_DISABLE_SANDBOX: "1" } : {}),
     },
   });
-  const page = await app.firstWindow();
-  return { app, page };
+  try {
+    const page = await app.firstWindow();
+    return { app, page };
+  } catch (error) {
+    await finishEditor(app, userData, error, overrides.removeTemp);
+    throw error;
+  }
 }
 
 async function waitForExit(exited: Promise<void>, timeoutMs: number): Promise<boolean> {
@@ -45,7 +62,12 @@ async function waitForExit(exited: Promise<void>, timeoutMs: number): Promise<bo
  * holding the folder on Windows. Cleanup is bounded so an Electron/CDP hang cannot stall the whole test lane; an app that
  * needs fallback closure or signals, or leaves temporary files behind, fails the owning test.
  */
-export async function finishEditor(app: ElectronApplication | null, base: string): Promise<void> {
+export async function finishEditor(
+  app: ElectronApplication | null,
+  base: string,
+  primaryFailure?: unknown,
+  removeTemp: typeof rmSync = rmSync,
+): Promise<void> {
   let exitStatus: "closed" | "fallback" | "signalled" | "forced" | "failed" = "closed";
   if (app !== null) {
     const child = app.process();
@@ -80,11 +102,20 @@ export async function finishEditor(app: ElectronApplication | null, base: string
       }
     }
   }
+  let removalFailure: unknown;
   try {
-    rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+    removeTemp(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   } catch (error) {
+    removalFailure = error;
     console.warn(`Left ${base} behind: ${String(error)}`);
     exitStatus = "failed";
   }
-  if (exitStatus !== "closed") throw new Error(`Electron cleanup did not complete normally (${exitStatus}).`);
+  if (exitStatus !== "closed") {
+    const cleanupFailure = new Error(`Electron cleanup did not complete normally (${exitStatus}).`, { cause: removalFailure });
+    if (primaryFailure !== undefined) {
+      console.error(`Secondary cleanup failure after the primary test failure: ${cleanupFailure.message}`);
+      return;
+    }
+    throw cleanupFailure;
+  }
 }

@@ -125,7 +125,7 @@ async function expectCanvas(page: Page, rows: readonly number[], size: number, s
 }
 
 async function menuCommand(page: Page, name: "Undo" | "Redo"): Promise<void> {
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByRole("menuitem", { name: new RegExp(`^${name}(?:\\b|$)`) }).click();
 }

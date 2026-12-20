@@ -512,6 +512,44 @@ test("a cursor move plays the main file's move sound on the ui track, and no nam
   deepEqual(uiFiles(silentState), [], "without a main-file name the move is silent");
 });
 
+for (const [label, startup] of [
+  ["main", "mainmenu()\n"],
+  ["items", 'giveitem("potion")\ngiveitem("key")\nitemmenu()\n'],
+] as const) {
+  test(`a redraw of the ${label} screen is never shown half-finished`, () => {
+    const session = boot({ startup, width: 640, height: 480 });
+    session.pump((state) => state.menu.screens.length === 1);
+    session.advance(6);
+    const before = fnv1a64(pixelsOf(session).rgba);
+    const tick = session.state().time.tick;
+    const down = { kind: "key", name: "DOWN", code: "ArrowDown", char: null } as const;
+    const shown: string[] = [];
+    let redrawTicks = 0;
+    for (let step = 0; step < 8; step += 1) {
+      session.advance(1, step > 1 ? [] : [{ tick: tick + step, event: { ...down, down: step === 0 } }]);
+      if (session.state().vm.threads.some((thread) => thread.status === "ready")) redrawTicks += 1;
+      const pixels = fnv1a64(pixelsOf(session).rgba);
+      if (pixels !== (shown.at(-1) ?? before)) shown.push(pixels);
+    }
+    ok(redrawTicks >= 1, "the redraw does not fit in one tick, so an unfinished picture could be shown");
+    equal(session.state().menu.screens[0]!.selection, 1);
+    equal(shown.length, 1, "the overlay goes straight from the old picture to the finished one");
+  });
+}
+
+test("closing the menu frees the canvas it draws into", () => {
+  const session = boot({ startup: "mainmenu()\n" });
+  // The engine also keeps shared 1x1 colour surfaces; only screen-sized canvases belong to the menu.
+  const canvases = () => Object.values(session.state().surfaces.entries).filter((entry) => Number(entry.id) > 0 && entry.bitmap.w > 1).map((entry) => Number(entry.id));
+  session.pump((state) => state.menu.screens.length === 1);
+  const open = canvases();
+  press(session, "ENTER");
+  press(session, "ESC");
+  deepEqual(canvases(), open, "a nested screen leaves nothing behind");
+  press(session, "ESC");
+  deepEqual(canvases(), [session.state().surfaces.renderNow], "only the reserved overlay canvas is left");
+});
+
 test("confirm and cancel play their configured ui cues", () => {
   const session = boot({ startup: "mainmenu()\n", sounds: true });
   session.pump((state) => state.menu.screens.length === 1);

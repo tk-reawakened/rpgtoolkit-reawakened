@@ -3,7 +3,7 @@ import { checkpointArtworkSourceRevision } from "./artwork-source-checkpoint.ts"
 import { createAnimationAuthoring, asAnimationDocument, createDocumentIdentity, projectLayoutOwnerForDocumentPath, type AnimationCommand, createCheckpointGroups, createDocumentWorkspace, createPreferences, editorPreferencesFrom, previewBoard, programPreferencesFrom, previewTileAnimation, previewTileBitmap, resolveDocumentPath, type AnyDocument, type CheckpointGroups, type DocumentViewLease, type DocumentWorkspace, type Preferences, type ProjectLayout, type ProjectLayoutOwner, type WorkspaceOpenResult, boardPreviewRootForLayout } from "@tk-reawakened/editor-model";
 import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
 import type { AudioOutputApi, Capability, ClipboardService, DialogService, FileSystemService, ImageExportService, LanguageService, NativeMenuService, OutsideFile, PackageExportService, PlatformResult, PlatformServices, ProjectHandle, ReadSignal } from "@tk-reawakened/platform-services";
-import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, platformError, platformOk } from "@tk-reawakened/platform-services";
+import { audioOutputFromApi, bindProjectFileSystem, clipboardFromApi, createGitScmService, platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createBrowserSession, mount, type AnimationViewDocument, type ArtworkSourceViewDocument, type AuditionPanel, type BattleBackgroundViewDocument, type BoardPreferencesSource, type BoardViewDocument, type BrowserSession, type NativeClipViewDocument, type NativeGeometryViewDocument, type NativeSkinViewDocument, type ProgramPreferencesSource, type ProgramViewDocument, type SourceVisit, type SpecialMoveViewDocument, type SpriteViewDocument, type StatusEffectViewDocument, type TextSurfaceFactory, type TileAnimationViewDocument, type TileBitmapViewDocument, type TilesetArtViewDocument, type ViewContext, type ViewDocument, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { createWebNativeRegionBrushAuthoring } from "./native-region-brush-authoring.ts";
 import { createArtworkPixelAuthoring } from "@tk-reawakened/editor-model";
@@ -44,6 +44,11 @@ export interface WebProject {
   setRunPresenter(presenter: RunPresenter | null): void;
   /** Retire this project from its host session; accepted operations remain bound to their original project. */
   deactivate(): void;
+  /**
+   * Be told the path of every project write, delete and rename that succeeds, so a view of the whole project (TOOL-13
+   * Problems) can check it again. Present when the session has a language server. The returned function stops it.
+   */
+  onWritten?(listener: (path: string) => void): () => void;
 }
 
 function browserSessionResolver(projectId: string, fallback: BrowserSession): (mainPath: string | null) => BrowserSession {
@@ -89,7 +94,7 @@ type DirectoryPickerWindow = Window & {
 };
 
 /** The capabilities of a folder the File System Access API opened and the browser registered as a stable project. */
-const FOLDER_CAPABILITIES: readonly Capability[] = ["folderWrite", "stableProjectHandle", "conflictReload", "conflictAutoSave"];
+const FOLDER_CAPABILITIES: readonly Capability[] = ["folderWrite", "stableProjectHandle", "conflictReload", "conflictAutoSave", "scm"];
 
 /** Open a directory with the browser's native picker; stable identity requires successful IndexedDB registration. */
 export async function openWebProject(options: WebProjectOptions = {}): Promise<WebProject | null> {
@@ -225,6 +230,8 @@ export interface ProjectFolderStorage {
   readonly dialogs?: (page: DialogService) => DialogService;
   /** Native application-menu service, when the folder is hosted in an Electron shell. */
   readonly nativeMenu?: NativeMenuService;
+  /** The host's native path convention for symbolic-link targets read by the confined filesystem. */
+  readonly symlinkTargetStyle?: "posix" | "windows";
 }
 
 /** A project over a folder handle the host has already registered under `project` (or a test's own handle). */
@@ -246,12 +253,18 @@ export function createStoredFolderProject(storage: ProjectFolderStorage, project
   const capabilities = new Set<Capability>([...FOLDER_CAPABILITIES, ...(storage.capabilities ?? [])]);
   // The language service learns of every write through the same door the documents save through.
   let written: (path: string) => void = () => {};
+  const writeListeners = new Set<(path: string) => void>();
   const { files } = storage;
   // A language service, supplied or worker-backed, learns of writes through the same door the documents save through. A
   // supplied one may not watch them (a test's in-process server reads a fresh project per request), so only the worker's
   // own service is told.
   const fromWorker = options.language === undefined && options.languageWorkerUrl !== undefined;
-  const watchedFiles = fromWorker || options.language !== undefined ? notifyOnChange(files, (path) => written(path)) : files;
+  const watchedFiles = fromWorker || options.language !== undefined
+    ? notifyOnChange(files, (path) => {
+      written(path);
+      for (const listener of [...writeListeners]) listener(path);
+    })
+    : files;
   const fs = bindProjectFileSystem(project.id, {
     ...watchedFiles,
     readBounded: (path, maxBytes, signal) => files.readProjectBounded(project.id, path, maxBytes, signal),
@@ -331,10 +344,19 @@ export function createStoredFolderProject(storage: ProjectFolderStorage, project
     ...(audioOutput === null ? {} : { audioOutput }),
     ...(options.playerUrl === undefined ? {} : { run: createWebRunService(fs, project.id, options.playerUrl, () => runPresenter, options.playerOrigin) }),
     ...(language === undefined ? {} : { language }),
+    scm: createGitScmService(fs, { symlinkTargetStyle: storage.symlinkTargetStyle ?? "posix" }),
     ...(storage.nativeMenu === undefined ? {} : { nativeMenu: storage.nativeMenu }),
   };
   const browserSession = createBrowserSession();
-  made = { services, project, sessionCopy: false, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, isCurrent: () => active, setRunPresenter: (presenter: RunPresenter | null) => { runPresenter = presenter; }, deactivate: () => { active = false; workspace.dispose(); } };
+  made = {
+    services, project, sessionCopy: false, workspace, browserSession, browserSessionForGame: browserSessionResolver(project.id, browserSession), codeEditor: options.codeEditor ?? null, isCurrent: () => active, setRunPresenter: (presenter: RunPresenter | null) => { runPresenter = presenter; }, deactivate: () => { active = false; workspace.dispose(); },
+    ...(language === undefined ? {} : {
+      onWritten: (listener: (path: string) => void) => {
+        writeListeners.add(listener);
+        return () => void writeListeners.delete(listener);
+      },
+    }),
+  };
   // Use a disk-backed checkpoint environment: the workspace's history view may expose the open document's unsaved text.
   artworkCheckpoints = createCheckpointGroups(webCheckpointEnvironment(made));
   projectPreferenceModels.set(made, preferences);
@@ -373,9 +395,9 @@ export function createSessionCopy(fileName: string, bytes: Uint8Array, options: 
     },
     stat: async (path) => {
       if (!valid(path, true)) return invalid(path);
-      if (path === "") return platformOk({ kind: "directory", size: 0, modifiedMs: 0 });
+      if (path === "") return platformOk({ kind: "directory", size: 0, modifiedMs: 0, executable: false });
       const data = memory.get(path);
-      return data ? platformOk({ kind: "file", size: data.length, modifiedMs: 0 }) : platformError("not-found", `File not found: ${path}`);
+      return data ? platformOk({ kind: "file", size: data.length, modifiedMs: 0, executable: false }) : platformError("not-found", `File not found: ${path}`);
     },
     createFolder: async (path) => !valid(path) ? invalid(path) : unavailable(),
     delete: async (path) => {
@@ -644,6 +666,7 @@ export function mountDocumentView(
   boardWorkspace?: ViewContext["boardWorkspace"],
   projectOwner: ProjectLayoutOwner | null = null,
   resolveOwner?: (path: string) => Promise<ProjectLayoutOwner | null>,
+  characterInspector?: HTMLElement,
 ): DocumentView {
   const dialogs = project.services.dialogs;
   // A session copy can read the selected image without enabling asset copies into project folders.
@@ -747,6 +770,7 @@ export function mountDocumentView(
       ...(navigation === undefined ? {} : { navigation }),
       ...(audition === undefined ? {} : { audition }),
       ...(boardWorkspace === undefined ? {} : { boardWorkspace }),
+      ...(characterInspector === undefined ? {} : { characterInspector }),
       ...(document.kind === "tileset" && pickOutside !== undefined ? { pickTileImage } : {}),
       ...(tileDestination === undefined ? {} : { tileDestination }),
     });

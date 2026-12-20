@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { moveBoardCursor } from "./board-keyboard.ts";
 import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile, readTileBitmap, readZip, writeBoard, writeItem, writeTileBitmap } from "@tk-reawakened/core";
 import { provePackagePlayback } from "@tk-reawakened/editor-vscode-test/package-playback";
 
@@ -246,17 +247,25 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const characterGraphics = page.getByRole("region", { name: "character sprite graphics" });
   // A character opens on Overview (29.1); its sprite graphics are in the Appearance section.
   await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
+  const characterInspector = page.getByRole("complementary", { name: "Character inspector", exact: true });
   // 29.3: the stance list names every slot and the selected detail carries the assignment, preview and playback.
   const walkStances = characterGraphics.getByRole("listbox", { name: "Walk stances" });
   await expect(walkStances.getByRole("option")).toHaveCount(8);
-  await expect(characterGraphics.getByRole("listbox", { name: "Battle stances stances" }).getByRole("option")).toHaveCount(5);
+  const stanceFamilies = characterGraphics.getByRole("group", { name: "Stance families" });
+  await stanceFamilies.getByRole("button", { name: "Battle", exact: true }).click();
+  const battleStances = characterGraphics.getByRole("listbox", { name: "Battle stances stances" });
+  await expect(battleStances.getByRole("option")).toHaveCount(5);
+  await stanceFamilies.getByRole("button", { name: "Walk", exact: true }).click();
+  await expect(walkStances.getByRole("option")).toHaveCount(8);
   await expect(walkStances.getByRole("option", { name: /^South / })).toHaveAttribute("aria-selected", "true");
-  await characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").fill(ANIMATION);
-  await characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").blur();
-  await expect(characterGraphics.getByText("Source: Animation file (.anm)", { exact: true })).toBeVisible();
+  const southAnimation = characterInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file");
+  await southAnimation.fill(ANIMATION);
+  await southAnimation.blur();
+  await expect(characterInspector.getByText("Source: Animation file (.anm)", { exact: true })).toBeVisible();
   await expect(characterGraphics.getByRole("img", { name: /frame 1 of 1/ })).toBeVisible();
   await expect(characterGraphics.getByRole("button", { name: "Next preview frame", exact: true })).toBeDisabled();
   // The walk wizard shows all eight affected assignments before anything is written; Cancel keeps the original.
+  // The wizard sits under the stance list in the document; the inspector holds the selected stance and the bases.
   await characterGraphics.getByRole("button", { name: /Assign all walk directions/ }).click();
   const assignmentWizard = characterGraphics.getByRole("group", { name: "Walk assignment wizard" });
   await assignmentWizard.getByLabel("Walk filename template").fill("hero_walk_*.anm");
@@ -264,14 +273,32 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(assignmentWizard).toContainText("hero_walk_SE.anm");
   await assignmentWizard.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(assignmentWizard).toHaveCount(0);
-  await expect(characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
+  await expect(southAnimation).toHaveValue(ANIMATION);
   // The numeric table and the drawing edit the same sprite-wide polygon pair; collision stays distinct.
-  await characterGraphics.getByRole("button", { name: "Activation polygon", exact: true }).click();
-  const activationPoints = characterGraphics.getByRole("table", { name: "Activation polygon points" });
-  await activationPoints.locator("tbody tr").first().locator("input").first().fill("21");
-  await activationPoints.locator("tbody tr").first().locator("input").first().blur();
+  await characterInspector.getByRole("button", { name: "Activation polygon", exact: true }).click();
+  // The point table is folded under Points in the inspector's Sprite bases (connected-editor mockup).
+  await characterInspector.getByText("Points", { exact: true }).click();
+  const activationPoints = characterInspector.getByRole("table", { name: "Activation polygon points" });
+  const pointX = activationPoints.locator("tbody tr").first().locator("input").first();
+  const pointY = activationPoints.locator("tbody tr").first().locator("input").nth(1);
+  await pointX.fill("12");
+  await pointX.blur();
+  await pointX.focus();
+  await pointX.press("ControlOrMeta+A");
+  await pointX.press("-");
+  // A concurrent accepted edit forces a rerender while X is in its incomplete negative-number state.
+  await pointY.evaluate((input) => {
+    const field = input as HTMLInputElement;
+    field.value = "14";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await expect(pointY).toHaveValue("14");
+  await pointX.pressSequentially("12", { delay: 100 });
+  await expect(pointX).toHaveValue("-12");
+  await pointX.blur();
   await expect(characterGraphics.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
   // A custom stance is created, undone, redone and deleted through the same registered commands.
+  await stanceFamilies.getByRole("button", { name: "Custom", exact: true }).click();
   await characterGraphics.getByLabel("New custom stance name", { exact: true }).fill("Hex");
   await characterGraphics.getByRole("button", { name: "Add custom stance", exact: true }).click();
   await expect(characterGraphics.getByRole("option", { name: /^Hex/ })).toBeVisible();
@@ -280,7 +307,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await page.locator("#redo").evaluate((button) => (button as HTMLButtonElement).click());
   await expect(characterGraphics.getByRole("option", { name: /^Hex/ })).toBeVisible();
   await characterGraphics.getByRole("option", { name: /^Hex/ }).click();
-  await characterGraphics.getByRole("button", { name: "Delete stance", exact: true }).click();
+  await characterInspector.getByRole("button", { name: "Delete stance", exact: true }).click();
   await expect(characterGraphics.getByRole("option", { name: /^Hex/ })).toHaveCount(0);
   const characterAuthoring = page.getByRole("region", { name: "Character authoring" });
   await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Overview" }).click();
@@ -295,15 +322,17 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(characterAuthoring.getByLabel("Character name", { exact: true })).toHaveValue("Ada");
   await expect(characterAuthoring.getByLabel("Health (HP)", { exact: true })).toHaveValue("24");
   await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
-  await expect(characterGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
+  await expect(characterInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
   await expect(walkStances.getByRole("option", { name: /^South / })).toHaveAttribute("aria-selected", "true");
-  await characterGraphics.getByRole("button", { name: "Activation polygon", exact: true }).click();
-  await expect(characterGraphics.getByRole("table", { name: "Activation polygon points" }).locator("tbody tr").first().locator("input").first()).toHaveValue("21");
+  await characterInspector.getByRole("button", { name: "Activation polygon", exact: true }).click();
+  await characterInspector.getByText("Points", { exact: true }).click();
+  await expect(characterInspector.getByRole("table", { name: "Activation polygon points" }).locator("tbody tr").first().locator("input").first()).toHaveValue("-12");
   const character = readCharacter(new BinaryReader(bytesOf(await readProjectFile(page, folder, "Chrs/start.tem"), "Chrs/start.tem")));
   if (!character.ok) throw new Error(character.error.message);
   expect(character.value.name).toBe("Ada");
   expect(character.value.movementAnimations?.[0]).toBe(ANIMATION);
-  expect(character.value.vectorBases?.[1]?.points[0]?.x).toBe(21);
+  expect(character.value.vectorBases?.[1]?.points[0]?.x).toBe(-12);
+  expect(character.value.vectorBases?.[1]?.points[0]?.y).toBe(14);
 
   // Item graphics: the documented item document is supplied; its sprite assignment is authored here.
   await openFile(page, ITEM);
@@ -311,13 +340,15 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   // 29.3: an item has walk, idle and custom stances and never character battle stances.
   await expect(itemGraphics.getByRole("listbox", { name: "Battle stances stances" })).toHaveCount(0);
   await expect(itemGraphics.getByRole("heading", { name: "Battle stances", exact: true })).toHaveCount(0);
-  await itemGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").fill(ANIMATION);
-  await itemGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").blur();
+  // An item shares the character's inspector shelf: the selected stance's assignment is edited there.
+  const itemInspector = page.getByRole("complementary", { name: "Item inspector", exact: true });
+  await itemInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").fill(ANIMATION);
+  await itemInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").blur();
   await expect(itemGraphics.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
   await saveActive(page, ITEM);
   await closeSaved(page, ITEM);
   await openFile(page, ITEM);
-  await expect(itemGraphics.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
+  await expect(itemInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
   const savedItem = readItem(new BinaryReader(bytesOf(await readProjectFile(page, folder, ITEM), ITEM)));
   if (!savedItem.ok) throw new Error(savedItem.error.message);
   expect(savedItem.value.movementAnimations?.[0]).toBe(ANIMATION);
@@ -387,16 +418,15 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(board).toBeVisible();
   await board.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
   await board.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
-  const firstCell = board.getByRole("button", { name: /^Column 1, row 1: / });
-  await firstCell.click();
-  await firstCell.press("Enter");
+  await (await moveBoardCursor(board, 1, 1)).press("Enter");
   const tileField = board.locator(".tkr-board-cell-row input");
   await expect(tileField).toBeFocused();
   await page.keyboard.type("village.tst1");
+  await expect(tileField).toHaveValue("village.tst1");
   await page.keyboard.press("Enter");
   await expect(board.getByRole("button", { name: "Column 1, row 1: village.tst1", exact: true })).toBeVisible();
   await board.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
-  await board.getByRole("button", { name: /^Column 2, row 1: / }).click();
+  await moveBoardCursor(board, 2, 1);
   await board.getByRole("button", { name: /^Paint village\.tst tile 2 here$/ }).click();
   await expect(board.getByRole("button", { name: "Column 2, row 1: village.tst2", exact: true })).toBeVisible();
   // The stamp is applied whole with the real board brush; the saved board carries all four authored cells.
@@ -407,7 +437,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await stampBoard.locator(".tkr-tileset-browser select").selectOption(STAMP);
   await stampBoard.locator('[data-browser-reference="acceptance-stamp.tbm"] .tkr-tileset-browser-source').click();
   await expect(stampBoard.locator(".tkr-board-brush-state")).toHaveText("Stamp: acceptance-stamp.tbm, 2 × 2 cells");
-  await stampBoard.getByRole("button", { name: /^Column 4, row 2:/ }).press("Space");
+  await (await moveBoardCursor(stampBoard, 4, 2)).press("Space");
   await saveActive(page, START_BOARD);
   await expect.poll(async () => {
     const saved = decodeBoard(asm(await readProjectFile(page, folder, START_BOARD)), START_BOARD);
@@ -486,10 +516,10 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await fieldBoard.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
   await fieldBoard.locator(".tkr-tileset-browser select").selectOption("Tiles/village.tst");
   await fieldBoard.locator('[data-browser-reference="village.tst1"] .tkr-tileset-browser-source').click();
-  await fieldBoard.getByRole("button", { name: /^Column 1, row 1:/ }).click();
+  await moveBoardCursor(fieldBoard, 1, 1);
   await fieldBoard.getByRole("button", { name: /^Paint village\.tst tile 1 here$/ }).click();
   await fieldBoard.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
-  await fieldBoard.getByRole("button", { name: /^Column 2, row 1:/ }).click();
+  await moveBoardCursor(fieldBoard, 2, 1);
   await fieldBoard.getByRole("button", { name: /^Paint village\.tst tile 2 here$/ }).click();
   await saveActive(page, FIELD_BOARD);
 
@@ -607,10 +637,10 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect.poll(() => editorText(page)).toContain(START_MARKER);
   await openFile(page, "Chrs/start.tem");
   await page.getByRole("tablist", { name: "Character sections" }).getByRole("tab", { name: "Appearance" }).click();
-  await expect(page.getByRole("region", { name: "character sprite graphics" }).getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
+  await expect(characterInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue(ANIMATION);
 
   // Export review: closing the reviewed panel releases nothing; accepting yields the archive and its descriptor.
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
@@ -621,7 +651,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(packagePanel).toHaveCount(0);
   expect(downloads, "closing the review released no archive").toBe(0);
 
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const acceptedPanel = page.getByRole("group", { name: "Package game" });

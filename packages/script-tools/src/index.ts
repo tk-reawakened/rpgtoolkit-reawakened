@@ -12,6 +12,7 @@ export { analyse } from "./analyse.ts";
 export type { Analysis, AnalyseOptions } from "./analyse.ts";
 export { applyEdits, convertTk2, legacyFixes, legacyPrefixLines, sameInPlaceBehavior, sameLowering, sigilFixes, tk2ConversionRefusal, tk2UnsupportedFragments } from "./fixes.ts";
 export type { LegacyFix, LegacyOptions, LegacyReview, Tk2Outcome, UnsupportedFragment } from "./fixes.ts";
+export { programBlocks, type ProgramBlock } from "./program-blocks.ts";
 export { classifyProgram, programBookmarks, publicCommandNames, PROGRAM_TOKEN_MODIFIERS, PROGRAM_TOKEN_TYPES } from "./program-text.ts";
 export type { ClassifyOptions, ProgramBookmark, ProgramToken, ProgramTokenModifier, ProgramTokenType } from "./program-text.ts";
 export { canonicalNames, formatChanged, formatCheck, formatSource } from "./format.ts";

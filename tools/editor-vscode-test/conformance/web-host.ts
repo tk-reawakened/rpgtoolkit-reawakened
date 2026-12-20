@@ -178,6 +178,7 @@ export function createPageConformanceHost(fixture: Uint8Array, act: Act, build: 
   return {
     name,
     capabilities: project.services.capabilities,
+    ...(project.services.scm === undefined ? {} : { scm: project.services.scm }),
     saveWrites: 1,
     async open(path) {
       const element = document.createElement("div");

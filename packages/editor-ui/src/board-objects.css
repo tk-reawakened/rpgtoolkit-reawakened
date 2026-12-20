@@ -64,7 +64,7 @@
 }
 
 .tkr-browser-authoring:has(> .tkr-workbench-inspector:not([hidden])) {
-  grid-template-columns: minmax(0, 1fr) minmax(13rem, 21rem);
+  grid-template-columns: minmax(0, 1fr) 6px var(--tkr-panel-size, 21rem);
 }
 
 .tkr-browser-authoring > .tkr-workbench-inspector {
@@ -79,10 +79,15 @@
   padding: var(--tkr-space-1) var(--tkr-space-2);
 }
 
-@media (max-width: 1024px) {
+/* A second view can squeeze the editor even when the browser window is wide. */
+@container tkr-editor (max-width: 50rem) {
   .tkr-browser-authoring:has(> .tkr-workbench-inspector:not([hidden])) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(12rem, 1fr) minmax(0, auto);
+  }
+
+  .tkr-browser-authoring > .tkr-separator {
+    display: none;
   }
 
   .tkr-browser-authoring > .tkr-workbench-inspector {

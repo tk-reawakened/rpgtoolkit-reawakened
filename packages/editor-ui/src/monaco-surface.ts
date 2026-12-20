@@ -1,7 +1,7 @@
 import * as monaco from "monaco-editor/editor/editor.api";
 import "./monaco-features.ts";
 import type { ProgramPreferences } from "@tk-reawakened/editor-model";
-import { diffText, type LanguageFeatures, type SurfaceDiagnostic, type TextChange, type TextSurface, type TextSurfaceFactory, type TextSurfaceHost } from "./text-surface.ts";
+import { diffText, PROGRAM_TEXT_METHOD, type LanguageFeatures, type LanguageNavigation, type NavigationAction, type SurfaceDiagnostic, type TextChange, type TextSurface, type TextSurfaceFactory, type TextSurfaceHost } from "./text-surface.ts";
 
 /**
  * The Monaco text surface of the program editor (ADR 0021, ADR 0029, docs/spec/engine/rpgcode-tooling.md#tool-10).
@@ -27,6 +27,44 @@ const THEME = "tkr-rpgcode";
 let installed = false;
 let workerUrl = "";
 let surfaces = 0;
+
+/**
+ * TOOL-14: another program, or a built-in's documentation, is shown in a read-only model of its own scheme
+ * (`tkr-N-ref`, `tkr-N-doc`) so Monaco can preview it in a peek or link hover; opening one is the host's job.
+ */
+const navigators = new Map<string, LanguageNavigation>();
+/** Monaco's own actions for VS Code's navigation gestures. */
+const NAVIGATION_ACTIONS: Readonly<Record<NavigationAction, string>> = {
+  definition: "editor.action.revealDefinition",
+  peekDefinition: "editor.action.peekDefinition",
+  references: "editor.action.goToReferences",
+  symbol: "editor.action.quickOutline",
+};
+const OPEN_DOCUMENTATION = "tkr.openDocumentation";
+let openerInstalled = false;
+
+function installOpener(): void {
+  if (openerInstalled) return;
+  openerInstalled = true;
+  monaco.editor.registerEditorOpener({
+    openCodeEditor(_source, resource, selection) {
+      const match = /^(tkr-\d+)-(ref|doc)$/.exec(resource.scheme);
+      const navigation = match === null ? undefined : navigators.get(match[1]!);
+      if (match === null || navigation === undefined) return false;
+      if (match[2] === "doc") {
+        navigation.showDocumentation(decodeURIComponent(resource.path.slice(1)));
+        return true;
+      }
+      const line = selection === undefined ? 1 : "startLineNumber" in selection ? selection.startLineNumber : selection.lineNumber;
+      const column = selection === undefined ? 1 : "startColumn" in selection ? selection.startColumn : selection.column;
+      navigation.open(resource.query, line - 1, column - 1);
+      return true;
+    },
+  });
+  monaco.editor.registerCommand(OPEN_DOCUMENTATION, (_accessor, key: unknown, name: unknown) => {
+    if (typeof key === "string" && typeof name === "string") navigators.get(key)?.showDocumentation(name);
+  });
+}
 
 /** LSP `SymbolKind` and Monaco's differ by one for the kinds the server uses (Monaco has no `Module`-before-`File` offset). */
 function symbolKind(kind: number): monaco.languages.SymbolKind {
@@ -68,12 +106,57 @@ function install(options: MonacoSurfaceOptions): void {
   });
 }
 
-/** The theme for the author's colours. Semantic tokens match a rule by `type` or `type.modifier`. */
+/**
+ * The default syntax colours are VS Code's Light+ values. On a dark surface each default becomes its Dark+ counterpart,
+ * so an untouched project reads well in either scheme; a colour the author chose is kept as chosen.
+ */
+const DARK_COUNTERPARTS: Readonly<Record<string, string>> = {
+  "#0000ff": "#569cd6",
+  "#008000": "#6a9955",
+  "#a31515": "#ce9178",
+  "#098658": "#b5cea8",
+};
+
+let lastPreferences: ProgramPreferences | null = null;
+let themeElement: HTMLElement | null = null;
+let schemeWatch: MediaQueryList | null = null;
+
+/** `rgb(r, g, b)` / `rgba(...)` as `#rrggbb`, or null when the colour is transparent or not in that form. */
+function hexOf(css: string): string | null {
+  const match = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:[\s,/]+([\d.]+))?\s*\)$/.exec(css.trim());
+  if (match === null) return null;
+  if (match[4] !== undefined && Number(match[4]) === 0) return null;
+  return `#${[match[1], match[2], match[3]].map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** The page's own surface colours as the browser resolved them (`light-dark()`, VS Code theme variables, forced colours). */
+function surfaceColours(element: HTMLElement | null): { readonly dark: boolean; readonly background: string | null; readonly foreground: string | null } {
+  const dark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  if (element === null || typeof getComputedStyle !== "function") return { dark, background: null, foreground: null };
+  const style = getComputedStyle(element);
+  const background = hexOf(style.backgroundColor);
+  const foreground = hexOf(style.color);
+  if (background === null) return { dark, background: null, foreground };
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(background.slice(at, at + 2), 16));
+  // Perceived lightness on 0–255: below the middle is a dark surface.
+  return { dark: (r! * 299 + g! * 587 + b! * 114) / 1000 < 128, background, foreground };
+}
+
+/** The theme for the author's colours, on the page's own light or dark surface. Semantic tokens match a rule by `type` or `type.modifier`. */
 function defineTheme(preferences: ProgramPreferences): void {
-  const rule = (token: string, foreground: string, fontStyle = ""): monaco.editor.ITokenThemeRule => ({ token, foreground: foreground.replace(/^#/, ""), fontStyle });
+  lastPreferences = preferences;
+  const surface = surfaceColours(themeElement);
+  const colour = (value: string): string => (surface.dark ? DARK_COUNTERPARTS[value.toLowerCase()] ?? value : value).replace(/^#/, "");
+  const rule = (token: string, foreground: string, fontStyle = ""): monaco.editor.ITokenThemeRule => ({ token, foreground: colour(foreground), fontStyle });
   const keyword = preferences.keywordBold ? "bold" : "";
+  const colors: Record<string, string> = {};
+  if (surface.background !== null) {
+    colors["editor.background"] = surface.background;
+    colors["editorGutter.background"] = surface.background;
+  }
+  if (surface.foreground !== null) colors["editor.foreground"] = surface.foreground;
   monaco.editor.defineTheme(THEME, {
-    base: "vs",
+    base: surface.dark ? "vs-dark" : "vs",
     inherit: true,
     rules: [
       rule("comment", preferences.commentColor, preferences.commentItalic ? "italic" : ""),
@@ -84,9 +167,16 @@ function defineTheme(preferences: ProgramPreferences): void {
       rule("label", preferences.keywordColor, keyword),
       rule("macro", preferences.keywordColor, keyword),
     ],
-    colors: {},
+    colors,
   });
   monaco.editor.setTheme(THEME);
+}
+
+/** Follow the system scheme while the page is open: the surface colours change with it. */
+function watchScheme(): void {
+  if (schemeWatch !== null || typeof matchMedia !== "function") return;
+  schemeWatch = matchMedia("(prefers-color-scheme: dark)");
+  schemeWatch.addEventListener("change", () => { if (lastPreferences !== null) defineTheme(lastPreferences); });
 }
 
 function position(value: { readonly line: number; readonly character: number }): monaco.IPosition {
@@ -174,11 +264,65 @@ function symbolOf(symbol: LspSymbol): monaco.languages.DocumentSymbol {
 
 /** Register the language providers of one document, selected by its private URI scheme; returns what removes them. */
 function registerProviders(model: monaco.editor.ITextModel, features: LanguageFeatures): monaco.IDisposable[] {
-  const selector: monaco.languages.LanguageSelector = { scheme: model.uri.scheme };
+  const key = model.uri.scheme;
+  const selector: monaco.languages.LanguageSelector = { scheme: key };
+  const navigation = features.navigation;
+  const previews = new Map<string, monaco.editor.ITextModel>();
+
+  /** The model a server location is shown in: this program's own, or a read-only preview of another one. */
+  const modelUri = async (uri: string): Promise<monaco.Uri | null> => {
+    if (uri === features.uri) return model.uri;
+    if (navigation === undefined) return null;
+    const answer = await features.request<{ readonly text?: unknown } | null>(PROGRAM_TEXT_METHOD, { uri }).catch(() => null);
+    const known = previews.get(uri);
+    if (answer === null || typeof answer.text !== "string") return known?.uri ?? null;
+    if (known !== undefined) {
+      if (known.getValue() !== answer.text) known.setValue(answer.text);
+      return known.uri;
+    }
+    let path = "/program";
+    try {
+      path = decodeURIComponent(new URL(uri).pathname);
+    } catch {
+      // A URI the browser cannot parse still previews, under a plain name.
+    }
+    const preview = monaco.editor.createModel(answer.text, LANGUAGE_ID, monaco.Uri.from({ scheme: `${key}-ref`, path, query: uri }));
+    previews.set(uri, preview);
+    return preview.uri;
+  };
+  const located = async (locations: readonly { readonly uri: string; readonly range: LspRange }[]): Promise<monaco.languages.Location[]> => {
+    const shown: monaco.languages.Location[] = [];
+    for (const location of locations) {
+      const uri = await modelUri(location.uri);
+      if (uri !== null) shown.push({ uri, range: range(location.range) });
+    }
+    return shown;
+  };
+  /** A built-in has no source: its definition is its reference text, which opening shows in the quick reference. */
+  const builtIn = (current: monaco.editor.ITextModel, at: monaco.Position): monaco.languages.Location[] => {
+    const word = current.getWordAtPosition(at);
+    const text = word === null || navigation === undefined ? null : navigation.documentation(word.word);
+    if (word === null || text === null) return [];
+    const uri = monaco.Uri.from({ scheme: `${key}-doc`, path: `/${encodeURIComponent(word.word)}` });
+    const existing = previews.get(uri.toString());
+    if (existing === undefined) previews.set(uri.toString(), monaco.editor.createModel(text, "plaintext", uri));
+    else if (existing.getValue() !== text) existing.setValue(text);
+    return [{ uri, range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 } }];
+  };
   const has = (capability: string): boolean => features.capabilities[capability] !== undefined && features.capabilities[capability] !== false;
   const triggers = (capability: string, fallback: readonly string[]): string[] => strings(field(features.capabilities[capability], "triggerCharacters")) ?? [...fallback];
   const here = (params: Record<string, unknown>, at: monaco.Position): Record<string, unknown> => ({ ...params, position: { line: at.lineNumber - 1, character: at.column - 1 } });
-  const disposables: monaco.IDisposable[] = [];
+  const disposables: monaco.IDisposable[] = [{
+    dispose: () => {
+      for (const preview of previews.values()) preview.dispose();
+      previews.clear();
+      if (navigators.get(key) === navigation) navigators.delete(key);
+    },
+  }];
+  if (navigation !== undefined) {
+    installOpener();
+    navigators.set(key, navigation);
+  }
 
   const legend = field(features.capabilities.semanticTokensProvider, "legend");
   if (isLegend(legend)) {
@@ -196,8 +340,15 @@ function registerProviders(model: monaco.editor.ITextModel, features: LanguageFe
       async provideHover(_model, at) {
         const hover = await features.request<LspHover | null>("textDocument/hover", here({}, at));
         if (hover === null) return null;
-        const contents = Array.isArray(hover.contents) ? hover.contents : [hover.contents];
-        return { contents: (contents as readonly (string | LspMarkup)[]).map(asMarkdown), ...(hover.range === undefined ? {} : { range: range(hover.range) }) };
+        const contents = (Array.isArray(hover.contents) ? hover.contents : [hover.contents]) as readonly (string | LspMarkup)[];
+        const shown = contents.map(asMarkdown);
+        // The server hovers built-ins only; their documentation opens in the quick reference (TOOL-14).
+        const word = _model.getWordAtPosition(at);
+        if (word !== null && navigation !== undefined && navigation.documentation(word.word) !== null) {
+          const args = encodeURIComponent(JSON.stringify([key, word.word]));
+          shown.push({ value: `[Open documentation](command:${OPEN_DOCUMENTATION}?${args})`, isTrusted: { enabledCommands: [OPEN_DOCUMENTATION] } });
+        }
+        return { contents: shown, ...(hover.range === undefined ? {} : { range: range(hover.range) }) };
       },
     }));
   }
@@ -248,10 +399,22 @@ function registerProviders(model: monaco.editor.ITextModel, features: LanguageFe
   }
   if (has("definitionProvider")) {
     disposables.push(monaco.languages.registerDefinitionProvider(selector, {
-      async provideDefinition(_model, at) {
+      async provideDefinition(current, at) {
         const locations = await features.request<readonly { readonly uri: string; readonly range: LspRange }[] | null>("textDocument/definition", here({}, at));
-        // Only the open program can be shown: another file is a document of its own, opened from the project tree.
-        return (locations ?? []).filter((location) => location.uri === features.uri).map((location) => ({ uri: model.uri, range: range(location.range) }));
+        // Another program is previewed read-only and opened in its own tab by the host's opener (TOOL-14).
+        const shown = await located(locations ?? []);
+        return shown.length > 0 ? shown : builtIn(current, at);
+      },
+    }));
+  }
+  if (has("referencesProvider")) {
+    disposables.push(monaco.languages.registerReferenceProvider(selector, {
+      async provideReferences(_model, at, context) {
+        const locations = await features.request<readonly { readonly uri: string; readonly range: LspRange }[] | null>(
+          "textDocument/references",
+          here({ context: { includeDeclaration: context.includeDeclaration } }, at),
+        );
+        return located(locations ?? []);
       },
     }));
   }
@@ -284,6 +447,15 @@ function registerProviders(model: monaco.editor.ITextModel, features: LanguageFe
       },
     }));
   }
+  if (has("foldingRangeProvider")) {
+    // The program's brace blocks (TOOL-15); they replace Monaco's indentation folding and feed sticky scroll.
+    disposables.push(monaco.languages.registerFoldingRangeProvider(selector, {
+      async provideFoldingRanges() {
+        const ranges = await features.request<readonly { readonly startLine: number; readonly endLine: number }[] | null>("textDocument/foldingRange", {});
+        return (ranges ?? []).map((item) => ({ start: item.startLine + 1, end: item.endLine + 1 }));
+      },
+    }));
+  }
   if (has("documentFormattingProvider")) {
     disposables.push(monaco.languages.registerDocumentFormattingEditProvider(selector, {
       async provideDocumentFormattingEdits(_model, options) {
@@ -295,6 +467,11 @@ function registerProviders(model: monaco.editor.ITextModel, features: LanguageFe
   return disposables;
 }
 
+/** Sticky scroll is one switch for every code editor of the page (TOOL-15). */
+let stickyScroll = true;
+const stickyEditors = new Set<monaco.editor.IStandaloneCodeEditor>();
+const stickyOptions = (): monaco.editor.IEditorStickyScrollOptions => ({ enabled: stickyScroll, defaultModel: "foldingProviderModel", maxLineCount: 5 });
+
 /** Make the Monaco surface factory for a page. The page imports this module and gives the result to its projects. */
 export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextSurfaceFactory {
   return (element: HTMLElement, host: TextSurfaceHost): TextSurface => {
@@ -304,12 +481,15 @@ export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextS
     const model = monaco.editor.createModel(host.text, LANGUAGE_ID, uri);
     // The document and the surface agree on `LF`: a pasted CRLF is normalised to it, and offsets count one per break.
     model.setEOL(monaco.editor.EndOfLineSequence.LF);
+    themeElement = element;
+    watchScheme();
     defineTheme(host.preferences);
     const editor = monaco.editor.create(element, {
       model,
       theme: THEME,
       automaticLayout: true,
       minimap: { enabled: false },
+      stickyScroll: stickyOptions(),
       scrollBeyondLastLine: false,
       readOnly: host.readOnly,
       tabSize: 4,
@@ -367,6 +547,8 @@ export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextS
       }
     });
     const blur = editor.onDidBlurEditorText(() => host.onBlur());
+    stickyEditors.add(editor);
+    const cursor = editor.onDidChangeCursorPosition((event) => host.onCursorLine?.(event.position.lineNumber - 1));
 
     const selectOffsets = (from: number, to: number): void => {
       const start = model.getPositionAt(from);
@@ -399,6 +581,21 @@ export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextS
         selectOffsets(from, to);
         editor.focus();
       },
+      runNavigation(action) {
+        editor.focus();
+        // Monaco registers these as commands, not editor actions, so `getAction` cannot find them; `trigger` runs them.
+        editor.trigger("tkr-command", NAVIGATION_ACTIONS[action], null);
+      },
+      toggleStickyScroll() {
+        stickyScroll = !stickyScroll;
+        for (const each of stickyEditors) each.updateOptions({ stickyScroll: stickyOptions() });
+        return stickyScroll;
+      },
+      stickyScroll: () => stickyScroll,
+      wordAtCursor() {
+        const position = editor.getPosition();
+        return position === null ? null : model.getWordAtPosition(position)?.word ?? null;
+      },
       revealLine(line) {
         const target = Math.min(Math.max(line + 1, 1), model.getLineCount());
         editor.setPosition({ lineNumber: target, column: 1 });
@@ -430,6 +627,8 @@ export function createMonacoSurfaceFactory(options: MonacoSurfaceOptions): TextS
         undo.dispose();
         redo.dispose();
         blur.dispose();
+        cursor.dispose();
+        stickyEditors.delete(editor);
         changes.dispose();
         editor.dispose();
         model.dispose();

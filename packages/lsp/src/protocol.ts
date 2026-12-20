@@ -17,6 +17,55 @@ export const PROJECT_NOTIFICATION = "rpgcode/project";
  */
 export const SCRIPT_TRANSFORM_REQUEST = "rpgcode/scriptTransform";
 
+/**
+ * The request a client sends for the problems and comment bookmarks of every program of the running project, open or
+ * not (docs/spec/engine/rpgcode-tooling.md#tool-13-request). It has no parameters and changes nothing.
+ */
+export const PROJECT_PROBLEMS_REQUEST = "rpgcode/projectProblems";
+
+/** TOOL-14: one program's text as the server reads it, so an editor can preview another program (docs/spec/engine/rpgcode-tooling.md#tool-14-text). */
+export const PROGRAM_TEXT_REQUEST = "rpgcode/programText";
+
+export type ProgramTextParams = { readonly uri: string };
+export type ProgramTextResult = { readonly text: string } | null;
+
+/** The tags that make a comment bookmark a task (TOOL-13). */
+export type ProjectBookmarkTask = "TODO" | "FIXME" | "HACK" | "XXX";
+
+/** One comment bookmark: zero-based line and character, as in LSP. */
+export type ProjectBookmark = {
+  readonly line: number;
+  readonly character: number;
+  readonly length: number;
+  readonly name: string;
+  readonly task?: ProjectBookmarkTask;
+};
+
+/** One LSP diagnostic, as `textDocument/publishDiagnostics` carries it (only the fields TOOL-13 relies on are typed). */
+export type ProjectDiagnostic = {
+  readonly range: { readonly start: { readonly line: number; readonly character: number }; readonly end: { readonly line: number; readonly character: number } };
+  readonly severity?: 1 | 2 | 3 | 4;
+  readonly code?: string | number;
+  readonly source?: string;
+  readonly message: string;
+};
+
+export type ProjectProblemsFile = {
+  readonly uri: string;
+  /** The root-relative path. */
+  readonly path: string;
+  readonly diagnostics: readonly ProjectDiagnostic[];
+  readonly bookmarks: readonly ProjectBookmark[];
+};
+
+export type ProjectProblemsResult = {
+  /** The revision of the project snapshot the answer was computed from. */
+  readonly revision: number;
+  readonly files: readonly ProjectProblemsFile[];
+  /** Why there is no answer: no running project, or a snapshot that could not be read. */
+  readonly unavailable?: string;
+};
+
 export type ScriptTransformId = "format" | "canonical-case" | "update" | "cleanup";
 
 export type ScriptTransformParams = {

@@ -6,6 +6,6 @@
   "dependencies": {
     "@isomorphic-git/lightning-fs": "4.10.5",
     "diff": "8.0.2",
-    "isomorphic-git": "1.44.13"
+    "isomorphic-git": "1.45.12"
   }
 }

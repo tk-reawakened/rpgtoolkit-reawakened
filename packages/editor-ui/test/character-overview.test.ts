@@ -86,17 +86,15 @@ async function type(el: HTMLElement, label: string, value: string, blur = true):
 
 const previewText = (el: HTMLElement): string => el.querySelector(".tkr-character-picture-preview")?.textContent ?? "";
 
-test("starting stats are four labelled pairs, current value before maximum", async () => {
+test("starting stats are two tables: vitality with current before maximum, then single starting values", async () => {
   const { el, close } = await open(exampleCharacter());
-  const pairs = [...el.querySelectorAll<HTMLElement>('.tkr-character-stats [role="group"]')].map((group) => [
+  const tables = [...el.querySelectorAll<HTMLElement>('.tkr-character-stats [role="group"]')].map((group) => [
     group.getAttribute("aria-label"),
     [...group.querySelectorAll("input")].map((input) => input.getAttribute("aria-label")),
   ]);
-  deepEqual(pairs, [
-    ["Level and experience", ["Level", "Experience"]],
-    ["Health", ["Health (HP)", "Maximum health (max HP)"]],
-    ["Special-move power", ["Special-move power (SMP)", "Maximum special-move power (max SMP)"]],
-    ["Combat", ["Defence (DP)", "Fighting power (FP)"]],
+  deepEqual(tables, [
+    ["Vitality", ["Health (HP)", "Maximum health (max HP)", "Special-move power (SMP)", "Maximum special-move power (max SMP)"]],
+    ["Combat & level", ["Fighting power (FP)", "Defence (DP)", "Level", "Experience"]],
   ]);
   close();
 });

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { Buffer } from "node:buffer";
 import { deflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { moveBoardCursor } from "./board-keyboard.ts";
 import { artworkSourceCodec, boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
 import { BinaryReader, createEmptyBoard, createEmptyCharacter, expandTileToRgba, newProjectMainFile, readBoard, readTileBitmap, readTileset, TILE_BITMAP_MAGIC, tilesetDetail, writeBoard, writeCharacter, writeMainFile, writeTileBitmap, writeTileset } from "@tk-reawakened/core";
 import { readScene as readNativeScene, readTileset as readNativeTileset, writeTileset as writeNativeTileset } from "@tk-reawakened/native-data";
@@ -116,7 +117,15 @@ async function canvasPixel(_page: Page, canvas: Locator, x: number, y: number, s
   }, { x, y, columns, rows });
 }
 
+/** Exact numbers are folded away by default; the canvas has its own keys. */
+async function openExactValues(root: Locator): Promise<void> {
+  const details = root.locator("details").filter({ has: root.page().locator("summary", { hasText: "Exact values" }) });
+  if (await details.getAttribute("open") === null) await details.locator("summary").click();
+}
+
 const primary = (page: Page): Locator => page.locator("#settings");
+const tilesetDrawer = (page: Page): Locator => page.getByRole("complementary", { name: "Tileset inspector", exact: true });
+const tileActions = (page: Page): Locator => primary(page).getByRole("region", { name: "Tile actions", exact: true });
 const surface = (root: Locator): Locator => root.getByRole("img", { name: "Pixel canvas" });
 
 async function expectPixel(page: Page, canvas: Locator, x: number, y: number, rgba: readonly number[], size: PixelSize = 32): Promise<void> {
@@ -125,17 +134,21 @@ async function expectPixel(page: Page, canvas: Locator, x: number, y: number, rg
 }
 
 async function beginStroke(page: Page, canvas: Locator, x: number, y: number, endX = x, endY = y): Promise<{ x: number; y: number }> {
-  await canvas.scrollIntoViewIfNeeded();
+  const position = await canvas.evaluate((element, { x, y }) => ({
+    x: (x + 0.5) * element.clientWidth / 32,
+    y: (y + 0.5) * element.clientHeight / 32,
+  }), { x, y });
+  // Scroll the intended pixel into view, not just the canvas center.
+  await canvas.hover({ position });
   const box = await canvas.boundingBox();
   if (box === null) throw new Error("The actual pixel canvas has no bounds");
-  await page.mouse.move(box.x + (x + 0.5) * box.width / 32, box.y + (y + 0.5) * box.height / 32);
   await page.mouse.down();
   const end = { x: box.x + (endX + 0.5) * box.width / 32, y: box.y + (endY + 0.5) * box.height / 32 };
   await page.mouse.move(end.x, end.y);
   return end;
 }
 
-async function openFile(page: Page, path: string): Promise<void> {
+async function openFile(page: Page, path: string, keepInitialTilesetView = false): Promise<void> {
 
   // The file tree is in the navigator's Files view (story 11.30); showing it again changes nothing.
 
@@ -151,6 +164,11 @@ async function openFile(page: Page, path: string): Promise<void> {
   await expect(page.getByRole("tab", { name: path, exact: true }).or(
     page.getByRole("tab", { name: `${path}, unsaved changes`, exact: true }),
   )).toHaveAttribute("aria-selected", "true");
+  if (!keepInitialTilesetView && /\.tst$/i.test(path)) {
+    const tile = primary(page).getByRole("button", { name: "Tile", exact: true });
+    await expect(tile).toBeVisible();
+    if (await tile.getAttribute("aria-pressed") !== "true") await tile.click();
+  }
 }
 
 /** Run one workbench command through the real palette and wait for the palette to close. */
@@ -270,8 +288,76 @@ async function assertCleanSurface(page: Page, errors: readonly string[], testInf
   await page.screenshot({ path: testInfo.outputPath("editor-artwork.png"), fullPage: true });
 }
 
+test("the workbench tileset drawer follows the editor and preserves unsaved sheet work", async ({ page }, testInfo) => {
+  // Fast-test exception (#2322): the workbench, canvas pixels and drawer need a real browser.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const board = writeBoard(createEmptyBoard());
+  if (!board.ok) throw new Error(board.error.message);
+  await installProject(page, [
+    { path: "Main/example.gam", bytes: mainBytes },
+    { path: "Tiles/art.tst", bytes: artBytes },
+    { path: "Boards/other.brd", bytes: Array.from(board.value) },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, "Tiles/art.tst", true);
+
+  const main = primary(page);
+  const drawer = tilesetDrawer(page);
+  const toggle = page.getByRole("group", { name: "Panel visibility" }).locator('[data-command="workbench.collapseSide.right"]');
+  await expect(drawer).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-controls", (await drawer.getAttribute("id"))!);
+  const sheet = main.getByRole("img", { name: "Sheet pixel canvas" });
+  await expect(sheet).toBeVisible();
+  await expect(drawer.getByRole("combobox", { name: "Sheet layout" })).toHaveValue("");
+  await expect(drawer).toContainText("Tiles/art.tst");
+  await expect(drawer).toContainText("32 × 32 px");
+  await expect(drawer).toContainText("columns ×");
+  await expect(main.getByRole("complementary", { name: "Sheet selection" })).toHaveCount(0);
+
+  await sheet.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(drawer).toContainText("Tile 2");
+  await page.screenshot({ path: testInfo.outputPath("tileset-drawer.png") });
+  await drawer.getByRole("button", { name: "Open selected tile", exact: true }).click();
+  const canvas = surface(main);
+  await expect(canvas).toBeVisible();
+  await expect(drawer).toContainText("Tile 2");
+  await main.getByLabel("Brush color").fill("#d12b73");
+  await beginStroke(page, canvas, 3, 7);
+  await page.mouse.up();
+  await expectPixel(page, canvas, 3, 7, pink);
+
+  await toggle.click();
+  await expect(drawer).toBeHidden();
+  await expect(canvas).toBeVisible();
+  await toggle.click();
+  await expect(drawer).toContainText("Tile 2");
+  await expectPixel(page, canvas, 3, 7, pink);
+  await expect(main.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
+  await main.getByRole("button", { name: "Line", exact: true }).click();
+  await openExactValues(main);
+  await main.getByLabel("Pixel X", { exact: true }).fill("4");
+  await main.getByLabel("Pixel Y", { exact: true }).fill("7");
+  await canvas.press("Enter");
+  await canvas.press("ArrowRight");
+  await drawer.getByRole("button", { name: "Repeat", exact: true }).press("Escape");
+  await canvas.press("Enter");
+  await canvas.press("Escape");
+  await expectPixel(page, canvas, 4, 7, tilePixel(artBytes, 1, 4, 7));
+
+  await openFile(page, "Boards/other.brd");
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Board inspector", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Tiles/art.tst, unsaved changes", exact: true }).click();
+  await expect(drawer).toContainText("Tile 2");
+  await expectPixel(page, canvas, 3, 7, pink);
+});
+
 test("actual browser art gestures stay private until accepted, share history, and preserve stored files", async ({ page }, testInfo) => {
   // Actual input dispatch, independently mounted views, OPFS and reload require browser integration, not a subsecond unit.
+  await page.setViewportSize({ width: 1600, height: 1000 });
   const errors = observeErrors(page);
   const folder = await setup(page);
   const main = primary(page);
@@ -286,6 +372,7 @@ test("actual browser art gestures stay private until accepted, share history, an
   };
   await toggleSecondView();
   const mirrorRoot = page.locator("#mirror");
+  await mirrorRoot.getByRole("button", { name: "Tile", exact: true }).click();
   const mirror = surface(mirrorRoot);
   await expect(mirror).toBeVisible();
   await mirrorRoot.getByLabel("Brush color").fill("#2299cc");
@@ -329,7 +416,8 @@ test("actual browser art gestures stay private until accepted, share history, an
   await page.keyboard.press("Space");
   await expectPixel(page, mirror, 9, 7, pink);
 
-  // Hit the visible first cell just inside its right edge, including any CSS border in the geometry calculation.
+  // Scroll to the first cell before calculating its subpixel right edge.
+  await canvas.hover({ position: { x: 1, y: 1 } });
   const edge = await canvas.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const style = getComputedStyle(element);
@@ -444,8 +532,8 @@ test("actual browser exports a separate reopened ISO tileset without changing th
   const errors = observeErrors(page);
   const folder = await setup(page);
   const main = primary(page);
-  const preview = main.getByRole("img", { name: "Isometric tile preview", exact: true });
-  const exportButton = main.getByRole("button", { name: "Export Tileset as .iso", exact: true });
+  const preview = tilesetDrawer(page).getByRole("img", { name: "Isometric tile preview", exact: true });
+  const exportButton = tileActions(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
   await expect(preview).toBeVisible();
   await expect(exportButton).toBeEnabled();
   const projectionBefore = await preview.evaluate((surface) => {
@@ -501,7 +589,7 @@ test("actual browser offers ISO conversion for an empty tileset", async ({ page 
   if (!emptyTst.ok) throw emptyTst.error;
   const sourceBytes = Array.from(emptyTst.value);
   const folder = await setup(page, sourceBytes);
-  const exportButton = primary(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
+  const exportButton = tileActions(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
   await expect(exportButton).toBeVisible();
   await expect(exportButton).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
@@ -531,7 +619,7 @@ test("actual browser previews tile effects privately, refuses stale pixels and u
   await page.mouse.up();
   await expectPixel(page, canvas, 2, 4, marker);
   const baseline = changed(artBytes, [{ x: 2, y: 4, rgba: marker }]);
-  const launch = main.getByRole("button", { name: "Open Tile Effects", exact: true });
+  const launch = tileActions(page).getByRole("button", { name: "Open Tile Effects", exact: true });
   const kind = main.getByRole("combobox", { name: "Effect", exact: true });
   const preview = main.getByRole("img", { name: "Effect preview", exact: true });
   const apply = main.getByRole("button", { name: "Apply Tile Effect", exact: true });
@@ -578,7 +666,9 @@ test("actual browser previews tile effects privately, refuses stale pixels and u
   await page.getByRole("menuitem", { name: "View", exact: true }).hover();
   await page.getByRole("menuitem", { name: "Toggle Split Second View" }).click();
   const mirrorRoot = page.locator("#mirror");
+  await mirrorRoot.getByRole("button", { name: "Tile", exact: true }).click();
   const mirror = surface(mirrorRoot);
+  await canvas.focus();
   await openGray();
   await mirrorRoot.getByLabel("Brush color").fill("#31c098");
   await beginStroke(page, mirror, 7, 3);
@@ -663,9 +753,10 @@ test("actual browser reviews one file crop and overwrites only the named legacy 
   const folder = await setup(page);
   const main = primary(page);
   const canvas = surface(main);
-  const launcher = main.getByRole("button", { name: "Import Tile Image", exact: true });
+  const launcher = tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true });
   const crop = main.getByRole("img", { name: "Tile image crop", exact: true });
   const tileSelect = main.getByLabel("Tile", { exact: true });
+  await openExactValues(main);
   await tileSelect.selectOption({ label: "2" });
   await launcher.press("Enter");
   await expect(launcher).toBeFocused();
@@ -681,10 +772,12 @@ test("actual browser reviews one file crop and overwrites only the named legacy 
   const y = main.getByLabel("Crop Y", { exact: true });
   const apply = main.getByRole("button", { name: "Replace Tile 2", exact: true });
   await expect(x).toBeFocused();
+  await openExactValues(main);
   await tileSelect.selectOption({ label: "1" });
   await expect(apply).toBeDisabled();
   await expect(main.getByText("The tile or document changed.", { exact: false })).toBeVisible();
   await main.getByRole("region", { name: "Tile image import" }).getByRole("button", { name: "Cancel", exact: true }).click();
+  await openExactValues(main);
   await tileSelect.selectOption({ label: "2" });
   await launcher.press("Enter");
   await expect(x).toBeFocused();
@@ -731,9 +824,10 @@ test("actual browser imports a pixel into an editable tileset session copy", asy
   const main = primary(page);
   const canvas = surface(main);
   await expect(page.locator("#host-status")).toContainText("standalone.tst as a session copy");
+  await main.getByRole("button", { name: "Tile", exact: true }).click();
   await expect(canvas).toBeVisible();
   await expect(main.getByRole("note").filter({ hasText: "Shared tileset:" })).toHaveCount(0);
-  await main.getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
+  await tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
   await expectPixel(page, main.getByRole("img", { name: "Tile image crop" }), 0, 0, pink);
   await expect(main.getByRole("option", { name: "Another tileset", exact: true })).toHaveAttribute("disabled", "");
   await main.getByRole("button", { name: "Replace Tile 1", exact: true }).press("Enter");
@@ -766,7 +860,7 @@ test("actual browser appends a reviewed tile to populated and empty legacy sets"
   await page.getByRole("button", { name: "Open project folder" }).click();
   await openFile(page, "Tiles/art.tst");
   const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
-  const launcher = main.getByRole("button", { name: "Import Tile Image", exact: true });
+  const launcher = tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true });
   const region = main.getByRole("region", { name: "Tile image import" });
   const crop = main.getByRole("img", { name: "Tile image crop", exact: true });
   const destination = main.getByRole("combobox", { name: "Import destination", exact: true });
@@ -845,7 +939,7 @@ test("actual browser saves an image crop into new and existing tilesets without 
   const save = main.locator('[data-command="tilesetDestination.save"]');
   const crop = importPanel.getByRole("img", { name: "Tile image crop" });
   const start = async (name: string): Promise<void> => {
-    await main.getByRole("button", { name: "Import Tile Image", exact: true }).click();
+    await tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true }).click();
     await expectPixel(page, crop, 1, 3, blue);
     await main.getByRole("combobox", { name: "Import destination", exact: true }).selectOption({ label: "Another tileset" });
     await filename.fill(name);
@@ -929,7 +1023,7 @@ test("actual browser aligns an odd sheet, samples a source key, retains its draf
 
   const folder = await setup(page);
   const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
-  const openGrabber = main.getByRole("button", { name: "Open Tile Grabber", exact: true });
+  const openGrabber = tileActions(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
   const open = async () => {
     await openGrabber.click();
     const panel = main.getByRole("region", { name: "Tile Grabber — 70 × 32" });
@@ -1047,7 +1141,7 @@ test("actual browser saves ISO and legacy-16 tiles and runner renders their save
   }, inputs);
   const folder = await setup(page);
   const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
-  const openGrabber = main.getByRole("button", { name: "Open Tile Grabber", exact: true });
+  const openGrabber = tileActions(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
 
   await openGrabber.click();
   const isoPanel = main.getByRole("region", { name: "Tile Grabber — 64 × 32" });
@@ -1148,8 +1242,10 @@ test("actual browser wrap-scroll rejects a blank amount and a full-period scroll
   const errors = observeErrors(page);
   await setup(page);
   const main = primary(page);
-  const amount = main.getByLabel("Wrap-scroll pixels");
-  const scrollEast = main.getByRole("button", { name: "Wrap-scroll East", exact: true });
+  const actions = tileActions(page);
+  await actions.locator("summary").filter({ hasText: "Cut, skew and scroll" }).click();
+  const amount = actions.getByLabel("Wrap-scroll pixels");
+  const scrollEast = actions.getByRole("button", { name: "Wrap-scroll East", exact: true });
   await amount.fill("7");
   await amount.fill("0");
   await expect(scrollEast).toBeDisabled();
@@ -1201,7 +1297,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   }
 
   await main.getByRole("button", { name: "Line", exact: true }).click();
-  const oneToOne = main.getByRole("img", { name: "Tile at 1:1 pixel size" });
+  const oneToOne = tilesetDrawer(page).getByRole("img", { name: "Tile at 1:1 pixel size" });
   const previewBeforeShape = await canvasPixel(page, oneToOne, 12, 10);
   await expect(main.getByLabel("DOS 16 palette").locator("option").nth(2)).toHaveText("0: #000000");
   await beginStroke(page, canvas, 10, 10);
@@ -1211,6 +1307,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await page.mouse.move(previewBounds.x + 14.5 * previewBounds.width / 32, previewBounds.y + 10.5 * previewBounds.height / 32);
   await expectPixel(page, oneToOne, 12, 10, blue);
 
+  await openExactValues(main);
   const pixelX = main.getByLabel("Pixel X");
   await pixelX.fill("0.5");
   await expect(pixelX).toHaveValue("1");
@@ -1278,6 +1375,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await expectPixel(page, oneToOne, 19, 18, beforeCancel);
 
   const tileSelect = main.getByLabel("Tile", { exact: true });
+  await openExactValues(main);
   await tileSelect.selectOption("1");
   const clearTile = main.locator('[data-command="tilesetArt.clear"]');
   await clearTile.click();
@@ -1295,6 +1393,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await expect(main.getByRole("alert")).toHaveCount(0);
   await page.mouse.move(clearBounds.x + 20.5 * clearBounds.width / 32, clearBounds.y + 18.5 * clearBounds.height / 32);
   await expectPixel(page, oneToOne, 19, 18, [0, 0, 0, 0]);
+  await openExactValues(main);
   await tileSelect.selectOption("0");
   await main.getByRole("button", { name: "Pencil", exact: true }).click();
   const resetBounds = await canvas.boundingBox();
@@ -1302,6 +1401,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await page.mouse.click(resetBounds.x + 2.5 * resetBounds.width / 32, resetBounds.y + 2.5 * resetBounds.height / 32);
   await expectPixel(page, oneToOne, 2, 2, blue);
   await main.getByLabel("Pixel grid").check();
+  await openExactValues(main);
   await main.getByLabel("Pixel X").fill("20");
   await main.getByLabel("Pixel Y").fill("20");
   const cursorEdge = await canvas.evaluate((surface) => {
@@ -1331,17 +1431,17 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await main.getByRole("button", { name: "Flood Fill", exact: true }).click();
   await main.getByLabel("DOS 16 palette").selectOption("transparent");
   await expect(main.getByRole("button", { name: "Flood Fill", exact: true })).toHaveAttribute("aria-pressed", "true");
-  const clickBounds = await canvas.boundingBox();
-  if (clickBounds === null) throw new Error("The actual pixel canvas has no bounds");
-  await page.mouse.click(clickBounds.x + (target.x + 0.5) * clickBounds.width / 32, clickBounds.y + (target.y + 0.5) * clickBounds.height / 32);
+  const clickPosition = await canvas.evaluate((element, { x, y }) => ({
+    x: (x + 0.5) * element.clientWidth / 32,
+    y: (y + 0.5) * element.clientHeight / 32,
+  }), target);
+  await canvas.click({ position: clickPosition });
   await expectPixel(page, canvas, target.x, target.y, [0, 0, 0, 0]);
 
   await main.getByLabel("DOS 16 palette").selectOption("custom");
   await expect(main.getByLabel("Brush color")).toHaveValue(/#[0-9a-f]{6}/i);
   await main.getByRole("button", { name: "Pencil", exact: true }).click();
-  const repaintBounds = await canvas.boundingBox();
-  if (repaintBounds === null) throw new Error("The actual pixel canvas has no bounds");
-  await page.mouse.click(repaintBounds.x + (target.x + 0.5) * repaintBounds.width / 32, repaintBounds.y + (target.y + 0.5) * repaintBounds.height / 32);
+  await canvas.click({ position: clickPosition });
   await expectPixel(page, canvas, target.x, target.y, blue);
   await saveArtwork(page);
   const saved = await savedArtwork(page, folder);
@@ -1354,27 +1454,28 @@ test("actual browser recalls palette-bank colors and paints an eyedropper sample
   const source = changed(artBytes, [{ x: 3, y: 7, rgba: green }]);
   const folder = await setup(page, source);
   const main = primary(page);
-  const bank = main.getByLabel("Palette bank", { exact: true });
+  const bank = (index: number) => main.getByRole("radiogroup", { name: "Palette bank" }).getByRole("radio").nth(index);
   const color = main.getByLabel("Brush color", { exact: true });
   const canvas = surface(main);
-  const original = main.getByRole("img", { name: "Tile at 1:1 pixel size" });
+  const original = tilesetDrawer(page).getByRole("img", { name: "Tile at 1:1 pixel size" });
   const dosRed: Rgba = [168, 0, 0, 255]; // Spec palette entry 4.
   const tab = page.getByRole("tab", { name: /^Tiles\/art\.tst(?:, unsaved changes)?$/ });
   const place = async (x: number, y: number): Promise<void> => {
+    await openExactValues(main);
     await main.getByLabel("Pixel X", { exact: true }).fill(String(x));
     await main.getByLabel("Pixel Y", { exact: true }).fill(String(y));
     await canvas.press("Space");
   };
 
   await main.getByLabel("DOS 16 palette", { exact: true }).selectOption("4");
-  await bank.selectOption("1");
+  await bank(1).click();
   await color.fill("#20b0e0");
-  await bank.selectOption("0");
+  await bank(0).click();
   await expect(color).toHaveValue("#a80000");
   await expect(tab).toHaveAttribute("aria-label", "Tiles/art.tst");
   await place(4, 7);
   await expectPixel(page, original, 4, 7, dosRed);
-  await bank.selectOption("1");
+  await bank(1).click();
   await expect(color).toHaveValue("#20b0e0");
   await place(5, 7);
   await expectPixel(page, original, 5, 7, blue);
@@ -1680,8 +1781,28 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   const shared = [
     "contract: artwork-source", "version: 1.0.0-pre.2", "canvas: [2, 1]", "layers: []",
     "regions: [{id: crop, name: Crop}]", "frames:",
-    "  - {id: still, name: Still, durationMs: 100, cels: [], regions: [{region: crop, rect: [0, 0, 2, 1]}],",
-    "     recipe: {inputs: [{sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}, offset: [0, 0], transform: {flipX: false, quarterTurns: 0}, recolour: [{from: [255, 0, 0], to: [0, 255, 0]}]}]}, overrides: []}",
+    "  - id: still",
+    "    name: Still",
+    "    durationMs: 100",
+    "    cels: []",
+    "    regions:",
+    "      - {region: crop, rect: [0, 0, 2, 1]}",
+    "    recipe:",
+    "      inputs:",
+    "        - sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}",
+    "          offset: [0, 0]",
+    "          transform: {flipX: false, quarterTurns: 0}",
+    "          recolour: [{from: [255, 0, 0], to: [0, 255, 0]}]",
+    "        # Keep this note before the middle input",
+    "        - sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}",
+    "          offset: [4, 0]",
+    "          transform: {flipX: false, quarterTurns: 0}",
+    "          recolour: [{from: [1, 1, 1], to: [2, 2, 2]}]",
+    "        - sample: {file: Art/palette.png, rect: [0, 0, 2, 1]}",
+    "          offset: [6, 0]",
+    "          transform: {flipX: false, quarterTurns: 0}",
+    "          recolour: [{from: [1, 1, 1], to: [2, 2, 2]}]",
+    "    overrides: []",
     "retired: {layers: [], frames: [], regions: []}", "",
   ].join("\n");
   const variant = [
@@ -1715,6 +1836,7 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   const recipeField = sharedEditor.getByLabel("Reusable recipe (JSON)");
   const recipe = JSON.parse(await recipeField.inputValue()) as { inputs: { recolour: { from: number[]; to: number[] }[] }[] };
   recipe.inputs[0]!.recolour = [{ from: [255, 0, 0], to: [255, 255, 255] }];
+  recipe.inputs.pop();
   await recipeField.fill(JSON.stringify(recipe, null, 2));
   const recipeFrame = sharedEditor.getByRole("group", { name: "Still (still)" });
   await recipeFrame.getByRole("button", { name: "Preview recipe draft", exact: true }).click();
@@ -1723,7 +1845,10 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect(sharedEditor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
-  expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, sourcePath)))).toContain('"to":[255,255,255]');
+  const savedSource = artworkSourceCodec.read(new Uint8Array(await storedBytes(page, folder, sourcePath)), sourcePath);
+  if (!savedSource.ok) throw new Error("The saved shared artwork source must remain parseable.");
+  expect(savedSource.value.text).toContain("# Keep this note before the middle input");
+  expect(savedSource.value.artwork.frames[0]?.recipe).toEqual(recipe);
   expect(await storedBytes(page, folder, palettePath)).toEqual(palette);
 
   await page.getByRole("button", { name: `Close ${sourcePath}`, exact: true }).click();
@@ -1755,7 +1880,8 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   await expect(finalEditor.locator(".tkr-artwork-region-map")).toHaveAttribute("data-preview", "ready");
   await expect.poll(() => canvasPixel(page, finalCanvas, 0, 0, [2, 1])).toEqual([255, 0, 255, 255]);
   await expect.poll(() => canvasPixel(page, finalCanvas, 1, 0, [2, 1])).toEqual([0, 0, 255, 255]);
-  expect(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, variantPath)))).toContain('"to":[255,0,255]');
+  const savedVariant = artworkSourceCodec.read(new Uint8Array(await storedBytes(page, folder, variantPath)), variantPath);
+  expect(savedVariant.ok).toBe(true);
   expect(await storedBytes(page, folder, palettePath)).toEqual(palette);
   expect(await projectPngPaths(page, folder)).toEqual(initialPngPaths);
   expect(await Promise.all([...generatedOutputSentinels.keys()].map((path) => storedBytes(page, folder, path)))).toEqual(initialGeneratedOutputs);
@@ -1815,7 +1941,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   const damagedPath = [...fixture.payloads.keys()][0]!;
   await writeProjectFile(page, folder, damagedPath, [1, 2, 3]);
   await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…" }).click();
   const recovery = page.getByRole("dialog");
@@ -2470,10 +2596,17 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   const mirrorRoot = page.locator("#mirror");
   const mirror = surface(mirrorRoot);
   await expect(mirror).toBeVisible();
+  await openExactValues(mirrorRoot);
   await mirrorRoot.getByLabel("Tile", { exact: true }).selectOption({ label: "2" });
   const canvas = surface(main);
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute("aria-disabled", "false");
+  const editorColumns = main.locator(".tkr-browser-editor-columns");
+  const drawer = tilesetDrawer(page);
+  await expect(drawer).toBeVisible();
+  const editorBox = (await editorColumns.boundingBox())!;
+  const drawerBox = (await drawer.boundingBox())!;
+  expect(drawerBox.y).toBeGreaterThanOrEqual(editorBox.y + editorBox.height);
   await main.getByLabel("Brush color").fill("#20b0e0");
 
   // One asymmetric pixel, undone and redone through the shared document history both views read.
@@ -2511,7 +2644,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   expect(await storedBytes(page, folder, "Boards/source.brd")).toEqual(boardBytes);
 
   // Paint the empty cell and save: the intended cell shows the new pixel in the composed picture, and nothing else moved.
-  await page.getByRole("button", { name: "Column 2, row 1: empty", exact: true }).click();
+  await moveBoardCursor(page.getByRole("region", { name: "Board", exact: true }), 2, 1);
   await page.locator(".tkr-board-brush").click();
   await expect(page.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
@@ -2551,6 +2684,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   const pink: Rgba = [224, 32, 160, 255];
   const tile1Saved = tilePixel(savedArt, 0, 5, 9);
   expect(tile1Saved).not.toEqual(pink);
+  await openExactValues(main);
   await main.getByLabel("Tile", { exact: true }).selectOption({ label: "1" });
   await main.getByLabel("Brush color").fill("#e020a0");
   await beginStroke(page, canvas, 5, 9);
@@ -2559,6 +2693,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   await page.getByRole("tab", { name: "Boards/source.brd", exact: true }).click();
   await visitTile2();
   await expectPixel(page, canvas, 3, 7, blue);
+  await openExactValues(main);
   await main.getByLabel("Tile", { exact: true }).selectOption({ label: "1" });
   await expectPixel(page, canvas, 5, 9, pink);
   await canvas.focus();
@@ -2604,45 +2739,54 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await page.getByRole("button", { name: "Open project folder" }).click();
   await openFile(page, tilePath);
   const main = primary(page);
-  const tileSeams = main.getByRole("region", { name: "Repeat and neighbor preview" });
+  const drawer = tilesetDrawer(page);
+  const tileSeams = drawer.getByRole("region", { name: "Repeat and neighbor preview" });
+  const overview = main.getByRole("img", { name: /^Sheet overview/ });
+  await expect.poll(async () => (await overview.boundingBox())!.width).toBe(192);
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, pink, [288, 288]);
   await tileSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
   await expectPixel(page, tileSeams.locator("canvas"), 183, 117, pink, [288, 288]);
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await openExactValues(main);
   await main.getByRole("combobox", { name: "Tile", exact: true }).selectOption({ value: "1" });
   await tileSeams.getByRole("button", { name: "Repeat", exact: true }).click();
   await expectPixel(page, tileSeams.locator("canvas"), 6, 24, green, [288, 288]);
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
+  await openExactValues(main);
   await main.getByRole("combobox", { name: "Tile", exact: true }).selectOption({ value: "0" });
   const showSheet = async () => {
     await main.getByRole("button", { name: "Sheet", exact: true }).click();
-    await main.getByRole("combobox", { name: "Sheet layout", exact: true }).selectOption(bitmapPath, { timeout: 5000 });
+    await drawer.getByRole("combobox", { name: "Sheet layout", exact: true }).selectOption(bitmapPath, { timeout: 5000 });
     const canvas = main.getByRole("img", { name: "Sheet pixel canvas" });
     await expect(canvas).toBeVisible();
     return canvas;
   };
   const canvas = await showSheet();
-  const sheetSeams = main.getByRole("region", { name: "Repeat and neighbor preview" });
+  await main.getByRole("button", { name: "Pencil", exact: true }).click(); // The sheet opens ready to select.
+  const sheetSeams = drawer.getByRole("region", { name: "Repeat and neighbor preview" });
   const seamCanvas = sheetSeams.locator("canvas");
   await expectPixel(page, seamCanvas, 87, 21, pink, [288, 288]);
   await sheetSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
   await expectPixel(page, seamCanvas, 198, 120, green, [288, 288]);
   await sheetSeams.getByRole("button", { name: "Repeat", exact: true }).click();
-  await main.getByLabel("Sheet pixel column", { exact: true }).fill("35");
+  await openExactValues(drawer);
+  await drawer.getByLabel("Sheet pixel column", { exact: true }).fill("35");
   await expectPixel(page, seamCanvas, 6, 24, green, [288, 288]);
   await sheetSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
   await expectPixel(page, seamCanvas, 87, 117, pink, [288, 288]);
   await expectPixel(page, seamCanvas, 102, 120, green, [288, 288]);
-  await main.getByLabel("Sheet pixel column", { exact: true }).fill("1");
+  await openExactValues(drawer);
+  await drawer.getByLabel("Sheet pixel column", { exact: true }).fill("1");
   await sheetSeams.getByRole("button", { name: "Repeat", exact: true }).click();
   const cellGrid = main.getByRole("button", { name: "Cell grid", exact: true });
   await expect(cellGrid).toHaveAttribute("aria-pressed", "true");
-  const fitWidth = (await canvas.boundingBox())!.width;
+  const defaultWidth = (await canvas.boundingBox())!.width;
+  expect(defaultWidth).toBe(192);
   await cellGrid.click();
   await expect(cellGrid).toHaveAttribute("aria-pressed", "false");
   await main.getByRole("button", { name: "Zoom sheet in", exact: true }).click();
-  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(fitWidth);
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBe(defaultWidth * 2);
   await main.getByRole("button", { name: "Zoom sheet out", exact: true }).click();
   await cellGrid.click();
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
@@ -2656,8 +2800,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     await expect.poll(async () => [await visiblePixel(31, 6), await visiblePixel(32, 6)]).toEqual([expected, expected]);
   };
   await main.getByLabel("Brush color").fill("#20b0e0");
-  await main.getByRole("button", { name: "More drawing tools", exact: true }).click();
-  await main.getByRole("menuitem", { name: /^Line\b/ }).click();
+  await main.getByRole("button", { name: "Line", exact: true }).click();
   await canvas.press("Enter");
   await canvas.press("ArrowRight");
   await canvas.press("ArrowRight");
@@ -2699,7 +2842,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await page.mouse.down();
   await page.mouse.move(...point(35, 6));
   await expectStroke(blue);
-  const previewPixel = () => main.getByRole("img", { name: "Selected sheet artwork", exact: true }).evaluate((element) => {
+  const previewPixel = () => drawer.getByRole("img", { name: "Selected sheet artwork", exact: true }).evaluate((element) => {
     if (!(element instanceof HTMLCanvasElement)) throw new Error("Missing committed artwork preview");
     return Array.from(element.getContext("2d")!.getImageData(0, 6, 1, 1).data);
   });
@@ -2729,9 +2872,9 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expect.poll(() => tileCanvas.evaluate((element) => {
     if (!(element instanceof HTMLCanvasElement)) throw new Error("Missing Tile canvas");
     return Array.from(element.getContext("2d")!.getImageData(
-      Math.floor(29.5 * element.width / 32), Math.floor(7.5 * element.height / 32), 1, 1,
+      Math.floor(2.5 * element.width / 32), Math.floor(8.5 * element.height / 32), 1, 1,
     ).data);
-  })).toEqual(pink);
+  })).toEqual(green); // The stroke ended in the second tile, so Tile opens on that one.
   await page.getByRole("button", { name: "Close Tiles/art.tst", exact: true }).click();
   await openFile(page, tilePath);
   await showSheet();
@@ -2767,10 +2910,10 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   })).toEqual([288, 144]);
   await expectPixel(page, seamCanvas, 44, 11, pink, [288, 144]);
   await expectPixel(page, seamCanvas, 51, 12, green, [288, 144]);
-  await main.getByRole("button", { name: "More drawing tools", exact: true }).click();
-  await main.getByRole("menuitem", { name: /^Replace Color\b/ }).click();
+  await main.getByRole("button", { name: "Replace Color", exact: true }).click();
   await main.getByLabel("Brush color").fill("#20b0e0");
-  await page.mouse.click(selectionBox.x + 34.5 * selectionBox.width / 96, selectionBox.y + 8.5 * selectionBox.height / 32);
+  const paintPosition = await canvas.evaluate((element) => ({ x: 34.5 * element.clientWidth / 96, y: 8.5 * element.clientHeight / 32 }));
+  await canvas.click({ position: paintPosition });
   await expect.poll(() => visiblePixel(34, 8)).toEqual(blue);
   expect(await visiblePixel(2, 8)).toEqual([0, 0, 0, 0]);
   expect(await visiblePixel(29, 7)).toEqual(pink);
@@ -2783,21 +2926,44 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await canvas.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
-  await main.getByRole("button", { name: "Move selected cells", exact: true }).click();
+  // The canvas does the same by hand: dragging the selection moves it one cell, and so does Alt with an arrow key.
+  await main.getByRole("button", { name: "Select cells", exact: true }).click();
+  await canvas.scrollIntoViewIfNeeded();
+  const carryBox = (await canvas.boundingBox())!;
+  const carryY = carryBox.y + carryBox.height / 2;
+  const carryFrom = [carryBox.x + carryBox.width / 6, carryY] as const;
+  await page.mouse.move(...carryFrom);
+  await page.mouse.down();
+  await page.mouse.move(carryFrom[0] + carryBox.width / 3, carryY, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => visiblePixel(61, 7)).toEqual(pink);
+  await expect.poll(() => visiblePixel(29, 7)).toEqual([0, 0, 0, 0]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect.poll(() => visiblePixel(29, 7)).toEqual([0, 0, 0, 0]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
+  await page.keyboard.press("Shift+ArrowRight");
+  await openExactValues(drawer);
+  await drawer.getByRole("button", { name: "Move selected cells", exact: true }).click();
   await expect.poll(() => visiblePixel(61, 7)).toEqual(pink);
   await expect.poll(() => visiblePixel(29, 7)).toEqual([0, 0, 0, 0]);
   await canvas.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => visiblePixel(29, 7)).toEqual(pink);
   await expect.poll(() => visiblePixel(75, 9)).toEqual(pink);
-  await main.getByLabel("Brush file name", { exact: true }).fill("ridge");
-  await main.getByRole("button", { name: "Save selection as brush", exact: true }).click();
+  // The selection moved with the pixels, so select the first two cells again, by keys.
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Shift+ArrowRight");
+  await drawer.getByLabel("Brush file name", { exact: true }).fill("ridge");
+  await drawer.getByRole("button", { name: "Save selection as brush", exact: true }).click();
   for (const [index, path] of boards.entries()) {
     await openFile(page, path);
     const activeBoard = page.locator(`.tkr-board[data-board-path="${path}"]`);
     await expect(activeBoard.locator(".tkr-board-brush-state")).toHaveText("Stamp: ridge.tbm, 2 × 1 cells");
     await activeBoard.getByRole("button", { name: "Draw", exact: true }).click({ timeout: 5000 });
-    await activeBoard.getByRole("button", { name: `Column ${index + 1}, row ${index + 1}: empty`, exact: true }).press("Space", { timeout: 5000 });
+    await (await moveBoardCursor(activeBoard, index + 1, index + 1)).press("Space", { timeout: 5000 });
     await expect(activeBoard.locator(".tkr-board-state")).toHaveText("Unsaved changes");
     await page.getByRole("button", { name: "Save active editor", exact: true }).click();
     const read = async () => readBoard(new BinaryReader(new Uint8Array(await storedBytes(page, folder, path)), path));
@@ -2818,8 +2984,9 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   expect(brush.value.cells.map(({ tile }) => tile)).toEqual(["art.tst1", "", "art.tst2", "", "", ""]);
   await openFile(page, tilePath);
   await showSheet();
-  await main.getByLabel("Sheet columns", { exact: true }).fill("4");
-  await main.getByRole("button", { name: "Grow sheet", exact: true }).click();
+  await drawer.locator("summary", { hasText: "Grow layout" }).click();
+  await drawer.getByLabel("Sheet columns", { exact: true }).fill("4");
+  await drawer.getByRole("button", { name: "Grow sheet", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(main.getByText("Grew roof.tbm to 4 × 1; both legacy files were written.", { exact: true })).toBeVisible();
   await expect.poll(async () => {
@@ -3816,7 +3983,7 @@ start: {x: 16, y: 31, floor: ground}
         await editor.getByRole("button", { name: "Cell 0, 0: base", exact: true }).click();
         await expect(editor.getByRole("button", { name: `Cell 0, 0: tile ${rightPath}`, exact: true })).toHaveText("T");
         if (undoEdit) {
-          await page.getByRole("button", { name: "Application menu", exact: true }).click();
+          await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
           await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
           await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
           await expect(editor.getByRole("button", { name: "Cell 0, 0: base", exact: true })).toBeVisible();
@@ -4142,14 +4309,14 @@ start: {x: 16, y: 31, floor: ground}
   await editor.getByRole("button", { name: "Stamp brush", exact: true }).press("Enter");
   await expect(editor.getByRole("button", { name: "Cell 1, 0: tile Tiles/Roof/cell-1-1.tkrtle", exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Cell 2, 0: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Undo(?:\b|$)/ }).click();
   await expect(editor.getByRole("button", { name: "Cell 1, 0: base", exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Cell 2, 0: base", exact: true })).toBeVisible();
   expect(await storedBytes(page, folder, tilesetPath)).toEqual(savedTileset);
   expect(await storedBytes(page, folder, derivedPath)).toEqual(savedDerived);
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
   await page.getByRole("menuitem", { name: /^Redo(?:\b|$)/ }).click();
   await expect(editor.getByRole("button", { name: "Cell 2, 0: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
@@ -5371,7 +5538,7 @@ retired: {layers: [], frames: [], regions: []}
   for (const path of ["Tiles/RetryRoof/cell-1-1.tkrtle", "Tiles/RetryRoof/cell-2-1.tkrtle", "Tiles/RetryRoof.tkrtst"]) {
     await expect(storedBytes(page, folder, path)).rejects.toThrow();
   }
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
   const recovery = page.getByRole("dialog");
@@ -5409,7 +5576,7 @@ retired: {layers: [], frames: [], regions: []}
   expect(partialDerived.length).toBeGreaterThan(0);
   await expect(storedBytes(page, folder, "Tiles/PartialRoof/cell-2-1.tkrtle")).rejects.toThrow();
   await expect(storedBytes(page, folder, "Tiles/PartialRoof.tkrtst")).rejects.toThrow();
-  await page.getByRole("button", { name: "Application menu", exact: true }).click();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Project Recovery…", exact: true }).click();
   const uncertainGroup = recovery.getByRole("article").filter({ hasText: "Tiles/PartialRoof/source.tkrart" });

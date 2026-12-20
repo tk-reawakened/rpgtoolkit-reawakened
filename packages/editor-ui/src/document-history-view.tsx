@@ -18,8 +18,9 @@ import {
   type ThinningCandidate,
   type UncoveredFile,
 } from "@tk-reawakened/editor-model";
-import type { FileSystemService } from "@tk-reawakened/platform-services";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { FileSystemService, ScmCommit, ScmComparison, ScmFileStatus, ScmPreview, ScmService } from "@tk-reawakened/platform-services";
+import type { JSX } from "preact";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewHandle } from "./mount.ts";
@@ -27,6 +28,8 @@ import { originalCurationOwner, type OpenCurationReview } from "./curation-histo
 
 export interface DocumentHistoryViewProps {
   readonly workspace: DocumentWorkspace;
+  readonly scm?: ScmService;
+  readonly projectName?: string;
   /** The project's files, for the ignore offer. */
   readonly files: Pick<FileSystemService, "list" | "read" | "write">;
   /** The document in front; the Document timeline follows it. */
@@ -41,7 +44,7 @@ export interface DocumentHistoryViewProps {
   readonly openCurationReview?: OpenCurationReview | null;
 }
 
-type Tab = "document" | "project" | "checkpoints";
+type Tab = "document" | "project" | "checkpoints" | "source-control";
 
 const KIB = 1024;
 const MIB = KIB * KIB;
@@ -135,7 +138,7 @@ function ReportList({ report, onDeleteUncertain }: {
 }
 
 /** Document and project timelines, checkpoint groups, read-only previews of the same editor, compare, restore, usage and thinning (ADR 0022 D12). */
-export function DocumentHistoryView({ workspace, files, activePath, mountPreview, offerIgnore, onNeverOfferIgnore, openCurationReview = null }: DocumentHistoryViewProps) {
+export function DocumentHistoryView({ workspace, files, activePath, mountPreview, offerIgnore, onNeverOfferIgnore, openCurationReview = null, scm, projectName }: DocumentHistoryViewProps) {
   const store = workspace.history;
   const [tab, setTab] = useState<Tab>("document");
   const [version, setVersion] = useState(0);
@@ -349,7 +352,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
 
   const showTimeline = (next: Tab): void => { setTab(next); setSelected(null); setShown(null); setGroupPath(null); setArmed(null); setReport(null); };
   const commands = useEditorCommands<HistoryCommandContext>(HISTORY_COMMANDS, {
-    timeline: tab,
+    timeline: tab === "source-control" ? "document" : tab,
     hasSelection: selected !== null,
     armed,
     overWarning: usage?.overWarning === true,
@@ -387,7 +390,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   const diff = sameText !== null && sameText[0] !== null && sameText[1] !== null ? diffLines(sameText[0], sameText[1]) : null;
   const lineDiff = diff;
   const tooLarge = sameText !== null && sameText[0] !== null && sameText[1] !== null && diff === null;
-  const comparable = tab === "checkpoints" ? [] : entries.filter((entry) => entry.id !== selected && shown !== null && entry.path === shown.path);
+  const comparable = tab === "checkpoints" || tab === "source-control" ? [] : entries.filter((entry) => entry.id !== selected && shown !== null && entry.path === shown.path);
 
   return <CommandScope commands={commands} as="section" class="tkr-history" aria-label="Document history">
     <h2>Document history</h2>
@@ -414,11 +417,15 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       <CommandButton command="history.showDocumentTimeline" aria-pressed={tab === "document"}>Document</CommandButton>
       <CommandButton command="history.showProjectTimeline" aria-pressed={tab === "project"}>Project</CommandButton>
       <CommandButton command="history.showCheckpoints" aria-pressed={tab === "checkpoints"}>Checkpoints</CommandButton>
+      {scm === undefined ? null : <button type="button" data-editor-commands="exclude" aria-pressed={tab === "source-control"} onClick={() => showTimeline("source-control")}>Source Control</button>}
     </nav>
-    <form onSubmit={(event) => { event.preventDefault(); commands.execute("history.createCheckpoint"); }}>
+    {tab !== "source-control" && <form onSubmit={(event) => { event.preventDefault(); commands.execute("history.createCheckpoint"); }}>
       <label>Checkpoint name <input type="text" value={checkpointName} onInput={(event) => setCheckpointName((event.currentTarget as HTMLInputElement).value)} /></label>
       <CommandButton command="history.createCheckpoint">Create project checkpoint</CommandButton>
-    </form>
+    </form>}
+    {tab === "source-control" && scm !== undefined
+      ? <SourceControlPanel scm={scm} projectName={projectName ?? "selected folder"} workspace={workspace} activePath={activePath} {...(mountPreview === undefined ? {} : { mountPreview })} />
+      : <>
     {tab === "document" && activePath === null && <p>Open a document to see its history.</p>}
     <ol aria-label="History entries">{rows.map((row) => <li key={row.id}>
       <button type="button" data-editor-commands="exclude" aria-pressed={selected === row.id} onClick={() => void choose(row.id)}>
@@ -459,5 +466,199 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     {uncovered.length > 0 && <details><summary>{uncovered.length} saved file{uncovered.length === 1 ? "" : "s"} history does not keep</summary>
       <ul>{uncovered.map((item) => <li key={item.path}>{item.path} — {item.reason === "size" ? `larger than history keeps (${sizeText(item.size)})` : "a type history does not keep"}</li>)}</ul></details>}
     {status !== "" && <p role="status">{status}</p>}
+    </>}
+  </CommandScope>;
+}
+
+interface SourceControlCommandContext {
+  readonly files: readonly ScmFileStatus[];
+  readonly message: string;
+  readonly refreshing: boolean;
+  readonly refresh: () => Promise<void>;
+  readonly showPreview: (path: string) => Promise<void>;
+  readonly stage: (path: string) => Promise<void>;
+  readonly commit: () => Promise<void>;
+}
+
+function SourceControlPanel({ scm, projectName, workspace, activePath, mountPreview }: {
+  readonly scm: ScmService;
+  readonly projectName: string;
+  readonly workspace: DocumentWorkspace;
+  readonly activePath: string | null;
+  readonly mountPreview?: (element: HTMLElement, document: AnyDocument) => ViewHandle | Promise<ViewHandle>;
+}) {
+  const [files, setFiles] = useState<readonly ScmFileStatus[]>([]);
+  const [commits, setCommits] = useState<readonly ScmCommit[]>([]);
+  const [preview, setPreview] = useState<ScmPreview | null>(null);
+  const [message, setMessage] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const selectedPreview = useRef<string | null>(null);
+  const previewVersion = useRef(0);
+  const refreshVersion = useRef(0);
+  const refreshingRef = useRef(false);
+  const operationBusyRef = useRef(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(async (): Promise<void> => {
+    const version = ++refreshVersion.current;
+    previewVersion.current += 1;
+    refreshingRef.current = true;
+    setRefreshing(true);
+    setPreview(null);
+    try {
+      const status = await scm.status();
+      if (version !== refreshVersion.current) return;
+      if (!status.ok) { setProblem(status.error.message); setFiles([]); setCommits([]); return; }
+      setProblem(null);
+      setFiles(status.value);
+      const log = await scm.log();
+      if (version !== refreshVersion.current) return;
+      if (log.ok) setCommits(log.value);
+      else { setProblem(log.error.message); setCommits([]); }
+      const path = selectedPreview.current;
+      if (path === null) return;
+      const diff = await scm.diff(path);
+      if (version !== refreshVersion.current || operationBusyRef.current) return;
+      if (!diff.ok) { setProblem(diff.error.message); return; }
+      setPreview(diff.value);
+    } finally {
+      if (version === refreshVersion.current) {
+        refreshingRef.current = false;
+        setRefreshing(operationBusyRef.current);
+      }
+    }
+  }, [scm]);
+  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const subscriptions = workspace.documents().map((document) => {
+      let saving = document.getSnapshot().saving;
+      return document.subscribe(() => {
+        const next = document.getSnapshot().saving;
+        if (saving && !next) void refresh();
+        saving = next;
+      });
+    });
+    return () => subscriptions.forEach((unsubscribe) => unsubscribe());
+  }, [activePath, refresh, workspace]);
+  const stage = async (path: string): Promise<void> => {
+    if (refreshingRef.current || operationBusyRef.current) return;
+    operationBusyRef.current = true;
+    setRefreshing(true);
+    previewVersion.current += 1;
+    setPreview(null);
+    let failure: string | null = null;
+    try {
+      const result = await scm.stage(path);
+      if (!result.ok) failure = result.error.message;
+    } finally {
+      operationBusyRef.current = false;
+      setRefreshing(refreshingRef.current);
+    }
+    await refresh();
+    if (failure !== null) setProblem(failure);
+  };
+  const showPreview = async (path: string): Promise<void> => {
+    if (refreshingRef.current || operationBusyRef.current) return;
+    selectedPreview.current = path;
+    const version = ++previewVersion.current;
+    const result = await scm.diff(path);
+    if (version !== previewVersion.current) return;
+    if (!result.ok) { setProblem(result.error.message); setPreview(null); return; }
+    setPreview(result.value);
+  };
+  const commit = async (): Promise<void> => {
+    if (refreshingRef.current || operationBusyRef.current) return;
+    operationBusyRef.current = true;
+    setRefreshing(true);
+    let failure: string | null = null;
+    try {
+      const result = await scm.commit(message);
+      if (!result.ok) failure = result.error.message;
+      else setMessage("");
+    } finally {
+      operationBusyRef.current = false;
+      setRefreshing(refreshingRef.current);
+    }
+    if (failure !== null) { setProblem(failure); return; }
+    await refresh();
+  };
+  const definitions = useMemo(() => [
+    {
+      id: "scm.refresh",
+      label: "Refresh source control",
+      description: "Reload Git status and recent commits for the selected project folder.",
+      category: "View" as const,
+      run: (context: SourceControlCommandContext) => context.refresh(),
+    },
+    ...files.flatMap((file) => [
+      {
+        id: `scm.preview.${commandPart(file.path)}`,
+        label: `Preview ${file.path}`,
+        description: `Show the staged and unstaged content changes for ${file.path}.`,
+        category: "View" as const,
+        run: (context: SourceControlCommandContext) => context.showPreview(file.path),
+      },
+      ...(file.unstaged && !file.conflicted ? [{
+        id: `scm.stage.${commandPart(file.path)}`,
+        label: `Stage ${file.path}`,
+        description: `Add the current selected-folder bytes of ${file.path} to Git's index.`,
+        category: "Edit" as const,
+        enabled: (context: SourceControlCommandContext) => context.refreshing
+          ? "Wait for source control to finish refreshing."
+          : true,
+        run: (context: SourceControlCommandContext) => context.stage(file.path),
+      }] : []),
+    ]),
+    {
+      id: "scm.commit",
+      label: "Commit staged changes",
+      description: "Commit only the Git index in the selected project folder using its configured identity.",
+      category: "Edit" as const,
+      enabled: (context: SourceControlCommandContext) => context.refreshing
+        ? "Wait for source control to finish refreshing."
+        : context.message.trim() !== ""
+          ? context.files.some((file) => file.staged) ? true : "Stage at least one changed file first."
+          : "Enter a commit message.",
+      run: (context: SourceControlCommandContext) => context.commit(),
+    },
+  ], [files, refreshing]);
+  const set = useMemo(() => defineCommands(definitions), [definitions]);
+  const commands = useEditorCommands(set, { files, message, refreshing, refresh, showPreview, stage, commit });
+  const renderComparison = (label: string, comparison: ScmComparison | null): JSX.Element | null => {
+    if (comparison === null) return null;
+    const before = textOf(comparison.before ?? new Uint8Array());
+    const after = textOf(comparison.after ?? new Uint8Array());
+    const binary = comparison.binary || before === null || after === null;
+    const changes = before === null || after === null ? null : diffLines(before, after);
+    return <section aria-label={`${label} preview for ${preview!.path}`}>
+      <h4>{label}</h4>
+      {comparison.mode !== null && <p>{label} file mode change: {comparison.mode.before?.toString(8) ?? "absent"} → {comparison.mode.after?.toString(8) ?? "absent"}</p>}
+      {binary && mountPreview !== undefined
+        ? <div class="tkr-history-compare">
+          {comparison.before === null ? <p>No {label.toLowerCase()} previous version.</p> : <PreviewPane workspace={workspace} path={preview!.path} bytes={comparison.before} description={`${label} previous content`} mountPreview={mountPreview} label={`${label} previous content`} />}
+          {comparison.after === null ? <p>No {label.toLowerCase()} selected-folder version.</p> : <PreviewPane workspace={workspace} path={preview!.path} bytes={comparison.after} description={`${label} next content`} mountPreview={mountPreview} label={`${label} next content`} />}
+        </div>
+        : binary ? <p>This host cannot preview this binary document.</p>
+          : <pre aria-label={`${label} text diff for ${preview!.path}`}>{changes?.map((line, position) => <div key={position} data-change={line.kind}>{line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}{line.text}</div>)}</pre>}
+    </section>;
+  };
+  return <CommandScope commands={commands} as="section" aria-label="Source control">
+    <h3>Git for {projectName}</h3>
+    <p>Only the explicitly selected project folder is read. Push and remote operations are not available here.</p>
+    <CommandButton command="scm.refresh">Refresh source control</CommandButton>
+    {problem === null ? null : <p role="status">{problem}</p>}
+    {files.length === 0 && problem === null ? <p>No changed files.</p> : null}
+    <ul aria-label="Changed project files">{files.map((file) => <li key={file.path}>
+      <CommandButton command={`scm.preview.${commandPart(file.path)}`}>{file.path}</CommandButton>
+      <span>{file.staged ? " · staged" : ""}{file.unstaged ? " · unstaged" : ""}{file.conflicted ? " · conflicted" : ""}</span>
+      {file.unstaged && !file.conflicted && <CommandButton command={`scm.stage.${commandPart(file.path)}`} aria-label={`Stage ${file.path}`}>Stage</CommandButton>}
+    </li>)}</ul>
+    {preview !== null && <section aria-label={`Diff preview for ${preview.path}`}>
+      {renderComparison("Staged", preview.staged)}
+      {renderComparison("Unstaged", preview.unstaged)}
+    </section>}
+    <label>Commit message <input required value={message} onInput={(event) => setMessage((event.currentTarget as HTMLInputElement).value)} /></label>
+    <CommandButton command="scm.commit">Commit staged changes</CommandButton>
+    <h4>Recent commits</h4>
+    {commits.length === 0 ? <p>No commits yet.</p> : <ol>{commits.map((item) => <li key={item.oid}>{new Date(item.timestamp * 1000).toLocaleString()} · {item.author.name} · {item.message}</li>)}</ol>}
   </CommandScope>;
 }

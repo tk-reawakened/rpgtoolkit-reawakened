@@ -1,7 +1,7 @@
 // BAT-11: changes to visible fighter data must reach the rendered screen without keyboard input.
 import { test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
-import { actor, awaitMenu, bootUiRig, regionHash, ui, type UiRig } from "./battle-ui-rig.ts";
+import { actor, awaitMenu, bootUiRig, countColour, regionHash, ui, type UiRig } from "./battle-ui-rig.ts";
 
 type Box = { readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number };
 type Context = "idle" | "command" | "list" | "target";
@@ -114,6 +114,56 @@ for (const context of ["idle", "command", "list", "target"] as const) {
     }
   });
 }
+
+test("party status name field uses all six character slots", () => {
+  const sixCharRig = ready("idle");
+  const fiveCharRig = ready("idle");
+  actor(sixCharRig, "hero.tem").name = "123456";
+  actor(fiveCharRig, "hero.tem").name = "12345";
+  sixCharRig.tick(6);
+  fiveCharRig.tick(6);
+  const sixthPartyNameSlot = { x1: nameBox.x1 + 5 * 16, y1: nameBox.y1, x2: nameBox.x1 + 6 * 16 - 1, y2: nameBox.y2 };
+  const sixthPartyNameUpperCell = { ...sixthPartyNameSlot, y2: nameBox.y1 + 11 };
+  ok(countColour(sixCharRig, sixthPartyNameUpperCell, [255, 255, 255]).count > 0, "six characters render white ink in the sixth cell above ellipsis dots");
+  equal(countColour(fiveCharRig, sixthPartyNameUpperCell, [255, 255, 255]).count, 0, "five characters leave the upper sixth cell empty");
+  deepEqual(sixCharRig.diagnostics, []);
+  deepEqual(fiveCharRig.diagnostics, []);
+});
+
+test("long party names display a visible truncation marker without covering the HP bar", () => {
+  const rig = ready("idle");
+  const hero = actor(rig, "hero.tem");
+  const shortName = hero.name;
+  ok(shortName.length <= 6, "the fixture starts with a short party name");
+  const shortNamePixels = regionHash(rig, nameBox);
+  const hpSideNameHeight = { x1: hpBox.x1, y1: nameBox.y1, x2: hpBox.x2, y2: nameBox.y2 };
+  const hpPixels = regionHash(rig, hpSideNameHeight);
+
+  hero.name = "Shopkeeper1234";
+  rig.tick(6);
+  const longNamePixels = regionHash(rig, nameBox);
+  ok(longNamePixels !== shortNamePixels, "the 14-character name reaches the party row");
+  equal(regionHash(rig, hpSideNameHeight), hpPixels, "the marker does not spill into the HP-side name row or bar");
+
+  hero.name = "Sho...";
+  rig.tick(6);
+  equal(regionHash(rig, nameBox), longNamePixels, "the rendered long name ends in a visible ellipsis");
+
+  hero.name = shortName;
+  rig.tick(6);
+  equal(regionHash(rig, nameBox), shortNamePixels, "the short name remains unchanged");
+  equal(regionHash(rig, hpSideNameHeight), hpPixels);
+
+  const enemy = actor(rig, "slime.ene");
+  const enemyNameBox = { x1: 40, y1: 107, x2: 103, y2: 114 };
+  enemy.name = "Shopkeeper1234";
+  rig.tick(6);
+  const longEnemyNamePixels = regionHash(rig, enemyNameBox);
+  enemy.name = "Shopk...";
+  rig.tick(6);
+  equal(regionHash(rig, enemyNameBox), longEnemyNamePixels, "the eight-character enemy label also shows a visible ellipsis");
+  deepEqual(rig.diagnostics, []);
+});
 
 test("charge refresh covers every bar scan phase and repeated charge changes", () => {
   const rig = ready("command");
@@ -290,6 +340,37 @@ test("renaming a duplicate target removes the other target's obsolete suffix gly
   equal(regionHash(changed, picker), regionHash(reference, picker), "picker labels match a freshly composed target screen");
   deepEqual(changed.diagnostics, []);
   deepEqual(reference.diagnostics, []);
+});
+
+test("long duplicate target labels keep their suffix after the visible marker", () => {
+  const rig = bootUiRig();
+  awaitMenu(rig);
+  const party = rig.state().battle!.parties[0]!;
+  const renameSlimes = (firstName: string, secondName: string): void => {
+    const first = rig.state().actors.actors.find((entry) => entry.id === party[0]!.actorId)!;
+    const second = rig.state().actors.actors.find((entry) => entry.id === party[2]!.actorId)!;
+    first.name = firstName;
+    second.name = secondName;
+  };
+  const picker = { x1: 8, y1: 255, x2: 151, y2: 323 };
+
+  renameSlimes("Sho... A", "Sho... B");
+  rig.tick(6);
+  rig.press("ENTER", 20);
+  rig.tick(16);
+  equal(ui(rig)["mode"], "target");
+  const expectedPicker = regionHash(rig, picker);
+
+  rig.press("ESC", 12);
+  rig.tick(16);
+  equal(ui(rig)["mode"], "command");
+  renameSlimes("Shopkeeper1234", "Shopkeeper1234");
+  rig.tick(6);
+  rig.press("ENTER", 20);
+  rig.tick(16);
+  equal(ui(rig)["mode"], "target");
+  equal(regionHash(rig, picker), expectedPicker, "the target picker shows both markers before suffixes A and B");
+  deepEqual(rig.diagnostics, []);
 });
 
 test("renaming a target while its cursor moves refreshes every duplicate label and the message", () => {

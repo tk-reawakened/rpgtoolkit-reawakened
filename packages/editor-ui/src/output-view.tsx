@@ -5,7 +5,7 @@ import { useDocumentSnapshot } from "./use-document.ts";
 export function OutputView({ log }: { readonly log: SessionMessageLog }) {
   const messages = useDocumentSnapshot({ getSnapshot: () => log.getSnapshot(), subscribe: (listener) => log.subscribe(listener) });
   return (
-    <section class="tkr-output" aria-label="Output messages" aria-live="polite">
+    <section class="tkr-output" aria-label="Output messages" aria-live="polite" tabIndex={-1}>
       <h2>Output</h2>
       {messages.length === 0
         ? <p class="tkr-output-empty">No messages yet.</p>

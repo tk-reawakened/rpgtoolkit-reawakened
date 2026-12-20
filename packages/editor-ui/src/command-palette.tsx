@@ -20,6 +20,17 @@ import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { createPublishedNativeMenus, resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
+import type { ProjectSymbol, ProjectSymbolsAnswer } from "./problems-controller.ts";
+
+/** TOOL-14: the project's symbols for the palette's `#` mode, and how to open one. */
+export interface PaletteSymbolSource {
+  search(query: string): Promise<ProjectSymbolsAnswer>;
+  open(symbol: ProjectSymbol): void;
+}
+
+const SYMBOL_LABELS: Readonly<Record<ProjectSymbol["kind"], string>> = { function: "Function", class: "Class", label: "Label" };
+/** At most this many symbols are listed; a longer query narrows the rest. */
+const SYMBOL_LIMIT = 200;
 
 export type { CommandCategory, CommandPaletteFileEntry, CommandRegistry, WorkbenchCommand };
 
@@ -43,6 +54,8 @@ export interface CommandPaletteProps {
   /** Extra text for the menu button's tooltip, such as the open project's name. */
   readonly menuTitle?: string;
   readonly version?: unknown;
+  /** Searches the project's symbols when the query starts with `#` (Go to Symbol in Project, Ctrl/Cmd+T). */
+  readonly symbols?: PaletteSymbolSource;
 }
 
 let palettesMade = 0;
@@ -59,13 +72,20 @@ function triggerHostButton(selector: string): boolean {
 }
 
 /** Open the active program's shared reference without closing a panel that is already open. */
-function openProgramReference(program: HTMLElement | null): boolean {
+function openProgramReference(program: HTMLElement | null, revealDrawer: () => void): boolean {
   if (typeof document === "undefined") return false;
   const scope: ParentNode = program !== null && program.isConnected ? program : document;
   const toggle = scope.querySelector<HTMLButtonElement>(".tkr-program-toggle-reference");
   if (toggle === null) return false;
   if (toggle.getAttribute("aria-pressed") !== "true") toggle.click();
-  queueMicrotask(() => scope.querySelector<HTMLInputElement>(".tkr-program-reference input[type=search]")?.focus());
+  queueMicrotask(() => {
+    // The reference may live in the workbench's right drawer rather than inside the program: find it by the toggle's
+    // `aria-controls`, and open the drawer first when it is there, as VS Code reveals a view's container.
+    const controlled = toggle.getAttribute("aria-controls");
+    const panel = (controlled === null ? null : document.getElementById(controlled)) ?? scope.querySelector<HTMLElement>(".tkr-program-reference");
+    if (panel !== null && !(scope instanceof Node && scope.contains(panel))) revealDrawer();
+    queueMicrotask(() => panel?.querySelector<HTMLInputElement>("input[type=search]")?.focus());
+  });
   return true;
 }
 
@@ -90,6 +110,7 @@ export function WorkbenchCommandBar({
   menuIconUrl,
   menuTitle,
   version,
+  symbols,
 }: CommandPaletteProps) {
   const [paletteId] = useState(() => `tkr-palette-${++palettesMade}`);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -209,12 +230,18 @@ export function WorkbenchCommandBar({
           setHelpDocument(fieldHelp);
         } else if (paletteOpen) closePalette();
         else openPalette("");
+      } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing && event.key.toLowerCase() === "t" && symbols !== undefined) {
+        // VS Code's Go to Symbol in Workspace. A browser may keep Ctrl/Cmd+T for a new tab; `#` in the palette is the same.
+        event.preventDefault();
+        event.stopPropagation();
+        openPalette("#");
       } else if (cmdOrCtrl && event.shiftKey && event.key.toLowerCase() === "p") {
         event.preventDefault();
         event.stopPropagation();
         if (paletteOpen) closePalette();
         else openPalette("");
-      } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing && event.key.toLowerCase() === "s") {
+      } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing
+        && event.key.toLowerCase() === "s" && registry.getCommand("file.save")?.disabled !== true) {
         event.preventDefault();
         event.stopPropagation();
         registry.execute("file.save");
@@ -222,7 +249,8 @@ export function WorkbenchCommandBar({
         const target = event.target instanceof Element ? event.target : null;
         const insideMonaco = target !== null && target.closest(".monaco-editor") !== null;
         const closeFromField = !insideMonaco && target !== null && target.closest("input, textarea") !== null;
-        if (closeFromField || target === null || target.closest("select, [contenteditable]:not([contenteditable='false']), .monaco-editor") === null) {
+        // Monaco has no tab-close command of its own; Ctrl/Cmd+W stays the workbench's guarded close action.
+        if (closeFromField || insideMonaco || target === null || target.closest("select, [contenteditable]:not([contenteditable='false'])") === null) {
           event.preventDefault();
           event.stopPropagation();
           registry.execute("file.close");
@@ -305,13 +333,21 @@ export function WorkbenchCommandBar({
       },
       onOpenPalette: (prefix) => openPalette(prefix),
     });
-    return createCommandRegistry([...standard, ...extraCommands,
+    const symbolCommands: WorkbenchCommand[] = symbols === undefined ? [] : [{
+      id: "go.symbolInProject",
+      category: "Go",
+      label: "Go to Symbol in Project…",
+      shortcut: "Ctrl+T",
+      description: "Find a function, class or label in any of the game's programs by name, and open it. Lists the declarations each program makes in its own text, matching the typed text anywhere in the name, ignoring case; the same as typing # in the command palette.",
+      run: () => openPalette("#"),
+    }];
+    return createCommandRegistry([...standard, ...symbolCommands, ...extraCommands,
       {
         id: "help.rpgcodeReference",
         category: "Help",
         label: "Open RPGCode Quick Reference",
         run: () => {
-          if (!openProgramReference(lastProgramViewRef.current)) {
+          if (!openProgramReference(lastProgramViewRef.current, () => layout?.show("tileset"))) {
             setHelpNotice("Open a program to search and insert RPGCode built-ins.");
             queueMicrotask(() => menuButtonRef.current?.focus());
           }
@@ -348,7 +384,7 @@ export function WorkbenchCommandBar({
         run: () => setHelpDocument({ title: "What's New", markdown: WHATS_NEW_MARKDOWN }),
       },
     ]);
-  }, [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, extraCommands]);
+  }, [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, extraCommands, symbols]);
 
   const registry = externalRegistry ?? defaultRegistry;
   const commandsSnapshot = useDocumentSnapshot(registry);
@@ -525,7 +561,40 @@ export function WorkbenchCommandBar({
     if (scope !== null && scope !== undefined) return connectEditorCommands(scope, registry);
   }, [registry]);
 
-  const filtered = registry.filter(query, projectFiles, onOpenPath);
+  const symbolMode = symbols !== undefined && query.startsWith("#");
+  const [symbolResults, setSymbolResults] = useState<{ readonly query: string; readonly items: readonly WorkbenchCommand[]; readonly message: string | null } | null>(null);
+  useEffect(() => {
+    if (!paletteOpen || !symbolMode || symbols === undefined) return;
+    let current = true;
+    const wanted = query.slice(1).trim();
+    const timer = setTimeout(() => {
+      void symbols.search(wanted).then((answer) => {
+        if (!current) return;
+        if (!answer.ok) {
+          setSymbolResults({ query, items: [], message: answer.message });
+          return;
+        }
+        const items = answer.symbols.slice(0, SYMBOL_LIMIT).map((symbol, index): WorkbenchCommand => ({
+          id: `symbol:${index}:${symbol.path}:${symbol.line}`,
+          category: "Go",
+          label: `${symbol.name} — ${symbol.path}:${symbol.line + 1}`,
+          description: `${SYMBOL_LABELS[symbol.kind]} ${symbol.name}, declared in ${symbol.path} on line ${symbol.line + 1}.`,
+          run: () => symbols.open(symbol),
+        }));
+        setSymbolResults({ query, items, message: null });
+      });
+    }, 120);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [paletteOpen, symbolMode, query, symbols]);
+  const filtered = symbolMode ? (symbolResults?.items ?? []) : registry.filter(query, projectFiles, onOpenPath);
+  const emptyText = !symbolMode
+    ? "No matching commands or project files."
+    : symbolResults === null || symbolResults.query !== query
+      ? "Searching the project's programs…"
+      : symbolResults.message ?? "No matching functions, classes or labels in the project's programs.";
   const clampedIndex = filtered.length === 0 ? 0 : Math.min(selectedIndex, filtered.length - 1);
 
   const selectedCommandId = filtered[clampedIndex]?.id;
@@ -550,7 +619,7 @@ export function WorkbenchCommandBar({
       menuButtonRef.current?.focus();
     }
     if (registry.getCommand(item.id) !== undefined) registry.execute(item.id);
-    else if (item.id.startsWith("open:")) void item.run();
+    else if (item.id.startsWith("open:") || item.id.startsWith("symbol:")) void item.run();
   };
 
   const categoryItems = registry.byCategory(activeCategory);
@@ -565,15 +634,25 @@ export function WorkbenchCommandBar({
           ref={menuButtonRef}
           type="button"
           class="tkr-app-menu-button"
-          aria-label="Application menu"
+          aria-label={menuIconUrl === undefined ? "Application menu" : undefined}
+          aria-labelledby={menuIconUrl === undefined ? undefined : `${paletteId}-app-menu-label ${paletteId}-app-menu-purpose`}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
           title={menuTitle === undefined ? "Application menu" : `${menuTitle} · Application menu`}
           onClick={() => setMenuOpen(!menuOpen)}
         >
-          {menuIconUrl === undefined
-            ? <span class="tkr-app-menu-icon" aria-hidden="true">☰</span>
-            : <img class="tkr-app-menu-icon tkr-app-menu-brand" src={menuIconUrl} alt="" width={20} height={20} />}
+          {menuIconUrl === undefined ? <span class="tkr-app-menu-icon" aria-hidden="true">☰</span> : (
+            <>
+              <span class="tkr-app-menu-brand-wrap" aria-hidden="true">
+                <img class="tkr-app-menu-icon tkr-app-menu-brand" src={menuIconUrl} alt="" width={20} height={20} />
+                <svg class="tkr-app-menu-indicator" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+                  <path d="M2 3h8M2 6h8M2 9h8" />
+                </svg>
+              </span>
+              <span id={`${paletteId}-app-menu-label`} class="tkr-app-menu-label">Reawakened Editor</span>
+              <span id={`${paletteId}-app-menu-purpose`} class="tkr-visually-hidden">Application menu</span>
+            </>
+          )}
         </button>
         {menuOpen ? (
           <div ref={menuPopupRef} class="tkr-app-menu-popup" role="menu" aria-label="Application menu">
@@ -665,7 +744,9 @@ export function WorkbenchCommandBar({
                 aria-activedescendant={filtered.length === 0 ? undefined : `${paletteId}-option-${clampedIndex}`}
                 class="tkr-command-palette-input"
                 aria-label="Search commands and files"
-                placeholder="Type a command or file name (prefix with > for commands only)…"
+                placeholder={symbols === undefined
+                  ? "Type a command or file name (prefix with > for commands only)…"
+                  : "Type a command or file name (> for commands only, # for symbols)…"}
                 value={query}
                 onInput={(event) => {
                   setQuery(event.currentTarget.value);
@@ -675,10 +756,17 @@ export function WorkbenchCommandBar({
             </div>
             <ul id={`${paletteId}-results`} class="tkr-command-palette-list" role="listbox" aria-label="Matching commands and files">
               {filtered.length === 0 ? (
-                <li class="tkr-command-palette-empty">No matching commands or project files.</li>
+                <li class="tkr-command-palette-empty" role="status">{emptyText}</li>
               ) : (
                 filtered.map((item, index) => (
-                  <li key={item.id} id={`${paletteId}-option-${index}`} role="option" aria-selected={index === clampedIndex} aria-disabled={item.disabled}>
+                  <li
+                    key={item.id}
+                    id={`${paletteId}-option-${index}`}
+                    role="option"
+                    aria-selected={index === clampedIndex}
+                    aria-disabled={item.disabled}
+                    aria-describedby={item.disabledReason === undefined ? undefined : `${paletteId}-option-${index}-reason`}
+                  >
                     <button
                       type="button"
                       class={index === clampedIndex ? "tkr-command-palette-option tkr-command-palette-option-active" : "tkr-command-palette-option"}
@@ -690,7 +778,7 @@ export function WorkbenchCommandBar({
                       <span class="tkr-command-palette-category">{item.category}</span>
                       <span class="tkr-command-palette-label">{item.label}</span>
                       {item.disabled === true && item.disabledReason !== undefined
-                        ? <span class="tkr-command-palette-reason">{item.disabledReason}</span> : null}
+                        ? <span id={`${paletteId}-option-${index}-reason`} class="tkr-command-palette-reason">{item.disabledReason}</span> : null}
                       {item.shortcut === undefined ? null : <kbd class="tkr-command-kbd">{item.shortcut}</kbd>}
                     </button>
                   </li>

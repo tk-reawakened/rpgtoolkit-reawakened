@@ -3,7 +3,8 @@
 import { after, afterEach, before, test } from "node:test";
 import { equal, ok, throws } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { bindCommands, createCommandRegistry, defineCommands, type CommandRegistry } from "@tk-reawakened/editor-model";
+import { bindCommands, createCommandRegistry, createLayoutModel, defineCommands, type CommandRegistry } from "@tk-reawakened/editor-model";
+import type { WorkbenchCommandBar as WorkbenchCommandBarType } from "../dist/command-palette.js";
 
 type Toolkit = typeof import("../dist/command-scope.js");
 type Adapter = typeof import("../dist/editor-commands.js");
@@ -13,6 +14,7 @@ let render: typeof import("preact").render;
 let useState: typeof import("preact/hooks").useState;
 let toolkit: Toolkit;
 let connectEditorCommands: Adapter["connectEditorCommands"];
+let WorkbenchCommandBar: typeof WorkbenchCommandBarType;
 
 before(async () => {
   GlobalRegistrator.register();
@@ -21,6 +23,8 @@ before(async () => {
   ({ useState } = await import("preact/hooks"));
   toolkit = await import("../dist/command-scope.js");
   ({ connectEditorCommands } = await import("../dist/editor-commands.js"));
+  // Register the DOM globals before loading editor UI modules, which bind browser APIs at import time.
+  ({ WorkbenchCommandBar } = await import("../dist/command-palette.js"));
 });
 after(() => GlobalRegistrator.unregister());
 
@@ -72,10 +76,32 @@ async function mountShelf(menu = false): Promise<HTMLElement> {
   await act(() => { render(h(ShelfView, { menu }), host); });
   return host.querySelector<HTMLElement>("section.shelf")!;
 }
+const unavailableCommands = defineCommands<{ readonly run: () => void }>([
+  {
+    id: "game.openSettings",
+    label: "Game settings",
+    description: "Open the editable settings for the active game.",
+    category: "View",
+    enabled: () => "Open a game to edit its settings",
+    run: (context) => context.run(),
+  },
+]);
+function UnavailableView() {
+  const commands = toolkit.useEditorCommands(unavailableCommands, { run: () => {} });
+  return h(toolkit.CommandScope, { commands, as: "section" },
+    h(toolkit.CommandButton, { command: "game.openSettings", class: "tkr-game-settings", focusableWhenDisabled: true }),
+    h(toolkit.CommandMenuItem, { command: "game.openSettings" }));
+}
+async function mountUnavailable(): Promise<HTMLElement> {
+  host = document.createElement("div");
+  document.body.append(host);
+  await act(() => { render(h(UnavailableView, {}), host); });
+  return host.querySelector<HTMLElement>("section")!;
+}
 const count = (root: HTMLElement): string => root.querySelector(".count")!.textContent ?? "";
 const buttons = (root: HTMLElement, id: string): HTMLButtonElement[] => Array.from(root.querySelectorAll<HTMLButtonElement>(`[data-command="${id}"]`));
 
-test("controls drawn from a command take its label, icon, shortcut and enabled state, and run it", async () => {
+test("controls drawn from a command take its label, icon, shortcut and native disabled state", async () => {
   const shelf = await mountShelf();
   ok(shelf.hasAttribute("data-tkr-command-scope"), "the view's own root is the scope; no wrapper element");
   const [text, icon] = buttons(shelf, "shelf.add");
@@ -86,7 +112,8 @@ test("controls drawn from a command take its label, icon, shortcut and enabled s
   ok(icon!.querySelector("svg") !== null);
   const [clear] = buttons(shelf, "shelf.clear");
   equal(clear!.textContent, "Empty it", "a view may word the button for its place");
-  equal(clear!.disabled, true);
+  equal(clear!.disabled, true, "reasoned commands retain native disabled semantics by default");
+  equal(clear!.getAttribute("aria-disabled"), null);
   equal(clear!.title, "The shelf is already empty", "a disabled control says why");
 
   await act(() => { text!.click(); });
@@ -95,9 +122,25 @@ test("controls drawn from a command take its label, icon, shortcut and enabled s
   await act(() => { icon!.click(); });
   equal(count(shelf), "2");
   equal(buttons(shelf, "shelf.add")[0]!.disabled, true);
+  equal(buttons(shelf, "shelf.add")[0]!.getAttribute("aria-disabled"), null);
   equal(buttons(shelf, "shelf.add")[0]!.title, "The shelf is full");
   equal(exposed!.execute("shelf.add"), false, "the registry refuses a disabled command too");
   equal(count(shelf), "2");
+});
+
+test("disabled commands keep their reason available to keyboard and assistive technology", async () => {
+  const root = await mountUnavailable();
+  const controls = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-command="game.openSettings"]'));
+  equal(controls.length, 2);
+  for (const control of controls) {
+    equal(control.disabled, false, "a reasoned disabled command remains focusable");
+    equal(control.getAttribute("aria-disabled"), "true");
+    const reasonId = control.getAttribute("aria-describedby");
+    ok(reasonId !== null);
+    equal(root.querySelector(`#${reasonId}`)?.textContent, "Open a game to edit its settings");
+    control.focus();
+    equal(document.activeElement, control);
+  }
 });
 
 test("a scope dispatches its key bindings, except where a text field owns the key", async () => {
@@ -127,7 +170,9 @@ test("a command menu lists commands, moves with arrows, runs one and closes, and
   equal(menu.getAttribute("aria-label"), "Shelf actions");
   const items = Array.from(menu.querySelectorAll<HTMLButtonElement>("[role=menuitem]"));
   equal(items.length, 2);
-  equal(items[1]!.disabled, true, "Clear shelf is disabled on an empty shelf");
+  equal(items[1]!.disabled, false, "the disabled item remains keyboard-focusable to expose its reason");
+  equal(items[1]!.getAttribute("aria-disabled"), "true");
+  ok(items[1]!.getAttribute("aria-describedby") !== null);
   ok(items[0]!.querySelector("kbd")?.textContent === "Ctrl+Shift+A");
   await act(() => { items[0]!.click(); });
   equal(count(shelf), "1");
@@ -167,6 +212,37 @@ test("a control naming an undefined command fails loudly", () => {
   throws(() => render(h(toolkit.CommandButton, { command: "shelf.add" }), host), /not inside a CommandScope/);
 });
 
+test("the workbench's platform Save shortcut executes exactly one registered command", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  let saves = 0;
+  const registry = createCommandRegistry([{
+    id: "file.save",
+    category: "File",
+    label: "Save active document",
+    run: () => { saves++; },
+  }]);
+  const fs = { list: async () => ({ ok: true as const, value: [] }) };
+  await act(() => {
+    render(h(WorkbenchCommandBar, {
+      layout: createLayoutModel([]),
+      fs,
+      projectLayout: { projectFolder: "" },
+      onOpenPath: () => {},
+      commands: registry,
+    }), host);
+  });
+  const event = new KeyboardEvent("keydown", {
+    key: "s",
+    bubbles: true,
+    cancelable: true,
+    ...(process.platform === "darwin" ? { metaKey: true } : { ctrlKey: true }),
+  });
+  await act(() => { window.dispatchEvent(event); });
+  equal(event.defaultPrevented, true, "the platform Save chord is consumed by the workbench");
+  equal(saves, 1, "one real shortcut dispatches one registered Save");
+});
+
 test("the workbench lists a focused scope's declared commands once, follows focus, and refuses a stale command", async () => {
   const workbench = document.createElement("div");
   workbench.innerHTML = '<div class="tkr-editor-slot"><div data-tkr-editor="Board"><button>Paint</button></div></div><button id="palette">Palette</button>';
@@ -195,6 +271,37 @@ test("the workbench lists a focused scope's declared commands once, follows focu
   await act(() => { void captured.run(); });
   equal(count(shelf), "1", "a command captured before the focus change does not act");
 });
+
+test("a focused child command scope keeps parent commands discoverable and targets that child", async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  const opened: string[] = [];
+  const command = (location: string) => createCommandRegistry([{
+    id: "problems.openLocation", label: "Open problem or bookmark", category: "Go",
+    run: () => { opened.push(location); },
+  }]);
+  let refreshed = 0;
+  const parent = createCommandRegistry([{
+    id: "problems.refresh", label: "Check All Programs Again", category: "View", run: () => { refreshed += 1; },
+  }]);
+  const row = (id: string, location: string) => h(toolkit.CommandScope, { commands: command(location), as: "span" },
+    h(toolkit.CommandButton, { command: "problems.openLocation", id }, location));
+  render(h(toolkit.CommandScope, { commands: parent, as: "div" }, [
+    row("first-row", "first.prg:2"), row("second-row", "second.prg:9"),
+  ]), host);
+  const registry = createCommandRegistry();
+  dispose = connectEditorCommands(host, registry);
+
+  await act(() => { host.querySelector<HTMLButtonElement>("#second-row")!.focus(); });
+
+  equal(registry.getCommands().filter(({ id }) => id === "problems.openLocation").length, 1);
+  ok(registry.getCommands().some(({ id }) => id === "problems.refresh"), "the parent panel action stays discoverable");
+  await act(() => { registry.execute("problems.refresh"); });
+  equal(refreshed, 1, "the palette executes the parent action through its original scope");
+  await act(() => { registry.execute("problems.openLocation"); });
+  equal(opened.join(","), "second.prg:9", "the palette command acts on the focused row, not its first sibling");
+});
+
 
 test("nested editor panels and History previews do not take Save from the active document", async () => {
   host = document.createElement("div");
@@ -234,4 +341,45 @@ test("nested editor panels and History previews do not take Save from the active
   await firstSave.run();
   registry.execute("file.save");
   equal(saved.join(","), "first,first,second", "Save follows the active tab, never the visible preview or an old command");
+});
+
+test("Ctrl/Cmd+T opens the palette in symbol mode; # lists the project's symbols and choosing one opens it (TOOL-14, #5219)", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  host = document.createElement("div");
+  document.body.append(host);
+  const searched: string[] = [];
+  const opened: string[] = [];
+  const symbols = {
+    search: async (query: string) => {
+      searched.push(query);
+      return { ok: true as const, symbols: [{ name: "helper", kind: "function" as const, path: "Prg/lib.prg", line: 1, character: 9 }] };
+    },
+    open: (symbol: { readonly path: string; readonly line: number }) => { opened.push(`${symbol.path}:${symbol.line}`); },
+  };
+  const registry = createCommandRegistry([]);
+  const fs = { list: async () => ({ ok: true as const, value: [] }) };
+  await act(() => {
+    render(h(WorkbenchCommandBar, { layout: createLayoutModel([]), fs, projectLayout: { projectFolder: "" }, onOpenPath: () => {}, commands: registry, symbols }), host);
+  });
+  await act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "t", bubbles: true, cancelable: true, ...(process.platform === "darwin" ? { metaKey: true } : { ctrlKey: true }) }));
+  });
+  const input = host.querySelector<HTMLInputElement>(".tkr-command-palette-input");
+  ok(input !== null, "the palette opened");
+  equal(input.value, "#");
+  equal(host.querySelector(".tkr-command-palette-empty")?.textContent, "Searching the project's programs…");
+  await act(() => {
+    input.value = "#help";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    t.mock.timers.tick(120);
+    await Promise.resolve();
+  });
+  equal(searched.at(-1), "help");
+  const option = host.querySelector<HTMLButtonElement>(".tkr-command-palette-option");
+  equal(option?.querySelector(".tkr-command-palette-label")?.textContent, "helper — Prg/lib.prg:2");
+  await act(() => { option?.click(); });
+  equal(opened.join(), "Prg/lib.prg:1");
+  ok(registry.getCommand("go.symbolInProject") === undefined, "the palette's own registry holds the command, not the host's");
 });

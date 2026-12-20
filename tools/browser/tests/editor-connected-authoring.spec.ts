@@ -144,7 +144,9 @@ test("browser connected authoring follows shared graphics and local programs int
     spriteEditor: async () => {
       const sprite = pane().getByRole("region", { name: "item sprite graphics", exact: true });
       await expect(sprite).toBeVisible();
-      return sprite;
+      // The browser shows an item like a character: the stage stays in the editor, and the selected stance's
+      // animation fields and actions are in the Item inspector drawer.
+      return sprite.or(page.getByRole("complementary", { name: "Item inspector", exact: true }));
     },
     animationEditor: async () => {
       const animation = pane().locator(".tkr-animation-editor");
@@ -162,7 +164,7 @@ test("browser connected authoring follows shared graphics and local programs int
     openDocument: openFile,
     revealRun: async () => {
       await page.getByRole("tab", { name: "Running game", exact: true }).click();
-      await expect(page.locator('iframe[title="Running game"]')).toBeVisible();
+      await expect(page.locator('iframe[title="Running game"]')).toBeFocused();
     },
     returnToAnimation: async () => {
       await page.getByRole("button", { name: "Return to board", exact: true }).click();
