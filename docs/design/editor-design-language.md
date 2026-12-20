@@ -64,16 +64,17 @@ Persist view state separately from document content. Hiding/recreating a shelf o
 
 ## Consistency across editors
 
-Compare [Brookvale on the board](captures/ux-review-2026-12/mock-board.jpg) with [Mira Vale in the character editor](captures/ux-review-2026-12/mock-character.jpg) in the [connected editor mockup](connected-editor/README.md). A creator switching tabs can keep looking in the same places to navigate, save and run. The work in the centre determines what changes around it.
+Switch between these three tabs in one project. The file tree, document tabs, command search, Save and Run stay in place. The centre and right drawer adapt to the active document.
 
-| Keep stable | Board | Character |
-| --- | --- | --- |
-| Project actions and navigation | Game tree, document tabs, search, Save All and Run Game | Same controls, order and meaning |
-| Main task in the centre | Paint on the canvas with the current brush | Edit identity and starting stats in Overview |
-| Inspector supports the task | Selecting an NPC reveals activation and placement | A sprite preview links to Appearance |
-| Reference beside its actions | Open the selected NPC's shared definition | Choose a profile image or open the current one |
+| Browser capture | Main task | Right drawer | What to simplify |
+| --- | --- | --- | --- |
+| [Town board](captures/workbench-2026-12-20/board.jpg) | Paint on the canvas beside the scene outline | Board settings and selection | Keep **No selection** in the inspector. Move key instructions to help. |
+| [Rowan](captures/workbench-2026-12-20/character.jpg) | Edit identity and starting stats in Overview | Map sprite and **Edit appearance** | Use **No profile picture** once. The adjacent pickers already show how to add one. |
+| [Shopkeeper program](captures/workbench-2026-12-20/program.jpg) | Write RPGCode beside its outline | Searchable command reference | Keep **Find a command** and the results. Show documentation when a command is selected. |
 
-Use the mockup for placement and hierarchy. Apply the [copy rule](#interface-copy-and-progressive-disclosure) even where an older mock label runs longer. A new editor inherits these roles without needing every pane or the character editor's section list.
+These captures show the browser editor on 2026-12-20 at `a24408ec7` (Chromium 156, dark theme, 1440 × 900). To reproduce, create a browser storage project named Brookvale with **BASIC DEMO! adventure**. In Files, open `Boards/town.brd`, `Chrs/rowan.tem` and `Prg/shopkeeper.prg` in order. The last column proposes improvements to the captured UI.
+
+Use the [mockup](connected-editor/README.md) for placement and hierarchy, with the [recorded differences](#recorded-differences-definition-editors-2026-12-16) below. Apply the [copy rule](#interface-copy-and-progressive-disclosure) to new work even where a reference runs longer. A new editor inherits these roles without needing every pane or the character editor's section list.
 
 ### Reuse before adding
 
@@ -192,7 +193,7 @@ Feature behavior stays in `editor-ui`, document authority in the existing model/
 
 ## Validation and contribution rule
 
-Compare a changed view with the closest mockup and a second editor that uses the same control. Check three things in review.
+Compare the running view with the closest mockup and a second editor that uses the same control. Check the revision before relying on an older capture. Check three things in review.
 
 - Can the creator start the main task without opening **Advanced** or reading instructions?
 - Does the same action look, work and return focus consistently in both editors? Which shared control or native pattern provides it?

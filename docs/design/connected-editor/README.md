@@ -2,7 +2,7 @@
 
 Download [the interactive mockup](connected-editor.zip), extract it and open `connected-editor.html` in a browser. It opens in the program editor. Use the Game tree or the centered command palette to visit other documents. Edits last for the page session.
 
-For a quick comparison, switch between [Brookvale](../captures/ux-review-2026-12/mock-board.jpg) and [Mira Vale](../captures/ux-review-2026-12/mock-character.jpg). Notice which controls stay put and how selection changes the inspector. The [shared guidelines](../editor-design-language.md#consistency-across-editors) explain how to apply those patterns in another editor.
+The [shared guidelines](../editor-design-language.md#consistency-across-editors) compare the running browser editor's board, character and program views. Use those dated captures to see how the IDE workbench applies this concept.
 
 ## Programs and references
 
