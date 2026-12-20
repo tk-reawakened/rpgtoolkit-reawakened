@@ -120,13 +120,13 @@ test("the viewer draws BMP, PNG, JPEG and GIF at 1:1 and zoomed, keys a colour i
   expect(await canvasPixel(page, 1, 0)).toEqual([10, 20, 30, 255]);
   expect(await canvas(page).evaluate((element) => (element as HTMLCanvasElement).width)).toBe(3);
   // The stylesheet the viewer's rules live in was actually served: without it the overlay is unstyled and the
-  // proof above still passes. The stage scrolls and carries the transparency checkerboard.
+  // proof above still passes. The stage scrolls and the art carries the transparency checkerboard.
   const stage = viewer(page).locator(".tkr-image-viewer-stage");
   expect(await stage.evaluate((element) => getComputedStyle(element).overflow)).toBe("auto");
-  expect(await stage.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("conic-gradient");
+  await expect(canvas(page)).toHaveCSS("background-image", /repeating-conic-gradient/);
 
   // Zoomed: the canvas keeps the file's pixels and is displayed larger with hard edges.
-  await viewer(page).locator('[data-command="imageViewer.zoomIn"]').click();
+  await viewer(page).getByRole("button", { name: "Zoom In", exact: true }).click();
   await expect(canvas(page)).toHaveAttribute("data-zoom", "2");
   await expect(viewer(page).locator(".tkr-image-viewer-dimensions")).toContainText("zoom 2:1");
   expect(await canvas(page).evaluate((element) => (element as HTMLCanvasElement).width)).toBe(3);

@@ -39,6 +39,7 @@ export interface AudioPlayerCommandContext {
 export const AUDIO_PLAYER_COMMANDS = defineCommands<AudioPlayerCommandContext>([
   {
     id: "audioPlayer.play",
+    icon: "play",
     label: "Play",
     description: "Plays the open sound from the beginning, replacing any sound already playing in this host. Technically, hands the file's own bytes to the host's audio output with the chosen SoundFont for a MIDI file, or plays the chosen project MIDI song through the open SoundFont while testing a bank, and reports the position and length from the file's header on the engine's 60 Hz tick; the asset and the game settings are never changed.",
     category: "Run",
@@ -47,6 +48,7 @@ export const AUDIO_PLAYER_COMMANDS = defineCommands<AudioPlayerCommandContext>([
   },
   {
     id: "audioPlayer.stop",
+    icon: "stop",
     label: "Stop",
     description: "Stops the sound this player started and returns the position to the beginning. It does not change the asset.",
     category: "Run",
@@ -55,6 +57,7 @@ export const AUDIO_PLAYER_COMMANDS = defineCommands<AudioPlayerCommandContext>([
   },
   {
     id: "audioPlayer.toggleLoop",
+    icon: "repeat",
     label: "Loop",
     description: "Turns looping on or off for this preview. A looped sound wraps from its end back to the beginning on the engine's 60 Hz tick; a one-shot sound stops by itself at its own length. The setting belongs to this view only and is never saved.",
     category: "Run",

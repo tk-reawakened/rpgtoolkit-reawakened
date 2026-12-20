@@ -1233,6 +1233,32 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           {Array.from({ length: 16 }, (_, index) => <option key={index} value={String(index)}>{index}: {DOS_COLOR_LABELS[index]}</option>)}
         </select></div>
         </section> : null}
+        {surface === "tile" ? <section aria-label="Tile actions">
+          <h3>Tile actions</h3>
+          <div class="tkr-tile-actions">
+            {active === undefined ? null : <span ref={effectsTrigger}><CommandButton command="tilesetArt.openEffects" aria-expanded={previewOrigin?.kind === "effects"}
+              aria-controls={previewOrigin?.kind === "effects" ? `${ids}-preview` : undefined} /></span>}
+            {importButton}
+            {grabberButton}
+            {tileDestination === undefined || active === undefined ? null : <span ref={destinationTrigger}><CommandButton command="tilesetDestination.open" /></span>}
+            {active === undefined ? null : <CommandButton command="tilesetArt.clear" />}
+            <CommandButton command="tilesetArt.exportIso" />
+          </div>
+          {active === undefined ? null : <details class="tkr-tile-more">
+            <summary>Cut, skew and scroll</summary>
+            <div class="tkr-tile-actions">
+              <CommandButton command="tilesetArt.cutUpperLeft" /><CommandButton command="tilesetArt.cutUpperRight" /><CommandButton command="tilesetArt.cutLowerLeft" /><CommandButton command="tilesetArt.cutLowerRight" /><CommandButton command="tilesetArt.skewRightWrap" /><CommandButton command="tilesetArt.skewLeftWrap" /><CommandButton command="tilesetArt.skewRightBroken" /><CommandButton command="tilesetArt.skewLeftBroken" />
+            </div>
+            <div class="tkr-tile-row"><label for={`${ids}-scroll-amount`}>Wrap-scroll pixels</label>
+              <input id={`${ids}-scroll-amount`} type="number" min="1" max={String(active.width)} step="1" value={scrollAmountInput} disabled={!canPaint} onInput={(event) => {
+                setScrollAmountInput(event.currentTarget.value);
+              }} />
+            </div>
+            <div class="tkr-tile-actions">
+              <CommandButton command="tilesetArt.scrollNorth" /><CommandButton command="tilesetArt.scrollSouth" /><CommandButton command="tilesetArt.scrollEast" /><CommandButton command="tilesetArt.scrollWest" />
+            </div>
+          </details>}
+        </section> : null}
         {hasTiles && !readOnly && capabilities.has("folderWrite") ? <p class="tkr-tileset-art-note" role="note">
         Shared tileset: saving an edit updates every board that uses that tile. The editor may not know all uses.
       </p> : null}
@@ -1412,12 +1438,6 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{isShapeTool(tool) ? "Drag, or press the start and then the end." : "Drag to draw."} Choose another tile in the sheet overview. Arrow keys move one pixel; Enter or Space uses the tool. Escape cancels.</p>
           <span>Pixel {cursor.x}, {cursor.y} · {active.width} px tiles</span>
         </div>
-        <ArtworkRepeatPreview
-        source={() => ({ width: active.width, height: active.height, data: active.pixels })}
-        version={active}
-        rect={[0, 0, active.width, active.height]}
-        label={`Tile ${selectedTile + 1}`}
-      />
       </div> : null}
       {previewOrigin === null ? null : <div id={`${ids}-preview`} class="tkr-tileset-art-effect-panel" ref={previewPanel}>
         {previewOrigin.kind === "effects"
@@ -1473,34 +1493,13 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           </div>
         </div>
         </section>
-        <section>
-          <details class="tkr-tile-more">
-            <summary>Cut, skew and scroll</summary>
-            <div class="tkr-tile-actions">
-              <CommandButton command="tilesetArt.cutUpperLeft" /><CommandButton command="tilesetArt.cutUpperRight" /><CommandButton command="tilesetArt.cutLowerLeft" /><CommandButton command="tilesetArt.cutLowerRight" /><CommandButton command="tilesetArt.skewRightWrap" /><CommandButton command="tilesetArt.skewLeftWrap" /><CommandButton command="tilesetArt.skewRightBroken" /><CommandButton command="tilesetArt.skewLeftBroken" />
-            </div>
-            <div class="tkr-tile-row"><label for={`${ids}-scroll-amount`}>Wrap-scroll pixels</label>
-          <input id={`${ids}-scroll-amount`} aria-label="Wrap-scroll pixels" type="number" min="1" max={String(active?.width ?? 1)} step="1" value={scrollAmountInput} disabled={!canPaint} onInput={(event) => {
-            setScrollAmountInput(event.currentTarget.value);
-          }} /></div>
-            <div class="tkr-tile-actions">
-              <CommandButton command="tilesetArt.scrollNorth" /><CommandButton command="tilesetArt.scrollSouth" /><CommandButton command="tilesetArt.scrollEast" /><CommandButton command="tilesetArt.scrollWest" />
-            </div>
-          </details>
-        </section>
+        <ArtworkRepeatPreview
+          source={() => ({ width: active.width, height: active.height, data: active.pixels })}
+          version={active}
+          rect={[0, 0, active.width, active.height]}
+          label={`Tile ${selectedTile + 1}`}
+        />
         </>}
-        <section>
-          <h3>Tile</h3>
-          <div class="tkr-tile-actions">
-            {active === undefined ? null : <span ref={effectsTrigger}><CommandButton command="tilesetArt.openEffects" aria-expanded={previewOrigin?.kind === "effects"}
-          aria-controls={previewOrigin?.kind === "effects" ? `${ids}-preview` : undefined} /></span>}
-            {importButton}
-            {grabberButton}
-            {tileDestination === undefined || active === undefined ? null : <span ref={destinationTrigger}><CommandButton command="tilesetDestination.open" /></span>}
-            {active === undefined ? null : <CommandButton command="tilesetArt.clear" />}
-            <CommandButton command="tilesetArt.exportIso" />
-          </div>
-        </section>
       </TilesetInspector> : null}
       </div>
     </CommandScope>

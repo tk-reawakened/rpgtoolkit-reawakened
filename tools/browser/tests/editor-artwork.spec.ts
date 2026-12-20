@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { Buffer } from "node:buffer";
 import { deflateSync } from "node:zlib";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { moveBoardCursor } from "./board-keyboard.ts";
 import { artworkSourceCodec, boardToScreen, clampViewport, type Viewport } from "@tk-reawakened/editor-model";
 import { BinaryReader, createEmptyBoard, createEmptyCharacter, expandTileToRgba, newProjectMainFile, readBoard, readTileBitmap, readTileset, TILE_BITMAP_MAGIC, tilesetDetail, writeBoard, writeCharacter, writeMainFile, writeTileBitmap, writeTileset } from "@tk-reawakened/core";
 import { readScene as readNativeScene, readTileset as readNativeTileset, writeTileset as writeNativeTileset } from "@tk-reawakened/native-data";
@@ -124,6 +125,7 @@ async function openExactValues(root: Locator): Promise<void> {
 
 const primary = (page: Page): Locator => page.locator("#settings");
 const tilesetDrawer = (page: Page): Locator => page.getByRole("complementary", { name: "Tileset inspector", exact: true });
+const tileActions = (page: Page): Locator => primary(page).getByRole("region", { name: "Tile actions", exact: true });
 const surface = (root: Locator): Locator => root.getByRole("img", { name: "Pixel canvas" });
 
 async function expectPixel(page: Page, canvas: Locator, x: number, y: number, rgba: readonly number[], size: PixelSize = 32): Promise<void> {
@@ -340,7 +342,7 @@ test("the workbench tileset drawer follows the editor and preserves unsaved shee
   await main.getByLabel("Pixel Y", { exact: true }).fill("7");
   await canvas.press("Enter");
   await canvas.press("ArrowRight");
-  await drawer.locator("summary", { hasText: "Cut, skew and scroll" }).press("Escape");
+  await drawer.getByRole("button", { name: "Repeat", exact: true }).press("Escape");
   await canvas.press("Enter");
   await canvas.press("Escape");
   await expectPixel(page, canvas, 4, 7, tilePixel(artBytes, 1, 4, 7));
@@ -531,7 +533,7 @@ test("actual browser exports a separate reopened ISO tileset without changing th
   const folder = await setup(page);
   const main = primary(page);
   const preview = tilesetDrawer(page).getByRole("img", { name: "Isometric tile preview", exact: true });
-  const exportButton = tilesetDrawer(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
+  const exportButton = tileActions(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
   await expect(preview).toBeVisible();
   await expect(exportButton).toBeEnabled();
   const projectionBefore = await preview.evaluate((surface) => {
@@ -587,7 +589,7 @@ test("actual browser offers ISO conversion for an empty tileset", async ({ page 
   if (!emptyTst.ok) throw emptyTst.error;
   const sourceBytes = Array.from(emptyTst.value);
   const folder = await setup(page, sourceBytes);
-  const exportButton = tilesetDrawer(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
+  const exportButton = tileActions(page).getByRole("button", { name: "Export Tileset as .iso", exact: true });
   await expect(exportButton).toBeVisible();
   await expect(exportButton).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent("download"), exportButton.click()]);
@@ -617,7 +619,7 @@ test("actual browser previews tile effects privately, refuses stale pixels and u
   await page.mouse.up();
   await expectPixel(page, canvas, 2, 4, marker);
   const baseline = changed(artBytes, [{ x: 2, y: 4, rgba: marker }]);
-  const launch = tilesetDrawer(page).getByRole("button", { name: "Open Tile Effects", exact: true });
+  const launch = tileActions(page).getByRole("button", { name: "Open Tile Effects", exact: true });
   const kind = main.getByRole("combobox", { name: "Effect", exact: true });
   const preview = main.getByRole("img", { name: "Effect preview", exact: true });
   const apply = main.getByRole("button", { name: "Apply Tile Effect", exact: true });
@@ -751,7 +753,7 @@ test("actual browser reviews one file crop and overwrites only the named legacy 
   const folder = await setup(page);
   const main = primary(page);
   const canvas = surface(main);
-  const launcher = tilesetDrawer(page).getByRole("button", { name: "Import Tile Image", exact: true });
+  const launcher = tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true });
   const crop = main.getByRole("img", { name: "Tile image crop", exact: true });
   const tileSelect = main.getByLabel("Tile", { exact: true });
   await openExactValues(main);
@@ -825,7 +827,7 @@ test("actual browser imports a pixel into an editable tileset session copy", asy
   await main.getByRole("button", { name: "Tile", exact: true }).click();
   await expect(canvas).toBeVisible();
   await expect(main.getByRole("note").filter({ hasText: "Shared tileset:" })).toHaveCount(0);
-  await tilesetDrawer(page).getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
+  await tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
   await expectPixel(page, main.getByRole("img", { name: "Tile image crop" }), 0, 0, pink);
   await expect(main.getByRole("option", { name: "Another tileset", exact: true })).toHaveAttribute("disabled", "");
   await main.getByRole("button", { name: "Replace Tile 1", exact: true }).press("Enter");
@@ -858,7 +860,7 @@ test("actual browser appends a reviewed tile to populated and empty legacy sets"
   await page.getByRole("button", { name: "Open project folder" }).click();
   await openFile(page, "Tiles/art.tst");
   const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
-  const launcher = tilesetDrawer(page).getByRole("button", { name: "Import Tile Image", exact: true });
+  const launcher = tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true });
   const region = main.getByRole("region", { name: "Tile image import" });
   const crop = main.getByRole("img", { name: "Tile image crop", exact: true });
   const destination = main.getByRole("combobox", { name: "Import destination", exact: true });
@@ -937,7 +939,7 @@ test("actual browser saves an image crop into new and existing tilesets without 
   const save = main.locator('[data-command="tilesetDestination.save"]');
   const crop = importPanel.getByRole("img", { name: "Tile image crop" });
   const start = async (name: string): Promise<void> => {
-    await tilesetDrawer(page).getByRole("button", { name: "Import Tile Image", exact: true }).click();
+    await tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true }).click();
     await expectPixel(page, crop, 1, 3, blue);
     await main.getByRole("combobox", { name: "Import destination", exact: true }).selectOption({ label: "Another tileset" });
     await filename.fill(name);
@@ -1021,7 +1023,7 @@ test("actual browser aligns an odd sheet, samples a source key, retains its draf
 
   const folder = await setup(page);
   const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
-  const openGrabber = tilesetDrawer(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
+  const openGrabber = tileActions(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
   const open = async () => {
     await openGrabber.click();
     const panel = main.getByRole("region", { name: "Tile Grabber — 70 × 32" });
@@ -1139,7 +1141,7 @@ test("actual browser saves ISO and legacy-16 tiles and runner renders their save
   }, inputs);
   const folder = await setup(page);
   const main = primary(page).getByRole("region", { name: "Tileset artwork", exact: true });
-  const openGrabber = tilesetDrawer(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
+  const openGrabber = tileActions(page).getByRole("button", { name: "Open Tile Grabber", exact: true });
 
   await openGrabber.click();
   const isoPanel = main.getByRole("region", { name: "Tile Grabber — 64 × 32" });
@@ -1240,10 +1242,10 @@ test("actual browser wrap-scroll rejects a blank amount and a full-period scroll
   const errors = observeErrors(page);
   await setup(page);
   const main = primary(page);
-  const drawer = tilesetDrawer(page);
-  await drawer.locator("summary").filter({ hasText: "Cut, skew and scroll" }).click();
-  const amount = drawer.getByLabel("Wrap-scroll pixels");
-  const scrollEast = drawer.getByRole("button", { name: "Wrap-scroll East", exact: true });
+  const actions = tileActions(page);
+  await actions.locator("summary").filter({ hasText: "Cut, skew and scroll" }).click();
+  const amount = actions.getByLabel("Wrap-scroll pixels");
+  const scrollEast = actions.getByRole("button", { name: "Wrap-scroll East", exact: true });
   await amount.fill("7");
   await amount.fill("0");
   await expect(scrollEast).toBeDisabled();
@@ -2642,7 +2644,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   expect(await storedBytes(page, folder, "Boards/source.brd")).toEqual(boardBytes);
 
   // Paint the empty cell and save: the intended cell shows the new pixel in the composed picture, and nothing else moved.
-  await page.getByRole("button", { name: "Column 2, row 1: empty", exact: true }).click();
+  await moveBoardCursor(page.getByRole("region", { name: "Board", exact: true }), 2, 1);
   await page.locator(".tkr-board-brush").click();
   await expect(page.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
@@ -2737,7 +2739,10 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await page.getByRole("button", { name: "Open project folder" }).click();
   await openFile(page, tilePath);
   const main = primary(page);
-  const tileSeams = main.getByRole("region", { name: "Repeat and neighbor preview" });
+  const drawer = tilesetDrawer(page);
+  const tileSeams = drawer.getByRole("region", { name: "Repeat and neighbor preview" });
+  const overview = main.getByRole("img", { name: /^Sheet overview/ });
+  await expect.poll(async () => (await overview.boundingBox())!.width).toBe(192);
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, pink, [288, 288]);
   await tileSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
@@ -2750,7 +2755,6 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
   await openExactValues(main);
   await main.getByRole("combobox", { name: "Tile", exact: true }).selectOption({ value: "0" });
-  const drawer = tilesetDrawer(page);
   const showSheet = async () => {
     await main.getByRole("button", { name: "Sheet", exact: true }).click();
     await drawer.getByRole("combobox", { name: "Sheet layout", exact: true }).selectOption(bitmapPath, { timeout: 5000 });
@@ -2760,7 +2764,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   };
   const canvas = await showSheet();
   await main.getByRole("button", { name: "Pencil", exact: true }).click(); // The sheet opens ready to select.
-  const sheetSeams = main.getByRole("region", { name: "Repeat and neighbor preview" });
+  const sheetSeams = drawer.getByRole("region", { name: "Repeat and neighbor preview" });
   const seamCanvas = sheetSeams.locator("canvas");
   await expectPixel(page, seamCanvas, 87, 21, pink, [288, 288]);
   await sheetSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
@@ -2777,11 +2781,12 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await sheetSeams.getByRole("button", { name: "Repeat", exact: true }).click();
   const cellGrid = main.getByRole("button", { name: "Cell grid", exact: true });
   await expect(cellGrid).toHaveAttribute("aria-pressed", "true");
-  const fitWidth = (await canvas.boundingBox())!.width;
+  const defaultWidth = (await canvas.boundingBox())!.width;
+  expect(defaultWidth).toBe(192);
   await cellGrid.click();
   await expect(cellGrid).toHaveAttribute("aria-pressed", "false");
   await main.getByRole("button", { name: "Zoom sheet in", exact: true }).click();
-  await expect.poll(async () => (await canvas.boundingBox())!.width).toBeGreaterThan(fitWidth);
+  await expect.poll(async () => (await canvas.boundingBox())!.width).toBe(defaultWidth * 2);
   await main.getByRole("button", { name: "Zoom sheet out", exact: true }).click();
   await cellGrid.click();
   await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
@@ -2958,7 +2963,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     const activeBoard = page.locator(`.tkr-board[data-board-path="${path}"]`);
     await expect(activeBoard.locator(".tkr-board-brush-state")).toHaveText("Stamp: ridge.tbm, 2 × 1 cells");
     await activeBoard.getByRole("button", { name: "Draw", exact: true }).click({ timeout: 5000 });
-    await activeBoard.getByRole("button", { name: `Column ${index + 1}, row ${index + 1}: empty`, exact: true }).press("Space", { timeout: 5000 });
+    await (await moveBoardCursor(activeBoard, index + 1, index + 1)).press("Space", { timeout: 5000 });
     await expect(activeBoard.locator(".tkr-board-state")).toHaveText("Unsaved changes");
     await page.getByRole("button", { name: "Save active editor", exact: true }).click();
     const read = async () => readBoard(new BinaryReader(new Uint8Array(await storedBytes(page, folder, path)), path));

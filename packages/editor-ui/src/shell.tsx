@@ -1,4 +1,5 @@
 import { bindCommands, createCommandRegistry, defineCommands, kindForPath, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type SessionMessageLog, type Tabs, type TreeOpenResult, type TreeRow, type Visits, type WorkbenchCommand } from "@tk-reawakened/editor-model";
+import { PANEL_SIZE_STEP } from "@tk-reawakened/editor-model";
 import type { FileSystemService, NativeMenuService, RunHandle } from "@tk-reawakened/platform-services";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
@@ -19,7 +20,7 @@ import { OutputView } from "./output-view.tsx";
 import type { ProblemsController } from "./problems-controller.ts";
 import { BookmarksView, PROBLEMS_COMMANDS, ProblemsCounts, ProblemsView } from "./problems-view.tsx";
 import type { OpenCurationReview } from "./curation-history.ts";
-import { Workbench } from "./workbench.tsx";
+import { PanelResizeHandle, Workbench } from "./workbench.tsx";
 import type { ScmService } from "@tk-reawakened/platform-services";
 
 interface ShellHistoryPanel {
@@ -312,7 +313,8 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const panelStates = useDocumentSnapshot({ getSnapshot: () => layout.getPanels(), subscribe: (listener) => layout.subscribe(listener) });
   // One switch for the right drawer (owner, 2026-12-17): the tileset browser and every editor's inspector share it, so it
   // stays closed from one tab to the next. Without the header's toggle only a program can bring its drawer back.
-  const drawerOpen = panelStates.find((panel) => panel.id === "tileset")?.visible ?? true;
+  const inspectorPanel = panelStates.find((panel) => panel.id === "tileset");
+  const drawerOpen = inspectorPanel?.visible ?? true;
   const definitionDrawerClosed = !drawerOpen && (browserHeader || (shelfPath !== null && /\.prg$/i.test(shelfPath)));
   const problemsShown = panelStates.some((panel) => (panel.id === "problems" || panel.id === "bookmarks") && panel.visible);
   useEffect(() => {
@@ -420,7 +422,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     >
       {returnMessage === null ? null : <p class="tkr-visit-message" role="status">{returnMessage}</p>}
       {packageOpenings === 0 ? null : <PackageDialog open={packageOpen} opened={packageOpenings} fs={fs} onPackage={onPackage} onDownload={onDownload} onClose={() => setPackageOpen(false)} />}
-      <div class="tkr-browser-authoring">
+      <div class={`tkr-browser-authoring${inspectorPanel === undefined ? "" : ` tkr-size-${inspectorPanel.size / PANEL_SIZE_STEP}`}`}>
       <div class="tkr-browser-editor-columns" data-split={splitAvailable && splitPane != null ? "true" : "false"}>
         <EditorSlot onElement={onEditorElement} className="tkr-editor-slot tkr-editor-slot-primary" onFocus={() => onEditorFocus?.("primary")} />
         {splitAvailable && splitPane != null ? (
@@ -442,8 +444,14 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           </section>
         ) : null}
       </div>
-      {onInspectorElement === undefined || !shelfBoard ? null : <InspectorSlot id={boardInspectorId} onElement={onInspectorElement} onVisibilityChange={setBoardInspectorVisible} />}
-      {onCharacterInspectorElement === undefined || !shelfContextual ? null : <InspectorSlot id={characterInspectorId} label={definitionInspectorLabel} closed={definitionDrawerClosed} onElement={onCharacterInspectorElement} />}
+      {onInspectorElement === undefined || !shelfBoard ? null : <>
+        {inspectorPanel === undefined || !boardInspectorVisible ? null : <PanelResizeHandle layout={layout} panel={inspectorPanel} controls={boardInspectorId} title="Inspector" {...(onToggleBoardInspector === undefined ? {} : { onHide: onToggleBoardInspector })} />}
+        <InspectorSlot id={boardInspectorId} onElement={onInspectorElement} onVisibilityChange={setBoardInspectorVisible} />
+      </>}
+      {onCharacterInspectorElement === undefined || !shelfContextual ? null : <>
+        {inspectorPanel === undefined || definitionDrawerClosed ? null : <PanelResizeHandle layout={layout} panel={inspectorPanel} controls={characterInspectorId} title="Inspector" />}
+        <InspectorSlot id={characterInspectorId} label={definitionInspectorLabel} closed={definitionDrawerClosed} onElement={onCharacterInspectorElement} />
+      </>}
       </div>
     </Workbench>
     </CommandProvider>

@@ -140,9 +140,11 @@ export async function runBoardPropertiesProof(host: BoardPropertiesProofHost, ex
   await expect(editor.getByLabel("Layer", { exact: true }).locator('option[value="0"]')).toHaveText("1 – Ground edited");
   await expect(editor.getByLabel("Layer", { exact: true }).locator('option[value="1"]')).toHaveText("2 – Canopy");
 
-  // The cursor belongs to this board view, not the visited definition.
-  const selected = editor.getByRole("button", { name: "Column 3, row 4: empty", exact: true });
-  await selected.click();
+  // Move the visible Board cursor without painting before visiting the linked board.
+  const boardCanvas = editor.getByRole("img", { name: "The board as the engine draws it", exact: true });
+  await expect(editor.locator(".tkr-board-status-cell")).toHaveText("Column 1, row 1");
+  for (const key of ["ArrowRight", "ArrowRight", "ArrowDown", "ArrowDown", "ArrowDown"]) await boardCanvas.press(key);
+  await expect(editor.locator(".tkr-board-status-cell")).toHaveText("Column 3, row 4");
   await properties().getByRole("button", { name: "Open North link", exact: true }).click();
   await host.settle();
   await host.expectBoard(PROPERTIES_NEIGHBOR);

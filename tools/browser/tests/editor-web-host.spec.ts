@@ -1560,11 +1560,17 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   const board = page.getByRole("region", { name: "Board", exact: true });
   await expect(board.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
   await board.getByLabel("Layer", { exact: true }).selectOption({ value: "1" });
-  await expect(board.getByRole("grid", { name: "Tiles on layer 2" })).toBeVisible();
-  await board.getByRole("button", { name: /^Column 1, row 1:/ }).press("ArrowRight");
-  const secondCell = board.getByRole("button", { name: /^Column 2, row 1:/ });
+  const cellGrid = board.getByRole("grid", { name: "Tiles on layer 2" });
+  await expect(cellGrid).toHaveCSS("clip-path", "inset(50%)");
+  const gridCell = cellGrid.getByRole("button", { name: /^Column 1, row 1:/ });
+  await expect(gridCell).toHaveAttribute("tabindex", "0");
+  await gridCell.press("ArrowRight");
+  const secondCell = cellGrid.getByRole("button", { name: /^Column 2, row 1:/ });
   await expect(secondCell).toBeFocused();
-  await secondCell.press("Space");
+  await expect(board.locator(".tkr-board-canvas")).toHaveCSS("outline-style", "solid");
+  const boardCanvas = board.getByRole("img", { name: "The board as the engine draws it", exact: true });
+  await boardCanvas.press("Space");
+  await expect(boardCanvas).toBeFocused();
   await expect(secondCell).toHaveAccessibleName("Column 2, row 1: starter.tst1");
   await expect(board.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", ""); // Layers is an open section of the board shelf since #2978.
   const layer1 = board.getByRole("checkbox", { name: "Layer 1", exact: true });

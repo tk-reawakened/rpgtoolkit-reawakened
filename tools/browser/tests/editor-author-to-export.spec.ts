@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { moveBoardCursor } from "./board-keyboard.ts";
 import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile, readTileBitmap, readZip, writeBoard, writeItem, writeTileBitmap } from "@tk-reawakened/core";
 import { provePackagePlayback } from "@tk-reawakened/editor-vscode-test/package-playback";
 
@@ -417,9 +418,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await expect(board).toBeVisible();
   await board.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
   await board.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
-  const firstCell = board.getByRole("button", { name: /^Column 1, row 1: / });
-  await firstCell.click();
-  await firstCell.press("Enter");
+  await (await moveBoardCursor(board, 1, 1)).press("Enter");
   const tileField = board.locator(".tkr-board-cell-row input");
   await expect(tileField).toBeFocused();
   await page.keyboard.type("village.tst1");
@@ -427,7 +426,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await page.keyboard.press("Enter");
   await expect(board.getByRole("button", { name: "Column 1, row 1: village.tst1", exact: true })).toBeVisible();
   await board.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
-  await board.getByRole("button", { name: /^Column 2, row 1: / }).click();
+  await moveBoardCursor(board, 2, 1);
   await board.getByRole("button", { name: /^Paint village\.tst tile 2 here$/ }).click();
   await expect(board.getByRole("button", { name: "Column 2, row 1: village.tst2", exact: true })).toBeVisible();
   // The stamp is applied whole with the real board brush; the saved board carries all four authored cells.
@@ -438,7 +437,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await stampBoard.locator(".tkr-tileset-browser select").selectOption(STAMP);
   await stampBoard.locator('[data-browser-reference="acceptance-stamp.tbm"] .tkr-tileset-browser-source').click();
   await expect(stampBoard.locator(".tkr-board-brush-state")).toHaveText("Stamp: acceptance-stamp.tbm, 2 × 2 cells");
-  await stampBoard.getByRole("button", { name: /^Column 4, row 2:/ }).press("Space");
+  await (await moveBoardCursor(stampBoard, 4, 2)).press("Space");
   await saveActive(page, START_BOARD);
   await expect.poll(async () => {
     const saved = decodeBoard(asm(await readProjectFile(page, folder, START_BOARD)), START_BOARD);
@@ -517,10 +516,10 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await fieldBoard.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
   await fieldBoard.locator(".tkr-tileset-browser select").selectOption("Tiles/village.tst");
   await fieldBoard.locator('[data-browser-reference="village.tst1"] .tkr-tileset-browser-source').click();
-  await fieldBoard.getByRole("button", { name: /^Column 1, row 1:/ }).click();
+  await moveBoardCursor(fieldBoard, 1, 1);
   await fieldBoard.getByRole("button", { name: /^Paint village\.tst tile 1 here$/ }).click();
   await fieldBoard.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
-  await fieldBoard.getByRole("button", { name: /^Column 2, row 1:/ }).click();
+  await moveBoardCursor(fieldBoard, 2, 1);
   await fieldBoard.getByRole("button", { name: /^Paint village\.tst tile 2 here$/ }).click();
   await saveActive(page, FIELD_BOARD);
 
