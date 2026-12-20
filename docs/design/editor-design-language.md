@@ -46,13 +46,48 @@ Examples: an old man's position belongs to the board inspector; his shared asset
 
 ## Focus and navigation
 
-Document tabs identify resources. Internal section navigation organizes one resource's tasks; it is visually subordinate and never creates another document. The character's Overview/Appearance/Moves/Equipment/Progression/Advanced grouping remains a design hypothesis to validate in 29.1, not a mandate for six document tabs. Board modes are tools, not documents.
+Document tabs identify resources. Internal navigation groups tasks within one resource and stays visually subordinate to its tab. The [character editor](definition-authoring-workspace.md#character-sections) groups its tasks into Overview, Appearance, Moves, Equipment, Progression and Advanced. Board modes belong in the tool area.
 
 Selection updates the inspector; Open visits the resource. Ordinary repeated Open focuses an existing suitable view. A deliberate split has its own viewport/selection and the same document authority. Returning from a related visit restores the origin's viewport, selection, active tool and brush without resetting accepted edits.
 
 Only one authoring view is active. The inspector and contextual commands follow it. Entering its inspector, outline, browser or toolbar retains that target; focusing another editor changes context. Two visible boards do not need a target dropdown or pin mode. Two views of one board can have different selections. Asynchronous actions capture the originating project/document/view/object; a later focus change cannot redirect their edit. A missing/closed origin produces a safe refusal or reconciliation rather than a guessed target.
 
 Persist view state separately from document content. Hiding/recreating a shelf or webview preserves the document and undo authority; browsing and layout changes never dirty a game file. All lifecycle details remain ADR 0022's contract.
+
+## Consistency across editors
+
+Compare [Brookvale on the board](captures/ux-review-2026-12/mock-board.jpg) with [Mira Vale in the character editor](captures/ux-review-2026-12/mock-character.jpg) in the [connected editor mockup](connected-editor/README.md). A creator switching tabs can keep looking in the same places to navigate, save and run. The work in the centre determines what changes around it.
+
+| Keep stable | Board | Character |
+| --- | --- | --- |
+| Project actions and navigation | Game tree, document tabs, search, Save All and Run Game | Same controls, order and meaning |
+| Main task in the centre | Paint on the canvas with the current brush | Edit identity and starting stats in Overview |
+| Inspector supports the task | Selecting an NPC reveals activation and placement | A sprite preview links to Appearance |
+| Reference beside its actions | Open the selected NPC's shared definition | Choose a profile image or open the current one |
+
+Use the mockup for placement and hierarchy. Apply the [copy rule](#interface-copy-and-progressive-disclosure) even where an older mock label runs longer. A new editor inherits these roles without needing every pane or the character editor's section list.
+
+### Reuse before adding
+
+1. **Find a peer.** Start with an editor that already supports the same action. Reuse its shared control and interaction, including keyboard behaviour, focus, validation and disabled state. For ordinary inputs, use labelled native controls with the [shared styles](editor-style-delivery.md#one-set-of-roles).
+2. **Compose existing parts.** Use [CommandButton and CommandMenuButton](../../packages/editor-ui/src/command-scope.tsx) for registered actions. A menu, shortcut and toolbar entry for the same action invoke the same command. Keep the verb, icon and enabled state consistent across those routes.
+3. **Share the repeated behaviour.** If two editors need the same reference row, share the value display, action order, missing state and focus return. Each editor supplies the asset type, supported actions and owning field. Keep specialised work such as painting on the canvas in its editor.
+4. **Explain a new pattern.** Identify the task the nearest pattern cannot handle. Add a reusable difference to the vocabulary below with a real example. Use shared `--tkr-*` roles for spacing, type, colour and focus. Avoid local copies of a control with slightly different styling.
+
+### Default visibility and placement
+
+Give each value one place to edit it. A preview can show the result and link back to its field. For example, **Edit appearance** leads from the sprite preview to **Appearance**. Keep the sprite controls there.
+
+| When the creator needs it | What to show | Example |
+| --- | --- | --- |
+| Throughout the task | The working surface, frequent tools and current state | Brush and tile sheet while painting |
+| After a selection or mode change | Only controls that apply to that context | NPC activation after selecting an NPC |
+| Occasionally | A named menu or collapsed section near the task | Script bindings under **Advanced** |
+| To resolve a problem | The problem at its source and a direct route to fix it | **Invalid value** beside a field. If collapsed, mark its section and let the creator jump to the field. |
+
+Hide unrelated actions. Keep an expected action in place when it is temporarily unavailable and show the missing prerequisite if unclear. For example, a required blank name gets **Name required** beside the field while **Create** is disabled.
+
+Use at most one visually primary action per group. A group of peers such as **Select**, **Paint** and **Shape** needs only a clear active state. Group related fields with headings and space. Remove repeated headings, nested cards and hints that restate a label, even if each fits the word limit.
 
 ## Shared component and action vocabulary
 
@@ -138,6 +173,12 @@ This maps responsibilities, not a claim every proposed shelf already ships. Exis
 Feature behavior stays in `editor-ui`, document authority in the existing model/host contracts, and host integrations behind platform-services. Do not force identical panel geometry across hosts or rebuild browser layout, focus, scheduling or controls for engine determinism.
 
 ## Validation and contribution rule
+
+Compare a changed view with the closest mockup and a second editor that uses the same control. Check three things in review.
+
+- Can the creator start the main task without opening **Advanced** or reading instructions?
+- Does the same action look, work and return focus consistently in both editors? Which shared control or native pattern provides it?
+- In a narrow pane, can the creator reach a hidden field with a problem by keyboard, correct it and return without losing a draft or selection?
 
 A new control or editor must answer: what document owns its data; where does it live; what does selection/Open/Create change; how does it return; what are its empty/error/read-only states; how is it reached by keyboard; and what happens in another host or narrow pane? Use an existing component pattern unless a task-specific difference is demonstrated. Add genuinely reusable patterns to this contract with a concrete consumer; keep specialist layout within its editor contract.
 
