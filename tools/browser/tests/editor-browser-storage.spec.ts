@@ -29,8 +29,10 @@ test("without a folder picker a project is created, reopened after a reload, dow
   await openEditor(page);
   await expect(page.getByRole("button", { name: "Open project folder" })).toBeHidden();
 
-  await page.getByRole("button", { name: "New project…" }).click();
+  await expect(page.locator("#first-board-tutorial")).toBeHidden();
+  await page.getByRole("button", { name: "New project…" }).press("Enter");
   const wizard = page.getByRole("dialog", { name: "New project" });
+  await expect(wizard.getByText("Browser storage", { exact: true })).toBeVisible();
   await wizard.getByLabel("Game name").fill("Storage Quest");
   await wizard.getByRole("button", { name: "Create project" }).click();
   const title = page.getByLabel("Game title");
@@ -43,8 +45,9 @@ test("without a folder picker a project is created, reopened after a reload, dow
   await page.reload();
   await openEditor(page);
   await expect.poll(() => recentNames(page)).toEqual(["Storage Quest (browser storage)"]);
-  await page.getByRole("button", { name: "Reopen project" }).click();
+  await page.getByRole("button", { name: "Reopen project" }).press("Enter");
   await expect(title).toHaveValue("Kept in the browser");
+  await expect(page.getByText("Storage may clear", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
