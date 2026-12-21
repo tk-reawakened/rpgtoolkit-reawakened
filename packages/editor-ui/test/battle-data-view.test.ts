@@ -270,13 +270,15 @@ test("the special move form shows each stored field, with the usable boxes inver
   try {
     equal(field(view.root, "Name").value, "Fireball");
     equal(field(view.root, "Damage (FP)").value, "12");
-    equal(field(view.root, "SMP cost to the user").value, "5");
+    equal(field(view.root, "User SMP cost").value, "5");
     equal(field(view.root, "Status effect file").value, "burn.ste");
     equal(field(view.root, "Program file").value, "fireball.prg");
     // The committed fireball stores battle = 1 (not usable) and menu = 0 (usable).
     equal(field(view.root, "Usable in battle").checked, false);
-    equal(field(view.root, "Usable from the menu").checked, true);
-    ok(view.root.textContent?.includes("Stored value 1: 0 means usable"));
+    equal(field(view.root, "Usable from menu").checked, true);
+    const flags = view.root.querySelector<HTMLDetailsElement>("details");
+    ok(flags?.textContent?.includes("Battle: 1"));
+    equal(flags?.open, false, "raw flags are not part of ordinary editing");
     equal(view.root.querySelector("[data-tkr-editor]")?.getAttribute("data-tkr-editor"), "Special move");
   } finally { view.dispose(); }
 });
@@ -285,7 +287,7 @@ test("ticking the usable boxes writes 0 and 1, and Save puts exactly those bytes
   const view = await mountMove();
   try {
     await toggle(field(view.root, "Usable in battle"));
-    await toggle(field(view.root, "Usable from the menu"));
+    await toggle(field(view.root, "Usable from menu"));
     deepEqual(view.doc.serialize(), patched(fireball, { [BATTLE]: [0], [MENU]: [1] }));
     await act(() => button(view.root, "Save").click());
     await settle();
@@ -299,7 +301,7 @@ test("a negative damage is stored as a signed value and described as healing; a 
   try {
     await type(field(view.root, "Damage (FP)"), "-30");
     deepEqual(view.doc.serialize(), patched(fireball, { [FP]: [0xe2, 0xff, 0xff, 0xff] }));
-    ok(view.root.textContent?.includes("Heals the target by 30"));
+    ok(view.root.textContent?.includes("Heals 30 HP"));
     await type(field(view.root, "Damage (FP)"), "3000000000");
     equal(view.root.querySelector("[role=alert]")?.textContent?.includes("whole number from -2147483648 to 2147483647"), true);
     equal(field(view.root, "Damage (FP)").value, "3000000000", "the typed value stays so it can be corrected");
@@ -333,9 +335,9 @@ test("the status effect form lists signed amounts and keeps an authored non-zero
   await settle();
   try {
     equal(field(root, "HP per round").value, "-2");
-    ok(root.textContent?.includes("Heals 2 HP each round"));
+    ok(root.textContent?.includes("Restores 2 HP"));
     equal(field(root, "Speed up").checked, true);
-    await until(() => root.textContent?.includes("Stored value -1: any non-zero value is on.") === true, "the authored flag value is shown");
+    await until(() => [...root.querySelectorAll("details dd")].some((value) => value.textContent === "-1"), "the authored flag value is available under Stored flags");
     await toggle(field(root, "Slow down"));
     deepEqual(opened.document.serialize(), patched(authored, { 0x1e: [1, 0] }), "turning a flag on writes 1 and leaves the authored -1 alone");
     await toggle(field(root, "Speed up"));
@@ -639,7 +641,7 @@ test("Save my version goes through the same guard: text a field refuses is not s
     const checked = await view.doc.checkExternal();
     equal(checked, "conflict", "the change on disk is noticed and waits for a choice");
     await settle();
-    await act(() => { const input = field(view.root, "SMP cost to the user"); input.value = "9999999999"; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(() => { const input = field(view.root, "User SMP cost"); input.value = "9999999999"; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); });
     await settle();
     await act(() => { button(view.root, "Save my version").click(); });
     await settle();
@@ -676,7 +678,7 @@ test("the form's Save takes every view of the document into account, not only it
 test("a save locks text entry until it is over, so nothing is typed between what it settled and what it wrote (#3385)", async () => {
   const view = await mountWithPending({ [SPC]: fireball, [STE]: burn });
   try {
-    const inputs = (): HTMLInputElement[] => ["Damage (FP)", "SMP cost to the user", "Status effect file"].map((label) => field(view.root, label));
+    const inputs = (): HTMLInputElement[] => ["Damage (FP)", "User SMP cost", "Status effect file"].map((label) => field(view.root, label));
     ok(inputs().every((input) => !input.disabled), "open for typing");
     await act(() => { view.pendingEdits.lock(true); });
     ok(inputs().every((input) => input.readOnly), "locked while the host settles and writes");

@@ -10,6 +10,14 @@ Use the owner-selected direction: game-making clarity, flexible document workspa
 
 Authority order: guardrails and accepted ADRs; explicit owner decisions and the resulting `docs/` contracts; validated editor-specific designs; older research proposals and historical captures. This document governs common presentation and interaction placement. [Board authoring](board-authoring.md) governs its specific workflow; the character story writes its T-50–T-54 mapping before implementation. No design document overrides persisted format or runtime semantics. When sources disagree, record the specific conflict and apply the later accepted decision; do not silently resurrect old proposed behavior.
 
+## The IDE workbench
+
+The browser editor takes inspiration from VS Code and other integrated development environments (IDEs). Creators work in one project workspace as they move between boards, characters, artwork and scripts. The [connected editor mockup](connected-editor/README.md) shows how that familiar structure fits game making and sets the visual direction.
+
+- **Keep the workspace stable.** Use the project tree to find resources, tabs to switch documents and split groups to compare them. Switching tools keeps the current document open. Keep the canvas, form or source in the largest working area.
+- **Keep commands within reach.** Put frequent actions beside the work. Offer the same commands through the searchable palette and relevant menus so occasional actions need no permanent toolbar space. Shortcuts let experienced creators repeat them.
+- **Let panels follow the work.** Keep supporting views easy to reopen and respect the creator's layout choices. A test failure can lead to results and back to the affected document. Closing the results leaves the edit in progress.
+
 ## Where things live
 
 These are roles and default locations, not fixed pixel coordinates. Hosts can move or collapse views while preserving their purpose and editing context.
@@ -46,13 +54,49 @@ Examples: an old man's position belongs to the board inspector; his shared asset
 
 ## Focus and navigation
 
-Document tabs identify resources. Internal section navigation organizes one resource's tasks; it is visually subordinate and never creates another document. The character's Overview/Appearance/Moves/Equipment/Progression/Advanced grouping remains a design hypothesis to validate in 29.1, not a mandate for six document tabs. Board modes are tools, not documents.
+Document tabs identify resources. Internal navigation groups tasks within one resource and stays visually subordinate to its tab. The [character editor](definition-authoring-workspace.md#character-sections) groups its tasks into Overview, Appearance, Moves, Equipment, Progression and Advanced. Board modes belong in the tool area.
 
 Selection updates the inspector; Open visits the resource. Ordinary repeated Open focuses an existing suitable view. A deliberate split has its own viewport/selection and the same document authority. Returning from a related visit restores the origin's viewport, selection, active tool and brush without resetting accepted edits.
 
 Only one authoring view is active. The inspector and contextual commands follow it. Entering its inspector, outline, browser or toolbar retains that target; focusing another editor changes context. Two visible boards do not need a target dropdown or pin mode. Two views of one board can have different selections. Asynchronous actions capture the originating project/document/view/object; a later focus change cannot redirect their edit. A missing/closed origin produces a safe refusal or reconciliation rather than a guessed target.
 
 Persist view state separately from document content. Hiding/recreating a shelf or webview preserves the document and undo authority; browsing and layout changes never dirty a game file. All lifecycle details remain ADR 0022's contract.
+
+## Consistency across editors
+
+Switch between these three tabs in one project. The file tree, document tabs, command search, Save and Run stay in place. The centre and right drawer adapt to the active document.
+
+| Browser capture | Main task | Right drawer | What to simplify |
+| --- | --- | --- | --- |
+| [Town board](captures/workbench-2026-12-20/board.jpg) | Paint on the canvas beside the scene outline | Board settings and selection | Keep **No selection** in the inspector. Move key instructions to help. |
+| [Rowan](captures/workbench-2026-12-20/character.jpg) | Edit identity and starting stats in Overview | Map sprite and **Edit appearance** | Use **No profile picture** once. The adjacent pickers already show how to add one. |
+| [Shopkeeper program](captures/workbench-2026-12-20/program.jpg) | Write RPGCode beside its outline | Searchable command reference | Keep **Find a command** and the results. Show documentation when a command is selected. |
+
+These captures show the browser editor on 2026-12-20 at `a24408ec7` (Chromium 156, dark theme, 1440 × 900). To reproduce, create a browser storage project named Brookvale with **BASIC DEMO! adventure**. In Files, open `Boards/town.brd`, `Chrs/rowan.tem` and `Prg/shopkeeper.prg` in order. The last column proposes improvements to the captured UI.
+
+Use the [mockup](connected-editor/README.md) for placement and hierarchy, with the [recorded differences](#recorded-differences-definition-editors-2026-12-16) below. Apply the [copy rule](#interface-copy-and-progressive-disclosure) to new work even where a reference runs longer. A new editor inherits these roles without needing every pane or the character editor's section list.
+
+### Reuse before adding
+
+1. **Find a peer.** Start with an editor that already supports the same action. Reuse its shared control and interaction, including keyboard behaviour, focus, validation and disabled state. For ordinary inputs, use labelled native controls with the [shared styles](editor-style-delivery.md#one-set-of-roles).
+2. **Compose existing parts.** Use [CommandButton and CommandMenuButton](../../packages/editor-ui/src/command-scope.tsx) for registered actions. A menu, shortcut and toolbar entry for the same action invoke the same command. Keep the verb, icon and enabled state consistent across those routes.
+3. **Share the repeated behaviour.** If two editors need the same reference row, share the value display, action order, missing state and focus return. Each editor supplies the asset type, supported actions and owning field. Keep specialised work such as painting on the canvas in its editor.
+4. **Explain a new pattern.** Identify the task the nearest pattern cannot handle. Add a reusable difference to the vocabulary below with a real example. Use shared `--tkr-*` roles for spacing, type, colour and focus. Avoid local copies of a control with slightly different styling.
+
+### Default visibility and placement
+
+Give each value one place to edit it. A preview can show the result and link back to its field. For example, **Edit appearance** leads from the sprite preview to **Appearance**. Keep the sprite controls there.
+
+| When the creator needs it | What to show | Example |
+| --- | --- | --- |
+| Throughout the task | The working surface, frequent tools and current state | Brush and tile sheet while painting |
+| After a selection or mode change | Only controls that apply to that context | NPC activation after selecting an NPC |
+| Occasionally | A named menu or collapsed section near the task | Script bindings under **Advanced** |
+| To resolve a problem | The problem at its source and a direct route to fix it | **Invalid value** beside a field. If collapsed, mark its section and let the creator jump to the field. |
+
+Hide unrelated actions. Keep an expected action in place when it is temporarily unavailable and show the missing prerequisite if unclear. For example, a required blank name gets **Name required** beside the field while **Create** is disabled.
+
+Use at most one visually primary action per group. A group of peers such as **Select**, **Paint** and **Shape** needs only a clear active state. Group related fields with headings and space. Remove repeated headings, nested cards and hints that restate a label, even if each fits the word limit.
 
 ## Shared component and action vocabulary
 
@@ -75,6 +119,18 @@ Persist view state separately from document content. Hiding/recreating a shelf o
 | Destructive/conflict action | Name the affected object/document and consequences; keep recoverable data and report failures truthfully. Use the existing host lifecycle, not a styling-specific save path. |
 
 Use short action verbs and game-maker nouns. **Open** never means attach; **Choose** never means paint; **Preview** never means a gameplay test passed. Keep code and paths in monospace, normal labels in the UI font. Explain what a command does before technical units and timing. Do not expose implementation machinery in product copy unless it changes the author's choice.
+
+## Interface copy and progressive disclosure
+
+**Owner direction, 2026-12-20:** keep the interface quiet. Show the information and actions needed for the current task; reveal supporting detail when the creator asks for it or when the situation requires it.
+
+- All product-authored interface text is at most **three words per label or message**, and uses phrases rather than full sentences. This includes headings, buttons, menus, field labels, placeholders, empty states, status and error messages, confirmations, tooltips and disclosed interface content. Do not split a sentence into several fragments to evade the limit. Prefer familiar game-making terms over abbreviations.
+- An empty state identifies what is missing in a short phrase and offers the next supported action, for example **No boards** and **Create board**. A failed save can say **Save failed** with **Retry** and **Error details**. Names, values, paths and other user-authored or system-provided data are not product copy and must remain intact.
+- Start with the current task, its primary action and relevant state. Put infrequent controls and optional detail behind clearly named, keyboard-accessible menus, expandable sections or contextual help. Keep a discoverable route back and preserve the current work and context when a disclosure closes. Registered commands remain available through the command palette.
+- Do not hide information needed for a safe, informed choice. Show the affected item and the essential consequence before a destructive or conflicting action; expose available recovery actions when an error occurs. Use concise labels, values and choices, and provide accessible **Details** when further context is needed.
+- Full explanations belong in documentation outside the interface. Help documentation still explains the creator-facing purpose first, followed by technical behavior, units and timing as required by the owner's help-text rule. Interface links to that documentation remain concise. Native host-owned text and game content authored by creators are outside this copy rule.
+
+Review every new or changed interface against the three-word limit and check that progressive disclosure keeps common tasks easy to find, keyboard accessible and understandable without exposing unnecessary detail. Existing screens do not automatically conform; update them as they are redesigned.
 
 ## Visual language
 
@@ -122,7 +178,7 @@ In a narrow editor group, reduce visible chrome through named disclosures or rel
 
 ## Host mapping
 
-This maps responsibilities, not a claim every proposed shelf already ships. Existing resource editors are native custom-editor **webview panels**, not contributed sidebar views; the precise current inventory is below.
+The IDE conventions above apply to the browser workbench. The VS Code extension is a separate Phase 2 host under [ADR 0049](../adr/0049-browser-editor-is-the-go-live-host.md). The table maps responsibilities across hosts. Existing VS Code resource editors use custom-editor **webview panels**. The inventory below distinguishes those from proposed sidebar views.
 
 | Shared role | Web / standalone | VS Code |
 | --- | --- | --- |
@@ -136,6 +192,12 @@ This maps responsibilities, not a claim every proposed shelf already ships. Exis
 Feature behavior stays in `editor-ui`, document authority in the existing model/host contracts, and host integrations behind platform-services. Do not force identical panel geometry across hosts or rebuild browser layout, focus, scheduling or controls for engine determinism.
 
 ## Validation and contribution rule
+
+Compare the running view with the closest mockup and a second editor that uses the same control. Check the revision before relying on an older capture. Check three things in review.
+
+- Can the creator start the main task without opening **Advanced** or reading instructions?
+- Does the same action look, work and return focus consistently in both editors? Which shared control or native pattern provides it?
+- In a narrow pane, can the creator reach a hidden field with a problem by keyboard, correct it and return without losing a draft or selection?
 
 A new control or editor must answer: what document owns its data; where does it live; what does selection/Open/Create change; how does it return; what are its empty/error/read-only states; how is it reached by keyboard; and what happens in another host or narrow pane? Use an existing component pattern unless a task-specific difference is demonstrated. Add genuinely reusable patterns to this contract with a concrete consumer; keep specialist layout within its editor contract.
 

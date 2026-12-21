@@ -131,10 +131,10 @@ for (const entry of ["browser host", "VS Code desktop", "VS Code for the Web"]) 
       const tab = await openReady(proof, SPC, "Damage (FP)");
       equal(field(tab, "Damage (FP)").value, "12");
       equal(field(tab, "Usable in battle").checked, false, "stored battle byte 1 is not usable");
-      equal(field(tab, "Usable from the menu").checked, true, "stored menu byte 0 is usable");
+      equal(field(tab, "Usable from menu").checked, true, "stored menu byte 0 is usable");
       await type(tab, "Damage (FP)", "-30");
       await toggle(tab, "Usable in battle");
-      await toggle(tab, "Usable from the menu");
+      await toggle(tab, "Usable from menu");
       equal(tab.workbenchDirty(), true, "the edits reached the shared document");
       ok(same(await proof.disk(SPC), fireball), "nothing is written before the host saves");
       equal(await tab.saveFromWorkbench(), true);
@@ -146,7 +146,7 @@ for (const entry of ["browser host", "VS Code desktop", "VS Code for the Web"]) 
       const reopened = await openReady(proof, SPC, "Damage (FP)");
       equal(field(reopened, "Damage (FP)").value, "-30");
       equal(field(reopened, "Usable in battle").checked, true);
-      equal(field(reopened, "Usable from the menu").checked, false);
+      equal(field(reopened, "Usable from menu").checked, false);
       deepEqual(await reopened.backupBytes(), MOVE_EDITED);
     });
 
@@ -165,7 +165,7 @@ for (const entry of ["browser host", "VS Code desktop", "VS Code for the Web"]) 
       const reopened = await openReady(proof, STE, "HP per round");
       equal(field(reopened, "HP per round").value, "-5");
       equal(field(reopened, "Slow down").checked, true);
-      ok(reopened.element.textContent?.includes("Heals 5 HP each round"));
+      ok(reopened.element.textContent?.includes("Restores 5 HP"));
     });
 
     test("a value that does not fit refuses the host's own save with its reason and writes nothing", async () => {

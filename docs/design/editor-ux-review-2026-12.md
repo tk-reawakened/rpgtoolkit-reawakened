@@ -1,6 +1,6 @@
 # Editor UX review and decluttering strategy (December 2026)
 
-Status: **proposal for owner review**, with one decision already made. When the owner accepts more of it, those parts move into [the shared editor design language](editor-design-language.md), which stays the authority, and become tickets.
+This review records findings and proposals. Follow the [shared design language](editor-design-language.md#consistency-across-editors) for current component, placement and copy rules. Specific layout decisions still open below remain proposals.
 
 > **Owner direction, 2026-12-10:** the [connected editor mockup](connected-editor/README.md) is the definition of the editor's UI. Its visual style is very clean, and every editor change should drive towards it. This review's principles are the rules that generalise the mockup to screens it does not show. The measured visual spec is in [The mockup's visual system](#the-mockups-visual-system) below. Recorded in [editor-design-language.md](editor-design-language.md#the-mockup-is-the-visual-reference).
 
@@ -207,7 +207,7 @@ Show a control only when it can do something:
 
 ### Principle 6: say a thing once, then put the rest behind `?`
 
-Panels get one short line of guidance at most. Longer explanations move to `HelpTip` or the help document. Empty states keep one sentence and the next action. This follows the owner's help-text rule, because the full explanation is still one click away.
+**Superseded by owner direction, 2026-12-20:** the binding [interface copy and progressive disclosure](editor-design-language.md#interface-copy-and-progressive-disclosure) contract limits product-authored UI labels and messages to three words and prohibits full sentences, including in empty states and disclosed interface content. Full explanations belong in documentation outside the interface.
 
 ### Principle 7: one visual scale
 
@@ -257,13 +257,11 @@ The view loses about half its boxes and gains room without hiding anything.
 The editor should read like a creative tool, not a form to file. Text earns its place on screen only if it helps the creator decide or do something now.
 
 - **Never in the default UI:** where a value is stored (file rows, bits, slots, byte counts, format minor versions), ticket or spec IDs (T-10, E-xx), licence and provenance detail, or how the code works. People maintaining the engine can see these in a developer view, such as **View → Show storage details**, which is off by default and never on in shipped defaults. Creators reach them through help. ADR 0009 is the model here: 3.1's storage is a compatibility layer, not what the creator works with.
-- **A label is enough when it is clear.** "Game title" needs no sentence under it. Add hint text only when a creator would otherwise get it wrong, and then keep it to one short line, such as "Plays when the cursor moves in menus."
-- **Warnings only when they apply,** and next to the field they are about. "This file version can't keep this setting" appears only on a field that has the problem, not as a standing explanation.
-- **Plain words for values:** a key picker that shows **Enter**, not `13 (ASCII code)`. **Walk with the keyboard**, not "Stored in row 60, bit 1".
-- **The full explanation still exists.** It moves to the `?` tip and the help document, where the owner's help-text rule applies: first what it does for the game, then the precise technical behaviour. Help can be as precise as it needs to be. Panels stay quiet.
+- **A clear label stands alone.** **Game title** needs no hint underneath.
+- **Warnings appear beside affected fields.** Show **Unsupported setting** only when the chosen format cannot save that setting. Keep any consequence visible before saving.
+- **Use familiar values.** Show **Enter** in the key picker and **Keyboard movement** for the setting. Keep storage codes in documentation.
+- **Link to help.** Full explanations go in documentation. The link and tooltip follow the [copy rule](editor-design-language.md#interface-copy-and-progressive-disclosure).
 - **Screen readers get the same quiet.** `aria-describedby` points at real hints and errors, never at storage notes.
-
-A rough budget for review: a form shows **at most one line of text per group** besides labels, values and actual problems.
 
 ### Principle 12: the header is three groups, aligned to the edges
 
@@ -375,16 +373,7 @@ What changes:
 
 The same rules apply to the other editors. The mockup's character view is the model for forms: a page title, section tabs for one resource (Overview, Appearance, Moves, Equipment, Progression, Advanced), everyday fields first, and a preview in the inspector.
 
-For every editor PR that adds UI, the reviewer checks:
-
-1. **Budget:** is the new surface shown by default? If so, is it Tier A for the Tier 1 loop? If not, it opens on request.
-2. **One home:** does this state or action already have a home? If so, link to it rather than adding a second.
-3. **Tier:** is the action placed for how often it is used, and is it in the command registry?
-4. **Copy:** is there at most one line of inline guidance, with the rest behind `?`?
-5. **Applicability:** can the control fail in the default state? If so, hide it until it can work.
-6. **Scale:** does it use the shared heading, button and tab styles?
-
-Proposed home for this checklist: a new section "Default visibility and placement" in [editor-design-language.md](editor-design-language.md), and the editor PR template.
+Use the [shared review checklist](editor-design-language.md#validation-and-contribution-rule) and [default visibility guidance](editor-design-language.md#default-visibility-and-placement). These replace the earlier proposal to hide every unavailable control.
 
 ## Plan
 
@@ -434,13 +423,13 @@ Rough order. Each phase can ship on its own, and each item is small enough for o
 - Add **View → Show storage details** (off by default) for people who maintain the engine, so storage facts have somewhere to go. (F30)
 - Do a copy pass on every view against Principle 11's budget, starting with the creator loop: New project, Game settings, board, sprite inspector, character, item, enemy. (F11, F16, F30)
 
-- Move inline paragraphs into `HelpTip`, in the inspector, the autotile notes, Tests, History and empty states. (F11)
+- Remove inline paragraphs from the inspector, autotile notes, Tests, History and empty states. Link to documentation where needed. (F11)
 - Put every panel heading on one scale, and restyle History and Tests with the shared components. (F12, F5)
 - Hide storage figures in History behind its details. Show creators "Saved versions", not KiB.
 
 **Phase 3: make it stick.**
 
-- Add the checklist to the design language and the PR template.
+- Link the PR template to the [shared checklist](editor-design-language.md#validation-and-contribution-rule).
 - Add a test that fails when a panel's `visible` default changes, so the default layout becomes a deliberate decision, like a golden.
 - Walk each editor (character, item, enemy, program, tileset art, settings) against the checklist and file one ticket per editor.
 

@@ -109,8 +109,8 @@ test('an enemy authors combat, moves, tactics, rewards and battle art, then save
   // Overview: identity, combat stats and the two separate critical chances.
   await retype(page, 'Enemy name', 'Fen Wisp');
   await retype(page, 'Health (HP)', '99');
-  await retype(page, 'Critical chance on this enemy (1 in N)', '5');
-  await retype(page, 'Critical chance by this enemy (1 in N)', '7');
+  await retype(page, 'Critical hit received', '5');
+  await retype(page, 'Critical hit dealt', '7');
 
   // Moves: keep the sparse first row, fill the empty second row, add and fill a strengths row.
   await editor.getByRole('tab', { name: 'Moves' }).click();

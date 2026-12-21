@@ -1260,7 +1260,9 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           </details>}
         </section> : null}
         {hasTiles && !readOnly && capabilities.has("folderWrite") ? <p class="tkr-tileset-art-note" role="note">
-        Shared tileset: saving an edit updates every board that uses that tile. The editor may not know all uses.
+        <strong>Shared tileset</strong><br />
+        Affects every use<br />
+        More uses possible
       </p> : null}
         {visitContext === null ? null : <section class="tkr-tileset-art-note" aria-label="Board placement context">
         <p>{visitContext.boardPath} · layer {visitContext.layer + 1} · {visitContext.tileLabel}</p>
@@ -1435,7 +1437,11 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         />
         </div>
         <div class="tkr-tile-stage-footer">
-          <p id={`${ids}-instructions`} class="tkr-tileset-art-instructions">{isShapeTool(tool) ? "Drag, or press the start and then the end." : "Drag to draw."} Choose another tile in the sheet overview. Arrow keys move one pixel; Enter or Space uses the tool. Escape cancels.</p>
+          <details class="tkr-tile-more">
+            <summary id={`${ids}-instructions`}>Tile gestures</summary>
+            <ul><li>{isShapeTool(tool) ? "Drag a shape" : "Drag to draw"}</li>
+              <li>Arrows move</li><li>Enter/Space applies</li><li>Escape cancels</li></ul>
+          </details>
           <span>Pixel {cursor.x}, {cursor.y} · {active.width} px tiles</span>
         </div>
       </div> : null}

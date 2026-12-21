@@ -15,14 +15,11 @@ const Flag = FlagRow<SpecialMoveCommand>;
 const Link = LinkRow<SpecialMoveCommand>;
 const Bar = SaveBar<SpecialMoveCommand>;
 
-const damageHint = (damage: number): string => damage < 0
-  ? `Heals the target by ${-damage}. A negative damage heals.`
-  : "Removed from the target's HP. A negative damage heals.";
 
 /**
  * The special move editor (story 13.10, T-57; `docs/editor-features.md#special-move-status-effect-editors`). One form of
- * every stored field. The usable boxes are ticked exactly when the stored byte is 0, as the format ruled; the stored
- * byte is shown beside them. The status effect, animation and program are references to files in the project, each
+ * every stored field. The usable boxes are ticked exactly when the stored byte is 0; the encoding stays in a disclosure.
+ * The status effect, animation and program are references to files in the project, each
  * with Choose and Open, and the status effect's own numbers are shown from its saved file.
  */
 export function SpecialMoveView(props: SpecialMoveViewProps): JSX.Element {
@@ -48,15 +45,21 @@ export function SpecialMoveView(props: SpecialMoveViewProps): JSX.Element {
       <Lines form={form} id="description" label="Description" value={snapshot.description} hint="Line breaks are kept as the file stores them." command={(value) => ({ type: "set-special-move-text", field: "description", value })} />
     </fieldset>
     <fieldset class="tkr-battle-data-grid">
-      <legend>What it does in a fight</legend>
-      <Amount form={form} id="damage" label="Damage (FP)" value={snapshot.damage} hint={damageHint(snapshot.damage)} command={(value) => ({ type: "set-special-move-amount", field: "damage", value })} />
-      <Amount form={form} id="smpCost" label="SMP cost to the user" value={snapshot.smpCost} hint="Taken from the user's SMP. A negative cost restores SMP." command={(value) => ({ type: "set-special-move-amount", field: "smpCost", value })} />
-      <Amount form={form} id="targetSmpDrain" label="SMP drained from the target" value={snapshot.targetSmpDrain} hint="Taken from the target's SMP. A negative value restores it." command={(value) => ({ type: "set-special-move-amount", field: "targetSmpDrain", value })} />
+      <legend>Combat effects</legend>
+      <Amount form={form} id="damage" label="Damage (FP)" value={snapshot.damage} hint={snapshot.damage < 0 ? `Heals ${-snapshot.damage} HP` : `Deals ${snapshot.damage} damage`} command={(value) => ({ type: "set-special-move-amount", field: "damage", value })} />
+      <Amount form={form} id="smpCost" label="User SMP cost" value={snapshot.smpCost} hint={snapshot.smpCost < 0 ? `Restores ${-snapshot.smpCost} SMP` : `Uses ${snapshot.smpCost} SMP`} command={(value) => ({ type: "set-special-move-amount", field: "smpCost", value })} />
+      <Amount form={form} id="targetSmpDrain" label="Target SMP drain" value={snapshot.targetSmpDrain} hint={snapshot.targetSmpDrain < 0 ? `Restores ${-snapshot.targetSmpDrain} SMP` : `Drains ${snapshot.targetSmpDrain} SMP`} command={(value) => ({ type: "set-special-move-amount", field: "targetSmpDrain", value })} />
+      <p>Negatives restore points</p>
     </fieldset>
     <fieldset class="tkr-battle-data-grid">
-      <legend>Where it can be used</legend>
-      <Flag form={form} label="Usable in battle" checked={snapshot.usableInBattle} hint={`Stored value ${snapshot.battleByte}: 0 means usable, any other value means not usable.`} command={(usable) => ({ type: "set-special-move-usable", context: "battle", usable })} />
-      <Flag form={form} label="Usable from the menu" checked={snapshot.usableFromMenu} hint={`Stored value ${snapshot.menuByte}: 0 means usable, any other value means not usable.`} command={(usable) => ({ type: "set-special-move-usable", context: "menu", usable })} />
+      <legend>Use contexts</legend>
+      <Flag form={form} label="Usable in battle" checked={snapshot.usableInBattle} command={(usable) => ({ type: "set-special-move-usable", context: "battle", usable })} />
+      <Flag form={form} label="Usable from menu" checked={snapshot.usableFromMenu} command={(usable) => ({ type: "set-special-move-usable", context: "menu", usable })} />
+      <details>
+        <summary>Stored flags</summary>
+        <p>Zero enables use.</p>
+        <p>Battle: {snapshot.battleByte} · Menu: {snapshot.menuByte}</p>
+      </details>
     </fieldset>
     <Link form={form} id="statusEffect" label="Status effect" value={snapshot.statusEffect} hint="A .ste file in the project, applied to the target." kind="statusEffects" extensions={[".ste"]} navigation={navigation} linked={statusFile} command={(value) => ({ type: "set-special-move-text", field: "statusEffect", value })}>
       {linkedStatus === null ? null : linkedStatus.ok

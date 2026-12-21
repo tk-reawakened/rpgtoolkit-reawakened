@@ -14,9 +14,9 @@ const Flag = FlagRow<StatusEffectCommand>;
 const Link = LinkRow<StatusEffectCommand>;
 const Bar = SaveBar<StatusEffectCommand>;
 
-const amountHint = (amount: number, what: string, off: boolean): string => {
-  const sign = amount < 0 ? `Heals ${-amount} ${what} each round.` : `Removes ${amount} ${what} each round.`;
-  return `${sign} A negative amount heals.${off ? ` It is stored but not applied while "Change ${what} each round" is off.` : ""}`;
+const amountHint = (amount: number, unit: string, enabled: boolean): string => {
+  if (!enabled) return "Stored, not applied";
+  return amount < 0 ? `Restores ${-amount} ${unit}` : `Drains ${amount} ${unit}`;
 };
 
 /**
@@ -33,7 +33,7 @@ export function StatusEffectView(props: StatusEffectViewProps): JSX.Element {
   const programFile = useLinkedFile(fs, snapshot.identity.projectId, snapshot.identity.path, "programs", snapshot.program, [".prg"], "exact");
   const raw = snapshot.rawFlags;
   const flag = (field: StatusEffectFlagField, label: string, checked: boolean): JSX.Element => (
-    <Flag form={form} label={label} checked={checked} hint={`Stored value ${raw[field]}: any non-zero value is on.`} command={(enabled) => ({ type: "set-status-effect-flag", field, enabled })} />
+    <Flag form={form} label={label} checked={checked} command={(enabled) => ({ type: "set-status-effect-flag", field, enabled })} />
   );
   return <main class="tkr-battle-data-editor" aria-label="Status effect">
     <DocumentHeader class="tkr-battle-data-header" icon="effect" trail={["Status effects", documentFileName(snapshot.identity.path)]} title={snapshot.name.trim() === "" ? "Untitled status effect" : snapshot.name} />
@@ -45,20 +45,25 @@ export function StatusEffectView(props: StatusEffectViewProps): JSX.Element {
       <Amount form={form} id="rounds" label="Rounds" value={snapshot.rounds} hint="How many rounds it lasts. The battle rules decide what a value below 1 does." command={(value) => ({ type: "set-status-effect-number", field: "rounds", value })} />
     </fieldset>
     <fieldset class="tkr-battle-data-grid">
-      <legend>How fast the fighter charges</legend>
+      <legend>Charge speed</legend>
       {flag("speedUp", "Speed up", snapshot.speedUp)}
       {flag("slowDown", "Slow down", snapshot.slowDown)}
       {flag("disable", "Disable", snapshot.disable)}
     </fieldset>
     <fieldset>
       <legend>Each round</legend>
-      {flag("hpEnabled", "Change HP each round", snapshot.hpEnabled)}
-      <Amount form={form} id="hpPerRound" label="HP per round" value={snapshot.hpPerRound} hint={amountHint(snapshot.hpPerRound, "HP", !snapshot.hpEnabled)} command={(value) => ({ type: "set-status-effect-number", field: "hpPerRound", value })} />
-      {flag("smpEnabled", "Change SMP each round", snapshot.smpEnabled)}
-      <Amount form={form} id="smpPerRound" label="SMP per round" value={snapshot.smpPerRound} hint={amountHint(snapshot.smpPerRound, "SMP", !snapshot.smpEnabled)} command={(value) => ({ type: "set-status-effect-number", field: "smpPerRound", value })} />
-      {flag("runProgram", "Run a program each round", snapshot.runProgram)}
+      {flag("hpEnabled", "Change HP", snapshot.hpEnabled)}
+      <Amount form={form} id="hpPerRound" label="HP per round" value={snapshot.hpPerRound} hint={amountHint(snapshot.hpPerRound, "HP", snapshot.hpEnabled)} command={(value) => ({ type: "set-status-effect-number", field: "hpPerRound", value })} />
+      {flag("smpEnabled", "Change SMP", snapshot.smpEnabled)}
+      <Amount form={form} id="smpPerRound" label="SMP per round" value={snapshot.smpPerRound} hint={amountHint(snapshot.smpPerRound, "SMP", snapshot.smpEnabled)} command={(value) => ({ type: "set-status-effect-number", field: "smpPerRound", value })} />
+      {flag("runProgram", "Run program", snapshot.runProgram)}
       <Link form={form} id="program" label="Program" value={snapshot.program} hint="A .prg file in the project, run for the affected fighter each round." kind="programs" extensions={[".prg"]} navigation={navigation} linked={programFile} command={(value) => ({ type: "set-status-effect-text", field: "program", value })} />
     </fieldset>
+    <details>
+      <summary>Stored flags</summary>
+      <p>Nonzero enables effects.</p>
+      <dl>{Object.entries(raw).map(([field, value]) => <div key={field}><dt>{field}</dt><dd>{value}</dd></div>)}</dl>
+    </details>
     {snapshot.residueBytes > 0 && <p role="status">{snapshot.residueBytes} byte(s) after the program are kept exactly as they are.</p>}
     </div>
   </main>;

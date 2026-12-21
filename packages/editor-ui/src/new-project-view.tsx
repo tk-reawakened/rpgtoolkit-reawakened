@@ -133,7 +133,7 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
       </div>
       <fieldset class="tkr-new-project-starters">
         <legend>Starter contents</legend>
-        <p id={`${ids}-starters-note`} class="tkr-new-project-note">Nothing is copied unless you tick it. Leave everything unticked for a blank project with its folders.</p>
+        <p class="tkr-new-project-note" role="status">{chosen.length === 0 ? "Blank project" : `${chosen.length} selected`}</p>
         {starters.map((item) => {
           const unavailable = item.unavailable !== null || item.contribute === null;
           const on = chosen.includes(item.id);
@@ -141,20 +141,28 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
           const blocker = on ? undefined : starters.find((other) => chosen.includes(other.id) && (other.excludes?.includes(item.id) === true || item.excludes?.includes(other.id) === true));
           return (
             <div key={item.id} class={unavailable ? "tkr-new-project-starter tkr-new-project-starter-unavailable" : "tkr-new-project-starter"}>
-              <input id={`${ids}-starter-${item.id}`} type="checkbox" checked={on} disabled={unavailable || blocker !== undefined} aria-describedby={`${ids}-starter-${item.id}-detail`} onChange={(event) => toggle(item.id, event.currentTarget.checked)} />
-              <label for={`${ids}-starter-${item.id}`}>{item.label}</label>
-              <p id={`${ids}-starter-${item.id}-detail`} class="tkr-new-project-detail">
-                {unavailable ? `Not available: ${item.unavailable}` : item.description}
-                {unavailable ? null : ` Writes: ${item.writes} Provenance: ${item.provenance}`}
-                {blocker === undefined ? null : ` Cannot be ticked together with ${blocker.label}: both set the game's start. Untick ${blocker.label} first.`}
-              </p>
+              <input id={`${ids}-starter-${item.id}`} type="checkbox" checked={on} disabled={unavailable || blocker !== undefined} aria-describedby={unavailable || blocker !== undefined ? `${ids}-starter-${item.id}-reason` : undefined} onChange={(event) => toggle(item.id, event.currentTarget.checked)} />
+              <label id={`${ids}-starter-${item.id}-label`} for={`${ids}-starter-${item.id}`}>{item.label}</label>
+              {unavailable || blocker !== undefined ? <span class="tkr-new-project-note" id={`${ids}-starter-${item.id}-reason`}>{unavailable ? "Not available" : <>Conflicts with: {blocker?.label}</>}</span> : null}
+              <details class="tkr-new-project-detail">
+                <summary aria-describedby={`${ids}-starter-${item.id}-label`}>Details</summary>
+                <p id={`${ids}-starter-${item.id}-detail`}>
+                  {unavailable ? `Not available: ${item.unavailable}` : item.description}
+                  {unavailable ? null : ` Writes: ${item.writes} Provenance: ${item.provenance}`}
+                  {blocker === undefined ? null : ` Cannot be ticked together with ${blocker.label}: both set the game's start. Untick ${blocker.label} first.`}
+                </p>
+              </details>
             </div>
           );
         })}
         {error("starters", "starters")}
       </fieldset>
       {chooseDestination === null ? (
-        <p class="tkr-new-project-note">This browser cannot open folders, so the project is kept in the browser's own storage under its game name. Download a project ZIP to keep a copy of your own.</p>
+        <div class="tkr-new-project-note">
+          <p>Browser storage</p>
+          <p>Storage may clear</p>
+          <p>Backup: Download ZIP</p>
+        </div>
       ) : (
         <div class="tkr-new-project-row">
           <span id={`${ids}-destination-label`}>Destination folder</span>
@@ -169,8 +177,10 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
           {failure.details.length === 0 ? null : <ul>{failure.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>}
         </div>
       )}
-      <button type="submit" class="tkr-new-project-create" disabled={busy || choosing}>Create project</button>
-      <CommandButton command="newProject.cancel" class="tkr-new-project-cancel">Cancel</CommandButton>
+      <div class="tkr-new-project-actions">
+        <button type="submit" class="tkr-new-project-create" disabled={busy || choosing}>Create project</button>
+        <CommandButton command="newProject.cancel" class="tkr-new-project-cancel">Cancel</CommandButton>
+      </div>
     </CommandScope>
   );
 }

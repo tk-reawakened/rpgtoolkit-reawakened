@@ -592,19 +592,6 @@ fieldset.tkr-web-project-controls {
   filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.45));
 }
 
-.tkr-web-workspace:not(:has(> #settings > section:not([hidden]))) > #settings::after {
-  content: "TK Reawakened IDE — Select Open project folder in the Explorer on the left to begin.";
-  font-size: var(--tkr-text-sm);
-  color: var(--tkr-fg-disabled);
-  padding: 0 1.5rem;
-  text-align: center;
-}
-
-/* A browser that cannot open folders has no Open project folder button to point at (ADR 0048). */
-.tkr-web-workspace[data-tkr-browser-storage]:not(:has(> #settings > section:not([hidden]))) > #settings::after {
-  content: "TK Reawakened IDE — Select New project in the Explorer on the left to begin.";
-}
-
 /* When a game/project IS open: collapse .tkr-web-project-bar offscreen (open/reopen actions live in ☰ menu) */
 .tkr-web-workspace:has(> #settings > section:not([hidden])) {
   display: grid;
@@ -4703,9 +4690,8 @@ fieldset.tkr-web-project-controls {
   color: var(--tkr-fg-muted);
 }
 
-.tkr-new-project-detail {
+.tkr-new-project-detail[open] {
   flex-basis: 100%;
-  padding-inline-start: 1.5rem;
 }
 
 .tkr-new-project-error {
@@ -4735,9 +4721,12 @@ fieldset.tkr-web-project-controls {
   padding-inline-start: 1.125rem;
 }
 
-.tkr-new-project-create,
-.tkr-new-project-cancel {
-  align-self: flex-start;
+.tkr-new-project-actions {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  gap: 0.75rem;
+  background: var(--tkr-bg-elevated);
 }
 
 /* Modal Asset Picker (.tkr-picker-overlay, .tkr-picker) */

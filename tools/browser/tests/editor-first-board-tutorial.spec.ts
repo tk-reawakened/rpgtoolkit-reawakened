@@ -19,13 +19,15 @@ test("editor-web exposes shared first-board help on welcome and workbench and pr
   await expect(tipsToggle).not.toBeChecked();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("tkr.setting.editor.showTips"))).toBe("false");
   const newProject = page.getByRole("button", { name: "New project…", exact: true });
-  await page.getByRole("button", { name: "Open project folder", exact: true }).focus();
+  const openFolder = page.getByRole("button", { name: "Open project folder", exact: true });
+  await newProject.focus();
   await page.keyboard.press("Tab");
-  await expect(newProject).toBeFocused();
+  await expect(openFolder).toBeFocused();
   await tip.getByRole("button", { name: "Close help" }).click();
   await expect(helpPanel).toBeHidden();
-  await expect(newProject, "Closing the automatic tip returns focus to the last used project control").toBeFocused();
+  await expect(openFolder, "Closing the automatic tip returns focus to the last used project control").toBeFocused();
 
+  await page.locator("#welcome-help summary").press("Enter");
   await page.getByRole("button", { name: "First board tutorial", exact: true }).click();
   await expect(tutorial.getByRole("heading", { name: "Step 1 of 9: Create a project" })).toBeVisible();
   await expect(tutorial.locator("h2")).toBeFocused();
@@ -33,13 +35,21 @@ test("editor-web exposes shared first-board help on welcome and workbench and pr
   await expect(tutorial.getByRole("button", { name: "Next step" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tutorial.getByRole("heading", { name: "Step 2 of 9: Find Game and Files" })).toBeVisible();
+  const instructions = tutorial.getByText("Step instructions", { exact: true });
+  const browserInstructions = tutorial.getByText("In the workbench find Game and Files.", { exact: false });
+  await expect(browserInstructions).toBeHidden();
+  await instructions.press("Enter");
+  await expect(browserInstructions).toBeVisible();
+  await instructions.press("Enter");
+  await expect(browserInstructions).toBeHidden();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("tkr.setting.onboarding.firstBoard.step"))).toBe("2");
   await tutorial.getByRole("button", { name: "Close help" }).click();
   await expect(page.getByRole("button", { name: "First board tutorial", exact: true })).toBeFocused();
   await page.reload();
   await expect(helpPanel).toBeHidden();
 
-  await page.getByRole("button", { name: "Tip of the day", exact: true }).click();
+  await page.locator("#welcome-help summary").press("Enter");
+  await page.getByRole("button", { name: "Tip of day", exact: true }).click();
   await expect(tip).toBeVisible();
   await expect(tip.getByLabel("Show a tip when the editor opens")).not.toBeChecked();
   await tip.getByRole("button", { name: "Close help" }).click();
@@ -55,7 +65,7 @@ test("editor-web exposes shared first-board help on welcome and workbench and pr
   await page.getByRole("menuitem", { name: "Help" }).click();
   await page.getByRole("menuitem", { name: "First board tutorial" }).click();
   await expect(tutorial.getByRole("heading", { name: "Step 1 of 9: Create a project" })).toBeVisible();
-  await expect(tutorial.getByText(/needs a writable project folder/i)).toBeVisible();
+  await expect(tutorial.getByText("Writable project required")).toBeVisible();
   const palette = page.getByRole("dialog", { name: "Command palette" });
   const command = async (label: string) => {
     await page.getByRole("button", { name: "Command palette" }).click();
@@ -97,6 +107,7 @@ test("editor-web exposes a first-board progress write refusal without advancing"
   await page.goto("/tools/browser/editor-web/index.html");
   const tutorial = page.locator(".tkr-first-board-help");
   await tutorial.getByRole("button", { name: "Close help" }).click();
+  await page.locator("#welcome-help summary").press("Enter");
   await page.getByRole("button", { name: "First board tutorial" }).click();
   await tutorial.getByRole("button", { name: "Next step" }).click();
   await expect(tutorial.getByRole("alert")).toHaveText(/Could not save your preference/);
@@ -115,6 +126,7 @@ test("editor-web discloses when its first-board preferences are available only u
   const panel = page.getByRole("complementary", { name: "First board help" });
   await expect(panel.getByRole("status").filter({ hasText: "last until you close or reload this page" })).toBeVisible();
   await panel.getByRole("button", { name: "Close help" }).click();
+  await page.locator("#welcome-help summary").press("Enter");
   await page.getByRole("button", { name: "First board tutorial" }).click();
   await panel.getByRole("button", { name: "Next step" }).click();
   await expect(panel.getByRole("heading", { name: /^Step 2 of 9/ })).toBeVisible();
@@ -123,6 +135,7 @@ test("editor-web discloses when its first-board preferences are available only u
   await expect(panel.getByRole("heading", { name: /^Step 2 of 9/ })).toBeVisible();
   await page.reload();
   await panel.getByRole("button", { name: "Close help" }).click();
+  await page.locator("#welcome-help summary").press("Enter");
   await page.getByRole("button", { name: "First board tutorial" }).click();
   await expect(panel.getByRole("heading", { name: /^Step 1 of 9/ })).toBeVisible();
 });

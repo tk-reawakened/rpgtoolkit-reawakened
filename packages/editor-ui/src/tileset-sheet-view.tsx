@@ -738,7 +738,16 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
       </div>}
       </div>
       <div class="tkr-tile-stage-footer">
-        <p role="note">{selectionMode ? "Drag to select tiles, then drag the selection to move it (Alt copies). Double-click or Enter opens a tile. Arrow keys go tile by tile; Shift extends, Alt moves." : "Draw across tiles. Arrow keys move one pixel; Enter or Space draws, or starts and ends a shape. Escape cancels."}</p>
+        <details class="tkr-tile-more">
+          <summary>Sheet gestures</summary>
+          {selectionMode ? <ul>
+            <li>Drag to select</li><li>Drag selection</li><li>Alt+drag copies</li>
+            <li>Enter opens tile</li><li>Double-click opens tile</li><li>Arrows navigate</li>
+            <li>Shift+arrows extend</li><li>Alt+arrows move</li>
+          </ul> : <ul>
+            <li>Arrows move</li><li>Enter/Space applies</li><li>Escape cancels</li>
+          </ul>}
+        </details>
         <span>{selectionMode ? "" : `Pixel ${cursor.x}, ${cursor.y} · `}{snapshot.tileSize} px tiles</span>
       </div>
     </div>
