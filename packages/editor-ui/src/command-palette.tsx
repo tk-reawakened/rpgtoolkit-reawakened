@@ -746,6 +746,7 @@ export function WorkbenchCommandBar({
                 aria-activedescendant={filtered.length === 0 ? undefined : `${paletteId}-option-${clampedIndex}`}
                 class="tkr-command-palette-input"
                 aria-label="Search commands and files"
+                aria-describedby={`${paletteId}-search-modes`}
                 placeholder="Search workspace"
                 value={query}
                 onInput={(event) => {
@@ -753,7 +754,7 @@ export function WorkbenchCommandBar({
                   setSelectedIndex(0);
                 }}
               />
-              <div><kbd>&gt;</kbd> Commands only{symbols === undefined ? null : <> · <kbd>#</kbd> Find symbols</>}</div>
+              <div id={`${paletteId}-search-modes`}><kbd>&gt;</kbd> Commands only{symbols === undefined ? null : <> · <kbd>#</kbd> Find symbols</>}</div>
             </div>
             <ul id={`${paletteId}-results`} class="tkr-command-palette-list" role="listbox" aria-label="Matching commands and files">
               {filtered.length === 0 ? (

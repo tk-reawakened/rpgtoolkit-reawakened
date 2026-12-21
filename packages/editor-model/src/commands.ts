@@ -177,7 +177,7 @@ export function createCommandRegistry(initial: readonly WorkbenchCommand[] = [])
       return pool.filter((item) =>
         `${item.category}: ${item.label}`.toLowerCase().includes(normalized)
         || (item.shortcut?.toLowerCase().includes(normalized) ?? false)
-        || (item.searchTerms?.toLowerCase().includes(normalized) ?? false),
+        || (item.searchTerms !== undefined && `${item.category}: ${item.searchTerms}`.toLowerCase().includes(normalized)),
       );
     },
     subscribe(listener) {

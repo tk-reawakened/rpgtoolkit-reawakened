@@ -228,7 +228,8 @@ test("the palette keeps old search terms and returns focus to its header and men
   const search = page.getByRole("combobox", { name: "Search commands and files" });
   await expect(trigger).toContainText("Command Palette");
   await trigger.press("Enter");
-  await search.fill(">toggle game accordion");
+  await expect(search).toHaveAccessibleDescription(/> Commands only/);
+  await search.fill(">view: toggle game accordion");
   const game = page.getByRole("option").filter({ hasText: "Toggle Game" });
   await expect(game.getByText("Toggle Game", { exact: true })).toBeVisible();
   await search.press("Escape");
