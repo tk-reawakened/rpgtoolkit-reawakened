@@ -429,9 +429,12 @@ test("browser workbench chrome keeps the brand, drawer controls and source affor
   await expect(primaryPane).toHaveAttribute("data-active-editor-pane", "true");
   await expect(page.locator(".tkr-workbench-inspector")).toBeHidden();
   await expect(tilesetDock).toBeVisible();
+  await expect(tilesetDock).toHaveAttribute("data-collapsed", "true");
+  await expect(right).toHaveAttribute("aria-pressed", "false");
+  await expect(right).not.toHaveAttribute("aria-controls", inspectorId!);
+  await right.click();
   await expect(tilesetDock).toHaveAttribute("data-collapsed", "false");
   await expect(right).toHaveAttribute("aria-pressed", "true");
-  await expect(right).not.toHaveAttribute("aria-controls", inspectorId!);
   await right.click();
   await expect(right).toHaveAttribute("aria-pressed", "false");
   await expect(tilesetDock).toHaveAttribute("data-collapsed", "true");

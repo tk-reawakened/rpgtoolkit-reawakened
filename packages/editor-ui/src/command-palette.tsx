@@ -46,6 +46,7 @@ export interface CommandPaletteProps {
   readonly onNewBoard?: () => void;
   readonly onOpenPreferences?: () => void;
   readonly onOpenProject?: () => void;
+  readonly onToggleTileset?: () => void;
   readonly extraCommands?: readonly WorkbenchCommand[];
   /** Registries whose commands are always listed, such as the shell's project commands and the host's help commands. */
   readonly contextCommands?: CommandRegistry | readonly CommandRegistry[];
@@ -105,6 +106,7 @@ export function WorkbenchCommandBar({
   onNewBoard,
   onOpenPreferences,
   onOpenProject,
+  onToggleTileset,
   extraCommands = EMPTY_COMMANDS,
   contextCommands,
   menuIconUrl,
@@ -294,6 +296,7 @@ export function WorkbenchCommandBar({
       ...(onOpenPreferences === undefined ? {} : { onOpenPreferences }),
       onOpenProject: onOpenProject ?? (() => { triggerHostButton("#open-project"); }),
       onReopenProject: () => { triggerHostButton("#reopen-project"); },
+      ...(onToggleTileset === undefined ? {} : { onToggleTileset }),
       onSaveAll: () => {
         if (workspace !== undefined) void workspace.saveAll();
       },
@@ -384,7 +387,7 @@ export function WorkbenchCommandBar({
         run: () => setHelpDocument({ title: "What's New", markdown: WHATS_NEW_MARKDOWN }),
       },
     ]);
-  }, [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, extraCommands, symbols]);
+  }, [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, onToggleTileset, extraCommands, symbols]);
 
   const registry = externalRegistry ?? defaultRegistry;
   const commandsSnapshot = useDocumentSnapshot(registry);

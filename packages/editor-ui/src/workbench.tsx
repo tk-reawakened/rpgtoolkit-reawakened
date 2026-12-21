@@ -169,7 +169,7 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
   const available = (side: PanelState["side"]): PanelState[] =>
     states.filter((panel) => panel.side === side && panels[panel.id] !== undefined && panels[panel.id] !== null);
   const shown = (side: PanelState["side"]): PanelState[] => available(side).filter((panel) => panel.visible);
-  const tilesetHidden = states.some((panel) => panel.id === "tileset" && !panel.visible);
+  const tilesetHidden = layout.isVisibilityExplicit("tileset") && states.some((panel) => panel.id === "tileset" && !panel.visible);
   /** The member each group showed last, so collapsing and expanding a side returns to the same tab. */
   const lastInGroup = useRef(new Map<string, string>());
   for (const panel of states) if (panel.group !== undefined && panel.visible) lastInGroup.current.set(panel.group, panel.id);

@@ -312,7 +312,13 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   // One switch for the right drawer (owner, 2026-12-17): the tileset browser and every editor's inspector share it, so it
   // stays closed from one tab to the next. Without the header's toggle only a program can bring its drawer back.
   const inspectorPanel = panelStates.find((panel) => panel.id === "tileset");
-  const drawerOpen = inspectorPanel?.visible ?? true;
+  const nativeDrawerDefaultOpen = shelfTileset || shelfContextual || (shelfPath !== null && /\.(tbm|tan)$/i.test(shelfPath));
+  const drawerOpen = inspectorPanel?.visible === true || (!layout.isVisibilityExplicit("tileset") && nativeDrawerDefaultOpen);
+  const toggleTilesetDrawer = (): void => {
+    if (shelfBoard && onToggleBoardInspector !== undefined) onToggleBoardInspector();
+    else if (drawerOpen) layout.hide("tileset");
+    else layout.show("tileset");
+  };
   const definitionDrawerClosed = !drawerOpen && (browserHeader || (shelfPath !== null && /\.prg$/i.test(shelfPath)));
   const problemsShown = panelStates.some((panel) => (panel.id === "problems" || panel.id === "bookmarks") && panel.visible);
   useEffect(() => {
@@ -350,7 +356,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       {...(browserHeader && shelfBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
         ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: boardInspectorId } }
         : browserHeader && shelfContextual && onCharacterInspectorElement !== undefined
-          ? { rightInspector: { visible: drawerOpen, toggle: () => layout.toggle("tileset"), controls: characterInspectorId } }
+          ? { rightInspector: { visible: drawerOpen, toggle: toggleTilesetDrawer, controls: characterInspectorId } }
           : {})}
       tabs={
         <div class="tkr-workbench-tabs">
@@ -385,6 +391,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           projectLayout={projectLayout}
           onOpenPath={onOpenPath}
           {...(onOpenPreferences === undefined ? {} : { onOpenPreferences })}
+          onToggleTileset={toggleTilesetDrawer}
           version={[version, tabsSnapshot.tabs.length]}
           {...(paletteSymbols === undefined ? {} : { symbols: paletteSymbols })}
         />
