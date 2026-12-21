@@ -777,17 +777,24 @@ test("quick reference opens on search, closes to its toggle, and insertion retur
     search.dispatchEvent(new Event("input", { bubbles: true }));
   });
   const row = [...s.el.querySelectorAll<HTMLButtonElement>(".tkr-program-reference-list button")].find((item) => /^mwin\(/i.test(item.textContent ?? ""))!;
+  equal(row.hasAttribute("title"), false);
   row.click();
   await settled();
+  const detail = s.el.querySelector(".tkr-program-reference-detail")!;
+  equal(detail.querySelector("code")?.textContent, row.textContent);
+  equal(named(s.el, "Command help").tagName, "BUTTON");
   const insert = named(s.el, "Insert mwin");
   insert.click();
   await settled();
   equal(document.activeElement, area(s.el));
   match(textOf(s), /mwin\(/);
-  const close = s.el.querySelector<HTMLButtonElement>(".tkr-program-reference button")!;
-  close.click();
+  const inserted = textOf(s);
+  search.focus();
+  const escape = await key(search, { key: "Escape" });
+  equal(escape.defaultPrevented, true);
   await settled();
-  equal(document.activeElement, toggle);
+  ok(toggle.isSameNode(document.activeElement), "Escape returns focus to the reference toggle");
+  equal(textOf(s), inserted);
 });
 test("command insertion still reaches the document when its tab is disposed before the queued command runs", async () => {
   const s = await setup({ content: "before\n" });

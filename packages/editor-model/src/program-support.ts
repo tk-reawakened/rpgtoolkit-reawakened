@@ -20,6 +20,8 @@ export interface CommandReferenceEntry {
   readonly syntax: string;
   /** What the command does, in one sentence for someone writing a game; `null` when nothing is documented. */
   readonly summary: string | null;
+  /** The command's precise behaviour, when documented. */
+  readonly behaviour: string | null;
   readonly groups: readonly string[];
   /** The names of the required parameters, which inserting the command writes. */
   readonly required: readonly string[];
@@ -42,6 +44,7 @@ export function commandReference(plugins: readonly ResolvedPlugin[] = FIRST_PART
       aliasOf: doc.name === doc.canonicalName ? null : doc.canonicalName,
       syntax: `${doc.name}(${doc.params.map(parameterSyntax).join(", ")})`,
       summary: doc.summary,
+      behaviour: doc.behaviour,
       groups: doc.groups,
       required: doc.params.filter((parameter) => !parameter.optional && !parameter.variadic).map((parameter) => parameter.name),
     }));
