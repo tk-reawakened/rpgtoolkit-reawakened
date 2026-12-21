@@ -158,11 +158,15 @@ test("a special move opens, edits its signed damage and inverted usable flag, an
   await expect(editor.getByLabel("Damage (FP)", { exact: true })).toHaveValue("12");
   // The committed move stores battle = 1 (not usable) and menu = 0 (usable).
   await expect(editor.getByLabel("Usable in battle", { exact: true })).not.toBeChecked();
-  await expect(editor.getByLabel("Usable from the menu", { exact: true })).toBeChecked();
-  await expect(editor.getByText("Stored value 1: 0 means usable")).toBeVisible();
+  await expect(editor.getByLabel("Usable from menu", { exact: true })).toBeChecked();
+  const storedFlags = editor.getByText("Stored flags", { exact: true });
+  const battleFlag = editor.getByText(/Battle: 1/);
+  await expect(battleFlag).toBeHidden();
+  await storedFlags.press("Enter");
+  await expect(battleFlag).toBeVisible();
 
   await retype(page, "Damage (FP)", "-30");
-  await expect(editor.getByText("Heals the target by 30")).toBeVisible();
+  await expect(editor.getByText("Heals 30 HP")).toBeVisible();
   await editor.getByLabel("Usable in battle", { exact: true }).check();
   expect(await readProjectFile(page, "SpcMove/fireball.spc")).toEqual(FIREBALL);
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();

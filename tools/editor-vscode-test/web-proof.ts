@@ -3958,7 +3958,7 @@ export async function runVscodeBattleDataProof(page: Page, expect: Expect, workb
   let panel = frame.locator(surface);
   const fields = (): { damage: Locator; smpCost: Locator } => ({
     damage: panel.getByLabel("Damage (FP)", { exact: true }),
-    smpCost: panel.getByLabel("SMP cost to the user", { exact: true }),
+    smpCost: panel.getByLabel("User SMP cost", { exact: true }),
   });
   let { damage, smpCost } = fields();
   const tab = page.getByRole("tab", { name: /fireball\.spc/ });

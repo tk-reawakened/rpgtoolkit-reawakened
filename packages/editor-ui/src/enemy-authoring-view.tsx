@@ -1,6 +1,5 @@
 import {
   ENEMY_AI_LEVELS,
-  ENEMY_CRITICAL_LABELS,
   ENEMY_LIST_FIELDS,
   ENEMY_LIST_LABELS,
   ENEMY_LIST_NOTES,
@@ -401,10 +400,11 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
       <fieldset class="tkr-enemy-criticals" disabled={disabled}>
         <legend>Critical chances</legend>
         <div class="tkr-enemy-grid">
-          {numericInput(ENEMY_CRITICAL_LABELS.criticalOn, 'criticalOn', enemy.criticalOn, 'criticalOn')}
-          {numericInput(ENEMY_CRITICAL_LABELS.criticalBy, 'criticalBy', enemy.criticalBy, 'criticalBy')}
+          {numericInput('Critical hit received', 'criticalOn', enemy.criticalOn, 'criticalOn')}
+          {numericInput('Critical hit dealt', 'criticalBy', enemy.criticalBy, 'criticalBy')}
         </div>
-        <p class="tkr-enemy-hint">Each is the enemy's stored one-in-N value. The two chances are independent: one is a critical hit on this enemy, the other is a critical hit by this enemy.</p>
+        <p class="tkr-enemy-hint">Independent chances</p>
+        <p class="tkr-enemy-hint">1 in N</p>
       </fieldset>
       <p role="status" class="tkr-enemy-summary">{enemyCanRunLabel(enemy.canRun)} AI: {aiLabel}. Experience {enemy.experienceReward}, gold {enemy.goldReward}.</p>
       <div role="group" aria-label="Encounter actions" class="tkr-enemy-actions">

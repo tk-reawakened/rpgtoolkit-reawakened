@@ -104,8 +104,8 @@ test('every enemy section and its commands are registered', async () => {
   equal(selected(el), 'Overview');
   ok(input(el, 'Enemy name'));
   ok(input(el, 'Health (HP)'));
-  equal(input(el, 'Critical chance on this enemy (1 in N)')?.value, '20');
-  equal(input(el, 'Critical chance by this enemy (1 in N)')?.value, '30');
+  equal(input(el, 'Critical hit received')?.value, '20');
+  equal(input(el, 'Critical hit dealt')?.value, '30');
   close();
 });
 
@@ -116,8 +116,8 @@ test('overview edits identity, combat stats and both critical chances', async ()
   await type(el, 'Special-move power (SMP)', '22');
   await type(el, 'Fighting power (FP)', '14');
   await type(el, 'Defence (DP)', '8');
-  await type(el, 'Critical chance on this enemy (1 in N)', '5');
-  await type(el, 'Critical chance by this enemy (1 in N)', '7');
+  await type(el, 'Critical hit received', '5');
+  await type(el, 'Critical hit dealt', '7');
   const enemy = doc.getSnapshot().enemy;
   ok(enemy !== null);
   equal(enemy.name, 'Fen Wisp');
