@@ -15,6 +15,8 @@ export interface FirstBoardTutorialProps {
   readonly onClose: () => void;
   /** A startup tip is available without moving keyboard focus from the editor. */
   readonly autofocus?: boolean;
+  readonly tipsDefaultEnabled?: boolean;
+  readonly browserStorage?: boolean;
 }
 
 const STEP = "onboarding.firstBoard.step";
@@ -59,10 +61,10 @@ export function firstBoardHelpCommands(open: (surface: FirstBoardHelpSurface) =>
   ];
 }
 
-export async function readFirstBoardTipsEnabled(settings: Pick<SettingsService, "get">): Promise<boolean> {
+export async function readFirstBoardTipsEnabled(settings: Pick<SettingsService, "get">, defaultEnabled = true): Promise<boolean> {
   try {
     const result = await settings.get("user", TIPS);
-    return result.ok && result.value !== false;
+    return result.ok && (typeof result.value === "boolean" ? result.value : defaultEnabled);
   } catch {
     // Leave automatic tips off when the host cannot read preferences. Manual help explains the failure.
     return false;
@@ -151,7 +153,7 @@ function action(definition: (typeof FIRST_BOARD_ACTIONS)[number], run: Workbench
 }
 const readingError = "Could not read your tutorial preferences. Close and reopen the help to try again.";
 
-export function FirstBoardTutorial({ host, surface, settings, commandRegistry, canWrite, canRun, onClose, autofocus = true }: FirstBoardTutorialProps) {
+export function FirstBoardTutorial({ host, surface, settings, commandRegistry, canWrite, canRun, onClose, autofocus = true, tipsDefaultEnabled = true, browserStorage = false }: FirstBoardTutorialProps) {
   const guide = surface === "guide";
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -172,7 +174,7 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
         if (!active) return;
         if (!result.ok) { setError(readingError); return; }
         const value = result.value;
-        if (!guide) setTipsEnabled(value !== false);
+        if (!guide) setTipsEnabled(typeof value === "boolean" ? value : tipsDefaultEnabled);
         else if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= STEPS.length) setStep(value);
         setReady(true);
       } catch {
@@ -181,7 +183,7 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
     };
     void read();
     return () => { active = false; };
-  }, [guide, settings]);
+  }, [guide, settings, tipsDefaultEnabled]);
 
   useLayoutEffect(() => {
     if (ready && (autofocus || moved.current)) heading.current?.focus();
@@ -241,16 +243,21 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
       {!ready && error === "" && <p role="status">Reading your tutorial preferences…</p>}
       {guide ? <>
         <h2 id={headingId} tabIndex={-1} ref={heading}>Step {step} of {STEPS.length}: {info.title}</h2>
-        <p>Do the step in the editor, then return here. Tab and Enter operate the guide; Escape closes it without changing the project.</p>
-        {info[host] !== undefined && <p>{info[host]}</p>}
-        <p>{info.action}</p>
-        {info.needs === "write" && !canWrite && <p role="status">This step needs a writable project folder. Choose or open one before making project changes.</p>}
+        {info.needs === "write" && !canWrite && !(browserStorage && step === 1) && <p role="status">Writable project required</p>}
         {info.needs === "run" && !canRun && <p role="status">No player is available in this editor session. Open a supported browser editor or VS Code project to compare the runs.</p>}
         <nav aria-label="Tutorial steps">
           <CommandButton command={BACK.id}>{BACK.label}</CommandButton>
           <CommandButton command={NEXT.id}>{NEXT.label}</CommandButton>
           <CommandButton command={RESTART.id}>{RESTART.label}</CommandButton>
         </nav>
+        <details key={step} open={host !== "browser"}>
+          <summary>Step instructions</summary>
+          <p>Do the step in the editor, then return here. Tab and Enter operate the guide; Escape closes it without changing the project.</p>
+          {info[host] !== undefined && <p>{info[host]}</p>}
+          <p>{browserStorage && step === 1
+            ? "Name the game, leave the suggested main file name, and select Default tiles, Empty first character and Start-up program. Confirm to create it in browser storage. Download Project ZIP from File to keep a backup."
+            : info.action}</p>
+        </details>
       </> : <>
         <h2 id={headingId} tabIndex={-1} ref={heading}>A tip for today</h2>
         <p>{tip}</p>
