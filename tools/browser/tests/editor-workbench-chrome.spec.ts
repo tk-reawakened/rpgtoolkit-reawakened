@@ -221,6 +221,34 @@ test("split editor is disabled with no open editor", async ({ page }) => {
   await expect(option).toHaveAccessibleDescription(/.+/);
 });
 
+test("the palette keeps old search terms and returns focus to its header and menu invokers", async ({ page }) => {
+  await openBoard(page);
+  const trigger = page.getByRole("button", { name: "Command palette", exact: true });
+  const menu = page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true });
+  const search = page.getByRole("combobox", { name: "Search commands and files" });
+  await expect(trigger).toContainText("Command Palette");
+  await trigger.press("Enter");
+  await search.fill(">toggle game accordion");
+  const game = page.getByRole("option").filter({ hasText: "Toggle Game" });
+  await expect(game.getByText("Toggle Game", { exact: true })).toBeVisible();
+  await search.press("Escape");
+  await expect(trigger).toBeFocused();
+
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Go", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Go to File\b/ }).click();
+  await expect(search).toBeFocused();
+  await search.press("Escape");
+  await expect(menu).toBeFocused();
+
+  await menu.press("Control+Shift+p");
+  await expect(search).toBeFocused();
+  await search.fill("village.brd");
+  await expect(page.getByRole("option").filter({ hasText: "Boards/village.brd" })).toBeVisible();
+  await search.press("Escape");
+  await expect(menu).toBeFocused();
+});
+
 test("navigator disclosures and editable Game settings", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openBoard(page);

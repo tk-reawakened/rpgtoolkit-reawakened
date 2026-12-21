@@ -24,6 +24,8 @@ export interface WorkbenchCommand {
   readonly id: string;
   readonly category: CommandCategory;
   readonly label: string;
+  /** Additional terms recognized by the palette without changing the command name. */
+  readonly searchTerms?: string;
   /** The shortcut as shown to the user. Display only: only `keys` is dispatched. */
   readonly shortcut?: string;
   readonly disabled?: boolean;
@@ -174,7 +176,8 @@ export function createCommandRegistry(initial: readonly WorkbenchCommand[] = [])
       if (normalized === "") return pool;
       return pool.filter((item) =>
         `${item.category}: ${item.label}`.toLowerCase().includes(normalized)
-        || (item.shortcut?.toLowerCase().includes(normalized) ?? false),
+        || (item.shortcut?.toLowerCase().includes(normalized) ?? false)
+        || (item.searchTerms?.toLowerCase().includes(normalized) ?? false),
       );
     },
     subscribe(listener) {
@@ -375,7 +378,8 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
     ...(onOpenPalette === undefined ? [] : [{
       id: "view.commandPalette",
       category: "View" as const,
-      label: "Command Palette…",
+      label: "Command Palette",
+      searchTerms: "run commands",
       shortcut: "Ctrl+Shift+P",
       run: () => onOpenPalette(">"),
     }]),
@@ -383,6 +387,12 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
       id: `view.toggle.${panel.id}`,
       category: "View",
       label:
+        panel.id === "files" ? "Toggle Files"
+        : panel.id === "game" ? "Toggle Game"
+        : panel.id === "tileset" ? "Toggle Tileset"
+        : panel.id === "run" ? "Toggle Run Dock"
+        : `Toggle ${panel.title}`,
+      searchTerms:
         panel.id === "files" ? "Toggle Files Explorer"
         : panel.id === "game" ? "Toggle Game Accordion"
         : panel.id === "tileset" ? "Toggle Tileset Inspector"
@@ -399,7 +409,8 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
     ...(onOpenPalette === undefined ? [] : [{
       id: "go.file",
       category: "Go" as const,
-      label: "Go to File in Project…",
+      label: "Go to File",
+      searchTerms: "Go to File in Project · Search files",
       shortcut: "Ctrl+P",
       run: () => onOpenPalette(""),
     }]),
@@ -412,13 +423,15 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
     ...(hasPanel("run") ? [{
       id: "run.openPanel",
       category: "Run" as const,
-      label: "Show Run & Launch Controls",
+      label: "Show Run Controls",
+      searchTerms: "Show Run & Launch Controls",
       run: () => layout.show("run"),
     }] : []),
     ...(onOpenPalette === undefined ? [] : [{
       id: "help.shortcuts",
       category: "Help" as const,
-      label: "Show All Commands & Shortcuts…",
+      label: "Command Shortcuts",
+      searchTerms: "Show All Commands & Shortcuts",
       shortcut: "F1",
       run: () => onOpenPalette(">"),
     }]),

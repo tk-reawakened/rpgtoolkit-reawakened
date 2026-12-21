@@ -682,10 +682,12 @@ export function WorkbenchCommandBar({
                   role="menuitem"
                   class="tkr-app-menu-item"
                   disabled={item.disabled}
-                  title={item.disabled === true ? item.disabledReason ?? item.description : item.description}
+                  aria-label={item.disabled && item.disabledReason !== undefined ? item.label : undefined}
+                  aria-describedby={!item.disabled || item.disabledReason === undefined ? undefined : `${paletteId}-menu-${item.id}-reason`}
                   onClick={() => runCommand(item)}
                 >
                   <span>{item.label}</span>
+                  {item.disabled && item.disabledReason !== undefined ? <span id={`${paletteId}-menu-${item.id}-reason`} class="tkr-command-palette-reason">{item.disabledReason}</span> : null}
                   {item.shortcut === undefined ? null : <kbd class="tkr-command-kbd">{item.shortcut}</kbd>}
                 </button>
               ))}
@@ -701,7 +703,7 @@ export function WorkbenchCommandBar({
         aria-keyshortcuts="F1 Control+Shift+P"
         onClick={(event) => openPalette("", event.currentTarget)}
       >
-        <span class="tkr-command-palette-trigger-text">Search files &amp; run commands…</span>
+        <span class="tkr-command-palette-trigger-text">{registry.getCommand("view.commandPalette")?.label ?? "Command Palette"}</span>
         <kbd class="tkr-command-kbd">Ctrl+Shift+P</kbd>
       </button>
 
@@ -744,15 +746,14 @@ export function WorkbenchCommandBar({
                 aria-activedescendant={filtered.length === 0 ? undefined : `${paletteId}-option-${clampedIndex}`}
                 class="tkr-command-palette-input"
                 aria-label="Search commands and files"
-                placeholder={symbols === undefined
-                  ? "Type a command or file name (prefix with > for commands only)…"
-                  : "Type a command or file name (> for commands only, # for symbols)…"}
+                placeholder="Search workspace"
                 value={query}
                 onInput={(event) => {
                   setQuery(event.currentTarget.value);
                   setSelectedIndex(0);
                 }}
               />
+              <div><kbd>&gt;</kbd> Commands only{symbols === undefined ? null : <> · <kbd>#</kbd> Find symbols</>}</div>
             </div>
             <ul id={`${paletteId}-results`} class="tkr-command-palette-list" role="listbox" aria-label="Matching commands and files">
               {filtered.length === 0 ? (
@@ -771,7 +772,6 @@ export function WorkbenchCommandBar({
                       type="button"
                       class={index === clampedIndex ? "tkr-command-palette-option tkr-command-palette-option-active" : "tkr-command-palette-option"}
                       disabled={item.disabled}
-                      title={item.description}
                       onMouseEnter={() => setSelectedIndex(index)}
                       onClick={() => runCommand(item)}
                     >

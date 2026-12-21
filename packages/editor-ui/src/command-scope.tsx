@@ -229,7 +229,7 @@ export function CommandMenuItem({ command: id, onRan, checks }: { readonly comma
       aria-checked={checks === undefined ? undefined : checks.isChecked(id)}
       {...(disabledWithReason ? { "aria-disabled": true, "aria-describedby": reasonId } : { disabled: command.disabled === true })}
       aria-keyshortcuts={command.keys}
-      title={disabledWithReason ? command.disabledReason : command.description ?? tooltipOf(command)}
+      title={tooltipOf(command)}
       onClick={() => { if (registry.execute(id) && checks?.role !== "checkbox") onRan?.(); }}>
       {checks === undefined ? null : <span class="tkr-command-menu-check" aria-hidden="true">{checks.isChecked(id) ? (checks.role === "radio" ? "●" : "✓") : ""}</span>}
       <span>{checks?.itemLabel?.(id) ?? command.label}</span>
