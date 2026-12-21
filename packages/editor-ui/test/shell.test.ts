@@ -672,7 +672,7 @@ test("package preflight displays its inventory and requires review before any do
   const downloadDescriptor = button(s.el, "Download game.tpk.json");
   equal(downloadPackage.disabled, true, "downloads wait for explicit inventory review");
   equal(downloadDescriptor.disabled, true, "downloads wait for explicit inventory review");
-  const details = s.el.querySelector("details");
+  const details = s.el.querySelector(".tkr-files-package-result details");
   match(s.el.textContent ?? "", /Package output: game\.tpk; install descriptor: game\.tpk\.json/);
   match(s.el.textContent ?? "", /saved project files from the time it completed/);
   ok(details);
