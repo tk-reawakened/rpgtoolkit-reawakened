@@ -666,7 +666,8 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       </details>
       <dialog ref={dialog} aria-labelledby={titleId} onClose={() => setConfirm(false)}>
         <h2 id={titleId}>Remove {labels[mode].toLowerCase()} slot?</h2>
-        <p>Removing this slot renumbers every later stored {labels[mode].toLowerCase()} index. Undo restores the removed slot and its order.</p>
+        <p>Later slots renumber.</p>
+        <p>Undo restores object. Undo restores order.</p>
         <form method="dialog">
           <button type="submit" value="cancel" autofocus>Cancel</button>
           <CommandButton command="board.object.confirmRemove">Remove and renumber</CommandButton>
