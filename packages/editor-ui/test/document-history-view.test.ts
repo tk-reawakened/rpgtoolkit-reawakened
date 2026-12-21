@@ -154,6 +154,29 @@ test("compare shows two saved versions side by side, and the comparison is read-
   equal(fixture.el.querySelectorAll(".tkr-history-preview").length, 2, "two read-only editors side by side");
 });
 
+test("an empty timeline is reported only after loading succeeds", async () => {
+  const fixture = await setUp();
+  let rejectLoad!: (error: Error) => void;
+  const loading = new Promise<never>((_, reject) => { rejectLoad = reject; });
+  const failedHistory = {
+    ...fixture.workspace.history,
+    location: { kind: "session-memory" as const, description: "History lasts for this session." },
+    reload: () => loading,
+  };
+  show({ ...fixture, workspace: { ...fixture.workspace, history: failedHistory } });
+  const notice = () => [...fixture.el.querySelectorAll('[role="status"]')].find((item) => item.textContent === "Session-only history");
+  await settleUntil(() => notice() !== undefined, "the session-only notice");
+  equal(notice()?.closest("details"), null);
+  equal(fixture.el.textContent?.includes("No versions yet"), false);
+  rejectLoad(new Error("History read failed"));
+  await settleUntil(() => fixture.el.textContent?.includes("History read failed") === true, "the history read error");
+  equal(fixture.el.textContent?.includes("No versions yet"), false);
+
+  const empty = await setUp();
+  show(empty);
+  await settleUntil(() => empty.el.textContent?.includes("No versions yet") === true, "the settled empty timeline");
+});
+
 test("crossing the warning offers thinning, and nothing is removed unless the creator confirms", async () => {
   const fixture = await setUp({ warnBytes: 1, autoFloorMs: 0 });
   ok(fixture.document.apply({ type: "set-game-title", title: "One" }).ok);
@@ -162,7 +185,11 @@ test("crossing the warning offers thinning, and nothing is removed unless the cr
   ok((await fixture.document.save("auto")).ok);
   show(fixture);
   await settleUntil(() => buttonWithOrNull(fixture.el, "Show what could be thinned") !== null, "the thinning offer");
-  match(fixture.el.textContent ?? "", /larger than 1 bytes\. Nothing has been removed|Nothing has been removed/);
+  const storage = fixture.el.querySelector("[data-history-location]")?.closest("details");
+  ok(storage !== null && storage !== undefined && !storage.open);
+  const warning = fixture.el.querySelector(".tkr-history-warning[role=alert]");
+  ok(warning !== null && warning.closest("details") === null);
+  match(warning.textContent ?? "", /Nothing has been removed/);
   const before = (await fixture.workspace.history.documentTimeline(PATH)).length;
   await click(fixture.el, "Show what could be thinned", () => /Remove these|old enough/.test(fixture.el.textContent ?? ""));
   ok((await fixture.workspace.history.documentTimeline(PATH)).length === before, "offering removed nothing");
