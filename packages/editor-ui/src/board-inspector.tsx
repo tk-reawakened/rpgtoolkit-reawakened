@@ -72,7 +72,7 @@ export function BoardInspector(props: BoardInspectorProps) {
         onChooseStart={() => { void invoke({ type: "pick-start" }); }}
         onSetStart={async (column, row, layer) => (await invoke({ type: "set-start", column, row, layer })).ok} />
       {state.mode !== "tiles" || state.settings ? null : state.tileSelection == null
-        ? <p class="tkr-board-inspector-hint">Nothing selected on layer {state.layer + 1}. Pick tiles with Select (S) to move, copy or erase them, or choose an object in the scene outline.</p>
+        ? <p class="tkr-board-inspector-hint">Nothing selected</p>
         : <BoardTileSelectionView selection={state.tileSelection} disabled={disabled}
           onOffset={(columns, rows) => { void invoke({ type: "tile-offset", columns, rows }); }}
           onMove={(copy) => { void invoke({ type: "move-tiles", copy }); }}

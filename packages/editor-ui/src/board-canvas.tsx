@@ -170,7 +170,7 @@ function paintObjects(context: CanvasRenderingContext2D, props: BoardCanvasProps
     context.stroke();
     context.setLineDash([]);
     const anchor = points[0];
-    if (anchor !== undefined && (active || group === "walls" || group === "walk-behind")
+    if (anchor !== undefined && active
       && anchor.x >= state.viewport.x && anchor.y >= state.viewport.y
       && anchor.x < state.viewport.x + state.viewport.width / zoom && anchor.y < state.viewport.y + state.viewport.height / zoom) {
       guideLabel(context, boardObjectLabel(kind, index, object), anchor.x + 5 / zoom, anchor.y + 13 / zoom, zoom);

@@ -284,6 +284,7 @@ test("layer labels use the one-based title slots without changing the unused zer
     layer.dispatchEvent(new Event("change", { bubbles: true }));
   });
   equal(s.el.querySelector('[role="grid"]')?.getAttribute("aria-label"), "Tiles on layer 2, Canopy");
+  equal(s.el.querySelectorAll(".tkr-board-layer-current button").length, 0, "layer visibility must not offer a second edit selector");
   deepEqual(s.doc.getSnapshot().layerTitles, ["unused zero", "Ground", "Canopy"]);
 });
 
@@ -1256,7 +1257,11 @@ test("Edit Tile Artwork follows the layer and the selection, and a failure messa
   })), "all actual placements match whether the stored reference includes the Tiles/ prefix");
 
   // Select the full layer: its top-left cell is empty, while the artwork target is a later sparse cell.
-  await press([...s.el.querySelectorAll<HTMLButtonElement>(".tkr-board-layer-name")].find((node) => node.textContent!.includes("2"))!);
+  const layer = s.el.querySelector<HTMLSelectElement>(".tkr-board-layer-row select")!;
+  await act(() => {
+    layer.value = "1";
+    layer.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   equal(edit().disabled, true, "the cursor cell of this layer is empty");
   const layerTwo = s.doc.getSnapshot();
   let sourceCell: { x: number; y: number } | null = null;
