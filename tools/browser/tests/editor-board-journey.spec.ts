@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Frame, type Locator, type Page } from "@playwright/test";
+import { openObjectStorage } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
 import { BinaryReader, readBoard, readItem } from "@tk-reawakened/core";
 import { boardToScreen, clampViewport, DEFAULT_ZOOM_INDEX, type BoardShape } from "@tk-reawakened/editor-model";
 import { readStoredBytes } from "./support/stored-file.ts";
@@ -342,6 +343,7 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   // N1, wrong-kind reference: a character file is refused as an item definition before any host call, and the
   // accepted value is kept. The sentence is the resolver's own, not a test string.
   await mode("sprites");
+  await openObjectStorage(inspector());
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   const itemField = inspector().getByLabel("Item definition", { exact: true });
   await itemField.fill("ada.tem");
@@ -545,6 +547,7 @@ test("focus follows the active board, auxiliary controls keep the target, and tw
   await focusView(first);
   await first.locator(".tkr-board-mode-menu > button").click();
   await first.locator('[role="menuitemradio"][data-board-mode="sprites"]').click();
+  await openObjectStorage(inspector());
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await first.locator(".tkr-board-zoom-in").click();
   const firstZoom = await first.locator(".tkr-board-zoom").innerText();
@@ -553,6 +556,7 @@ test("focus follows the active board, auxiliary controls keep the target, and tw
   expect(secondZoom).not.toBe(firstZoom);
   await second.locator(".tkr-board-mode-menu > button").click();
   await second.locator('[role="menuitemradio"][data-board-mode="sprites"]').click();
+  await openObjectStorage(inspector());
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   const originalBytes = await read(page, JOURNEY_BOARD);
   const originalX = await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).inputValue();

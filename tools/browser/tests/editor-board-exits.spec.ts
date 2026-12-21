@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { BinaryReader, readBoard, writeBoard } from "@tk-reawakened/core";
 import { buildNewBoard } from "@tk-reawakened/editor-model";
-import { boardObjectsProofFiles, OBJECTS_BOARD } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
+import { boardObjectsProofFiles, OBJECTS_BOARD, openObjectStorage } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
 
 // Story 30.5 (#2982): the interaction inspector groups Name/When/Then/Only if/Placement, shows one recognised inline
 // send(...) board exit as fields, and picks an arrival on the destination board. Apply writes the originating board
@@ -95,6 +95,7 @@ test("a recognised interaction exit is edited as fields and its picked arrival a
   };
   const openInteraction = async (): Promise<void> => {
     await mode("programs");
+    await openObjectStorage(inspector());
     await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
     await expect(inspector().locator('[data-board-exit="recognised"]')).toBeVisible();
   };

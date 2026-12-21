@@ -158,7 +158,14 @@ test("cancelled asset choice leaves the image draft and document unchanged", asy
 test("cancelled slot-removal confirmation preserves the saved board", async () => {
   const s = await setup();
   const bytes = s.doc.serialize();
-  await click(s.root, "Remove slot and renumber");
+  const storage = s.root.querySelector<HTMLDetailsElement>("details:has(select[aria-label='Stored slot'])");
+  ok(storage);
+  equal(storage.querySelector("summary")?.textContent, "Object storage");
+  equal(storage.open, false, "storage does not lead the inspector");
+  equal(s.root.querySelector("h2")?.textContent, "Walk-behind 1");
+  storage.open = true;
+  await click(s.root, "Remove slot");
+  ok(s.root.querySelector<HTMLDialogElement>("dialog")?.open, "renumbering requires confirmation");
   const cancel = s.root.querySelector<HTMLButtonElement>('dialog button[value="cancel"]');
   ok(cancel);
   await act(() => cancel.click());
