@@ -9,6 +9,11 @@ export const OBJECTS_ITEM = "Game/Example/Item/objects-chest.itm";
 export const OBJECTS_ITEM_NAME = "Object proof item";
 const RED = [200, 10, 20] as const;
 
+export async function openObjectStorage(inspector: Locator): Promise<void> {
+  const summary = inspector.getByText("Object storage", { exact: true });
+  if (!await summary.evaluate((element) => element.closest("details")?.open === true)) await summary.click();
+}
+
 /** Small authored fixtures; no game or legacy source is copied. */
 export function boardObjectsProofFiles(): readonly { readonly path: string; readonly bytes: Uint8Array }[] {
   const built = buildNewBoard({ name: "objects-proof", coordSystem: "2d", pixelCoordinates: false, width: 8, height: 8, layers: 2, backgroundImage: "", template: null });
@@ -83,7 +88,11 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
     await editor.locator(`[role="menuitemradio"][data-board-mode="${value}"]`).click();
     await host.settle();
   };
-  const slot = async (value: number | "") => { await inspector().getByLabel("Stored slot", { exact: true }).selectOption(String(value)); await host.settle(); };
+  const slot = async (value: number | "") => {
+    await openObjectStorage(inspector());
+    await inspector().getByLabel("Stored slot", { exact: true }).selectOption(String(value));
+    await host.settle();
+  };
   const apply = async () => { await inspector().getByRole("button", { name: "Apply", exact: true }).click(); await host.settle(); };
   const canvas = () => editor.locator("canvas.tkr-board-canvas");
   // The board view is as large as the box the editor gives it and scrolls when the board is larger. At 100% a scroll
@@ -128,7 +137,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
       : "itemFile" in record ? { ...record, x: record.x + storedDelta.x, y: record.y + storedDelta.y }
         : { ...record, left: record.left + storedDelta.x, top: record.top + storedDelta.y };
     await editor.locator('[data-tool="select"]').click();
-    await inspector().getByLabel("Stored slot", { exact: true }).selectOption("");
+    await slot("");
     await host.settle();
     const coordinates = await canvasCoordinates();
     const from = coordinates(x, y), to = coordinates(x + 32, y + 32);
@@ -223,11 +232,14 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await expect.poll(async () => (await decode()).vectors[1]?.points[0]?.x).toBe(72);
 
   const saved = await host.read(OBJECTS_BOARD);
-  await inspector().getByRole("button", { name: "Remove slot and renumber", exact: true }).click();
+  await openObjectStorage(inspector());
+  const removeSlot = inspector().getByRole("button", { name: "Remove slot", exact: true });
+  await removeSlot.press("Enter");
   const dialog = host.inspector().getByRole("dialog");
   await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
   await dialog.getByRole("button", { name: "Cancel", exact: true }).press("Escape");
   await expect(dialog).not.toBeVisible();
+  await expect(removeSlot).toBeFocused();
   await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveValue("1");
   expect(await host.read(OBJECTS_BOARD)).toEqual(saved);
   // The off-grid first vertex 72 moves toward 104, snaps to 96, and translates every vertex by 24.
@@ -243,7 +255,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveValue("1");
   await mode("sprites");
   await editor.locator('[data-tool="select"]').click();
-  await inspector().getByLabel("Stored slot", { exact: true }).selectOption("");
+  await slot("");
   // The 96px frame extends beyond the generic 32px fallback and its 16px pick tolerance.
   // Picking its visible left edge proves real host bounds and raw slot identity survive the bridge.
   const spritePoint = (await canvasCoordinates())(132, 176);
@@ -336,6 +348,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   expect(await host.read(OBJECTS_ITEM)).toEqual(definitionBefore);
   await mode("vectors"); await slot(3);
   const beforeReorder = await decode(), reorderBytes = await host.read(OBJECTS_BOARD);
+  await openObjectStorage(inspector());
   await inspector().getByRole("button", { name: "Move up", exact: true }).click(); await host.settle(); await host.save(editor);
   await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveValue("2");
   expect((await decode()).vectors).toEqual([beforeReorder.vectors[0], beforeReorder.vectors[1], beforeReorder.vectors[3], beforeReorder.vectors[2]]);
@@ -343,7 +356,8 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   expect(await host.read(OBJECTS_BOARD)).toEqual(reorderBytes);
   await mode("images"); await slot(0);
   const beforeRemoval = await decode(), removalBytes = await host.read(OBJECTS_BOARD);
-  await inspector().getByRole("button", { name: "Remove slot and renumber", exact: true }).click();
+  await openObjectStorage(inspector());
+  await inspector().getByRole("button", { name: "Remove slot", exact: true }).click();
   await inspector().getByRole("dialog").getByRole("button", { name: "Remove and renumber", exact: true }).click();
   await host.settle(); await host.save(editor);
   expect((await decode()).images).toEqual(beforeRemoval.images.slice(1));

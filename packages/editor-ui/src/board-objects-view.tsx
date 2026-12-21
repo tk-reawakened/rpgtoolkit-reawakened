@@ -459,10 +459,6 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       const parsed = inline ? parseBoardExit(p.program) : null;
       const exitReady = parsed?.ok === true && navigation?.describeBoard !== undefined;
       return <>
-        <section class="tkr-board-inspector-section" data-inspector-section="name">
-          <h3 class="tkr-reference-heading">Name</h3>
-          <p>{boardObjectLabel(mode, selectedIndex ?? 0, p)}</p>
-        </section>
         <section class="tkr-board-inspector-section" data-inspector-section="when">
           <h3 class="tkr-reference-heading">When</h3>
           <label>Trigger<select aria-label="Trigger" value={p.activationType & 1} disabled={disabled || saving} onChange={(e) => { setDirty(true); update("activationType", (p.activationType & ~1) | Number(e.currentTarget.value) as never); }}><option value="0">Step on</option><option value="1">Key press</option></select></label>
@@ -524,9 +520,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         ? <>{input("X tile", tile.x, (x) => setTilePosition(asInt(x), tile.y), true)}{input("Y tile", tile.y, (y) => setTilePosition(tile.x, asInt(y)), true)}</>
         : <>{input("X pixel (bottom-centre)", s.x, (x) => update("x", asInt(x)), true)}{input("Y pixel (bottom-centre)", s.y, (x) => update("y", asInt(x)), true)}</>;
       return <>
-        <section class="tkr-board-inspector-section" data-inspector-section="name">
-          <h3 class="tkr-reference-heading">Name</h3>
-          <p>{boardObjectLabel(mode, selectedIndex ?? 0, s)}</p>
+        <section class="tkr-board-inspector-section" data-inspector-section="definition">
           <h3 class="tkr-reference-heading">Shared definition</h3>
           {referenceRow("itemFile", s.itemFile, (x) => update("itemFile", x), { input: "Item definition", choose: "Choose item", create: "New item", open: "Open item" })}
         </section>
@@ -635,39 +629,45 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   });
   return (
     <CommandScope commands={commands} as="section" class="tkr-board-objects" aria-label={`${labels[mode]} inspector`}>
-      <header>
-        <h2>{labels[mode]}s</h2>
-        {selectedIndex !== null && source !== undefined ? <p>{boardObjectLabel(mode, selectedIndex, source)}</p> : null}
-        <CommandButton command="board.object.add">Add {labels[mode].toLowerCase()}</CommandButton>
+      <header data-inspector-section="name">
+        <h2>{selectedIndex !== null && source !== undefined ? boardObjectLabel(mode, selectedIndex, source) : "No selection"}</h2>
       </header>
-      <label>Stored slot
-        <select aria-label="Stored slot" value={selectedIndex ?? ""} disabled={props.disabled || saving || dirty}
-          onChange={(event) => onSelect(event.currentTarget.value === "" ? null : Number(event.currentTarget.value))}>
-          <option value="">No selection</option>
-          {records.map((record, index) => <option key={index} value={index}>{boardObjectLabel(mode, index, record)}</option>)}
-        </select>
-      </label>
       {dirty && !ownerMatches ? <p role="status">An unapplied {labels[draftOwner.kind].toLowerCase()} draft belongs to stored slot {draftOwner.index}.
         {draftOwner.index === null ? null : <CommandButton command="board.object.returnToDraft">Return to draft</CommandButton>}
         Or discard this draft.</p> : null}
       {selectedIndex !== null && source ? <>
         {locked ? <p role="status">Edits locked in this view. Unlock this group in the scene outline to change the object.</p> : null}
-        <div class="tkr-board-object-actions">
-          <CommandButton command="board.object.moveUp">Move up</CommandButton>
-          <CommandButton command="board.object.moveDown">Move down</CommandButton>
-          <CommandButton command="board.object.remove">Remove slot and renumber</CommandButton>
-        </div>
         <div class="tkr-board-object-form">
           {render()}
           <CommandButton command="board.object.apply">Apply</CommandButton>
         </div>
-        <details><summary>Stored record</summary><p>{labels[mode]} slot {selectedIndex} · Layer {source.layer}</p></details>
       </> : null}
       {dirty ? <CommandButton command="board.object.discard">Discard draft</CommandButton> : null}
       {message === null ? null : <p role="status">{message}</p>}
+      <CommandButton command="board.object.add">Add {labels[mode].toLowerCase()}</CommandButton>
+      <details>
+        <summary>Object storage</summary>
+        <label>Stored slot
+          <select aria-label="Stored slot" value={selectedIndex ?? ""} disabled={props.disabled || saving || dirty}
+            onChange={(event) => onSelect(event.currentTarget.value === "" ? null : Number(event.currentTarget.value))}>
+            <option value="">No selection</option>
+            {records.map((record, index) => <option key={index} value={index}>{boardObjectLabel(mode, index, record)}</option>)}
+          </select>
+        </label>
+        {selectedIndex !== null && source !== undefined ? <>
+          <p>{labels[mode]} slot {selectedIndex} · Layer {source.layer}</p>
+          <div class="tkr-board-object-actions">
+            <CommandButton command="board.object.moveUp">Move up</CommandButton>
+            <CommandButton command="board.object.moveDown">Move down</CommandButton>
+            <CommandButton command="board.object.remove">Remove slot</CommandButton>
+            <span>Renumbers later slots</span>
+          </div>
+        </> : null}
+      </details>
       <dialog ref={dialog} aria-labelledby={titleId} onClose={() => setConfirm(false)}>
         <h2 id={titleId}>Remove {labels[mode].toLowerCase()} slot?</h2>
-        <p>Removing this slot renumbers every later stored {labels[mode].toLowerCase()} index. Undo restores the removed slot and its order.</p>
+        <p>Later slots renumber.</p>
+        <p>Undo restores object. Undo restores order.</p>
         <form method="dialog">
           <button type="submit" value="cancel" autofocus>Cancel</button>
           <CommandButton command="board.object.confirmRemove">Remove and renumber</CommandButton>
