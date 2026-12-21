@@ -474,12 +474,14 @@ test("the command registry registers, filters, and executes workbench commands a
   const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
   const openedPaths: string[] = [];
   let newBoardCalled = 0;
+  let toggleTilesetCalled = 0;
   const registry = createCommandRegistry(
     createWorkbenchCommands({
       layout,
       tabs,
       workspace,
       onNewBoard: () => { newBoardCalled += 1; },
+      onToggleTileset: () => { toggleTilesetCalled += 1; },
     }),
   );
 
@@ -487,6 +489,9 @@ test("the command registry registers, filters, and executes workbench commands a
   ok(registry.byCategory("View").some((cmd) => cmd.id === "view.toggle.tileset"));
   equal(registry.execute("file.newBoard"), true);
   equal(newBoardCalled, 1);
+  equal(registry.execute("view.toggle.tileset"), true);
+  equal(toggleTilesetCalled, 1);
+  equal(layout.getPanels().find((panel) => panel.id === "tileset")!.visible, false, "the host owns context-aware drawer visibility");
 
   const unregister = registry.register({
     id: "help.custom",

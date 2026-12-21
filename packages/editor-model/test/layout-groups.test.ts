@@ -8,20 +8,20 @@ const shown = (layout: ReturnType<typeof createLayoutModel>): string[] => layout
 
 test("the default navigator shows Game, with Files beside it in the same group", () => {
   const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
-  deepEqual(shown(layout), ["game", "tests", "tileset"]);
+  deepEqual(shown(layout), ["game", "tests"]);
   deepEqual(layout.getPanels().filter((panel) => panel.group === "navigator").map((panel) => panel.id), ["game", "files"]);
 });
 
 test("showing or toggling one member hides the other; hiding the shown one leaves the navigator folded", () => {
   const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
   layout.show("files");
-  deepEqual(shown(layout), ["files", "tests", "tileset"]);
+  deepEqual(shown(layout), ["files", "tests"]);
   layout.toggle("game");
-  deepEqual(shown(layout), ["game", "tests", "tileset"]);
+  deepEqual(shown(layout), ["game", "tests"]);
   layout.hide("game");
-  deepEqual(shown(layout), ["tests", "tileset"]);
+  deepEqual(shown(layout), ["tests"]);
   layout.toggle("files");
-  deepEqual(shown(layout), ["files", "tests", "tileset"]);
+  deepEqual(shown(layout), ["files", "tests"]);
 });
 
 test("members share a side and a size", () => {
@@ -43,6 +43,36 @@ test("a layout saved before grouping, with both shown, restores with only the fi
   deepEqual(shown(layout).filter((id) => id === "game" || id === "files"), ["files"], "a saved Files choice is kept");
 });
 
+test("default drawer visibility is not persisted as an explicit choice", () => {
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  equal(layout.getPanels().find((panel) => panel.id === "tileset")!.visible, false);
+  equal(layout.isVisibilityExplicit("tileset"), false);
+  const restored = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  restored.restore(layout.save());
+  equal(restored.isVisibilityExplicit("tileset"), false);
+});
+
+test("explicit and legacy saved drawer choices restore", () => {
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  layout.show("tileset");
+  const savedOpen = layout.save();
+  deepEqual(savedOpen.visibilityExplicit, ["tileset"]);
+  const restoredOpen = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  restoredOpen.restore(JSON.parse(JSON.stringify(savedOpen)));
+  equal(restoredOpen.getPanels().find((panel) => panel.id === "tileset")!.visible, true);
+  equal(restoredOpen.isVisibilityExplicit("tileset"), true);
+
+  restoredOpen.hide("tileset");
+  const restoredClosed = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  restoredClosed.restore(restoredOpen.save());
+  equal(restoredClosed.getPanels().find((panel) => panel.id === "tileset")!.visible, false);
+  equal(restoredClosed.isVisibilityExplicit("tileset"), true);
+
+  const legacy = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  legacy.restore(JSON.parse('{"panels":[{"id":"tileset","side":"right","visible":true,"size":288}]}'));
+  equal(legacy.isVisibilityExplicit("tileset"), true, "legacy visibility is an explicit saved choice");
+});
+
 test("ungrouped panels are unaffected", () => {
   const panels: PanelDefinition[] = [
     { id: "a", title: "A", side: "left", visible: true, size: 160, minSize: 128, maxSize: 480 },
@@ -58,10 +88,10 @@ test("ungrouped panels are unaffected", () => {
 test("the bottom dock is one panel: Problems, Output, Bookmarks and History, hidden until one is shown (TOOL-13)", () => {
   const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
   deepEqual(layout.getPanels().filter((panel) => panel.group === "panel").map((panel) => panel.title), ["Problems", "Output", "Bookmarks", "History"]);
-  deepEqual(shown(layout), ["game", "tests", "tileset"]);
+  deepEqual(shown(layout), ["game", "tests"]);
   layout.show("output");
   layout.show("problems");
-  deepEqual(shown(layout), ["game", "tests", "tileset", "problems"]);
+  deepEqual(shown(layout), ["game", "tests", "problems"]);
   layout.toggle("history");
-  deepEqual(shown(layout), ["game", "tests", "tileset", "history"]);
+  deepEqual(shown(layout), ["game", "tests", "history"]);
 });

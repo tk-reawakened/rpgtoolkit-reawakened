@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BinaryReader, readBoard } from "@tk-reawakened/core";
-import { boardObjectsProofFiles, OBJECTS_BOARD, OBJECTS_ITEM, runBoardObjectsProof } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
+import { boardObjectsProofFiles, OBJECTS_BOARD, OBJECTS_ITEM, openObjectStorage, runBoardObjectsProof } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
 import { boardOutlineProofFiles, OUTLINE_BOARD, runBoardOutlineProof, runSplitBoardOutlineProof } from "@tk-reawakened/editor-vscode-test/board-outline-proof";
 
 const SECOND_BOARD = "Game/Example/Boards/second-objects-proof.brd";
@@ -166,12 +166,14 @@ test("board objects render, edit, visit definitions and survive browser save and
   await focusView(firstView, "tiles");
   await firstView.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
   await firstView.locator('[role="menuitemradio"][data-board-mode="sprites"]').click();
+  await openObjectStorage(inspector());
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await firstView.locator(".tkr-board-zoom-in").click();
   const firstZoom = await firstView.locator(".tkr-board-zoom").innerText();
   await focusView(secondView, "tiles");
   await secondView.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
   await secondView.locator('[role="menuitemradio"][data-board-mode="vectors"]').click();
+  await openObjectStorage(inspector());
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await secondView.locator(".tkr-board-zoom-in").click();
   await secondView.locator(".tkr-board-zoom-in").click();
@@ -209,6 +211,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   // A linked document opened from a split returns to that exact view, not an existing primary tab for the same file.
   await secondView.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
   await secondView.locator('[role="menuitemradio"][data-board-mode="programs"]').click();
+  await openObjectStorage(inspector());
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   await inspector().getByRole("button", { name: "Open program", exact: true }).click();
   await expect(page.getByRole("tab", { name: /objects-link\.prg$/, selected: true })).toBeVisible();
@@ -237,6 +240,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(visibleBoards()).toHaveCount(2);
   await focusView(secondView, "sprites");
   await expect(inspector().locator(".tkr-board-inspector-header p")).toHaveAttribute("title", SECOND_BOARD);
+  await openObjectStorage(inspector());
   await inspector().getByLabel("Stored slot", { exact: true }).selectOption("1");
   const otherX = inspector().getByLabel("X pixel (bottom-centre)", { exact: true });
   const originalOtherX = await otherX.inputValue();
@@ -411,6 +415,7 @@ test("Return to board refuses safely when its origin file is unavailable", async
   await board.locator(".tkr-board-mode-menu > button").click();
   await board.locator('[role="menuitemradio"][data-board-mode="programs"]').click();
   const inspector = page.locator(".tkr-board-inspector:visible");
+  await openObjectStorage(inspector);
   await inspector.getByLabel("Stored slot", { exact: true }).selectOption("1");
   await inspector.getByRole("button", { name: "Open program", exact: true }).click();
   await expect(page.getByRole("tab", { name: /objects-link\.prg$/, selected: true })).toBeVisible();
@@ -511,6 +516,7 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
   await expect(page.locator(".tkr-editor-slot-split")).toHaveAttribute("data-active-editor-pane", "true");
   const duplicateOutline = duplicate.getByText("Scene outline", { exact: true });
   if (!await duplicateOutline.evaluate((element) => element.closest("details")?.open === true)) await duplicateOutline.click();
+  await openObjectStorage(page.locator(".tkr-board-inspector:visible"));
   await page.locator(".tkr-board-inspector:visible").getByLabel("Stored slot", { exact: true }).focus();
   await page.keyboard.press("ControlOrMeta+Shift+p");
   const palette = page.getByRole("dialog", { name: "Command palette", exact: true });

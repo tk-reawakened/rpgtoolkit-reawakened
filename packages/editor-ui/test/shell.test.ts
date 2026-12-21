@@ -1418,6 +1418,38 @@ test("workbench toolbar keeps one Save control and retains Save All in File and 
     "Save All stays registered in the command palette");
 });
 
+test("the board palette and header use the same inspector toggle", async () => {
+  let toggles = 0;
+  const s = await setup(["folderWrite", "openExternal"], FILES, {
+    menuIconUrl: "/dist/tkr-32.png",
+    onInspectorElement: () => undefined,
+    onToggleBoardInspector: () => { toggles++; },
+  });
+  const opened = await s.tree.open("Boards/village.brd");
+  if (!opened.ok || opened.via !== "document") throw new Error("could not open the board fixture");
+  s.tabs.open(opened.document);
+  await settle();
+
+  await click(button(s.el, "Command palette"));
+  const search = s.el.querySelector<HTMLInputElement>(".tkr-command-palette-input")!;
+  await act(() => {
+    search.value = ">toggle tileset";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+  const option = s.el.querySelector<HTMLElement>('[role="option"][data-command-id="view.toggle.tileset"]');
+  ok(option !== null);
+  await click(option!.querySelector("button")!);
+  equal(toggles, 1, "the palette routes the board action to its inspector");
+  equal(s.layout.getPanels().find((panel) => panel.id === "tileset")?.visible, true, "the palette does not mutate layout visibility");
+
+  const header = s.el.querySelector<HTMLButtonElement>('[data-command="workbench.collapseSide.right"]');
+  ok(header);
+  await click(header);
+  equal(toggles, 2, "the header uses the same board-inspector action");
+  equal(s.layout.getPanels().find((panel) => panel.id === "tileset")?.visible, true, "the header does not mutate layout visibility");
+});
+
 test("the right drawer beside a program closes fully and opens again from the header, and stays closed", async () => {
   const s = await setup(["folderWrite", "openExternal"], { ...FILES, "Prg/hello.prg": new TextEncoder().encode("wait()\r\n") }, {
     menuIconUrl: "/dist/tkr-32.png",

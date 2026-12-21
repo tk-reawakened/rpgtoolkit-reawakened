@@ -19,6 +19,7 @@ import {
 } from "@tk-reawakened/core";
 import { boardToScreen, buildNewBoard, clampViewport } from "@tk-reawakened/editor-model";
 import type { expect as playwrightExpect, Frame, Locator, Page } from "@playwright/test";
+import { openObjectStorage } from "./board-objects-proof.ts";
 
 export const CONNECTED_BOARD = "Game/Example/Boards/connected-authoring.brd";
 export const CONNECTED_ITEM = "Game/Example/Item/connected-chest.itm";
@@ -314,6 +315,7 @@ export async function runConnectedAuthoringProof(host: ConnectedAuthoringProofHo
     }
   };
   const selectSlot = async (slot: number | null) => {
+    await openObjectStorage(inspector());
     await inspector().getByLabel("Stored slot", { exact: true }).selectOption(slot === null ? "" : String(slot));
     await host.settle();
   };

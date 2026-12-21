@@ -1105,12 +1105,12 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     async deletePoints() {
       const object = selectedObject();
       if (object === null || !("points" in object) || state.pointSelection.length === 0) {
-        info("Select region points to delete, or use Remove slot and renumber in the inspector.");
+        info("Select region points. Or: Object storage → Remove slot.");
         return false;
       }
       const selected = new Set(state.pointSelection);
       const points = object.points.filter((_, index) => !selected.has(index));
-      if (points.length < 2) { error("Keep at least two region points. Use Remove slot and renumber to remove the object."); return false; }
+      if (points.length < 2) { error("Two points minimum. Or: Object storage → Remove slot."); return false; }
       const changed = await replaceObject({ ...object, points });
       if (changed) publish({ pointSelection: [] });
       return changed;

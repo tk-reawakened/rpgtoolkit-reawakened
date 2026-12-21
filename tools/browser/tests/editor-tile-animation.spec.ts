@@ -106,6 +106,9 @@ test("New Animated Tile makes a file that takes tiles from the browser, plays th
   // The editor brings its own tileset browser, so the workbench dock must not draw a second one.
   await expect(page.locator(".tkr-tileset-browser")).toHaveCount(1);
   expect(await readProjectFile(page, "Tiles/flow.tan")).toEqual(animation(5, []));
+  const browser = editor.getByRole("region", { name: "Tileset browser" });
+  await browser.getByRole("combobox", { name: "Source" }).selectOption("Tiles/village.tst");
+  await expect(browser.locator('[data-browser-reference="village.tst1"] .tkr-tileset-browser-source')).toBeVisible();
   const pick = (reference: string) => editor.locator(`[data-browser-reference="${reference}"] .tkr-tileset-browser-source`).click();
   const act = (name: string) => editor.getByRole("button", { name, exact: true }).click();
   await pick("village.tst1");
