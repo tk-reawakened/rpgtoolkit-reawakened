@@ -69,6 +69,32 @@ async function openWizard(page: Page): Promise<Locator> {
   return wizard;
 }
 
+test("keyboard cancellation returns focus to New project without writing files", async ({ page }) => {
+  await installPicker(page);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.waitForFunction(() => Reflect.get(window, "__tkrPickerReady") === true);
+  const opener = page.getByRole("button", { name: "New project…" });
+  const wizard = page.getByRole("dialog", { name: "New project" });
+  const name = wizard.getByLabel("Game name");
+
+  await opener.press("Enter");
+  await expect(name).toBeFocused();
+  await name.fill("Cancelled");
+  await wizard.getByRole("button", { name: "Choose folder…" }).press("Enter");
+  await expect(wizard.getByRole("status").filter({ hasText: /^TkrExtras-/ })).toBeVisible();
+  await name.press("Escape");
+  await expect(wizard).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("");
+  await wizard.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(wizard).toBeHidden();
+  await expect(opener).toBeFocused();
+  expect(await listProjectFiles(page)).toEqual([]);
+});
+
 test("real browser wizard keeps extras unchecked and independent of Blank and Demo", async ({ browser }, testInfo) => {
   const blankPage = await browser.newPage();
   await installPicker(blankPage);
