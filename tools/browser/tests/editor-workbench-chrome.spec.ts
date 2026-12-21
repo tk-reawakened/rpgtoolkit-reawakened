@@ -65,7 +65,11 @@ test("cross-game split shelf binds its layout and brush session to the focused g
   const aTab = page.getByRole("tab", { name: "Main/A.gam", exact: true });
   await expect(aTab).toBeVisible();
   await aTab.click();
-
+  await expect(page.locator("#tkr-panel-tileset")).toBeHidden();
+  const rightToggle = page.getByRole("button", { name: "Expand right inspector", exact: true });
+  await expect(rightToggle).toBeVisible();
+  await rightToggle.click();
+  await expect(page.locator("#tkr-panel-tileset")).toBeVisible();
   const browser = page.getByRole("complementary", { name: "Tileset", exact: true }).locator(".tkr-tileset-browser");
   const aSource = browser.getByRole("combobox", { name: "Source", exact: true });
   await expect(aSource).toHaveValue("Game/A/Tiles/shared.tst");
@@ -114,7 +118,7 @@ test("cross-game split shelf binds its layout and brush session to the focused g
     if (await item.getAttribute("aria-expanded") !== "true") await item.press("ArrowRight");
     await expect(item).toHaveAttribute("aria-expanded", "true");
   };
-  // Game B's settings: a non-board document that keeps the Tileset shelf (a program puts its quick reference there).
+  // Game B's settings: explicit drawer choices keep following the focused game's layout and brush session.
   await expandFolder(/^Main, folder/);
   await page.getByRole("treeitem", { name: /^B\.gam,/ }).dblclick();
   const bSettingsTab = page.getByRole("tab", { name: /B\.gam/ }).first();

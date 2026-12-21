@@ -252,8 +252,6 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   // Follow focus whenever a tileset may be supplying the drawer; other native shelves keep their primary-tab behavior.
   const shelfPath = browserHeader || activeTileset || primaryTileset ? active : primary;
   const shelfTileset = shelfPath === active ? activeTileset : primaryTileset;
-  // These own their right side, or have no use for the tileset browser there: a picture, a sound, an animation and the
-  // tileset's own editor already show what is being worked on.
   const shelfOwnsInspector = shelfTileset || (shelfPath !== null && /\.(brd|tbm|tan|tkrart|tem|itm|ene|prg|anm|bmp|png|gif|jpe?g|wav|midi?|mp3|ogg|opus|flac)$/i.test(shelfPath));
   const shelfBoard = shelfPath !== null && /\.brd$/i.test(shelfPath);
   const shelfContextual = shelfTileset || (shelfPath !== null && /\.(tem|itm|ene|prg)$/i.test(shelfPath));

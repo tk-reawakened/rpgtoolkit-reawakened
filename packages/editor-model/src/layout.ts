@@ -49,7 +49,7 @@ export const DEFAULT_WORKBENCH_PANELS: readonly PanelDefinition[] = [
   { id: "game", title: "Game", side: "left", visible: true, size: 240, minSize: 128, maxSize: 480, group: "navigator" },
   { id: "files", title: "Files", side: "left", visible: false, size: 240, minSize: 128, maxSize: 480, group: "navigator" },
   { id: "tests", title: "Tests", side: "left", visible: true, size: 240, minSize: 128, maxSize: 480 },
-  { id: "tileset", title: "Tileset", side: "right", visible: true, size: 288, minSize: 192, maxSize: 480 },
+  { id: "tileset", title: "Tileset", side: "right", visible: false, size: 288, minSize: 192, maxSize: 480 },
   { id: "problems", title: "Problems", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
   { id: "output", title: "Output", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
   { id: "bookmarks", title: "Bookmarks", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
