@@ -67,7 +67,7 @@ test("F12 opens another program at the function, Shift+F12 previews calls in oth
   await expect(async () => {
     await caret(page, 2, 2);
     await page.keyboard.press("F12");
-    await expect(page.locator(".tkr-program-reference-detail strong")).toHaveText("mwin", { timeout: 1_000 });
+    await expect(page.locator(".tkr-program-reference-detail").getByText("mwin(text)", { exact: true })).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 20_000, intervals: [250, 500, 1_000] });
 
   // Hovering a built-in offers its documentation, which opens in the quick reference.

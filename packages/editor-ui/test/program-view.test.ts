@@ -793,7 +793,7 @@ test("quick reference opens on search, closes to its toggle, and insertion retur
   const escape = await key(search, { key: "Escape" });
   equal(escape.defaultPrevented, true);
   await settled();
-  ok(document.activeElement === toggle, "Escape returns focus to the reference toggle");
+  ok(toggle.isSameNode(document.activeElement), "Escape returns focus to the reference toggle");
   equal(textOf(s), inserted);
 });
 test("command insertion still reaches the document when its tab is disposed before the queued command runs", async () => {
