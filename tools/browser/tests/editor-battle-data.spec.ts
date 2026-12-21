@@ -343,7 +343,7 @@ test("saving a linked status effect refreshes both move views without dropping t
   const hp = status.getByLabel("HP per round", { exact: true });
   await hp.fill("-5");
   await hp.blur();
-  await expect(status.getByText("Heals 5 HP each round")).toBeVisible();
+  await expect(status.getByText("Restores 5 HP")).toBeVisible();
   expect(await readProjectFile(page, "StatusE/burn.ste")).toEqual(BURN);
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect.poll(() => readProjectFile(page, "StatusE/burn.ste")).toEqual(STATUS_EDITED);

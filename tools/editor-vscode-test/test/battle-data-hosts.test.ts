@@ -165,7 +165,7 @@ for (const entry of ["browser host", "VS Code desktop", "VS Code for the Web"]) 
       const reopened = await openReady(proof, STE, "HP per round");
       equal(field(reopened, "HP per round").value, "-5");
       equal(field(reopened, "Slow down").checked, true);
-      ok(reopened.element.textContent?.includes("Heals 5 HP each round"));
+      ok(reopened.element.textContent?.includes("Restores 5 HP"));
     });
 
     test("a value that does not fit refuses the host's own save with its reason and writes nothing", async () => {
