@@ -162,7 +162,11 @@ test("crossing the warning offers thinning, and nothing is removed unless the cr
   ok((await fixture.document.save("auto")).ok);
   show(fixture);
   await settleUntil(() => buttonWithOrNull(fixture.el, "Show what could be thinned") !== null, "the thinning offer");
-  match(fixture.el.textContent ?? "", /larger than 1 bytes\. Nothing has been removed|Nothing has been removed/);
+  const storage = fixture.el.querySelector("[data-history-location]")?.closest("details");
+  ok(storage !== null && storage !== undefined && !storage.open);
+  const warning = fixture.el.querySelector(".tkr-history-warning[role=alert]");
+  ok(warning !== null && warning.closest("details") === null);
+  match(warning.textContent ?? "", /Nothing has been removed/);
   const before = (await fixture.workspace.history.documentTimeline(PATH)).length;
   await click(fixture.el, "Show what could be thinned", () => /Remove these|old enough/.test(fixture.el.textContent ?? ""));
   ok((await fixture.workspace.history.documentTimeline(PATH)).length === before, "offering removed nothing");

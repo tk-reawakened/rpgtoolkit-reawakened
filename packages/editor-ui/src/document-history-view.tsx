@@ -394,9 +394,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
 
   return <CommandScope commands={commands} as="section" class="tkr-history" aria-label="Document history">
     <h2>Document history</h2>
-    <p data-history-location={store.location.kind}>{store.location.description}</p>
     {problems.length > 0 && <ul role="alert" aria-label="History problems">{problems.map((problem, position) => <li key={position}>{problem.message}</li>)}</ul>}
-    {usage !== null && <p data-history-usage>{usage.entries} entries, {groupCount} groups, {usage.distinctContents} distinct timeline versions, {sizeText(usage.bytes)} used; the warning is at {sizeText(usage.warnBytes)}.</p>}
     {usage?.overWarning === true && <div role="alert" class="tkr-history-warning">
       <p>This project's history is larger than {sizeText(usage.warnBytes)}. Nothing has been removed.</p>
       {plan === null
@@ -426,7 +424,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     {tab === "source-control" && scm !== undefined
       ? <SourceControlPanel scm={scm} projectName={projectName ?? "selected folder"} workspace={workspace} activePath={activePath} {...(mountPreview === undefined ? {} : { mountPreview })} />
       : <>
-    {tab === "document" && activePath === null && <p>Open a document to see its history.</p>}
+    {rows.length === 0 && <p>{tab === "document" && activePath === null ? "No document open" : "No versions yet"}</p>}
     <ol aria-label="History entries">{rows.map((row) => <li key={row.id}>
       <button type="button" data-editor-commands="exclude" aria-pressed={selected === row.id} onClick={() => void choose(row.id)}>
         {"files" in row
@@ -467,6 +465,11 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       <ul>{uncovered.map((item) => <li key={item.path}>{item.path} — {item.reason === "size" ? `larger than history keeps (${sizeText(item.size)})` : "a type history does not keep"}</li>)}</ul></details>}
     {status !== "" && <p role="status">{status}</p>}
     </>}
+    <details>
+      <summary>Storage details</summary>
+      <p data-history-location={store.location.kind}>{store.location.description}</p>
+      {usage !== null && <p data-history-usage>{usage.entries} entries, {groupCount} groups, {usage.distinctContents} distinct timeline versions, {sizeText(usage.bytes)} used; the warning is at {sizeText(usage.warnBytes)}.</p>}
+    </details>
   </CommandScope>;
 }
 

@@ -66,7 +66,7 @@ async function projectHash(page: Page, folderName: string): Promise<string> {
   return createHash("sha256").update(new Uint8Array(bytes)).digest("hex");
 }
 
-test("history is kept in the project, previews a saved version read-only, restores it and takes the restore back", async ({ page }) => {
+test("history is kept in the project, previews a saved version read-only, restores it and takes the restore back", async ({ page }, testInfo) => {
   const folder = `TkrHistory-${randomUUID()}`;
   await page.addInitScript(async ({ bytes, folderName }: { readonly bytes: readonly number[]; readonly folderName: string }) => {
     const storage = await navigator.storage.getDirectory();
@@ -99,7 +99,14 @@ test("history is kept in the project, previews a saved version read-only, restor
 
   await showHistory(page);
   const panel = page.getByRole("region", { name: "Document history" });
-  await expect(panel.locator("[data-history-location]")).toHaveText(/\.tkr-history folder/);
+  const storage = panel.getByText("Storage details", { exact: true });
+  const location = panel.locator("[data-history-location]");
+  await expect(location).toBeHidden();
+  await storage.press("Enter");
+  await expect(location).toBeVisible();
+  await expect(location).toHaveText(/\.tkr-history folder/);
+  await storage.press("Enter");
+  await expect(location).toBeHidden();
   const rows = panel.locator("ol[aria-label='History entries'] button");
   await expect(rows.filter({ hasText: "checkpoint" })).toHaveCount(1);
   await expect(rows.filter({ hasText: "saved" })).toHaveCount(2);
@@ -122,10 +129,18 @@ test("history is kept in the project, previews a saved version read-only, restor
   const preview = panel.locator(".tkr-history-preview-editor");
   await expect(preview.getByLabel("Game title")).toHaveValue(original);
   await expect(preview.getByLabel("Game title")).toBeDisabled();
+  for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: testInfo.outputPath(`history-${width}.png`) });
+  }
   await expect(sourceStatus).toHaveText("All changes saved");
   expect(await projectHash(page, folder)).toBe(latestSave!.sha256);
 
   // Restore asks first; confirming puts the original back, and the restore itself can be undone.
+  await panel.getByRole("button", { name: "Restore this version" }).press("Enter");
+  await panel.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(panel.getByRole("button", { name: "Confirm restore" })).toHaveCount(0);
+  expect(await projectHash(page, folder)).toBe(latestSave!.sha256);
   await panel.getByRole("button", { name: "Restore this version" }).click();
   await panel.getByRole("button", { name: "Confirm restore" }).click();
   await expect(page.locator(".tkr-history > p[role='status']")).toHaveText(/Restore finished/);
