@@ -492,6 +492,7 @@ test("the tileset dock keeps a mounted fight background's game after discovering
   const legacy = page.getByRole("region", { name: "Legacy autotile set" });
   await openProjectFile(page, mounted);
   await source.selectOption("Game/Tiles/ground.tst");
+  await page.getByText("Legacy autotiles", { exact: true }).press("Enter");
   await expect(legacy).toContainText("Ordinary tileset");
 
   // Another tool discovers the new Main without closing the background or replacing its audition owner.
