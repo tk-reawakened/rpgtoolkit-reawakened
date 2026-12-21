@@ -167,7 +167,7 @@ test("unsupported launch and write providers are reported without claiming succe
   f.values.set(STEP, 1);
   await f.open();
   match(f.el.textContent ?? "", /RPG Toolkit: New project/);
-  match(f.el.querySelector('[role="status"]')?.textContent ?? "", /needs a writable project folder/);
+  match(f.el.querySelector('[role="status"]')?.textContent ?? "", /^Writable project required$/);
   await f.close();
   f.values.set(STEP, 9);
   await f.open();
