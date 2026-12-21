@@ -76,9 +76,15 @@ import { useBoardWorkspace } from "./use-board-workspace.ts";
 
 /** How many views have been given ids (ids must be unique in the page; see `SettingsView`). */
 let viewsMade = 0;
-const BOARD_WORKSPACE_COMMANDS = defineCommands<BoardViewCommandContext & BoardOutlineCommandContext>([
+const BOARD_WORKSPACE_COMMANDS = defineCommands<BoardViewCommandContext & BoardOutlineCommandContext & {
+  readonly canChooseBrush: boolean;
+  chooseBrush(): void;
+}>([
   ...BOARD_VIEW_COMMANDS.definitions,
   ...BOARD_OUTLINE_COMMANDS.definitions,
+  { id: "board.chooseBrush", label: "Choose brush", category: "Edit",
+    description: "Open brush picker",
+    enabled: (context) => context.canChooseBrush || "Tilesets unavailable", run: (context) => context.chooseBrush() },
 ]);
 
 /** The cells shown across and down at once in the grid; a larger board scrolls the window with the cursor (ARIA `rowindex`/`colindex` name each cell's place). */
@@ -365,6 +371,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   useEffect(() => pendingEdits.register(startEdit), [pendingEdits]);
   const grid = useRef<HTMLDivElement>(null);
   const browserRoot = useRef<HTMLDivElement>(null);
+  const brushReturnFocus = useRef<HTMLElement | null>(null);
   const focusCell = useRef(false);
   const [, setPreferenceRevision] = useState(0);
   useEffect(() => preferences?.subscribe(() => setPreferenceRevision((value) => value + 1)) ?? undefined, [preferences]);
@@ -722,7 +729,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const pending = state.pending;
   const zoomPercent = zoomOf(state.viewport) * 100;
   const brushText = brush === null
-    ? stampError !== null ? stampError : "No brush yet. Choose a tile, animated tile or tile bitmap in the tileset sheet."
+    ? stampError ?? "No brush"
     : brush.kind === "tile" ? `Brush: ${brush.label}` : `Stamp: ${brush.stamp.name}, ${brush.stamp.width} × ${brush.stamp.height} cells`;
   const boardPreferences = preferences?.get() ?? DEFAULT_EDITOR_PREFERENCES;
   const startMarker = boardPreferences.startLocationDisplay === "every" || (navigation?.initialBoardPath !== undefined && createDocumentIdentity(doc.identity.projectId, navigation.initialBoardPath).key === doc.identity.key) ? snapshot.properties.start : null;
@@ -869,6 +876,19 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   });
   const commands = useEditorCommands(BOARD_WORKSPACE_COMMANDS, {
     ...boardOutlineCommandContext(snapshot, state, editor, () => sceneControls.current),
+    canChooseBrush: state.mode === "tiles" && browser !== undefined,
+    chooseBrush: () => {
+      const picker = browserRoot.current;
+      if (picker === null) return;
+      const active = picker.ownerDocument.activeElement;
+      const boardRoot = picker.closest(".tkr-board");
+      if (!picker.contains(active)) {
+        brushReturnFocus.current = active instanceof HTMLElement && boardRoot?.contains(active)
+          ? active : boardRoot?.querySelector<HTMLElement>('[data-command="board.chooseBrush"]') ?? null;
+      }
+      const source = picker.querySelector<HTMLSelectElement>("select");
+      (source !== null && source.options.length > 0 ? source : picker).focus();
+    },
     mode: state.mode,
     busy: state.busy,
     readOnly,
@@ -979,7 +999,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       case "L":
         if (!event.ctrlKey && !event.metaKey && !event.altKey && browser !== undefined) {
           event.preventDefault();
-          browserRoot.current?.querySelector<HTMLSelectElement>("select")?.focus();
+          commands.execute("board.chooseBrush");
         }
         break;
     }
@@ -1111,7 +1131,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       {/* Story 30.3: one compact wrapping strip above the canvas. Every control is a registered command. */}
       <div class="tkr-board-controls">
       <CommandMenuButton class="tkr-board-mode-menu" commands={modes.map(modeCommand)} checks={modeChecks}
-        label={`Board mode: ${modeName(state.mode)}`} title={`Board mode: ${modeName(state.mode)}. Keys 1 to 5 switch modes.`}>
+        label={`Board mode: ${modeName(state.mode)}`} title="Modes (1–5)">
         <span class="tkr-board-mode-current" data-board-mode-current={state.mode}>{modeName(state.mode)}</span>
         <span class="tkr-board-menu-caret" aria-hidden="true">▾</span>
       </CommandMenuButton>
@@ -1128,6 +1148,11 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           />
         ))}
       </div>
+      <span>{TOOL_LABELS[state.tool].label}</span>
+      {state.mode === "tiles" ? <>
+        <span class="tkr-board-brush-state" role={brush === null && stampError !== null ? "alert" : undefined}>{brushText}</span>
+        {browser === undefined ? null : <CommandButton command="board.chooseBrush">Choose brush</CommandButton>}
+      </> : null}
       <div class="tkr-board-toolbar tkr-board-toolbar-clipboard" role="toolbar" aria-label="Board clipboard">
         <CommandButton command="board.copy" display="icon" class="tkr-board-clipboard-copy" />
         <CommandButton command="board.cut" display="icon" class="tkr-board-clipboard-cut" />
@@ -1149,7 +1174,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         <CommandButton command="board.zoomIn" display="icon" class="tkr-board-zoom-in" />
         <CommandButton command="board.toggleGrid" display="icon" class="tkr-board-grid-toggle" aria-pressed={state.grid} />
         <CommandMenuButton class="tkr-board-overlays" icon="overlays" label="Overlays" commands={overlayCommands} checks={overlayChecks}
-          title="Overlays: which guides and regions the canvas shows. Changes only this view." />
+          title="View-only overlays" />
       </div>
       {layers > 1 ? (
         <div class="tkr-board-row tkr-board-layer-row">
@@ -1210,7 +1235,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       </div>
       {layers === 0 ? null : (
         <details class="tkr-board-layers-disclosure" open>
-        <summary>Layers</summary>
+        <summary>Layer visibility</summary>
         <fieldset class="tkr-board-visibility">
           <legend class="tkr-visually-hidden">Visible layers</legend>
           {Array.from({ length: layers }, (_, index) => {
@@ -1218,7 +1243,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
             const shown = !state.hidden.includes(index);
             return (
               <div key={index} class={current ? "tkr-board-layer tkr-board-layer-current" : "tkr-board-layer"}>
-                <label class="tkr-board-visible" title={current ? "The current layer is always shown." : shown ? "Hide this layer in the view" : "Show this layer in the view"}>
+                <label class="tkr-board-visible" title={current ? "Active layer visible" : shown ? "Hide layer" : "Show layer"}>
                   <input
                     type="checkbox"
                     class="tkr-board-eye-input"
@@ -1230,17 +1255,14 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
                   <span class="tkr-board-eye" aria-hidden="true"><IconGlyph icon={shown ? "eye" : "eyeOff"} /></span>
                   <span class="tkr-visually-hidden">Layer {index + 1}{snapshot.layerTitles[index + 1] ? ` – ${snapshot.layerTitles[index + 1]}` : ""}</span>
                 </label>
-                {/* Choosing a row makes it the current layer: the same as the strip's Layer list. */}
-                <button type="button" class="tkr-board-layer-name" aria-current={current ? "true" : undefined} data-editor-commands="exclude"
-                  aria-label={`Edit layer ${index + 1}${snapshot.layerTitles[index + 1] ? `, ${snapshot.layerTitles[index + 1]}` : ""}`}
-                  onClick={() => editor.setLayer(index)}>
+                <span class="tkr-board-layer-name" aria-current={current ? "true" : undefined}>
                   <span class="tkr-board-layer-number">{index + 1}</span>{snapshot.layerTitles[index + 1] || `Layer ${index + 1}`}
-                </button>
+                </span>
               </div>
             );
           })}
           <div class="tkr-board-layer">
-            <label class="tkr-board-visible" title={snapshot.backgroundImage === "" ? "This board has no background image" : "Show or hide the background image (B)"}>
+            <label class="tkr-board-visible" title={snapshot.backgroundImage === "" ? "No background image" : "Background (B)"}>
               <input
                 type="checkbox"
                 class="tkr-board-eye-input"
@@ -1254,7 +1276,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
             </label>
             <span class="tkr-board-layer-name tkr-board-layer-background">Background{snapshot.backgroundImage === "" ? " (none)" : ""}</span>
           </div>
-          <p id={`${ids}-current-note`} class="tkr-visually-hidden">The current layer is always shown.</p>
+          <p id={`${ids}-current-note`} class="tkr-visually-hidden">Active layer visible</p>
           <div class="tkr-board-layer-actions">
             <CommandButton command="board.showOnlyCurrentLayer" class="tkr-board-only-current">Show only current</CommandButton>
             <CommandButton command="board.showAllLayers" class="tkr-board-show-all">Show all</CommandButton>
@@ -1263,7 +1285,20 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         </details>
       )}
       {state.mode === "tiles" && browser !== undefined
-        ? <div ref={browserRoot} class="tkr-board-browser"><TilesetBrowser context={browser} presentation="sheet" onPublished={() => setPublicationRevision((revision) => revision + 1)} /></div> : null}
+        ? <div ref={browserRoot} class="tkr-board-browser" role="group" aria-label="Brush picker" aria-describedby={`${ids}-brush-empty`} tabIndex={-1}
+            onBlurCapture={(event) => {
+              if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) brushReturnFocus.current = null;
+            }}
+            onKeyDown={(event) => {
+              const target = brushReturnFocus.current;
+              if (event.defaultPrevented || event.key !== "Escape" || !target?.isConnected
+                || (event.target instanceof Element && event.target.closest("dialog[open]") !== null)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              target.focus();
+            }}>
+            <TilesetBrowser context={browser} presentation="sheet" emptyStatusId={`${ids}-brush-empty`} onPublished={() => setPublicationRevision((revision) => revision + 1)} />
+          </div> : null}
       <BoardLightingView doc={doc} disabled={readOnly} ui={shadeUi} onUi={setShadeUi} board={shadeSubmit} collapsed />
       </aside>
       <div class="tkr-board-canvas-column">
@@ -1287,9 +1322,32 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           <p class="tkr-board-preview-state" role="status">No picture: {picture.message}</p>
         )}
       </div>
-      {state.mode === "tiles" ? <p class="tkr-board-note">On the board, use the arrow keys to move one cell, Space to use the current tool, or Enter to type the tile reference. Escape cancels.</p> : <HelpTip label={polygonMode ? "Drawing regions" : "Placing objects"}><p class="tkr-board-note">
-        {polygonMode ? "Click points, then right-click to close (Ctrl+right-click leaves open). Shift constrains; Ctrl reverses grid snapping; Alt removes a nearby point. Select to move points or drag a point-selection box." : "Draw places a default object. Select and drag to move it; use the inspector to choose its source and edit exact coordinates."}
-      </p></HelpTip>}
+      {state.mode === "tiles" ? <HelpTip label="Board keys">
+        <dl class="tkr-board-note">
+          <dt>Arrow keys</dt><dd>Move one cell</dd>
+          <dt>Space</dt><dd>Use current tool</dd>
+          <dt>Enter</dt><dd>Edit tile reference</dd>
+          <dt>L</dt><dd>Choose brush</dd>
+          <dt>Esc</dt><dd>Cancel</dd>
+        </dl>
+      </HelpTip> : <HelpTip label={polygonMode ? "Drawing regions" : "Placing objects"}>
+        <dl class="tkr-board-note">
+          {polygonMode ? <>
+            <dt>Click</dt><dd>Add point</dd>
+            <dt>Right-click</dt><dd>Close region</dd>
+            <dt>Ctrl+right-click</dt><dd>Leave open</dd>
+            <dt>Shift</dt><dd>Constrain</dd>
+            <dt>Ctrl</dt><dd>Reverse snapping</dd>
+            <dt>Alt</dt><dd>Remove nearby point</dd>
+            <dt>Select</dt><dd>Move points</dd>
+            <dt>Select drag</dt><dd>Box select</dd>
+          </> : <>
+            <dt>Draw</dt><dd>Place default object</dd>
+            <dt>Select drag</dt><dd>Move selection</dd>
+            <dt>Inspector</dt><dd>Source and coordinates</dd>
+          </>}
+        </dl>
+      </HelpTip>}
       {pending !== null && pending.kind === "corner" && pending.keyboard ? (
         <p class="tkr-board-note" role="status">
           First corner at column {pending.anchor.x + 1}, row {pending.anchor.y + 1}. Move to the other corner and press Space, or Escape to cancel.
@@ -1430,9 +1488,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           {size.width} × {size.height} cells, {layers} {layers === 1 ? "layer" : "layers"}
           {snapshot.coordType & 2 ? ", isometric (rotated)" : snapshot.coordType & 1 ? ", isometric (stacked)" : ""}
         </span>
-        {layers === 0 ? null : <span class="tkr-board-status-layer">Layer {currentLayer + 1}{title === "" ? "" : ` – ${title}`}</span>}
+        {layers === 1 ? <span class="tkr-board-status-layer">Layer 1{title === "" ? "" : ` – ${title}`}</span> : null}
         {layers === 0 ? null : <span class="tkr-board-status-cell" aria-live="polite">Column {x + 1}, row {y + 1}</span>}
-        {state.mode === "tiles" ? <span class="tkr-board-brush-state">{brushText}</span> : null}
         <DocumentSaveState
           as="span"
           prefix="tkr-board"

@@ -87,6 +87,7 @@ export interface TilesetBrowserContext {
 export interface TilesetBrowserProps {
   readonly context: TilesetBrowserContext;
   readonly onPublished?: ((path: string) => void) | null;
+  readonly emptyStatusId?: string;
   /**
    * `list` (the default) shows one card per tile with its own actions. `sheet` shows the tiles as one contiguous wrapping
    * grid in source order, with a sheet cursor and one Select brush / Open artwork pair below it (story 30.3).
@@ -95,7 +96,7 @@ export interface TilesetBrowserProps {
 }
 
 /** T-24's shared board palette; curation is the shared host-owned draft workflow. */
-export function TilesetBrowser({ context, onPublished = null, presentation = "list" }: TilesetBrowserProps) {
+export function TilesetBrowser({ context, onPublished = null, presentation = "list", emptyStatusId }: TilesetBrowserProps) {
   const sheet = presentation === "sheet";
   const { fs, layout, session } = context;
   const [ids] = useState(() => {
@@ -615,7 +616,9 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
         {sheet ? `Click a tile to make it the brush, or move with the arrow keys and press Select brush. Open artwork edits a regular .tst at that tile, or a tile bitmap${context.editsAnimatedTiles === true ? ", or an animated tile. Single pictures and isometric tilesets have no editor yet." : ". Animated tiles, single pictures and isometric tilesets have no editor yet."} Browsing and brush selection do not change source files or paint a board.` : <>Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. {context.editsAnimatedTiles === true ? "Animated tiles open in the animated tile editor. Single pictures and isometric tilesets have no editor yet." : "Animated tiles, single pictures and isometric tilesets have no editor yet."} Browsing and brush selection do not change source files or paint a board.</>}
       </p>
       </>}
-      {activeSource === null ? <p class="tkr-tileset-browser-empty" role="status">No tilesets, animated tiles or tile bitmaps are available.</p> : null}
+      <p id={emptyStatusId} class="tkr-tileset-browser-empty" role="status" hidden={activeSource !== null}>
+        {activeSource === null ? "No brush sources" : null}
+      </p>
       {message === null ? null : <p class="tkr-tileset-browser-message" role="alert">{message}</p>}
       </div>
       <dialog ref={curationDialog} class="tkr-curation-dialog" aria-label="Curate tilesets" onCancel={(event) => { event.preventDefault(); curationDialog.current?.querySelector<HTMLButtonElement>('[data-command="tilesetCuration.cancel"]')?.click(); }}>

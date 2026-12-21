@@ -228,14 +228,21 @@ test("the preview repaints when serialized composition properties change and und
     if (descriptor !== undefined) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", descriptor);
   }
 });
-test("the initial board draws its start marker when navigation differs only by legacy path casing", async () => {
+test("the initial board labels only the selected wall and draws its start marker across legacy path casing", async () => {
   const s = await setup();
   ok(s.doc.apply({
     type: "set-board-fields",
-    fields: { properties: { ...s.doc.getSnapshot().properties, start: { x: 16, y: 16, layer: 1 } } },
+    fields: {
+      properties: { ...s.doc.getSnapshot().properties, start: { x: 16, y: 16, layer: 1 } },
+      vectors: [
+        { points: [{ x: 0, y: 0 }, { x: 8, y: 8 }], attributes: 0, closed: 0, layer: 1, type: 1, handle: "" },
+        { points: [{ x: 16, y: 0 }, { x: 24, y: 8 }], attributes: 0, closed: 0, layer: 1, type: 1, handle: "" },
+      ],
+    },
   }).ok);
   const descriptor = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "getContext");
   const markerStrokes: string[] = [];
+  const wallLabels = new Set<string>();
   Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
     configurable: true,
     value: function (this: HTMLCanvasElement) {
@@ -252,7 +259,7 @@ test("the initial board draws its start marker when navigation differs only by l
         closePath() {},
         stroke() { if (canvas.classList.contains("tkr-board-canvas")) markerStrokes.push(style); },
         fill() {},
-        fillText() {},
+        fillText(label: string) { if (canvas.classList.contains("tkr-board-canvas") && label.startsWith("Wall ")) wallLabels.add(label); },
         strokeText() {},
         setLineDash() {},
         strokeRect() {},
@@ -268,6 +275,11 @@ test("the initial board draws its start marker when navigation differs only by l
   try {
     await show(s, s.browser, { initialBoardPath: "boards/VILLAGE.BRD" });
     ok(markerStrokes.includes("#ff00ff"), "the initial board's start marker is drawn");
+    deepEqual([...wallLabels], [], "unselected walls do not label the canvas");
+    const wall = [...s.el.querySelectorAll<HTMLButtonElement>(".tkr-board-outline-object")].find((button) => button.textContent === "Wall 2");
+    ok(wall !== undefined, "the unselected wall is still discoverable in the outline");
+    await act(() => wall.click());
+    deepEqual([...wallLabels], ["Wall 2"], "the label on the canvas follows the selected wall");
   } finally {
     if (descriptor !== undefined) Object.defineProperty(HTMLCanvasElement.prototype, "getContext", descriptor);
   }
@@ -284,6 +296,7 @@ test("layer labels use the one-based title slots without changing the unused zer
     layer.dispatchEvent(new Event("change", { bubbles: true }));
   });
   equal(s.el.querySelector('[role="grid"]')?.getAttribute("aria-label"), "Tiles on layer 2, Canopy");
+  equal(s.el.querySelectorAll(".tkr-board-visibility .tkr-board-layer button").length, 0, "no visibility row may duplicate the edit selector");
   deepEqual(s.doc.getSnapshot().layerTitles, ["unused zero", "Ground", "Canopy"]);
 });
 
@@ -469,9 +482,29 @@ test("L from the focused board cell opens the retained tileset browser without c
   ok(source !== null);
   active.focus();
   active.dispatchEvent(new KeyboardEvent("keydown", { key: "l", bubbles: true }));
-  equal(document.activeElement, source, "L moves keyboard focus into the visible browser source selector");
+  ok(document.activeElement === source, "L focuses the source selector");
+  source.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  ok(document.activeElement === active, "Escape returns to the board cell");
   equal(s.doc.getSnapshot().dirty, false, "opening the browser does not paint or edit the board");
   handle.dispose();
+});
+
+test("Choose brush reaches an empty sheet and returns to its toolbar button", async () => {
+  const s = await setup();
+  const handle = await show(s, { ...s.browser, fs: createMemoryPlatformServices().fs });
+  try {
+    const trigger = s.el.querySelector<HTMLButtonElement>('[data-command="board.chooseBrush"]')!;
+    trigger.focus();
+    await act(() => trigger.click());
+    const focus = document.activeElement;
+    ok(focus !== null && focus.matches('.tkr-board-browser[tabindex="-1"]'), "empty sheet focuses the picker, not its empty select");
+    const status = document.getElementById(focus.getAttribute("aria-describedby") ?? "");
+    equal(status?.textContent, "No brush sources", "the focused picker announces why the sheet is empty");
+    focus.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    ok(document.activeElement === trigger, "Escape returns to the toolbar button");
+  } finally {
+    handle.dispose();
+  }
 });
 
 test("mounted browser views share source and scroll changes through their project session", async () => {
@@ -1256,7 +1289,11 @@ test("Edit Tile Artwork follows the layer and the selection, and a failure messa
   })), "all actual placements match whether the stored reference includes the Tiles/ prefix");
 
   // Select the full layer: its top-left cell is empty, while the artwork target is a later sparse cell.
-  await press([...s.el.querySelectorAll<HTMLButtonElement>(".tkr-board-layer-name")].find((node) => node.textContent!.includes("2"))!);
+  const layer = s.el.querySelector<HTMLSelectElement>(".tkr-board-layer-row select")!;
+  await act(() => {
+    layer.value = "1";
+    layer.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   equal(edit().disabled, true, "the cursor cell of this layer is empty");
   const layerTwo = s.doc.getSnapshot();
   let sourceCell: { x: number; y: number } | null = null;
