@@ -74,6 +74,50 @@ async function openProgram(page: Page): Promise<void> {
   await expect(page.getByRole("tab", { name: PROGRAM, exact: true })).toBeVisible();
   await expect(page.locator(".monaco-editor .view-lines")).toBeVisible();
 }
+test("BASIC DEMO command reference inserts once and dismisses by keyboard", async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
+  await page.goto(PAGE);
+  await page.getByRole("button", { name: "New project…" }).press("Enter");
+  const wizard = page.getByRole("dialog", { name: "New project" });
+  await wizard.getByLabel("Game name").fill("Brookvale");
+  await wizard.getByLabel("BASIC DEMO! adventure").check();
+  await wizard.getByRole("button", { name: "Create project" }).press("Enter");
+  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true }).press("ArrowRight");
+  await page.getByRole("treeitem", { name: /^shopkeeper\.prg, program editor/i }).dblclick();
+  await expect(page.locator(".monaco-editor .view-lines")).toBeVisible();
+
+  const toggle = page.getByRole("button", { name: "Command reference", exact: true });
+  const drawer = page.getByRole("complementary", { name: "RPGCode quick reference" });
+  if (await drawer.isVisible()) await drawer.getByRole("button", { name: "Close reference" }).click();
+  await toggle.press("Enter");
+  const search = drawer.getByLabel("Find a command");
+  await expect(search).toBeFocused();
+  await search.fill("mwin");
+  const result = drawer.getByRole("button", { name: /^mwin\(/i });
+  await expect(result).not.toHaveAttribute("title", /.+/);
+  await result.press("Enter");
+  const signature = await result.innerText();
+  await expect(drawer.locator(".tkr-program-reference-detail code").first()).toHaveText(signature);
+  await expect(drawer.getByRole("link", { name: "Command help" })).toHaveAttribute("href", /rpgcode-functions\.md$/);
+  for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: testInfo.outputPath(`reference-${width}.png`) });
+  }
+  await focusEnd(page);
+  const before = await editorText(page);
+  await drawer.getByRole("button", { name: "Insert mwin", exact: true }).press("Enter");
+  await expect.poll(() => editorText(page)).toBe(`${before}${signature}`);
+  await expect(page.locator(".monaco-editor").evaluate((editor) => editor.contains(document.activeElement))).resolves.toBe(true);
+
+  await search.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(toggle).toBeFocused();
+  expect(await editorText(page)).toBe(`${before}${signature}`);
+});
+
 async function openSecondView(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: "View", exact: true }).click();

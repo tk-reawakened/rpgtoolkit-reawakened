@@ -1055,7 +1055,12 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const referenceId = `${ids}-reference`;
 
   const referencePanel = (
-          <aside id={referenceId} class="tkr-program-reference" aria-label="RPGCode quick reference">
+          <aside id={referenceId} class="tkr-program-reference" aria-label="RPGCode quick reference" onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.defaultPrevented) return;
+            event.preventDefault();
+            event.stopPropagation();
+            commands.execute("program.closeReference");
+          }}>
             <div class="tkr-program-reference-heading">
               <h3>RPGCode quick reference</h3>
               <CommandButton command="program.closeReference">Close reference</CommandButton>
@@ -1064,7 +1069,6 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
               Find a command
               <input ref={referenceSearch} type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
             </label>
-            <p class="tkr-program-reference-hint">Search built-in names, syntax, descriptions, or groups. Select a command to read its description, then use Insert to add it at the cursor.</p>
             <ul data-editor-commands="exclude" class="tkr-program-reference-list">
               {visible.map((entry) => (
                 <li key={entry.name}>
@@ -1073,7 +1077,6 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
                     data-editor-commands="exclude"
                     aria-pressed={chosen?.name === entry.name}
                     disabled={readOnly}
-                    title={entry.summary ?? entry.syntax}
                     onClick={() => setChosen(entry)}
                     onDblClick={() => insertCommand(entry)}
                   >
@@ -1084,9 +1087,10 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
             </ul>
             {chosen === null ? null : (
               <div class="tkr-program-reference-detail">
-                <p><strong>{chosen.name}</strong>{chosen.aliasOf === null ? "" : ` (another spelling of ${chosen.aliasOf})`}</p>
-                <p>{chosen.summary ?? "No description yet."}</p>
+                <p><code>{chosen.syntax}</code></p>
+                {chosen.aliasOf === null ? null : <p>Alias: <code>{chosen.aliasOf}</code></p>}
                 <CommandButton command="program.insertCommand" class="tkr-program-insert">Insert {chosen.name}</CommandButton>
+                <a href="https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/rpgcode-functions.md" target="_blank" rel="noopener noreferrer">Command help</a>
               </div>
             )}
           </aside>
