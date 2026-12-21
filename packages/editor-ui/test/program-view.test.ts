@@ -782,7 +782,7 @@ test("quick reference opens on search, closes to its toggle, and insertion retur
   await settled();
   const detail = s.el.querySelector(".tkr-program-reference-detail")!;
   equal(detail.querySelector("code")?.textContent, row.textContent);
-  match(detail.querySelector("a")?.getAttribute("href") ?? "", /rpgcode-functions\.md$/);
+  equal(named(s.el, "Command help").tagName, "BUTTON");
   const insert = named(s.el, "Insert mwin");
   insert.click();
   await settled();

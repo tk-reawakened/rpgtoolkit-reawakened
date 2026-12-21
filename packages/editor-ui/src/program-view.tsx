@@ -30,6 +30,7 @@ import { leaseLanguageClient, type LanguageClient, type LanguageLease } from "./
 import { createPlainTextSurface, type LanguageNavigation, type NavigationAction, type SurfaceDiagnostic, type TextChange, type TextSurface, type TextSurfaceFactory } from "./text-surface.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
 import { VisualEventPane, type VisualAssetPicker, type VisualEventAction } from "./visual-event-pane.tsx";
 import type { ViewDocument } from "./mount.ts";
 
@@ -239,6 +240,7 @@ interface ProgramCommandContext {
   useDisk(): void;
   closeReference(): void;
   insertChosen(): void;
+  openChosenHelp(): void;
   /** Whether the code editor can navigate: `true`, or why not. */
   readonly canNavigate: true | string;
   navigate(action: NavigationAction): void;
@@ -271,6 +273,8 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
     run: (context) => context.closeReference() },
   { id: "program.insertCommand", label: "Insert command", description: "Insert the chosen command at the cursor as one undoable edit. Nothing is saved until Save.", category: "Edit",
     enabled: (context) => context.canEdit && context.hasChosen || "Choose a command and make the program editable first.", run: (context) => context.insertChosen() },
+  { id: "program.commandHelp", label: "Command help", description: "Read the selected RPGCode command's help.", category: "Help",
+    enabled: (context) => context.showReference && context.hasChosen || "Select a command first", run: (context) => context.openChosenHelp() },
   // TOOL-14 navigation. Monaco binds the keys itself (F12, Alt+F12, Shift+F12, Ctrl/Cmd+Shift+O); these list them.
   { id: "program.goToDefinition", label: "Go to Definition (F12)", category: "Go",
     description: "Jump to the function the call under the cursor runs, opening its program in its own tab when another program defines it. On a built-in command, show it in the quick reference instead. Nothing in the program changes.",
@@ -384,6 +388,8 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const [focusMode, setFocusMode] = useState(false);
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<CommandReferenceEntry | null>(null);
+  const [commandHelp, setCommandHelp] = useState<CommandReferenceEntry | null>(null);
+  const helpInvoker = useRef<HelpInvokerRef["current"]>(null);
   const [resolving, setResolving] = useState(false);
   const entries = useMemo(() => reference ?? commandReference(), [reference]);
   const visible = useMemo(() => filterCommandReference(entries, query), [entries, query]);
@@ -1038,6 +1044,10 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
     useDisk: () => resolve("reload"),
     closeReference,
     insertChosen: () => { if (chosen !== null) insertCommand(chosen); },
+    openChosenHelp: () => {
+      helpInvoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setCommandHelp(chosen);
+    },
     canNavigate: control.current.surface?.runNavigation === undefined ? "Navigation needs the code editor, which this host does not show." : true,
     navigate: (action) => control.current.surface?.runNavigation?.(action),
     canStickyScroll: control.current.surface?.toggleStickyScroll === undefined ? "Sticky scroll needs the code editor, which this host does not show." : true,
@@ -1056,7 +1066,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
 
   const referencePanel = (
           <aside id={referenceId} class="tkr-program-reference" aria-label="RPGCode quick reference" onKeyDown={(event) => {
-            if (event.key !== "Escape" || event.defaultPrevented) return;
+            if (event.key !== "Escape" || event.defaultPrevented || commandHelp !== null) return;
             event.preventDefault();
             event.stopPropagation();
             commands.execute("program.closeReference");
@@ -1090,13 +1100,17 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
                 <p><code>{chosen.syntax}</code></p>
                 {chosen.aliasOf === null ? null : <p>Alias: <code>{chosen.aliasOf}</code></p>}
                 <CommandButton command="program.insertCommand" class="tkr-program-insert">Insert {chosen.name}</CommandButton>
-                <a href="https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/rpgcode-functions.md" target="_blank" rel="noopener noreferrer">Command help</a>
+                <CommandButton command="program.commandHelp">Command help</CommandButton>
               </div>
             )}
           </aside>
   );
   return (
     <CommandScope commands={commands} as="section" class={`tkr-program${focusMode ? " tkr-program--focus" : ""}`} aria-label={`Program ${snapshot.identity.path}`}>
+      {commandHelp === null ? null : (
+        <HelpDocument title={commandHelp.name} markdown={`\`\`\`rpgcode\n${commandHelp.syntax}\n\`\`\`\n\n${commandHelp.summary ?? "No description available"}`}
+          invoker={helpInvoker} onClose={() => setCommandHelp(null)} />
+      )}
       {focusMode ? <CommandButton command="program.save" data-editor-save="true" hidden>Save</CommandButton> : null}
       {focusMode ? (
         <CommandButton command="program.exitFocus" class="tkr-program-exit-focus">

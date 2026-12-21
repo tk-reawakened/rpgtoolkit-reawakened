@@ -101,7 +101,15 @@ test("BASIC DEMO command reference inserts once and dismisses by keyboard", asyn
   await result.press("Enter");
   const signature = await result.innerText();
   await expect(drawer.locator(".tkr-program-reference-detail code").first()).toHaveText(signature);
-  await expect(drawer.getByRole("link", { name: "Command help" })).toHaveAttribute("href", /rpgcode-functions\.md$/);
+  const helpButton = drawer.getByRole("button", { name: "Command help", exact: true });
+  await helpButton.press("Enter");
+  const help = page.getByRole("dialog", { name: "mwin", exact: true });
+  await expect(help).toBeVisible();
+  await expect(help).toContainText(signature);
+  await expect(help).toContainText(/message window/i);
+  await help.getByRole("button", { name: "Close help" }).press("Enter");
+  await expect(help).toBeHidden();
+  await expect(helpButton).toBeFocused();
   for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });
     await page.screenshot({ path: testInfo.outputPath(`reference-${width}.png`) });
