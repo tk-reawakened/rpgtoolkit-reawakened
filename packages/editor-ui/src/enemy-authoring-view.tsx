@@ -1,6 +1,5 @@
 import {
   ENEMY_AI_LEVELS,
-  ENEMY_CRITICAL_LABELS,
   ENEMY_LIST_FIELDS,
   ENEMY_LIST_LABELS,
   ENEMY_LIST_NOTES,
@@ -329,9 +328,10 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
     const error = errors[key];
     const range = enemyNumberRange(field);
     const errorId = `${ids}-error-${key.replace(/[^a-zA-Z0-9]/g, '-')}`;
+    const odds = field === 'criticalOn' || field === 'criticalBy' ? `${ids}-critical-odds` : undefined;
     return <Fragment key={key}><label>{label}<input aria-label={label} type="number" step="1" min={range.minimum} max={range.maximum}
       value={text(key, String(value))} disabled={disabled || extraDisabled}
-      aria-invalid={error === undefined ? undefined : 'true'} aria-describedby={error === undefined ? undefined : errorId}
+      aria-invalid={error === undefined ? undefined : 'true'} aria-describedby={error === undefined ? odds : odds === undefined ? errorId : `${errorId} ${odds}`}
       onInput={(event) => editText(key, event.currentTarget.value)}
       onBlur={(event) => commitInteger(event.currentTarget.value, field, value, key)} /></label>
       {error !== undefined && <p class="tkr-field-error" id={errorId} role="alert">{error}</p>}</Fragment>;
@@ -401,10 +401,13 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
       <fieldset class="tkr-enemy-criticals" disabled={disabled}>
         <legend>Critical chances</legend>
         <div class="tkr-enemy-grid">
-          {numericInput(ENEMY_CRITICAL_LABELS.criticalOn, 'criticalOn', enemy.criticalOn, 'criticalOn')}
-          {numericInput(ENEMY_CRITICAL_LABELS.criticalBy, 'criticalBy', enemy.criticalBy, 'criticalBy')}
+          {numericInput('Critical hit received', 'criticalOn', enemy.criticalOn, 'criticalOn')}
+          {numericInput('Critical hit dealt', 'criticalBy', enemy.criticalBy, 'criticalBy')}
         </div>
-        <p class="tkr-enemy-hint">Each is the enemy's stored one-in-N value. The two chances are independent: one is a critical hit on this enemy, the other is a critical hit by this enemy.</p>
+        <p class="tkr-enemy-hint">Independent chances</p>
+        <p class="tkr-enemy-hint" id={`${ids}-critical-odds`}>
+          <span>−1: Never</span>{' · '}<span>0: Always</span>{' · '}<span>1 in (N+1)</span>
+        </p>
       </fieldset>
       <p role="status" class="tkr-enemy-summary">{enemyCanRunLabel(enemy.canRun)} AI: {aiLabel}. Experience {enemy.experienceReward}, gold {enemy.goldReward}.</p>
       <div role="group" aria-label="Encounter actions" class="tkr-enemy-actions">

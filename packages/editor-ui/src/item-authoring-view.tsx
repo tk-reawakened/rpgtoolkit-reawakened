@@ -394,10 +394,10 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
         </div>
         <label class="tkr-item-check"><input type="checkbox" aria-label="Key item" checked={item.keyItem === 1} disabled={disabled}
           onChange={(event) => submit({ type: "set-item-flag", field: "keyItem", value: event.currentTarget.checked ? 1 : 0 })} />Key item</label>
-        <p class="tkr-item-hint">A flag menus and plugins can read; the engine attaches no rule to it.</p>
+        <p class="tkr-item-hint">No built-in effect</p>
       </fieldset>
       <fieldset class="tkr-item-capabilities" disabled={disabled}>
-        <legend>What this item can do</legend>
+        <legend>Use contexts</legend>
         <div class="tkr-item-capability-choices">
           {capabilityButton("equipable")}
           {capabilityButton("menuUsable")}

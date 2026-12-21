@@ -312,8 +312,8 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   await expect(enemy).toBeVisible();
   await retype(page, "Enemy name", "Fen Wisp");
   await retype(page, "Health (HP)", "60");
-  await retype(page, "Critical chance on this enemy (1 in N)", "5");
-  await retype(page, "Critical chance by this enemy (1 in N)", "7");
+  await retype(page, "Critical hit received", "5");
+  await retype(page, "Critical hit dealt", "7");
 
   // A second special move, so the battle's own read of the list proves the saved rows.
   await enemy.getByRole("tab", { name: "Moves", exact: true }).click();

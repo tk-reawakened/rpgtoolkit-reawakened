@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { deepEqual, equal, ok } from 'node:assert/strict';
+import { deepEqual, equal, match, ok } from 'node:assert/strict';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { writeEnemy, type Enemy } from '@tk-reawakened/core';
 import { ENEMY_SECTIONS, createDocumentIdentity, openSpriteDocument } from '@tk-reawakened/editor-model';
@@ -104,8 +104,13 @@ test('every enemy section and its commands are registered', async () => {
   equal(selected(el), 'Overview');
   ok(input(el, 'Enemy name'));
   ok(input(el, 'Health (HP)'));
-  equal(input(el, 'Critical chance on this enemy (1 in N)')?.value, '20');
-  equal(input(el, 'Critical chance by this enemy (1 in N)')?.value, '30');
+  equal(input(el, 'Critical hit received')?.value, '20');
+  equal(input(el, 'Critical hit dealt')?.value, '30');
+  for (const label of ['Critical hit received', 'Critical hit dealt']) {
+    const id = input(el, label)?.getAttribute('aria-describedby');
+    ok(id);
+    match(el.querySelector(`[id="${id}"]`)?.textContent ?? '', /−1: Never · 0: Always · 1 in \(N\+1\)/);
+  }
   close();
 });
 
@@ -116,8 +121,8 @@ test('overview edits identity, combat stats and both critical chances', async ()
   await type(el, 'Special-move power (SMP)', '22');
   await type(el, 'Fighting power (FP)', '14');
   await type(el, 'Defence (DP)', '8');
-  await type(el, 'Critical chance on this enemy (1 in N)', '5');
-  await type(el, 'Critical chance by this enemy (1 in N)', '7');
+  await type(el, 'Critical hit received', '5');
+  await type(el, 'Critical hit dealt', '7');
   const enemy = doc.getSnapshot().enemy;
   ok(enemy !== null);
   equal(enemy.name, 'Fen Wisp');
