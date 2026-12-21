@@ -507,8 +507,8 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
             onInput: (event) => editText("profilePicture", event.currentTarget.value),
             onBlur: (event) => commitText("profilePicture", "profilePicture", event.currentTarget.value),
           }} actions={<>
-            <CommandButton command="character.chooseProfileBitmap" aria-label="Choose profile bitmap…">Choose bitmap…</CommandButton>
-            <CommandButton command="character.chooseProfileTile" aria-label="Choose profile tile…">Choose tile…</CommandButton>
+            <CommandButton command="character.chooseProfileBitmap" aria-label="Choose profile bitmap…">Choose profile bitmap…</CommandButton>
+            <CommandButton command="character.chooseProfileTile" aria-label="Choose profile tile…">Choose profile tile…</CommandButton>
           </>}>
             {pickAsset === undefined && <p class="tkr-character-section-help">Type a reference</p>}
           </CharacterReferenceRow>

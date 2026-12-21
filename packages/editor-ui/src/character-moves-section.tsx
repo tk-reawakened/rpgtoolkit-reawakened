@@ -195,6 +195,10 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
               <span class="tkr-character-move-row-title">Slot {row.slot}: {characterMoveFileName(row.move.file)}</span>
               <span class="tkr-character-move-row-summary">{row.availability.availableFromStart ? "Available from start" : "Any condition unlocks"}</span>
             </button>
+            <details>
+              <summary aria-label={`Slot ${row.slot} conditions`}>Unlock conditions</summary>
+              <p>{row.availability.summary}</p>
+            </details>
           </li>)}
         </ul>}
       <button type="button" data-editor-commands="exclude" aria-label="Add a special move" onClick={addMove}>Add a move…</button>
@@ -232,8 +236,8 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
         } as const;
         if (field === "file") return <CharacterReferenceRow key={field} label={label} input={shared}
           actionsLabel="Move file actions" actions={<>
-            <CommandButton command="character.chooseMoveFile" aria-label="Choose special-move file…">Choose file…</CommandButton>
-            <CommandButton command="character.openMoveFile" aria-label="Open special-move file">Open file</CommandButton>
+            <CommandButton command="character.chooseMoveFile" aria-label="Choose special-move file…">Choose special-move file…</CommandButton>
+            <CommandButton command="character.openMoveFile" aria-label="Open special-move file">Open special-move file</CommandButton>
           </>}>
             <p role="status" aria-label="Special-move reference status">{referenceStatus}</p>
             {!pickerAvailable && <p>Type a reference</p>}

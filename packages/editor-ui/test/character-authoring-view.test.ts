@@ -913,6 +913,16 @@ test("an invalid move number is identified beside its field and nothing in that 
     const summary = view.el.querySelector('[aria-label="Special-move unlock summary"]')?.textContent ?? "";
     ok(summary.includes("experience at least 900"), summary);
     ok(summary.includes("level at least 0 (always met)"), summary);
+    await act(() => {
+      slot.value = "1";
+      slot.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const conditions = view.el.querySelector<HTMLElement>('summary[aria-label="Slot 12 conditions"]');
+    ok(conditions, "an unselected move exposes its own conditions");
+    await act(() => conditions.click());
+    ok(conditions.closest("details")?.open, "the condition details can be opened");
+    ok(conditions.closest("details")?.textContent?.includes("experience at least 900"));
+    equal(slot.value, "1", "inspecting another move does not change the selected slot");
   } finally {
     view.unmount();
     view.el.remove();
