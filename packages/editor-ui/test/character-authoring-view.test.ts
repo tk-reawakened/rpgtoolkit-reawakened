@@ -98,7 +98,7 @@ test("character authoring edits bindings, starting stats, picture, move conditio
     const unavailablePicker = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Choose profile bitmap…"]');
     ok(unavailablePicker);
     equal(unavailablePicker.disabled, true);
-    ok(setupView.el.textContent?.includes("Asset picker unavailable here; type a project reference."));
+    ok(setupView.el.textContent?.includes("Type a reference"));
     await editInput(setupView.el, "Character name", "Ariadne");
     await editInput(setupView.el, "Experience variable", "Hero[experience]!");
     await editInput(setupView.el, "Health (HP)", "125");
@@ -876,7 +876,7 @@ test("configured moves keep their stored slot numbers, and adding or removing a 
     ok(stored);
     equal(stored.specialMoves[1]?.file, "");
     equal(stored.specialMoves[1]?.minLevel, 1, "removal keeps the stored unlock fields");
-    ok(list.textContent?.includes("No moves are configured yet"), list.textContent ?? "");
+    ok(list.textContent?.includes("No configured moves"), list.textContent ?? "");
   } finally {
     view.unmount();
     view.el.remove();

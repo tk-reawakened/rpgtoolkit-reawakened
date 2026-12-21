@@ -124,7 +124,8 @@ test("a refused number is explained at its field, keeps the typed text and submi
 test("the profile preview names its empty, missing, unreadable and shown states", async () => {
   const { doc, el, close } = await open(exampleCharacter(), { "Bitmap/hero.bmp": solidBmp(), "Bitmap/notes.bmp": new TextEncoder().encode("not a bitmap") });
   await type(el, "Profile picture reference", "");
-  ok(previewText(el).includes("No profile picture yet. Choose a bitmap or tile"));
+  equal(previewText(el), "No profile picture");
+  ok(el.querySelector('[placeholder="No profile picture"]') === null, "the empty portrait has only one cue");
   await type(el, "Profile picture reference", "nobody.bmp");
   ok(previewText(el).includes("Not found in the project: Bitmap/nobody.bmp."), previewText(el));
   equal(doc.getSnapshot().character!.profilePicture, "nobody.bmp", "a missing picture's reference is kept");

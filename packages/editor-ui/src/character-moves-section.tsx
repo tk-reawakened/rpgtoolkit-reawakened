@@ -19,6 +19,7 @@ import { useContext, useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { CharacterDrafts, CharacterEditing } from "./character-editing.ts";
+import { CharacterReferenceRow } from "./character-reference-row.tsx";
 
 /**
  * The character's Moves section (story 29.4, #2965; docs/design/definition-authoring-workspace.md#character-moves-in-detail-story-294-2965).
@@ -186,13 +187,13 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
     <div class="tkr-character-move-list" role="group" aria-label="Configured special moves">
       <h3>Configured moves</h3>
       {rows.length === 0
-        ? <p role="status">No moves are configured yet. Choose an empty slot below, then choose or type a special-move file and apply it.</p>
+        ? <p role="status">No configured moves</p>
         : <ul class="tkr-character-move-rows">
           {rows.map((row) => <li key={row.slot}>
             <button type="button" data-editor-commands="exclude" aria-pressed={row.slot === slot}
               aria-label={`Select special-move slot ${row.slot}`} onClick={() => setSlot(row.slot)}>
               <span class="tkr-character-move-row-title">Slot {row.slot}: {characterMoveFileName(row.move.file)}</span>
-              <span class="tkr-character-move-row-summary">{row.availability.summary}</span>
+              <span class="tkr-character-move-row-summary">{row.availability.availableFromStart ? "Available from start" : "Any condition unlocks"}</span>
             </button>
           </li>)}
         </ul>}
@@ -205,7 +206,10 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
           {SLOTS.map((number) => <option value={String(number)} key={number}>{number}</option>)}
         </select>
       </label>
-      <p class="tkr-character-section-help">Slot {slot} keeps its stored number. An empty slot adds a move; editing a configured slot replaces its file while unedited unlock fields stay as stored.</p>
+      <details>
+        <summary>Slot details</summary>
+        <p class="tkr-character-section-help">Slot {slot} keeps its stored number. An empty slot adds a move; editing a configured slot replaces its file while unedited unlock fields stay as stored.</p>
+      </details>
       <p role="status" aria-label="Special-move unlock summary">{availability.summary}</p>
       {MOVE_FIELDS.map(([field, label]) => {
         const key = fieldKey(field);
@@ -226,6 +230,15 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
           },
           onBlur: (event: TargetedFocusEvent<HTMLInputElement>) => editing.setError(key, characterMoveFieldProblem(field, event.currentTarget.value)),
         } as const;
+        if (field === "file") return <CharacterReferenceRow key={field} label={label} input={shared}
+          actionsLabel="Move file actions" actions={<>
+            <CommandButton command="character.chooseMoveFile" aria-label="Choose special-move file…">Choose file…</CommandButton>
+            <CommandButton command="character.openMoveFile" aria-label="Open special-move file">Open file</CommandButton>
+          </>}>
+            <p role="status" aria-label="Special-move reference status">{referenceStatus}</p>
+            {!pickerAvailable && <p>Type a reference</p>}
+            {error !== undefined && <p id={errorId} class="tkr-field-error">{error}</p>}
+          </CharacterReferenceRow>;
         return <div class="tkr-character-move-field" key={field}>
           {numeric
             ? <label>{label}<input {...shared} type="number" step="1" /></label>
@@ -233,12 +246,6 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
           {error !== undefined && <p id={errorId} class="tkr-field-error">{error}</p>}
         </div>;
       })}
-      <p role="status" aria-label="Special-move reference status">{referenceStatus}</p>
-      <div role="group" aria-label="Special-move reference actions">
-        <CommandButton command="character.chooseMoveFile" aria-label="Choose special-move file…">Choose special-move file…</CommandButton>
-        <CommandButton command="character.openMoveFile" aria-label="Open special-move file">Open special-move file</CommandButton>
-        {!pickerAvailable && <p>Asset picker unavailable here; enter the special-move reference above.</p>}
-      </div>
       <div role="group" aria-label="Special-move slot actions">
         <CommandButton command="character.applyMove" aria-label={`Apply special-move slot ${slot}`}>Apply special-move slot {slot}</CommandButton>
         <CommandButton command="character.removeMove" aria-label={`Remove special-move slot ${slot}`}>Remove special-move slot {slot}</CommandButton>
