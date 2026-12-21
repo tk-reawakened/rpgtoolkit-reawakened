@@ -1,7 +1,7 @@
 import { bindCommands, createCommandRegistry, defineCommands, kindForPath, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type SessionMessageLog, type Tabs, type TreeOpenResult, type TreeRow, type Visits, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import { PANEL_SIZE_STEP } from "@tk-reawakened/editor-model";
 import type { FileSystemService, NativeMenuService, RunHandle } from "@tk-reawakened/platform-services";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandButton, CommandMenuButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
@@ -252,8 +252,6 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   // Follow focus whenever a tileset may be supplying the drawer; other native shelves keep their primary-tab behavior.
   const shelfPath = browserHeader || activeTileset || primaryTileset ? active : primary;
   const shelfTileset = shelfPath === active ? activeTileset : primaryTileset;
-  // These own their right side, or have no use for the tileset browser there: a picture, a sound, an animation and the
-  // tileset's own editor already show what is being worked on.
   const shelfOwnsInspector = shelfTileset || (shelfPath !== null && /\.(brd|tbm|tan|tkrart|tem|itm|ene|prg|anm|bmp|png|gif|jpe?g|wav|midi?|mp3|ogg|opus|flac)$/i.test(shelfPath));
   const shelfBoard = shelfPath !== null && /\.brd$/i.test(shelfPath);
   const shelfContextual = shelfTileset || (shelfPath !== null && /\.(tem|itm|ene|prg)$/i.test(shelfPath));
@@ -311,10 +309,19 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     toggleTasksOnly: () => setTasksOnly((previous) => !previous),
   });
   const panelStates = useDocumentSnapshot({ getSnapshot: () => layout.getPanels(), subscribe: (listener) => layout.subscribe(listener) });
-  // One switch for the right drawer (owner, 2026-12-17): the tileset browser and every editor's inspector share it, so it
-  // stays closed from one tab to the next. Without the header's toggle only a program can bring its drawer back.
+  // One visibility state (owner, 2026-12-17): the tileset browser and contextual inspectors share this drawer across tabs.
   const inspectorPanel = panelStates.find((panel) => panel.id === "tileset");
-  const drawerOpen = inspectorPanel?.visible ?? true;
+  const nativeDrawerDefaultOpen = !browserHeader || shelfBoard || shelfTileset || shelfContextual || (shelfPath !== null && /\.(tbm|tan)$/i.test(shelfPath));
+  const drawerOpen = inspectorPanel?.visible === true || (!layout.isVisibilityExplicit("tileset") && nativeDrawerDefaultOpen);
+  const toggleTilesetDrawer = useCallback((): void => {
+    if (shelfBoard && onToggleBoardInspector !== undefined) onToggleBoardInspector();
+    else {
+      const isDrawerOpen = layout.getPanels().find((panel) => panel.id === "tileset")?.visible === true
+        || (!layout.isVisibilityExplicit("tileset") && nativeDrawerDefaultOpen);
+      if (isDrawerOpen) layout.hide("tileset");
+      else layout.show("tileset");
+    }
+  }, [layout, nativeDrawerDefaultOpen, onToggleBoardInspector, shelfBoard]);
   const definitionDrawerClosed = !drawerOpen && (browserHeader || (shelfPath !== null && /\.prg$/i.test(shelfPath)));
   const problemsShown = panelStates.some((panel) => (panel.id === "problems" || panel.id === "bookmarks") && panel.visible);
   useEffect(() => {
@@ -352,7 +359,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       {...(browserHeader && shelfBoard && onInspectorElement !== undefined && onToggleBoardInspector !== undefined
         ? { rightInspector: { visible: boardInspectorVisible, toggle: onToggleBoardInspector, controls: boardInspectorId } }
         : browserHeader && shelfContextual && onCharacterInspectorElement !== undefined
-          ? { rightInspector: { visible: drawerOpen, toggle: () => layout.toggle("tileset"), controls: characterInspectorId } }
+          ? { rightInspector: { visible: drawerOpen, toggle: toggleTilesetDrawer, controls: characterInspectorId } }
           : {})}
       tabs={
         <div class="tkr-workbench-tabs">
@@ -387,6 +394,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           projectLayout={projectLayout}
           onOpenPath={onOpenPath}
           {...(onOpenPreferences === undefined ? {} : { onOpenPreferences })}
+          onToggleTileset={toggleTilesetDrawer}
           version={[version, tabsSnapshot.tabs.length]}
           {...(paletteSymbols === undefined ? {} : { symbols: paletteSymbols })}
         />

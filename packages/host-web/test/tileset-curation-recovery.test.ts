@@ -32,8 +32,7 @@ const otherOwner = { mainPath: "Other/Main/Active.gam", projectFolder: "Other" }
 const path = "World/Tiles/Original.tst";
 const secondPath = "World/Tiles/Z-other.tst";
 const primaryBoardPath = "World/Boards/Primary.brd";
-// Non-board documents that keep the generic Tileset shelf: each game's settings. A program puts its quick reference in
-// the right drawer instead, so it no longer shows the shelf.
+// Game settings don't need a drawer, but creators can open the tileset browser explicitly.
 const primaryDocumentPath = owner.mainPath;
 const splitDocumentPath = otherOwner.mainPath;
 const otherTilesetPath = "Other/Tiles/Active.tst";
@@ -213,12 +212,14 @@ test("browser brush state follows the focused split game's owner, not the primar
   equal(f.workbench.splitDocument()?.identity.path, splitDocumentPath);
   equal(f.workbench.activeDocument()?.identity.path, splitDocumentPath);
   equal(splitSlot.getAttribute("data-active-editor-pane"), "true");
-  await act(() => { f.workbench.layout.show("tileset"); });
-  const rightControl = await until(() => f.el.querySelector<HTMLButtonElement>(".tkr-dock-collapse-btn[aria-label*='right inspector']"), "right inspector control");
-  equal(rightControl.getAttribute("aria-controls"), null, "a focused game settings document uses the generic right shelf");
-  equal(rightControl.getAttribute("aria-pressed"), "true", "the Tileset panel is visible");
-  const tilesetPanel = await until(() => f.el.querySelector<HTMLElement>("#tkr-panel-tileset"), "Tileset panel");
+  const savedLayout = f.workbench.layout.save();
+  equal(f.el.querySelector("#tkr-panel-tileset"), null, "settings leave room for the editor by default");
+  deepEqual(f.workbench.layout.save(), savedLayout, "focus alone never changes the saved layout");
 
+  const tilesetPanel = await until(() => {
+    f.workbench.layout.show("tileset");
+    return f.el.querySelector<HTMLElement>("#tkr-panel-tileset");
+  }, "explicit Tileset panel");
   async function activeBrowser(): Promise<HTMLElement> {
     return until(() => tilesetPanel.querySelector<HTMLElement>(".tkr-tileset-browser"), "active Tileset browser");
   }
@@ -247,6 +248,7 @@ test("browser brush state follows the focused split game's owner, not the primar
   equal(gameASession.getSnapshot().selection, null, "the primary game's brush is untouched");
 
   await f.workbench.openPath(primaryDocumentPath);
+
   equal(f.workbench.activeDocument()?.identity.path, primaryDocumentPath);
   await selectSource(path, "Original");
   const primaryBrowser = await activeBrowser();
@@ -258,6 +260,29 @@ test("browser brush state follows the focused split game's owner, not the primar
   await until(() => gameASession.getSnapshot().selection?.path === path, "primary game's brush selection");
   equal(gameBSession.getSnapshot().selection?.path, otherTilesetPath, "the split game's brush remains unchanged");
 });
+
+test("the Program inspector adapter follows the contextual default and preserves explicit visibility", async (t) => {
+  let drawer: { isOpen(): boolean; show(): void; hide(): void; subscribe(listener: () => void): () => void } | null = null;
+  const mountView: WorkbenchViewMount = (_project, document, _element, _layout, _openSource, navigation) => {
+    if (document.kind === "program") drawer = navigation?.inspectorDrawer ?? null;
+    return { dispose() {}, hide() {}, show() {} };
+  };
+  const programPath = "World/Prg/hello.prg";
+  const f = fixture(t, mountView, { extraFiles: { [programPath]: new TextEncoder().encode("wait()\r\n") } });
+  await f.workbench.openPath(programPath);
+  const programDrawer = await until(() => drawer, "Program inspector adapter");
+  equal(programDrawer.isOpen(), true, "a fresh Program follows the shell's open drawer default");
+  const visibility: boolean[] = [];
+  const unsubscribe = programDrawer.subscribe(() => visibility.push(programDrawer.isOpen()));
+  programDrawer.hide();
+  equal(programDrawer.isOpen(), false, "an explicit hidden choice overrides the Program default");
+  equal(visibility.at(-1), false, "the Program observes the hidden layout update");
+  programDrawer.show();
+  equal(programDrawer.isOpen(), true, "an explicit visible choice is reflected by the adapter");
+  equal(visibility.at(-1), true, "the Program observes the visible layout update");
+  unsubscribe();
+});
+
 test("the host forwards artwork placement context to the opened tileset view", async (t) => {
   let originOpen: OpenSourceVisit | null = null;
   const forwarded: Array<{ readonly tile: number; readonly context: SourceVisit["context"] }> = [];

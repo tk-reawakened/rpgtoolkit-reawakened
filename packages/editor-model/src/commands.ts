@@ -209,6 +209,7 @@ export interface WorkbenchCommandSourceOptions {
   readonly onSelectBoardTool?: (tool: "draw" | "select") => void;
   readonly onSelectAllBoardCells?: () => void;
   readonly onToggleSecondView?: () => void;
+  readonly onToggleTileset?: () => void;
   readonly onOpenPalette?: (initialQuery: string) => void;
 }
 
@@ -233,6 +234,7 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
     onSelectBoardTool,
     onSelectAllBoardCells,
     onToggleSecondView,
+    onToggleTileset,
     onOpenPalette,
   } = options;
 
@@ -398,7 +400,10 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
         : panel.id === "tileset" ? "Toggle Tileset Inspector"
         : panel.id === "run" ? "Toggle Run & Diagnostics Dock"
         : `Toggle ${panel.title} Panel`,
-      run: () => layout.toggle(panel.id),
+      run: () => {
+        if (panel.id === "tileset" && onToggleTileset !== undefined) onToggleTileset();
+        else layout.toggle(panel.id);
+      },
     })),
     ...(onToggleSecondView === undefined ? [] : [{
       id: "view.secondView",

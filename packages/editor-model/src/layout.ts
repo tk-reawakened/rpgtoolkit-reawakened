@@ -49,7 +49,7 @@ export const DEFAULT_WORKBENCH_PANELS: readonly PanelDefinition[] = [
   { id: "game", title: "Game", side: "left", visible: true, size: 240, minSize: 128, maxSize: 480, group: "navigator" },
   { id: "files", title: "Files", side: "left", visible: false, size: 240, minSize: 128, maxSize: 480, group: "navigator" },
   { id: "tests", title: "Tests", side: "left", visible: true, size: 240, minSize: 128, maxSize: 480 },
-  { id: "tileset", title: "Tileset", side: "right", visible: true, size: 288, minSize: 192, maxSize: 480 },
+  { id: "tileset", title: "Tileset", side: "right", visible: false, size: 288, minSize: 192, maxSize: 480 },
   { id: "problems", title: "Problems", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
   { id: "output", title: "Output", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
   { id: "bookmarks", title: "Bookmarks", side: "bottom", visible: false, size: 320, minSize: 160, maxSize: 640, group: "panel" },
@@ -67,14 +67,17 @@ export interface PanelState {
   readonly group?: string;
 }
 
-/** What a saved layout holds: identifiers and numbers, nothing else. */
+/** What a saved layout holds: panel state and which visibility values were chosen, rather than inherited from defaults. */
 export interface SavedLayout {
   readonly panels: readonly { readonly id: string; readonly side: DockSide; readonly visible: boolean; readonly size: number }[];
+  /** Panels whose visibility came from a user choice rather than the default. */
+  readonly visibilityExplicit: readonly string[];
 }
 
 export interface LayoutModel {
   getPanels(): readonly PanelState[];
   subscribe(listener: () => void): () => void;
+  isVisibilityExplicit(id: string): boolean;
   show(id: string): void;
   hide(id: string): void;
   toggle(id: string): void;
@@ -82,7 +85,7 @@ export interface LayoutModel {
   resize(id: string, delta: number): void;
   /** Dock the panel at `side`. */
   move(id: string, side: DockSide): void;
-  /** The layout as identifiers and numbers. */
+  /** The layout as panel identifiers, numbers and explicit visibility choices. */
   save(): SavedLayout;
   /**
    * Apply a saved layout. A panel the saved layout does not know keeps its default; a saved panel that is not defined now
@@ -126,6 +129,7 @@ function normalizeGroups(panels: readonly PanelState[], preferred?: string): rea
 
 export function createLayoutModel(definitions: readonly PanelDefinition[]): LayoutModel {
   const listeners = new Set<() => void>();
+  const explicitVisibility = new Set<string>();
   let panels: readonly PanelState[] = normalizeGroups(definitions.map((definition) => {
     const minSize = Math.ceil(definition.minSize / PANEL_SIZE_STEP) * PANEL_SIZE_STEP;
     const maxSize = Math.max(minSize, Math.floor(definition.maxSize / PANEL_SIZE_STEP) * PANEL_SIZE_STEP);
@@ -156,22 +160,40 @@ export function createLayoutModel(definitions: readonly PanelDefinition[]): Layo
     }
     publish(updated);
   };
+  const setVisibility = (id: string, visible: boolean): void => {
+    const panel = panels.find((entry) => entry.id === id);
+    if (panel === undefined) return;
+    const newlyExplicit = !explicitVisibility.has(id);
+    explicitVisibility.add(id);
+    if (panel.visible === visible) {
+      if (newlyExplicit) publish([...panels]);
+      return;
+    }
+    change(id, (current) => ({ ...current, visible }));
+  };
   return {
     getPanels: () => panels,
     subscribe(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    show: (id) => change(id, (panel) => (panel.visible ? panel : { ...panel, visible: true })),
-    hide: (id) => change(id, (panel) => (panel.visible ? { ...panel, visible: false } : panel)),
-    toggle: (id) => change(id, (panel) => ({ ...panel, visible: !panel.visible })),
+    isVisibilityExplicit: (id) => explicitVisibility.has(id),
+    show: (id) => setVisibility(id, true),
+    hide: (id) => setVisibility(id, false),
+    toggle: (id) => {
+      const panel = panels.find((entry) => entry.id === id);
+      if (panel !== undefined) setVisibility(id, !panel.visible);
+    },
     resize: (id, delta) =>
       change(id, (panel) => {
         const size = clamp(snap(panel.size + delta), panel.minSize, panel.maxSize);
         return size === panel.size ? panel : { ...panel, size };
       }),
     move: (id, side) => change(id, (panel) => (panel.side === side || !SIDES.includes(side) ? panel : { ...panel, side })),
-    save: () => ({ panels: panels.map((panel) => ({ id: panel.id, side: panel.side, visible: panel.visible, size: panel.size })) }),
+    save: () => ({
+      panels: panels.map((panel) => ({ id: panel.id, side: panel.side, visible: panel.visible, size: panel.size })),
+      visibilityExplicit: [...explicitVisibility].sort(),
+    }),
     restore(saved) {
       if (typeof saved !== "object" || saved === null || !("panels" in saved) || !Array.isArray(saved.panels)) return;
       let next = panels;
@@ -185,6 +207,14 @@ export function createLayoutModel(definitions: readonly PanelDefinition[]): Layo
         const size = "size" in entry && typeof entry.size === "number" && Number.isFinite(entry.size) ? clamp(snap(entry.size), current.minSize, current.maxSize) : current.size;
         next = next.map((panel, index) => (index === at ? { ...panel, side, visible, size } : panel));
       }
+      const knownIds = new Set(panels.map((panel) => panel.id));
+      const explicit = "visibilityExplicit" in saved && Array.isArray(saved.visibilityExplicit)
+        ? saved.visibilityExplicit.filter((id): id is string => typeof id === "string" && knownIds.has(id))
+        : (saved.panels as unknown[]).flatMap((entry) =>
+          typeof entry === "object" && entry !== null && "id" in entry && typeof entry.id === "string"
+            && "visible" in entry && typeof entry.visible === "boolean" && knownIds.has(entry.id) ? [entry.id] : []);
+      explicitVisibility.clear();
+      for (const id of explicit) explicitVisibility.add(id);
       // A layout saved before panels were grouped may show several; the first in definition order stays shown.
       publish(normalizeGroups(next));
     },
