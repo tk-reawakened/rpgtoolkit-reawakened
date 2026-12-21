@@ -27,6 +27,7 @@ import { CharacterProgressionPreview } from "./character-progression-preview.tsx
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { IntegerField } from "./integer-field.tsx";
 
 const VARIABLES = [
   ["Experience", 0], ["Defence (DP)", 1], ["Fighting power (FP)", 2], ["Health (HP)", 3],
@@ -470,15 +471,13 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     const error = errors[key];
     const errorId = `${ids}-error-${key.replace(/[^a-zA-Z0-9]/g, "-")}`;
     const Wrapper = compact ? "div" : Fragment;
-    return <Wrapper key={key} {...(compact ? { class: "tkr-character-stat-cell" } : {})}><label>{compact ? <span class="tkr-sr-only">{label}</span> : label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum} value={text(key, String(value))} disabled={disabled}
-      aria-invalid={error === undefined ? undefined : "true"} aria-describedby={error === undefined ? undefined : errorId}
-      onInput={(event) => {
-        const raw = event.currentTarget.value;
-        editText(key, raw);
-        if (error !== undefined && integerValue(raw, minimum, maximum) !== null) setError(key, null);
-      }}
-      onBlur={(event) => commitInteger(event.currentTarget.value, minimum, maximum, value, command, key)} /></label>
-      {error !== undefined && <p id={errorId} class="tkr-field-error">{error}</p>}
+    return <Wrapper key={key} {...(compact ? { class: "tkr-character-stat-cell" } : {})}>
+      <IntegerField label={label} hideLabel={compact} value={text(key, String(value))} minimum={minimum} maximum={maximum} disabled={disabled} error={error} errorId={errorId}
+        onInput={(raw) => {
+          editText(key, raw);
+          if (error !== undefined && integerValue(raw, minimum, maximum) !== null) setError(key, null);
+        }}
+        onCommit={(raw) => commitInteger(raw, minimum, maximum, value, command, key)} />
     </Wrapper>;
   };
 

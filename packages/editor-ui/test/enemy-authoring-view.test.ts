@@ -135,6 +135,17 @@ test('overview edits identity, combat stats and both critical chances', async ()
   close();
 });
 
+test('an invalid number marks the field and describes it with the error before the hint', async () => {
+  const { el, close } = await open(enemyBytes());
+  const hint = input(el, 'Critical hit received')!.getAttribute('aria-describedby')!;
+  const field = await type(el, 'Critical hit received', 'x');
+  equal(field.getAttribute('aria-invalid'), 'true');
+  const [errorId, hintId] = field.getAttribute('aria-describedby')!.split(' ');
+  equal(hintId, hint);
+  equal(el.querySelector(`[id="${errorId}"]`)?.getAttribute('role'), 'alert');
+  close();
+});
+
 test('moves keep sparse stored rows, add and remove rows, and route choose/open', async () => {
   const picked: string[] = [];
   const opened: string[] = [];
