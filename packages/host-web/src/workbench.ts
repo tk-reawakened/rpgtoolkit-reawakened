@@ -271,7 +271,10 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   const tree = createProjectTree({ services, workspace });
   const tabs = createTabs(workspace);
   const visits = createVisits(workspace);
-  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  const layoutPanels = services.nativeMenu === undefined && options.menuIconUrl !== undefined
+    ? DEFAULT_WORKBENCH_PANELS
+    : DEFAULT_WORKBENCH_PANELS.map((panel) => panel.id === "tileset" ? { ...panel, visible: true } : panel);
+  const layout = createLayoutModel(layoutPanels);
   let slot: HTMLElement | null = null;
   let splitSlot: HTMLElement | null = null;
   const splitState = createBrowserSplitState();

@@ -1,7 +1,7 @@
 import { bindCommands, createCommandRegistry, defineCommands, kindForPath, PROJECT_COMMANDS, type AnyDocument, type CommandRegistry, type DocumentWorkspace, type Launcher, type LayoutModel, type PackageArtifact, type ProjectCommandContext, type ProjectLayout, type ProjectTree, type SessionMessageLog, type Tabs, type TreeOpenResult, type TreeRow, type Visits, type WorkbenchCommand } from "@tk-reawakened/editor-model";
 import { PANEL_SIZE_STEP } from "@tk-reawakened/editor-model";
 import type { FileSystemService, NativeMenuService, RunHandle } from "@tk-reawakened/platform-services";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ViewHandle } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandButton, CommandMenuButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
@@ -309,16 +309,19 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     toggleTasksOnly: () => setTasksOnly((previous) => !previous),
   });
   const panelStates = useDocumentSnapshot({ getSnapshot: () => layout.getPanels(), subscribe: (listener) => layout.subscribe(listener) });
-  // One switch for the right drawer (owner, 2026-12-17): the tileset browser and every editor's inspector share it, so it
-  // stays closed from one tab to the next. Without the header's toggle only a program can bring its drawer back.
+  // One visibility state (owner, 2026-12-17): the tileset browser and contextual inspectors share this drawer across tabs.
   const inspectorPanel = panelStates.find((panel) => panel.id === "tileset");
-  const nativeDrawerDefaultOpen = shelfTileset || shelfContextual || (shelfPath !== null && /\.(tbm|tan)$/i.test(shelfPath));
+  const nativeDrawerDefaultOpen = !browserHeader || shelfBoard || shelfTileset || shelfContextual || (shelfPath !== null && /\.(tbm|tan)$/i.test(shelfPath));
   const drawerOpen = inspectorPanel?.visible === true || (!layout.isVisibilityExplicit("tileset") && nativeDrawerDefaultOpen);
-  const toggleTilesetDrawer = (): void => {
+  const toggleTilesetDrawer = useCallback((): void => {
     if (shelfBoard && onToggleBoardInspector !== undefined) onToggleBoardInspector();
-    else if (drawerOpen) layout.hide("tileset");
-    else layout.show("tileset");
-  };
+    else {
+      const isDrawerOpen = layout.getPanels().find((panel) => panel.id === "tileset")?.visible === true
+        || (!layout.isVisibilityExplicit("tileset") && nativeDrawerDefaultOpen);
+      if (isDrawerOpen) layout.hide("tileset");
+      else layout.show("tileset");
+    }
+  }, [layout, nativeDrawerDefaultOpen, onToggleBoardInspector, shelfBoard]);
   const definitionDrawerClosed = !drawerOpen && (browserHeader || (shelfPath !== null && /\.prg$/i.test(shelfPath)));
   const problemsShown = panelStates.some((panel) => (panel.id === "problems" || panel.id === "bookmarks") && panel.visible);
   useEffect(() => {
