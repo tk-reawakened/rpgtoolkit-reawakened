@@ -4690,9 +4690,8 @@ fieldset.tkr-web-project-controls {
   color: var(--tkr-fg-muted);
 }
 
-.tkr-new-project-detail {
+.tkr-new-project-detail[open] {
   flex-basis: 100%;
-  padding-inline-start: 1.5rem;
 }
 
 .tkr-new-project-error {
@@ -4722,9 +4721,12 @@ fieldset.tkr-web-project-controls {
   padding-inline-start: 1.125rem;
 }
 
-.tkr-new-project-create,
-.tkr-new-project-cancel {
-  align-self: flex-start;
+.tkr-new-project-actions {
+  position: sticky;
+  inset-block-end: 0;
+  display: flex;
+  gap: 0.75rem;
+  background: var(--tkr-bg-elevated);
 }
 
 /* Modal Asset Picker (.tkr-picker-overlay, .tkr-picker) */

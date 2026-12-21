@@ -52,7 +52,7 @@ async function proof(wizard: Locator, testInfo: TestInfo, name: string): Promise
  * controls busy until the project is open, so wait on those settled states instead of re-trying the final assertion.
  */
 async function createProject(page: Page, wizard: Locator): Promise<void> {
-  await wizard.getByRole("button", { name: "Create project" }).click();
+  await wizard.getByRole("button", { name: "Create project" }).press("Enter");
   await expect(wizard).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole("group", { name: "Open a project" })).toHaveAttribute("aria-busy", "false", { timeout: 30_000 });
 }
@@ -80,17 +80,29 @@ test("real browser wizard keeps extras unchecked and independent of Blank and De
   expect(await listProjectFiles(blankPage)).toEqual(["Main/Quest.gam"]);
   await blankPage.close();
 
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 1024, height: 768 } });
   await installPicker(page);
   const wizard = await openWizard(page);
+  await expect(wizard.getByLabel("System programs")).toBeDisabled();
+  await wizard.getByLabel("Start-up program").check();
+  await expect(wizard.getByLabel("BASIC DEMO! adventure")).toBeDisabled();
+  await wizard.getByLabel("Start-up program").uncheck();
   await wizard.getByLabel("People and creatures extras").check();
-  await expect(wizard.getByText("Writes: 373 files (1.0 MB) in Bitmap (372), Notices (1).", { exact: false })).toBeVisible();
+  const details = wizard.locator(".tkr-new-project-starter").filter({ has: page.getByRole("checkbox", { name: "People and creatures extras" }) }).getByText("Details", { exact: true });
+  await expect(details).toBeVisible();
+  const inventory = wizard.getByText("Writes: 373 files (1.0 MB) in Bitmap (372), Notices (1).", { exact: false });
+  await expect(inventory).toBeHidden();
+  await details.press("Enter");
+  await expect(inventory).toBeVisible();
   await proof(wizard, testInfo, "wizard-extras-selected.png");
+  await details.press("Enter");
+  await expect(inventory).toBeHidden();
   await wizard.getByLabel("People and creatures extras").uncheck();
   await expect(wizard.getByLabel("People and creatures extras")).not.toBeChecked();
   await wizard.getByLabel("BASIC DEMO! adventure").check();
   await expect(wizard.getByLabel("People and creatures extras")).not.toBeChecked();
   await proof(wizard, testInfo, "wizard-demo-no-extras.png");
+  await expect(wizard.getByRole("button", { name: "Create project" })).toBeInViewport();
   await createProject(page, wizard);
   await expect(page.getByLabel("Game title")).toHaveValue("Quest");
   const files = await listProjectFiles(page);
