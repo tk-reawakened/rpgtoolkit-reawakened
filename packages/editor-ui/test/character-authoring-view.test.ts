@@ -917,7 +917,7 @@ test("an invalid move number is identified beside its field and nothing in that 
       slot.value = "1";
       slot.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    const conditions = view.el.querySelector<HTMLElement>('summary[aria-label="Slot 12 conditions"]');
+    const conditions = view.el.querySelector<HTMLElement>('summary[aria-label="Unlock conditions, slot 12"]');
     ok(conditions, "an unselected move exposes its own conditions");
     await act(() => conditions.click());
     ok(conditions.closest("details")?.open, "the condition details can be opened");

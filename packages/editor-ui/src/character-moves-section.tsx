@@ -196,7 +196,7 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
               <span class="tkr-character-move-row-summary">{row.availability.availableFromStart ? "Available from start" : "Any condition unlocks"}</span>
             </button>
             <details>
-              <summary aria-label={`Slot ${row.slot} conditions`}>Unlock conditions</summary>
+              <summary aria-label={`Unlock conditions, slot ${row.slot}`}>Unlock conditions</summary>
               <p>{row.availability.summary}</p>
             </details>
           </li>)}
