@@ -83,7 +83,7 @@ const BOARD_WORKSPACE_COMMANDS = defineCommands<BoardViewCommandContext & BoardO
   ...BOARD_VIEW_COMMANDS.definitions,
   ...BOARD_OUTLINE_COMMANDS.definitions,
   { id: "board.chooseBrush", label: "Choose brush", category: "Edit",
-    description: "Focus the tileset sheet to pick the tile or stamp to paint.",
+    description: "Open brush picker",
     enabled: (context) => context.canChooseBrush || "Tilesets unavailable", run: (context) => context.chooseBrush() },
 ]);
 
@@ -371,6 +371,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   useEffect(() => pendingEdits.register(startEdit), [pendingEdits]);
   const grid = useRef<HTMLDivElement>(null);
   const browserRoot = useRef<HTMLDivElement>(null);
+  const brushReturnFocus = useRef<HTMLElement | null>(null);
   const focusCell = useRef(false);
   const [, setPreferenceRevision] = useState(0);
   useEffect(() => preferences?.subscribe(() => setPreferenceRevision((value) => value + 1)) ?? undefined, [preferences]);
@@ -876,7 +877,18 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const commands = useEditorCommands(BOARD_WORKSPACE_COMMANDS, {
     ...boardOutlineCommandContext(snapshot, state, editor, () => sceneControls.current),
     canChooseBrush: state.mode === "tiles" && browser !== undefined,
-    chooseBrush: () => browserRoot.current?.querySelector<HTMLSelectElement>("select")?.focus(),
+    chooseBrush: () => {
+      const picker = browserRoot.current;
+      if (picker === null) return;
+      const active = picker.ownerDocument.activeElement;
+      const boardRoot = picker.closest(".tkr-board");
+      if (!picker.contains(active)) {
+        brushReturnFocus.current = active instanceof HTMLElement && boardRoot?.contains(active)
+          ? active : boardRoot?.querySelector<HTMLElement>('[data-command="board.chooseBrush"]') ?? null;
+      }
+      const source = picker.querySelector<HTMLSelectElement>("select");
+      (source !== null && source.options.length > 0 ? source : picker).focus();
+    },
     mode: state.mode,
     busy: state.busy,
     readOnly,
@@ -1273,7 +1285,20 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         </details>
       )}
       {state.mode === "tiles" && browser !== undefined
-        ? <div ref={browserRoot} class="tkr-board-browser"><TilesetBrowser context={browser} presentation="sheet" onPublished={() => setPublicationRevision((revision) => revision + 1)} /></div> : null}
+        ? <div ref={browserRoot} class="tkr-board-browser" role="group" aria-label="Brush picker" aria-describedby={`${ids}-brush-empty`} tabIndex={-1}
+            onBlurCapture={(event) => {
+              if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) brushReturnFocus.current = null;
+            }}
+            onKeyDown={(event) => {
+              const target = brushReturnFocus.current;
+              if (event.defaultPrevented || event.key !== "Escape" || !target?.isConnected
+                || (event.target instanceof Element && event.target.closest("dialog[open]") !== null)) return;
+              event.preventDefault();
+              event.stopPropagation();
+              target.focus();
+            }}>
+            <TilesetBrowser context={browser} presentation="sheet" emptyStatusId={`${ids}-brush-empty`} onPublished={() => setPublicationRevision((revision) => revision + 1)} />
+          </div> : null}
       <BoardLightingView doc={doc} disabled={readOnly} ui={shadeUi} onUi={setShadeUi} board={shadeSubmit} collapsed />
       </aside>
       <div class="tkr-board-canvas-column">
@@ -1302,11 +1327,27 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           <dt>Arrow keys</dt><dd>Move one cell</dd>
           <dt>Space</dt><dd>Use current tool</dd>
           <dt>Enter</dt><dd>Edit tile reference</dd>
+          <dt>L</dt><dd>Choose brush</dd>
           <dt>Esc</dt><dd>Cancel</dd>
         </dl>
-      </HelpTip> : <HelpTip label={polygonMode ? "Drawing regions" : "Placing objects"}><p class="tkr-board-note">
-        {polygonMode ? "Click points, then right-click to close (Ctrl+right-click leaves open). Shift constrains; Ctrl reverses grid snapping; Alt removes a nearby point. Select to move points or drag a point-selection box." : "Draw places a default object. Select and drag to move it; use the inspector to choose its source and edit exact coordinates."}
-      </p></HelpTip>}
+      </HelpTip> : <HelpTip label={polygonMode ? "Drawing regions" : "Placing objects"}>
+        <dl class="tkr-board-note">
+          {polygonMode ? <>
+            <dt>Click</dt><dd>Add point</dd>
+            <dt>Right-click</dt><dd>Close region</dd>
+            <dt>Ctrl+right-click</dt><dd>Leave open</dd>
+            <dt>Shift</dt><dd>Constrain</dd>
+            <dt>Ctrl</dt><dd>Reverse snapping</dd>
+            <dt>Alt</dt><dd>Remove nearby point</dd>
+            <dt>Select</dt><dd>Move points</dd>
+            <dt>Select drag</dt><dd>Box select</dd>
+          </> : <>
+            <dt>Draw</dt><dd>Place default object</dd>
+            <dt>Select drag</dt><dd>Move selection</dd>
+            <dt>Inspector</dt><dd>Source and coordinates</dd>
+          </>}
+        </dl>
+      </HelpTip>}
       {pending !== null && pending.kind === "corner" && pending.keyboard ? (
         <p class="tkr-board-note" role="status">
           First corner at column {pending.anchor.x + 1}, row {pending.anchor.y + 1}. Move to the other corner and press Space, or Escape to cancel.
