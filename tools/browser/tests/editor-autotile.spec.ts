@@ -132,7 +132,12 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
 
   // The set is recognised by its file name, and every one of its 47 shapes is drawn from its own tiles.
   await page.locator(".tkr-tileset-browser select").selectOption("Tiles/AUTOTILES_Water.tst");
+  const disclosure = page.getByText("Legacy autotiles", { exact: true });
   const set = page.getByRole("region", { name: "Legacy autotile set" });
+  await expect(set).toBeHidden();
+  await disclosure.press("Enter");
+  await expect(disclosure).toBeFocused();
+  await expect(set).toBeVisible();
   await expect(set).toContainText("Original autotile set, recognised by its AUTOTILES_ file name");
   await expect(set.locator("[data-autotile-slot-item]")).toHaveCount(47);
   await expect(set.locator("canvas[data-autotile-slot]")).toHaveCount(47);
@@ -210,6 +215,7 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
 
   // A set in a sub-folder, in lower case, counts too.
   await page.locator(".tkr-tileset-browser select").selectOption("Tiles/nested/autotiles_Marsh.tst");
+  await disclosure.press("Enter");
   await expect(page.getByRole("region", { name: "Legacy autotile set" })).toContainText("recognised by its AUTOTILES_ file name");
   await page.locator('[data-browser-reference$="autotiles_Marsh.tst3"] .tkr-tileset-browser-source').click();
   await expect(notes(page).filter({ hasText: "not an autotile set" })).toHaveCount(0);
@@ -218,6 +224,7 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
 
   // Any other set can be marked without renaming it; a short set names the shapes it is missing, as gaps, and warns.
   await page.locator(".tkr-tileset-browser select").selectOption("Tiles/village.tst");
+  await disclosure.press("Enter");
   const ordinary = page.getByRole("region", { name: "Legacy autotile set" });
   await expect(ordinary).toContainText("Ordinary tileset");
   await expect(ordinary.locator("[data-autotile-slot-item]")).toHaveCount(0);

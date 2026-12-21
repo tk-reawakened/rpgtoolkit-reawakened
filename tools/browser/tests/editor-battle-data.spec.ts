@@ -490,8 +490,14 @@ test("the tileset dock keeps a mounted fight background's game after discovering
   ], [...outer.value], "Game/Main/example.gam");
   const source = page.getByRole("region", { name: "Tileset browser" }).getByLabel("Source");
   const legacy = page.getByRole("region", { name: "Legacy autotile set" });
+  const openLegacy = async () => {
+    const disclosure = page.getByText("Legacy autotiles", { exact: true });
+    if (!await legacy.isVisible()) await disclosure.press("Enter");
+    await expect(legacy).toBeVisible();
+  };
   await openProjectFile(page, mounted);
   await source.selectOption("Game/Tiles/ground.tst");
+  await openLegacy();
   await expect(legacy).toContainText("Ordinary tileset");
 
   // Another tool discovers the new Main without closing the background or replacing its audition owner.
@@ -513,12 +519,15 @@ test("the tileset dock keeps a mounted fight background's game after discovering
   // The untouched background now opens with the new owner; a mark made on the pinned background does not reach it.
   await openProjectFile(page, unopened);
   await source.selectOption("Game/Nested/Tiles/ground.tst");
+  await openLegacy();
   await expect(legacy).toContainText("Ordinary tileset");
   await page.getByRole("tab", { name: mounted, exact: true }).click();
   await expect(source).toHaveValue("Game/Tiles/ground.tst");
+  await openLegacy();
   await legacy.getByRole("checkbox").check();
   await expect(legacy).toContainText("Marked as a legacy 52-slot autotile set");
   await page.getByRole("tab", { name: unopened, exact: true }).click();
   await expect(source).toHaveValue("Game/Nested/Tiles/ground.tst");
+  await openLegacy();
   await expect(legacy).toContainText("Ordinary tileset");
 });

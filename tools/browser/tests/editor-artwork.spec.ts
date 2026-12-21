@@ -361,8 +361,8 @@ test("actual browser art gestures stay private until accepted, share history, an
   const errors = observeErrors(page);
   const folder = await setup(page);
   const main = primary(page);
-  await expect(main.getByRole("note").filter({ hasText: "Shared tileset:" }))
-    .toHaveText(/saving an edit updates every board that uses that tile.*may not know all uses/);
+  await expect(main.getByRole("note").filter({ hasText: "Shared tileset" }))
+    .toHaveText(/Affects every use.*More uses possible/);
   const canvas = surface(main);
   const initial = decoded(artBytes, "Tiles/art.tst");
   const toggleSecondView = async (): Promise<void> => {
@@ -826,7 +826,7 @@ test("actual browser imports a pixel into an editable tileset session copy", asy
   await expect(page.locator("#host-status")).toContainText("standalone.tst as a session copy");
   await main.getByRole("button", { name: "Tile", exact: true }).click();
   await expect(canvas).toBeVisible();
-  await expect(main.getByRole("note").filter({ hasText: "Shared tileset:" })).toHaveCount(0);
+  await expect(main.getByRole("note").filter({ hasText: "Shared tileset" })).toHaveCount(0);
   await tileActions(page).getByRole("button", { name: "Import Tile Image", exact: true }).press("Enter");
   await expectPixel(page, main.getByRole("img", { name: "Tile image crop" }), 0, 0, pink);
   await expect(main.getByRole("option", { name: "Another tileset", exact: true })).toHaveAttribute("disabled", "");
@@ -2587,8 +2587,8 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   await page.getByRole("button", { name: "Edit tile artwork", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Tiles/art.tst", exact: true })).toHaveAttribute("aria-selected", "true");
   const main = primary(page);
-  await expect(main.getByRole("note").filter({ hasText: "Shared tileset:" }))
-    .toHaveText(/saving an edit updates every board that uses that tile.*may not know all uses/);
+  await expect(main.getByRole("note").filter({ hasText: "Shared tileset" }))
+    .toHaveText(/Affects every use.*More uses possible/);
   await expect(main.getByLabel("Tile", { exact: true })).toHaveValue("1");
   expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(artBytes);
 
