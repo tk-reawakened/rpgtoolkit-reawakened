@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { deepEqual, equal, ok } from 'node:assert/strict';
+import { deepEqual, equal, match, ok } from 'node:assert/strict';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { writeEnemy, type Enemy } from '@tk-reawakened/core';
 import { ENEMY_SECTIONS, createDocumentIdentity, openSpriteDocument } from '@tk-reawakened/editor-model';
@@ -106,6 +106,11 @@ test('every enemy section and its commands are registered', async () => {
   ok(input(el, 'Health (HP)'));
   equal(input(el, 'Critical hit received')?.value, '20');
   equal(input(el, 'Critical hit dealt')?.value, '30');
+  for (const label of ['Critical hit received', 'Critical hit dealt']) {
+    const id = input(el, label)?.getAttribute('aria-describedby');
+    ok(id);
+    match(el.querySelector(`[id="${id}"]`)?.textContent ?? '', /−1: Never · 0: Always · 1 in \(N\+1\)/);
+  }
   close();
 });
 
