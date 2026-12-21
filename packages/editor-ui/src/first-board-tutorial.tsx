@@ -16,6 +16,7 @@ export interface FirstBoardTutorialProps {
   /** A startup tip is available without moving keyboard focus from the editor. */
   readonly autofocus?: boolean;
   readonly tipsDefaultEnabled?: boolean;
+  readonly browserStorage?: boolean;
 }
 
 const STEP = "onboarding.firstBoard.step";
@@ -152,7 +153,7 @@ function action(definition: (typeof FIRST_BOARD_ACTIONS)[number], run: Workbench
 }
 const readingError = "Could not read your tutorial preferences. Close and reopen the help to try again.";
 
-export function FirstBoardTutorial({ host, surface, settings, commandRegistry, canWrite, canRun, onClose, autofocus = true, tipsDefaultEnabled = true }: FirstBoardTutorialProps) {
+export function FirstBoardTutorial({ host, surface, settings, commandRegistry, canWrite, canRun, onClose, autofocus = true, tipsDefaultEnabled = true, browserStorage = false }: FirstBoardTutorialProps) {
   const guide = surface === "guide";
   const headingId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -242,7 +243,7 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
       {!ready && error === "" && <p role="status">Reading your tutorial preferences…</p>}
       {guide ? <>
         <h2 id={headingId} tabIndex={-1} ref={heading}>Step {step} of {STEPS.length}: {info.title}</h2>
-        {info.needs === "write" && !canWrite && <p role="status">This step needs a writable project folder. Choose or open one before making project changes.</p>}
+        {info.needs === "write" && !canWrite && !(browserStorage && step === 1) && <p role="status">Writable project required</p>}
         {info.needs === "run" && !canRun && <p role="status">No player is available in this editor session. Open a supported browser editor or VS Code project to compare the runs.</p>}
         <nav aria-label="Tutorial steps">
           <CommandButton command={BACK.id}>{BACK.label}</CommandButton>
@@ -253,7 +254,9 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
           <summary>Step instructions</summary>
           <p>Do the step in the editor, then return here. Tab and Enter operate the guide; Escape closes it without changing the project.</p>
           {info[host] !== undefined && <p>{info[host]}</p>}
-          <p>{info.action}</p>
+          <p>{browserStorage && step === 1
+            ? "Name the game, leave the suggested main file name, and select Default tiles, Empty first character and Start-up program. Confirm to create it in browser storage. Download Project ZIP from File to keep a backup."
+            : info.action}</p>
         </details>
       </> : <>
         <h2 id={headingId} tabIndex={-1} ref={heading}>A tip for today</h2>

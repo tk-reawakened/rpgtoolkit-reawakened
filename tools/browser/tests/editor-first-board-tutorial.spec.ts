@@ -35,6 +35,13 @@ test("editor-web exposes shared first-board help on welcome and workbench and pr
   await expect(tutorial.getByRole("button", { name: "Next step" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tutorial.getByRole("heading", { name: "Step 2 of 9: Find Game and Files" })).toBeVisible();
+  const instructions = tutorial.getByText("Step instructions", { exact: true });
+  const browserInstructions = tutorial.getByText("In the workbench find Game and Files.", { exact: false });
+  await expect(browserInstructions).toBeHidden();
+  await instructions.press("Enter");
+  await expect(browserInstructions).toBeVisible();
+  await instructions.press("Enter");
+  await expect(browserInstructions).toBeHidden();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("tkr.setting.onboarding.firstBoard.step"))).toBe("2");
   await tutorial.getByRole("button", { name: "Close help" }).click();
   await expect(page.getByRole("button", { name: "First board tutorial", exact: true })).toBeFocused();
@@ -58,7 +65,7 @@ test("editor-web exposes shared first-board help on welcome and workbench and pr
   await page.getByRole("menuitem", { name: "Help" }).click();
   await page.getByRole("menuitem", { name: "First board tutorial" }).click();
   await expect(tutorial.getByRole("heading", { name: "Step 1 of 9: Create a project" })).toBeVisible();
-  await expect(tutorial.getByText(/needs a writable project folder/i)).toBeVisible();
+  await expect(tutorial.getByText("Writable project required")).toBeVisible();
   const palette = page.getByRole("dialog", { name: "Command palette" });
   const command = async (label: string) => {
     await page.getByRole("button", { name: "Command palette" }).click();

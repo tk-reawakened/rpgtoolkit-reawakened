@@ -78,7 +78,6 @@ let storedProjects: readonly ProjectHandle[] = [];
 if (browserStorage) {
   folderButton.hidden = true;
   importButton.hidden = false;
-  document.querySelector<HTMLElement>(".tkr-web-workspace")!.dataset.tkrBrowserStorage = "";
   document.querySelector<HTMLElement>("#browser-storage-label")!.hidden = false;
 }
 const actions = document.querySelector<HTMLElement>("#document-actions")!;
@@ -152,6 +151,7 @@ function openFirstBoardHelp(surface: FirstBoardHelpSurface, autofocus = true): v
     canRun: shown?.project.services.capabilities.has("runGame") ?? false,
     autofocus,
     tipsDefaultEnabled: !browserStorage,
+    browserStorage,
     onClose: closeFirstBoardHelp,
   });
 }
@@ -508,7 +508,7 @@ async function keepStoredProject(project: WebProject): Promise<void> {
   if (!isBrowserProjectId(project.project.id)) return;
   const kept = await createBrowserProjectStore().keep();
   if (shown?.project !== project || (kept.ok && kept.value)) return;
-  reportMessage("Storage may clear", "warning");
+  reportMessage("Storage not protected", "warning");
 }
 
 void refreshRecentProjects().catch(showFailure);
@@ -901,8 +901,10 @@ function replaceShown(next: Shown | null): void {
   syncMirror();
   document.title = next === null ? pageTitle : `${next.project.project.name} — ${pageTitle}`;
   showProjectName(next?.project.project.name ?? null);
-  document.querySelector<HTMLElement>("#browser-storage-warning")!.hidden =
-    next === null || !isBrowserProjectId(next.project.project.id);
+  const storageWarning = document.querySelector<HTMLElement>("#browser-storage-warning");
+  if (storageWarning !== null) {
+    storageWarning.hidden = next === null || !isBrowserProjectId(next.project.project.id);
+  }
 
   if (next !== null) next.element.hidden = false;
   actions.hidden = activeDocument(next) === null;

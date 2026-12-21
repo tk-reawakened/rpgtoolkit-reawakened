@@ -33,6 +33,8 @@ test("without a folder picker a project is created, reopened after a reload, dow
   await page.getByRole("button", { name: "New project…" }).press("Enter");
   const wizard = page.getByRole("dialog", { name: "New project" });
   await expect(wizard.getByText("Browser storage", { exact: true })).toBeVisible();
+  await expect(wizard.getByText("Storage may clear", { exact: true })).toBeVisible();
+  await expect(wizard.getByText("Backup: Download ZIP", { exact: true })).toBeVisible();
   await wizard.getByLabel("Game name").fill("Storage Quest");
   await wizard.getByRole("button", { name: "Create project" }).click();
   const title = page.getByLabel("Game title");
@@ -44,6 +46,17 @@ test("without a folder picker a project is created, reopened after a reload, dow
 
   await page.reload();
   await openEditor(page);
+  const tipPanel = page.locator("#first-board-tutorial");
+  await page.locator("#welcome-help summary").press("Enter");
+  await page.getByRole("button", { name: "Tip of day", exact: true }).press("Enter");
+  const tipPreference = tipPanel.getByLabel("Show a tip when the editor opens");
+  await expect(tipPreference).not.toBeChecked();
+  await tipPreference.press("Space");
+  await expect(tipPreference).toBeChecked();
+  await page.reload();
+  await openEditor(page);
+  await expect(tipPanel).toBeVisible();
+  await tipPanel.getByRole("button", { name: "Close help" }).press("Enter");
   await expect.poll(() => recentNames(page)).toEqual(["Storage Quest (browser storage)"]);
   await page.getByRole("button", { name: "Reopen project" }).press("Enter");
   await expect(title).toHaveValue("Kept in the browser");

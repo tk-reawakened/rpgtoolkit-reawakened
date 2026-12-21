@@ -154,7 +154,11 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         {error("starters", "starters")}
       </fieldset>
       {chooseDestination === null ? (
-        <p class="tkr-new-project-note">Browser storage</p>
+        <div class="tkr-new-project-note">
+          <p>Browser storage</p>
+          <p>Storage may clear</p>
+          <p>Backup: Download ZIP</p>
+        </div>
       ) : (
         <div class="tkr-new-project-row">
           <span id={`${ids}-destination-label`}>Destination folder</span>
