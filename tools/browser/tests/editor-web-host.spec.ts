@@ -712,7 +712,7 @@ test("selected game opening reports pending work, blocks competing opens, and re
   expect(disk).toEqual(validMain);
 });
 
-test("browser workbench opens registered assets and packages a project through the reviewed UI", async ({ page }) => {
+test("browser workbench opens registered assets and packages a project through the reviewed UI", async ({ page }, testInfo) => {
   await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await waitForFolderPicker(page);
@@ -731,7 +731,18 @@ test("browser workbench opens registered assets and packages a project through t
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await page.getByLabel("Release version").fill("1.0.0");
-  await packagePanel.getByRole("button", { name: "Close", exact: true }).click();
+  const exclusions = packagePanel.getByText("Package exclusions", { exact: true });
+  const exclusionText = packagePanel.getByText(/Saved\/, other Main files/);
+  for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: testInfo.outputPath(`package-${width}.png`) });
+  }
+  await expect(exclusionText).toBeHidden();
+  await exclusions.press("Enter");
+  await expect(exclusionText).toBeVisible();
+  await packagePanel.getByRole("button", { name: "Prepare package", exact: true }).press("Enter");
+  await expect(packagePanel.getByRole("status")).toContainText("Preflight passed");
+  await packagePanel.getByRole("button", { name: "Close", exact: true }).press("Enter");
   await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
@@ -1158,7 +1169,7 @@ test("a board-backed program runs its declared fixture in the real browser playe
   await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
 });
 
-test("a board test starts a fresh selected board, party and position in the real browser player", async ({ page }) => {
+test("a board test starts a fresh selected board, party and position in the real browser player", async ({ page }, testInfo) => {
   const root = fileURLToPath(new URL("../../../docs/spec/examples/game", import.meta.url));
   const files: PickerInput[] = [];
   const collect = (folder: string): void => {
@@ -1180,9 +1191,21 @@ test("a board test starts a fresh selected board, party and position in the real
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
   await expect(page.getByLabel("Game title")).toBeVisible();
-  // A saved setup (ADR 0022 D8.7): made from "Add setup…", kept in .tkr/launch.json, and chosen for the Run button.
-  await page.getByRole("combobox", { name: "Run setup" }).selectOption({ label: "Add setup…" });
+  const setupPicker = page.getByRole("combobox", { name: "Run setup" });
+  const originalSetups = await setupPicker.getByRole("option").allTextContents();
+  await setupPicker.selectOption({ label: "Add setup…" });
   const form = page.getByRole("dialog", { name: "New run setup" });
+  await expect(form.getByRole("textbox", { name: "Setup name" })).toHaveValue("");
+  for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: testInfo.outputPath(`run-${width}.png`) });
+  }
+  await form.getByRole("button", { name: "Run once", exact: true }).click();
+  await expect(form).toHaveCount(0, { timeout: 12_000 });
+  await expect(setupPicker.getByRole("option")).toHaveText(originalSetups);
+  await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();
+  // A saved setup (ADR 0022 D8.7): made from "Add setup…", kept in .tkr/launch.json, and chosen for the Run button.
+  await setupPicker.selectOption({ label: "Add setup…" });
   await form.getByRole("tab", { name: "Test board" }).click();
   await page.getByRole("spinbutton", { name: "Column" }).fill("2");
   await page.getByRole("spinbutton", { name: "Row" }).fill("2");

@@ -406,11 +406,11 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     return (
       <div id={`tkr-run-${kind}-panel`} class="tkr-run-tabpanel" role="tabpanel" aria-labelledby={`tkr-run-${kind}-tab`} hidden={activeTab !== kind}>
         <fieldset class="tkr-run-launch">
-          <legend>{LAUNCH_LABEL[kind]}</legend>
-          <p>{description}</p>
+          <legend>{kind === "game" ? "Launch target" : LAUNCH_LABEL[kind]}</legend>
+          {description === "" ? null : <details><summary>Launch details</summary><p>{description}</p></details>}
           {body}
           <CommandButton command={`runView.launch.${kind}`} aria-describedby={reason === null ? undefined : id}>
-            {LAUNCH_LABEL[kind]}
+            {kind === "game" ? "Run once" : LAUNCH_LABEL[kind]}
           </CommandButton>
           {reason === null ? null : <p id={id} class="tkr-run-unavailable">{reason}</p>}
         </fieldset>
@@ -424,7 +424,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const definitions = useMemo(() => [
     ...RUN_MODES.map((kind) => ({
       id: `runView.launch.${kind}`,
-      label: LAUNCH_LABEL[kind],
+      label: kind === "game" ? "Run once" : LAUNCH_LABEL[kind],
       description: `Start a one-off ${LAUNCH_LABEL[kind].toLowerCase()} launch with the settings on this tab. Nothing is saved as a setup.`,
       category: "Run" as const,
       enabled: (context: RunViewCommandContext) => context.launchReason[kind] ?? (context.canLaunch[kind] || "A run is already being prepared."),
@@ -486,7 +486,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
         ))}
       </div>
       {choices.mains.length > 1 ? <Select label="Game" value={chosenMain} options={choices.mains} onChange={setMain} /> : null}
-      {section("game", "Plays the game from its start-up, as a player would see it.", null)}
+      {section("game", "", choices.mains.length === 1 ? <p>{chosenMain}</p> : null)}
       {section(
         "board",
         "Starts fresh on the chosen board. Choose 1–5 characters in order; the first leads. Column and row are tile coordinates unless the board uses pixel coordinates (flag 4), where zero is allowed. The layer starts at 1.",

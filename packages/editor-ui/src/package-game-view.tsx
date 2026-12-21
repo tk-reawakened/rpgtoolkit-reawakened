@@ -117,7 +117,6 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
   return (
     <CommandScope commands={commands} class="tkr-files-package-panel" role="group" aria-label="Package game">
       <h3>Package game</h3>
-      <p>Creates a playable TPK archive and its sibling install descriptor. Saved/, other Main files, editor-only assets, test-only programs, and .tkr-history/ are excluded.</p>
       <label for={`${ids}-main`}>Main game file</label>
       <select
         id={`${ids}-main`}
@@ -147,6 +146,10 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
         }}
         disabled={packageBusy}
       />
+      <details>
+        <summary>Package exclusions</summary>
+        <p>Saved/, other Main files, editor-only assets, test-only programs, and .tkr-history/ are excluded. Prepare to review the playable TPK and install descriptor.</p>
+      </details>
       <div class="tkr-files-package-actions">
         <CommandButton command="package.prepare">{packageBusy ? "Working…" : "Prepare package"}</CommandButton>
         <CommandButton command="package.close">Close</CommandButton>
