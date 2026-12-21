@@ -1079,7 +1079,9 @@ test("Ctrl/Cmd+W from a dirty Monaco program keeps the existing guarded-close fl
     const helpButton = reference.getByRole("button", { name: "Command help", exact: true });
     await helpButton.press("Enter");
     const help = page.getByRole("dialog", { name: "mwin", exact: true });
+    await expect(help.getByText("Show the message window.", { exact: true })).toBeVisible();
     await expect(help).toContainText(/message window/i);
+    await expect(help).toContainText(/600 by 100 logical pixels.*the call does not wait/);
     await help.getByRole("button", { name: "Close help" }).press("Enter");
     await expect(helpButton).toBeFocused();
     await reference.getByLabel("Find a command").press("Escape");

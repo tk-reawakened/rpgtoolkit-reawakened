@@ -1065,7 +1065,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const referenceId = `${ids}-reference`;
 
   const referencePanel = (
-          <aside id={referenceId} class="tkr-program-reference" aria-label="RPGCode quick reference" onKeyDown={(event) => {
+          <CommandScope commands={commands} as="aside" id={referenceId} class="tkr-program-reference" aria-label="RPGCode quick reference" onKeyDown={(event) => {
             if (event.key !== "Escape" || event.defaultPrevented || commandHelp !== null) return;
             event.preventDefault();
             event.stopPropagation();
@@ -1103,12 +1103,12 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
                 <CommandButton command="program.commandHelp">Command help</CommandButton>
               </div>
             )}
-          </aside>
+          </CommandScope>
   );
   return (
     <CommandScope commands={commands} as="section" class={`tkr-program${focusMode ? " tkr-program--focus" : ""}`} aria-label={`Program ${snapshot.identity.path}`}>
       {commandHelp === null ? null : (
-        <HelpDocument title={commandHelp.name} markdown={`\`\`\`rpgcode\n${commandHelp.syntax}\n\`\`\`\n\n${commandHelp.summary ?? "No description available"}`}
+        <HelpDocument title={commandHelp.name} markdown={[`\`${commandHelp.syntax}\``, commandHelp.summary, commandHelp.behaviour].filter((part) => part !== null).join("\n\n")}
           invoker={helpInvoker} onClose={() => setCommandHelp(null)} />
       )}
       {focusMode ? <CommandButton command="program.save" data-editor-save="true" hidden>Save</CommandButton> : null}

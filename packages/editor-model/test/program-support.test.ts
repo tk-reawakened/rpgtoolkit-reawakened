@@ -41,7 +41,7 @@ test("syntax marks optional parameters, by-reference parameters and variadic one
 });
 
 test("inserting writes name( and the required parameter names, and selects them", () => {
-  const entry = { name: "walk", canonicalName: "walk", aliasOf: null, syntax: "walk(x, y, [speed])", summary: null, groups: [], required: ["x", "y"] };
+  const entry = { name: "walk", canonicalName: "walk", aliasOf: null, syntax: "walk(x, y, [speed])", summary: null, behaviour: null, groups: [], required: ["x", "y"] };
   deepEqual(commandInsertion(entry), { text: "walk(x, y)", select: { from: 5, to: 9 } });
   const none = { ...entry, name: "end", syntax: "end()", required: [] };
   deepEqual(commandInsertion(none), { text: "end()", select: { from: 4, to: 4 } });
