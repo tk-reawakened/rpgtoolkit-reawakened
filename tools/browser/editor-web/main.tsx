@@ -338,7 +338,9 @@ function runOpenProjectFolder(): void {
 
 /** Make a new project with the wizard. The welcome button and the palette run it as `file.newProject` (ADR 0038). */
 function runNewProject(): void {
+  const restoreWelcomeFocus = document.activeElement === newProjectButton;
   const request = beginProjectOpen("Opening new-project setup…");
+  let cancelled = false;
   void (async () => {
     const result = await newWebProject({ ...playerOptions, element: document.querySelector("main")!, starters: webStarterDefinitions() });
     if (request !== openRequest) {
@@ -346,13 +348,20 @@ function runNewProject(): void {
       return;
     }
     if (!result.ok) {
+      cancelled = result.reason === "cancelled";
       reportMessage(result.message, "error");
       return;
     }
     await openCreatedProject(result.project, result.mainPath, request);
     void keepStoredProject(result.project);
   })().catch((error: unknown) => { if (request === openRequest) showFailure(error); })
-    .finally(() => finishProjectOpen(request));
+    .finally(() => {
+      finishProjectOpen(request);
+      // The wizard closes while its welcome opener is still disabled.
+      if (request === openRequest && cancelled && restoreWelcomeFocus && document.activeElement === document.body) {
+        newProjectButton.focus();
+      }
+    });
 }
 
 /** Reopen the chosen recent project. The welcome button and the palette run it as `file.reopenProject` (ADR 0038). */
