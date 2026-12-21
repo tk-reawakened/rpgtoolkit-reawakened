@@ -143,6 +143,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   const [tab, setTab] = useState<Tab>("document");
   const [version, setVersion] = useState(0);
   const [entries, setEntries] = useState<readonly DocumentHistoryEntry[]>([]);
+  const [loadedTimeline, setLoadedTimeline] = useState<{ readonly store: typeof store; readonly tab: Tab; readonly path: typeof activePath; readonly version: number } | null>(null);
   const [groups, setGroups] = useState<readonly CheckpointEntry[]>([]);
   const [usage, setUsage] = useState<HistoryUsage | null>(null);
   const [uncovered, setUncovered] = useState<readonly UncoveredFile[]>([]);
@@ -181,6 +182,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
         setUsage(used);
         setUncovered(notKept);
         setProblems(store.problems());
+        setLoadedTimeline({ store, tab, path: activePath, version });
       } catch (error) { if (live) say(error); }
     })();
     return () => { live = false; };
@@ -394,6 +396,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
 
   return <CommandScope commands={commands} as="section" class="tkr-history" aria-label="Document history">
     <h2>Document history</h2>
+    {store.location.kind === "session-memory" && <p role="status">Session-only history</p>}
     {problems.length > 0 && <ul role="alert" aria-label="History problems">{problems.map((problem, position) => <li key={position}>{problem.message}</li>)}</ul>}
     {usage?.overWarning === true && <div role="alert" class="tkr-history-warning">
       <p>This project's history is larger than {sizeText(usage.warnBytes)}. Nothing has been removed.</p>
@@ -424,7 +427,9 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     {tab === "source-control" && scm !== undefined
       ? <SourceControlPanel scm={scm} projectName={projectName ?? "selected folder"} workspace={workspace} activePath={activePath} {...(mountPreview === undefined ? {} : { mountPreview })} />
       : <>
-    {rows.length === 0 && <p>{tab === "document" && activePath === null ? "No document open" : "No versions yet"}</p>}
+    {tab === "document" && activePath === null ? <p>No document open</p>
+      : rows.length === 0 && problems.length === 0 && loadedTimeline?.store === store && loadedTimeline.tab === tab
+        && loadedTimeline.path === activePath && loadedTimeline.version === version && <p>No versions yet</p>}
     <ol aria-label="History entries">{rows.map((row) => <li key={row.id}>
       <button type="button" data-editor-commands="exclude" aria-pressed={selected === row.id} onClick={() => void choose(row.id)}>
         {"files" in row

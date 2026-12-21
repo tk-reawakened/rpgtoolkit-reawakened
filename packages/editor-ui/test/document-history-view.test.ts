@@ -154,6 +154,29 @@ test("compare shows two saved versions side by side, and the comparison is read-
   equal(fixture.el.querySelectorAll(".tkr-history-preview").length, 2, "two read-only editors side by side");
 });
 
+test("an empty timeline is reported only after loading succeeds", async () => {
+  const fixture = await setUp();
+  let rejectLoad!: (error: Error) => void;
+  const loading = new Promise<never>((_, reject) => { rejectLoad = reject; });
+  const failedHistory = {
+    ...fixture.workspace.history,
+    location: { kind: "session-memory" as const, description: "History lasts for this session." },
+    reload: () => loading,
+  };
+  show({ ...fixture, workspace: { ...fixture.workspace, history: failedHistory } });
+  const notice = () => [...fixture.el.querySelectorAll('[role="status"]')].find((item) => item.textContent === "Session-only history");
+  await settleUntil(() => notice() !== undefined, "the session-only notice");
+  equal(notice()?.closest("details"), null);
+  equal(fixture.el.textContent?.includes("No versions yet"), false);
+  rejectLoad(new Error("History read failed"));
+  await settleUntil(() => fixture.el.textContent?.includes("History read failed") === true, "the history read error");
+  equal(fixture.el.textContent?.includes("No versions yet"), false);
+
+  const empty = await setUp();
+  show(empty);
+  await settleUntil(() => empty.el.textContent?.includes("No versions yet") === true, "the settled empty timeline");
+});
+
 test("crossing the warning offers thinning, and nothing is removed unless the creator confirms", async () => {
   const fixture = await setUp({ warnBytes: 1, autoFloorMs: 0 });
   ok(fixture.document.apply({ type: "set-game-title", title: "One" }).ok);
