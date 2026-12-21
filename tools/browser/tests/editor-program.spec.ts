@@ -174,6 +174,17 @@ test("a program edits and saves in Monaco with colouring, bookmarks, call tips, 
   await installProject(page, [{ path: "Main/example.gam", bytes: main }, { path: PROGRAM, bytes: programBytes }]);
   await openProgram(page);
 
+  const referenceToggle = page.getByRole("button", { name: "Command reference", exact: true });
+  const referencePanel = page.getByRole("complementary", { name: "RPGCode quick reference" });
+  await expect(referenceToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(referencePanel).toBeVisible();
+  await referenceToggle.click();
+  await expect(referenceToggle).toHaveAttribute("aria-pressed", "false");
+  await expect(referencePanel).toBeHidden();
+  await referenceToggle.click();
+  await expect(referenceToggle).toHaveAttribute("aria-pressed", "true");
+  await expect(referencePanel).toBeVisible();
+
   // The selected view must have its own paint, not merely a focus outline.
   const bookmarksToggle = page.getByRole("button", { name: "Bookmarks", exact: true });
   await expect(bookmarksToggle).toHaveAttribute("aria-pressed", "true");

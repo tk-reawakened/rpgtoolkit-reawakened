@@ -514,6 +514,10 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     hide: () => layout.hide("tileset"),
     subscribe: (listener: () => void) => layout.subscribe(listener),
   };
+  const programInspectorDrawer = {
+    ...inspectorDrawer,
+    isOpen: () => inspectorDrawer.isOpen() || !layout.isVisibilityExplicit("tileset"),
+  };
   /** Each open image viewer (T-83), by its tab key, so opening the same picture again reads it again in its own tab. */
   const imageViews = new Map<string, ViewHandle>();
   /** Each read-only viewer's pane (T-80, T-83), by its tab key; a viewer holds no document and saves nothing. */
@@ -630,7 +634,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           if (!opened.ok) void tell(opened.error.message);
         });
       },
-      inspectorDrawer,
+      inspectorDrawer: document.kind === "program" ? programInspectorDrawer : inspectorDrawer,
       canOpen: (path) => isLinkedEditorKind(kindForPath(path)?.id),
       openGameSettings: async (path) => {
         const opened = await workspace.open(path);

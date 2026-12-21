@@ -488,9 +488,17 @@ test("the tileset dock keeps a mounted fight background's game after discovering
     { path: "Game/Tiles/ground.tst", bytes: set },
     { path: "Game/Nested/Tiles/ground.tst", bytes: set },
   ], [...outer.value], "Game/Main/example.gam");
-  const source = page.getByRole("region", { name: "Tileset browser" }).getByLabel("Source");
-  const legacy = page.getByRole("region", { name: "Legacy autotile set" });
   await openProjectFile(page, mounted);
+  await page.keyboard.press("Control+Shift+P");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await palette.getByRole("combobox", { name: "Search commands and files" }).fill(">toggle tileset");
+  const drawerToggle = page.locator('[role="option"][data-command-id="view.toggle.tileset"]');
+  await expect(drawerToggle).toHaveCount(1);
+  await drawerToggle.getByRole("button").click();
+  const drawer = page.getByRole("region", { name: "Tileset browser" });
+  await expect(drawer).toBeVisible();
+  const source = drawer.getByLabel("Source");
+  const legacy = page.getByRole("region", { name: "Legacy autotile set" });
   await source.selectOption("Game/Tiles/ground.tst");
   await expect(legacy).toContainText("Ordinary tileset");
 

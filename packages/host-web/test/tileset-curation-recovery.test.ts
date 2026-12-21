@@ -260,6 +260,29 @@ test("browser brush state follows the focused split game's owner, not the primar
   await until(() => gameASession.getSnapshot().selection?.path === path, "primary game's brush selection");
   equal(gameBSession.getSnapshot().selection?.path, otherTilesetPath, "the split game's brush remains unchanged");
 });
+
+test("the Program inspector adapter follows the contextual default and preserves explicit visibility", async (t) => {
+  let drawer: { isOpen(): boolean; show(): void; hide(): void; subscribe(listener: () => void): () => void } | null = null;
+  const mountView: WorkbenchViewMount = (_project, document, _element, _layout, _openSource, navigation) => {
+    if (document.kind === "program") drawer = navigation?.inspectorDrawer ?? null;
+    return { dispose() {}, hide() {}, show() {} };
+  };
+  const programPath = "World/Prg/hello.prg";
+  const f = fixture(t, mountView, { extraFiles: { [programPath]: new TextEncoder().encode("wait()\r\n") } });
+  await f.workbench.openPath(programPath);
+  const programDrawer = await until(() => drawer, "Program inspector adapter");
+  equal(programDrawer.isOpen(), true, "a fresh Program follows the shell's open drawer default");
+  const visibility: boolean[] = [];
+  const unsubscribe = programDrawer.subscribe(() => visibility.push(programDrawer.isOpen()));
+  programDrawer.hide();
+  equal(programDrawer.isOpen(), false, "an explicit hidden choice overrides the Program default");
+  equal(visibility.at(-1), false, "the Program observes the hidden layout update");
+  programDrawer.show();
+  equal(programDrawer.isOpen(), true, "an explicit visible choice is reflected by the adapter");
+  equal(visibility.at(-1), true, "the Program observes the visible layout update");
+  unsubscribe();
+});
+
 test("the host forwards artwork placement context to the opened tileset view", async (t) => {
   let originOpen: OpenSourceVisit | null = null;
   const forwarded: Array<{ readonly tile: number; readonly context: SourceVisit["context"] }> = [];

@@ -765,6 +765,7 @@ export function WorkbenchCommandBar({
                   <li
                     key={item.id}
                     id={`${paletteId}-option-${index}`}
+                    data-command-id={item.id}
                     role="option"
                     aria-selected={index === clampedIndex}
                     aria-disabled={item.disabled}

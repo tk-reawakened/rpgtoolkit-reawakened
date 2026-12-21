@@ -1407,12 +1407,12 @@ test("the board palette and header use the same inspector toggle", async () => {
   await click(button(s.el, "Command palette"));
   const search = s.el.querySelector<HTMLInputElement>(".tkr-command-palette-input")!;
   await act(() => {
-    search.value = "> Toggle Tileset Inspector";
+    search.value = ">toggle tileset";
     search.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await settle();
-  const option = s.el.querySelector<HTMLElement>('[role="option"]');
-  ok(option?.textContent?.includes("Toggle Tileset Inspector"));
+  const option = s.el.querySelector<HTMLElement>('[role="option"][data-command-id="view.toggle.tileset"]');
+  ok(option !== null);
   await click(option!.querySelector("button")!);
   equal(toggles, 1, "the palette routes the board action to its inspector");
   equal(s.layout.getPanels().find((panel) => panel.id === "tileset")?.visible, true, "the palette does not mutate layout visibility");
