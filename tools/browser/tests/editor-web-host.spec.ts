@@ -1196,11 +1196,18 @@ test("a board test starts a fresh selected board, party and position in the real
   await setupPicker.selectOption({ label: "Add setup…" });
   const form = page.getByRole("dialog", { name: "New run setup" });
   await expect(form.getByRole("textbox", { name: "Setup name" })).toHaveValue("");
+  await expect(form.getByRole("tab", { name: "Run game", exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(form.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(form.getByRole("tab", { name: "Run game", exact: true })).toBeFocused();
   for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });
     await page.screenshot({ path: testInfo.outputPath(`run-${width}.png`) });
   }
-  await form.getByRole("button", { name: "Run once", exact: true }).click();
+  await page.keyboard.press("Tab");
+  await expect(form.getByRole("button", { name: "Run once", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(form).toHaveCount(0, { timeout: 12_000 });
   await expect(setupPicker.getByRole("option")).toHaveText(originalSetups);
   await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop", exact: true }).click();

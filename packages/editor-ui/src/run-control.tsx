@@ -84,6 +84,10 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
   const [reads, setReads] = useState(0);
   const mounted = useRef(true);
   const opener = useRef<HTMLElement | null>(null);
+  const setupDialog = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (editing !== null) setupDialog.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  }, [editing]);
   const focusIntent = useRef<RunFocusIntent | null>(null);
   useEffect(() => () => {
     mounted.current = false;
@@ -232,10 +236,26 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
       {editing === null ? null : (
         <div
           class="tkr-picker-overlay"
+          ref={setupDialog}
           role="dialog"
           aria-modal="true"
           aria-label={editing.initial === null ? "New run setup" : `Run setup ${editing.initial.name}`}
-          onKeyDown={(event) => { if (event.key === "Escape") closeForm({ kind: "cancelled" }); }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              closeForm({ kind: "cancelled" });
+            } else if (event.key === "Tab") {
+              const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(
+                "button:not(:disabled), input:not(:disabled), select:not(:disabled), summary",
+              )].filter((control) => control.tabIndex >= 0 && control.closest("[hidden]") === null);
+              const first = controls[0];
+              const last = controls.at(-1);
+              if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+                event.preventDefault();
+                (event.shiftKey ? last : first)?.focus();
+              }
+            }
+          }}
         >
           <div class="tkr-run-dialog">
             <RunView
