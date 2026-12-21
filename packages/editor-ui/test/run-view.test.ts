@@ -165,8 +165,8 @@ async function click(button: HTMLButtonElement, finishLaunch: Setup["finishLaunc
 
 test("the three launches are distinct, and one the host cannot do is disabled with the host's reason", async () => {
   const { el, host } = await setup(["runGame"]);
-  deepEqual([...el.querySelectorAll("legend")].map((legend) => legend.textContent), ["Run game", "Test board", "Test program"]);
-  equal(launchButton(el, "Run game").disabled, false);
+  deepEqual([...el.querySelectorAll("legend")].map((legend) => legend.textContent), ["Launch target", "Test board", "Test program"]);
+  equal(launchButton(el, "Run once").disabled, false);
   const board = launchButton(el, "Test board");
   equal(board.disabled, true);
   const reason = el.querySelector(`#${board.getAttribute("aria-describedby")}`);
@@ -178,7 +178,7 @@ test("the three launches are distinct, and one the host cannot do is disabled wi
 test("Run game saves unsaved work first; the status view shows the run's snapshot and status", async () => {
   const { el, host, main, finishLaunch } = await setup(["runGame"]);
   ok(main.apply({ type: "set-game-title", title: "Run from the panel" }).ok);
-  await click(launchButton(el, "Run game"), finishLaunch);
+  await click(launchButton(el, "Run once"), finishLaunch);
   equal(host.runs.length, 1);
   equal(main.getSnapshot().dirty, false, "saved before the run");
   const current = await statusOf(host.runs[0]!.handle);
@@ -200,7 +200,7 @@ test("Run game saves unsaved work first; the status view shows the run's snapsho
 
 test("the form tells its opener about the run it started, and a new run stops the one before", async () => {
   const { el, host, launcher, outcomes, finishLaunch } = await setup(["runGame"]);
-  await click(launchButton(el, "Run game"), finishLaunch);
+  await click(launchButton(el, "Run once"), finishLaunch);
   deepEqual(outcomes, [{ kind: "launched", handle: host.runs[0]!.handle, setup: null }]);
   await act(async () => { await launcher.launch({ kind: "game", main: MAIN, projectFolder: "" }); });
   ok(host.runs[0]!.stopped(), "the earlier run is stopped, not orphaned");
@@ -210,7 +210,7 @@ test("the form tells its opener about the run it started, and a new run stops th
 
 test("a main file outside Main/ is found and run", async () => {
   const { el, host, finishLaunch } = await setup(["runGame"], null, "Games/Only.gam");
-  const button = launchButton(el, "Run game");
+  const button = launchButton(el, "Run once");
   equal(button.disabled, false);
   await click(button, finishLaunch);
   equal(host.runs[0]!.launch.main, "Games/Only.gam");
@@ -220,7 +220,7 @@ test("a failed save stops the run and the panel names the document", async () =>
   const { el, host, main, finishLaunch } = await setup(["runGame"]);
   ok(main.apply({ type: "set-game-title", title: "Not run" }).ok);
   host.failWrites({ code: "permission-denied", message: "read-only" });
-  await click(launchButton(el, "Run game"), finishLaunch);
+  await click(launchButton(el, "Run once"), finishLaunch);
   equal(host.runs.length, 0);
   const alert = el.querySelector('[role="alert"]');
   ok(alert?.textContent?.startsWith(`${MAIN} could not be saved`), alert?.textContent ?? "no alert");

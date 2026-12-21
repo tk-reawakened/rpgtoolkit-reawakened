@@ -573,6 +573,32 @@ test("package progress says it checks unsaved work instead of claiming a save", 
   match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /refused for the test/);
 });
 
+test("reopening Package Game cannot review the previous main's pending archive", async () => {
+  type Outcome = Awaited<ReturnType<NonNullable<ShellProps["onPackage"]>>>;
+  let release!: (outcome: Outcome) => void;
+  const pending = new Promise<Outcome>((resolve) => { release = resolve; });
+  const s = await setup(["folderWrite", "openExternal"], { ...FILES, "Main/second.gam": exampleMain(9) }, { onPackage: () => pending });
+  await menuItem(s.el, "Application menu", "Package Game…");
+  const dialog = s.el.querySelector<HTMLDialogElement>("dialog.tkr-package-dialog")!;
+  const version = dialog.querySelector<HTMLInputElement>('input[maxlength="128"]')!;
+  await act(() => { version.value = "1.0.0"; version.dispatchEvent(new Event("input", { bubbles: true })); });
+  await click(button(s.el, "Prepare package"));
+  await act(() => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); });
+  await menuItem(s.el, "Application menu", "Package Game…");
+  const main = dialog.querySelector<HTMLSelectElement>("select")!;
+  await act(() => { main.value = "Main/second.gam"; main.dispatchEvent(new Event("change", { bubbles: true })); });
+
+  release({ ok: true, prepared: {
+    package: { fileName: "stale.tpk", bytes: new Uint8Array() },
+    descriptor: { fileName: "stale.tpk.json", bytes: new Uint8Array() },
+    includedFiles: ["Main/example.gam"],
+    excludedFiles: [],
+  } });
+  await settle();
+  equal(main.value, "Main/second.gam");
+  ok(dialog.querySelector(".tkr-files-package-result") === null, "the prior archive cannot be reviewed or downloaded");
+});
+
 test("package preflight withholds review for a settings title the file cannot store and resumes after revert", async () => {
   const s = await setup(["folderWrite", "openExternal"], {
     ...FILES,
@@ -646,7 +672,7 @@ test("package preflight displays its inventory and requires review before any do
   const downloadDescriptor = button(s.el, "Download game.tpk.json");
   equal(downloadPackage.disabled, true, "downloads wait for explicit inventory review");
   equal(downloadDescriptor.disabled, true, "downloads wait for explicit inventory review");
-  const details = s.el.querySelector("details");
+  const details = s.el.querySelector(".tkr-files-package-result details");
   match(s.el.textContent ?? "", /Package output: game\.tpk; install descriptor: game\.tpk\.json/);
   match(s.el.textContent ?? "", /saved project files from the time it completed/);
   ok(details);

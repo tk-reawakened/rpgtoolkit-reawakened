@@ -1,6 +1,6 @@
 import { PACKAGE_COMMANDS, prepareGameSetup, type PackageArtifact, type PackageCommandContext, type PreparedGamePackage, type PreparedGameSetup } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 let viewsMade = 0;
@@ -34,10 +34,12 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
   const [packageMessage, setPackageMessage] = useState("Loading main files…");
   const [preparedSetup, setPreparedSetup] = useState<PreparedGameSetup | null>(null);
   const [setupReviewed, setSetupReviewed] = useState(false);
+  const prepareRequest = useRef(0);
 
   useEffect(() => {
     let live = true;
     resetReview();
+    setPackageBusy(false);
     setPackageMessage("Loading main files…");
     void fs.list("Main").then((listing) => {
       if (!live) return;
@@ -54,7 +56,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
       setMainPath(paths[0] ?? "");
       setPackageMessage(paths.length === 0 ? "No .gam main files were found in Main/." : "");
     }).catch(() => { if (live) setPackageMessage("Could not list the project's Main folder."); });
-    return () => { live = false; };
+    return () => { live = false; prepareRequest.current += 1; };
   }, [fs, opened]);
 
   const resetReview = (): void => {
@@ -64,18 +66,23 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
     setSetupReviewed(false);
   };
   const packageGame = (): void => {
+    const request = ++prepareRequest.current;
     setPackageBusy(true);
     resetReview();
     setPackageMessage("Checking for unsaved work and preparing the package…");
     void onPackage(mainPath, packageVersion).then((outcome) => {
+      if (request !== prepareRequest.current) return;
       if (!outcome.ok) {
         setPackageMessage(outcome.message);
         return;
       }
       setPrepared(outcome.prepared);
       setPackageMessage("Preflight passed. Review the game inventory before downloading package files or building a setup ZIP.");
-    }).catch(() => setPackageMessage("Package export failed before completion. No successful export was reported."))
-      .finally(() => setPackageBusy(false));
+    }).catch(() => {
+      if (request === prepareRequest.current) setPackageMessage("Package export failed before completion. No successful export was reported.");
+    }).finally(() => {
+      if (request === prepareRequest.current) setPackageBusy(false);
+    });
   };
   const buildSetup = (): void => {
     if (prepared === null) return;
@@ -117,7 +124,6 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
   return (
     <CommandScope commands={commands} class="tkr-files-package-panel" role="group" aria-label="Package game">
       <h3>Package game</h3>
-      <p>Creates a playable TPK archive and its sibling install descriptor. Saved/, other Main files, editor-only assets, test-only programs, and .tkr-history/ are excluded.</p>
       <label for={`${ids}-main`}>Main game file</label>
       <select
         id={`${ids}-main`}
@@ -147,6 +153,10 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
         }}
         disabled={packageBusy}
       />
+      <details>
+        <summary>Package exclusions</summary>
+        <p>Saved/, other Main files, editor-only assets, test-only programs, and .tkr-history/ are excluded. Prepare to review the playable TPK and install descriptor.</p>
+      </details>
       <div class="tkr-files-package-actions">
         <CommandButton command="package.prepare">{packageBusy ? "Working…" : "Prepare package"}</CommandButton>
         <CommandButton command="package.close">Close</CommandButton>
