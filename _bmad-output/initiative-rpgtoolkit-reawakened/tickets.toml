@@ -275,3 +275,10 @@ slug = "epic-web-editor-release-retention"
 title = "Keep working in a web editor release, with Help that matches"
 covers = ["CAP-12", "CAP-19"]
 after = [{ epic = 33, needs = "bundled editor Help and first-game guide for real candidate documentation (33.43, 33.44); staging can use fixtures" }]
+
+[[epic]]
+id = 37
+tracker_id = "#5234"
+slug = "epic-browser-editor-ux"
+title = "Simplify the browser editor around the active task"
+covers = ["CAP-15","CAP-16","CAP-18"]

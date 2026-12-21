@@ -1,0 +1,169 @@
+[[entry]]
+id = 1
+tracker_id = "#5235"
+type = "story"
+title = "Keep project actions and storage warnings clear on first launch"
+description = "Lead with New project and available open or import actions, keep optional tips and the tutorial compact with their existing preferences and progress, and give the wizard a consistent storage label."
+verify = "Start with and without folder support, create and reopen by keyboard, check the tip preference and tutorial resume, and verify the loss warning and Download ZIP action specifically for browser storage."
+covers = ["UX-1"]
+after = []
+hitl = false
+risk = "low"
+references = ["tools/browser/editor-web/main.tsx","packages/editor-ui/src/empty-explorer-view.tsx","packages/editor-ui/src/first-board-tutorial.tsx"]
+
+[[entry]]
+id = 2
+tracker_id = "#5236"
+type = "story"
+title = "Make starter choices scannable in New project"
+description = "Reuse the first-run storage label, show short choices and a selection summary, disclose file lists and attribution on request, and keep the destination and Create action within easy reach."
+verify = "Compare blank, custom and BASIC DEMO projects including notices, selected files, disabled choices, conflicts and cancellation, and reach Create by keyboard at 1024 × 768."
+covers = ["UX-2"]
+after = [1]
+hitl = false
+risk = "low"
+references = ["packages/editor-ui/src/new-project-view.tsx"]
+
+[[entry]]
+id = 3
+tracker_id = "#5237"
+type = "bug"
+title = "Keep the tileset drawer out of unrelated editors"
+description = "Restrict automatic drawer content to the active task and reclaim space when there is no inspector, preserving explicit drawer choices, keyboard access and brush state."
+verify = "Open the game file, town, Rowan, Slime Guard and pip-hotfix.spc in sequence, switch back and split views, and verify the drawer follows focus without changing selection, brush or saved layout."
+covers = ["UX-3"]
+after = []
+hitl = false
+risk = "medium"
+severity = "P2"
+references = ["packages/editor-ui/src/shell.tsx"]
+
+[[entry]]
+id = 4
+tracker_id = "#5238"
+type = "story"
+title = "Give board painting one clear tool area and one layer selector"
+description = "Keep the active tool, brush, layer and zoom easy to read, consolidate layer editing, and put secondary actions, guide visibility and key instructions within reach without covering the art. Keep one active selection shared by the outline, canvas and inspector."
+verify = "Paint and switch layers, select and hide guides, use keyboard tools and undo at both viewport sizes, and confirm one editable layer control and a clear brush action even with no brush."
+covers = ["UX-4"]
+after = []
+hitl = false
+risk = "medium"
+references = ["packages/editor-ui/src/board-view.tsx","packages/editor-ui/src/board-inspector.tsx"]
+
+[[entry]]
+id = 5
+tracker_id = "#5239"
+type = "story"
+title = "Lead board object editing with the selected object"
+description = "Use the shared board selection to lead with identity and relevant geometry or activation fields, moving storage operations into a named disclosure with clear renumbering consequences before confirmation."
+verify = "Select a wall and a placed NPC from the outline and canvas, verify selection stays in sync, and cancel a renumber operation without changing order or losing edits."
+covers = ["UX-5"]
+after = [4]
+hitl = false
+risk = "medium"
+references = ["packages/editor-ui/src/board-objects-view.tsx"]
+
+[[entry]]
+id = 6
+tracker_id = "#5240"
+type = "story"
+title = "Reuse compact reference fields across character sections"
+description = "Use a shared reference row for portrait and move choices, keep Choose and Open distinct, summarize unlock conditions, and expose binding and slot details on demand."
+verify = "Choose a portrait, cancel a move change, inspect an unresolved reference and return from Open with the same draft and slot, including keyboard access to errors in hidden sections."
+covers = ["UX-6"]
+after = []
+hitl = false
+risk = "medium"
+references = ["packages/editor-ui/src/character-authoring-view.tsx","packages/editor-ui/src/character-moves-section.tsx"]
+
+[[entry]]
+id = 7
+tracker_id = "#5241"
+type = "story"
+title = "Show gameplay effects consistently in item, enemy and move forms"
+description = "Reuse existing field, unit and error patterns to express effects, chances and costs with short labels and values, keeping raw encoding out of ordinary editing."
+verify = "Compare item use flags, independent critical chances, healing versus damage, SMP restoration and noncanonical flags through edit, save and reopen without rewriting untouched values."
+covers = ["UX-7"]
+after = []
+hitl = false
+risk = "medium"
+references = ["packages/editor-ui/src/item-authoring-view.tsx","packages/editor-ui/src/enemy-authoring-view.tsx","packages/editor-ui/src/special-move-view.tsx","packages/editor-ui/src/status-effect-view.tsx"]
+
+[[entry]]
+id = 8
+tracker_id = "#5242"
+type = "story"
+title = "Keep the RPGCode reference focused on search and insertion"
+description = "Keep Find a command and results prominent, reveal the selected signature and Insert action in context, and route full explanations to Help."
+verify = "Search for mwin from shopkeeper.prg, inspect its signature, insert once and return focus to the caret, then dismiss the drawer by keyboard without further edits."
+covers = ["UX-8"]
+after = []
+hitl = false
+risk = "low"
+references = ["packages/editor-ui/src/program-view.tsx"]
+
+[[entry]]
+id = 9
+tracker_id = "#5243"
+type = "story"
+title = "Move tileset gestures and legacy details out of the drawing area"
+description = "Keep selection, zoom, shared scope and impact visible, move optional gesture and compatibility details behind named controls, and avoid repeating source metadata."
+verify = "Switch between Sheet and Tile, inspect Repeat and Source neighbors, use keyboard selection, and verify shared edit consequences and legacy controls remain accessible without any navigation dirtying artwork."
+covers = ["UX-9"]
+after = []
+hitl = false
+risk = "low"
+references = ["packages/editor-ui/src/tileset-sheet-view.tsx","packages/editor-ui/src/tileset-art-view.tsx","packages/editor-ui/src/tileset-browser.tsx"]
+
+[[entry]]
+id = 10
+tracker_id = "#5244"
+type = "story"
+title = "Use consistent short command names across the workbench"
+description = "Use the command registry for consistent short labels, accessible names and hints, retaining descriptive Help, existing command IDs and useful search terms."
+verify = "Compare header, menu, palette and shortcuts for search, navigation and drawer toggles, including disabled states and keyboard focus return, without changing command targets."
+covers = ["UX-10"]
+after = []
+hitl = false
+risk = "low"
+references = ["packages/editor-ui/src/command-palette.tsx","packages/editor-model/src/commands.ts"]
+
+[[entry]]
+id = 11
+tracker_id = "#5245"
+type = "story"
+title = "Lead History with versions and recovery actions"
+description = "Put meaningful versions and restore actions first, disclose storage accounting on request and keep real capacity warnings and restore consequences visible."
+verify = "Open empty and populated history, preview and cancel a restore, and check a near-limit warning remains visible with storage details collapsed."
+covers = ["UX-11"]
+after = []
+hitl = false
+risk = "low"
+references = ["packages/editor-ui/src/document-history-view.tsx","packages/editor-model/src/workspace.ts"]
+
+[[entry]]
+id = 12
+tracker_id = "#5246"
+type = "story"
+title = "Simplify Run setup and Package game without hiding consequences"
+description = "Distinguish running once from saving a named setup, surface the chosen target and release version, and disclose file details while keeping exclusions, blockers and output choices clear before release."
+verify = "Run once without a name, save a named setup, then prepare and cancel a package before accepting a second review, checking release version, exclusions and output destinations."
+covers = ["UX-12"]
+after = []
+hitl = false
+risk = "medium"
+references = ["packages/editor-ui/src/run-view.tsx","packages/editor-ui/src/package-game-view.tsx"]
+
+[[entry]]
+id = 13
+tracker_id = "#5247"
+type = "story"
+title = "Refactor sweep"
+description = "Consolidate repeated controls or copy patterns left across the changed views, preserving specialist layout and behaviour and keeping the shared sectioned form work in #5112."
+verify = "Compare the same field or action in two editors, exercise focus, invalid and read-only states, and rerun the affected editor checks with no new behaviour."
+covers = ["UX-13"]
+after = [1,2,3,4,5,6,7,8,9,10,11,12]
+hitl = false
+risk = "low"
+references = ["packages/editor-ui/src/character-authoring-view.tsx","packages/editor-ui/src/item-authoring-view.tsx","packages/editor-ui/src/enemy-authoring-view.tsx"]
