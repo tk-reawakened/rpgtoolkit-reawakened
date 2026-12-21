@@ -576,7 +576,9 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
         {menu !== null && cursorItem !== null && menu === cursorItem.reference ? sheetMenu(cursorItem) : null}
       </div> : null}
 
-      {setReference === null ? null : <section class="tkr-tileset-browser-autotile" aria-label="Legacy autotile set" data-autotile-set={setReference}>
+      {setReference === null ? null : <details>
+        <summary>Legacy autotiles</summary>
+        <section class="tkr-tileset-browser-autotile" aria-label="Legacy autotile set" data-autotile-set={setReference}>
         <p role="status">{recognizedByName
           ? "Original autotile set, recognised by its AUTOTILES_ file name. Tiles use the 52-slot shape table."
           : markedHere ? "Marked as a legacy 52-slot autotile set. Tiles use the 52-slot shape table." : "Ordinary tileset."}</p>
@@ -588,7 +590,7 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
                 ? marks.some((mark) => normalizeAutotileSource(mark) === markKey) ? marks : [...marks, markReference]
                 : marks.filter((mark) => normalizeAutotileSource(mark) !== markKey) });
             }} />
-          Use this set's tiles in the legacy 52-slot order{recognizedByName ? " (from its name)" : ""}</label>
+          Legacy slot order</label>
         {recognizedByName || markedHere ? <>
           {legacyAutotileGaps(items.length).length > 0
             ? <p role="note">This set has {items.length} tiles, fewer than 52. Missing shapes, drawn as gaps below: {legacyAutotileGaps(items.length).map((slot) => `${slot} (${legacyAutotileShape(slot)})`).join("; ")}. The original drew these as blank tiles without a warning.</p>
@@ -602,7 +604,8 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
           </ol>
           <p class="tkr-tileset-browser-note">Each tile is drawn in the slot the table gives it. If the art does not form edges and corners here, the set is in a different order; nothing can check this automatically.</p>
         </> : null}
-      </section>}
+        </section>
+      </details>}
       {sheet ? <HelpTip label="Tileset sheet">
       <p id={`${ids}-source-edit-unavailable`} class="tkr-tileset-browser-note" role="note">
           {sheet ? `Click a tile to make it the brush, or move with the arrow keys and press Select brush. Open artwork edits a regular .tst at that tile, or a tile bitmap${context.editsAnimatedTiles === true ? ", or an animated tile. Single pictures and isometric tilesets have no editor yet." : ". Animated tiles, single pictures and isometric tilesets have no editor yet."} Browsing and brush selection do not change source files or paint a board.` : <>Edit tile artwork opens a regular .tst in the tileset editor at the tile you chose; tile bitmaps open in the tile bitmap editor. {context.editsAnimatedTiles === true ? "Animated tiles open in the animated tile editor. Single pictures and isometric tilesets have no editor yet." : "Animated tiles, single pictures and isometric tilesets have no editor yet."} Browsing and brush selection do not change source files or paint a board.</>}

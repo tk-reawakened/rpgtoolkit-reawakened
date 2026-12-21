@@ -78,9 +78,7 @@ let storedProjects: readonly ProjectHandle[] = [];
 if (browserStorage) {
   folderButton.hidden = true;
   importButton.hidden = false;
-  newProjectButton.classList.add("tkr-web-primary-open");
-  document.querySelector<HTMLElement>(".tkr-web-workspace")!.dataset.tkrBrowserStorage = "";
-  document.querySelector<HTMLElement>("#welcome-text")!.textContent = "Looks like you don't have a game open yet. This browser cannot open folders, so projects are kept in its own storage: create one, reopen one, import a project ZIP, or open one game as a session copy.";
+  document.querySelector<HTMLElement>("#browser-storage-label")!.hidden = false;
 }
 const actions = document.querySelector<HTMLElement>("#document-actions")!;
 const mirrorElement = document.querySelector<HTMLElement>("#mirror")!;
@@ -152,10 +150,12 @@ function openFirstBoardHelp(surface: FirstBoardHelpSurface, autofocus = true): v
     canWrite: shown?.project.services.capabilities.has("folderWrite") ?? false,
     canRun: shown?.project.services.capabilities.has("runGame") ?? false,
     autofocus,
+    tipsDefaultEnabled: !browserStorage,
+    browserStorage,
     onClose: closeFirstBoardHelp,
   });
 }
-void readFirstBoardTipsEnabled(helpSettings).then((enabled) => {
+void readFirstBoardTipsEnabled(helpSettings, !browserStorage).then((enabled) => {
   if (enabled && tutorialView === null) openFirstBoardHelp("tip", false);
 });
 
@@ -508,7 +508,7 @@ async function keepStoredProject(project: WebProject): Promise<void> {
   if (!isBrowserProjectId(project.project.id)) return;
   const kept = await createBrowserProjectStore().keep();
   if (shown?.project !== project || (kept.ok && kept.value)) return;
-  reportMessage(`This browser may delete ${project.project.name} from its storage. Download a project ZIP (menu › File) to keep a copy.`, "warning");
+  reportMessage("Storage not protected", "warning");
 }
 
 void refreshRecentProjects().catch(showFailure);
@@ -901,6 +901,10 @@ function replaceShown(next: Shown | null): void {
   syncMirror();
   document.title = next === null ? pageTitle : `${next.project.project.name} — ${pageTitle}`;
   showProjectName(next?.project.project.name ?? null);
+  const storageWarning = document.querySelector<HTMLElement>("#browser-storage-warning");
+  if (storageWarning !== null) {
+    storageWarning.hidden = next === null || !isBrowserProjectId(next.project.project.id);
+  }
 
   if (next !== null) next.element.hidden = false;
   actions.hidden = activeDocument(next) === null;

@@ -154,7 +154,11 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         {error("starters", "starters")}
       </fieldset>
       {chooseDestination === null ? (
-        <p class="tkr-new-project-note">This browser cannot open folders, so the project is kept in the browser's own storage under its game name. Download a project ZIP to keep a copy of your own.</p>
+        <div class="tkr-new-project-note">
+          <p>Browser storage</p>
+          <p>Storage may clear</p>
+          <p>Backup: Download ZIP</p>
+        </div>
       ) : (
         <div class="tkr-new-project-row">
           <span id={`${ids}-destination-label`}>Destination folder</span>

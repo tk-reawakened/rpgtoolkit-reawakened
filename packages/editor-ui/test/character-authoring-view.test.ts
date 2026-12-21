@@ -98,7 +98,7 @@ test("character authoring edits bindings, starting stats, picture, move conditio
     const unavailablePicker = setupView.el.querySelector<HTMLButtonElement>('button[aria-label="Choose profile bitmap…"]');
     ok(unavailablePicker);
     equal(unavailablePicker.disabled, true);
-    ok(setupView.el.textContent?.includes("Asset picker unavailable here; type a project reference."));
+    ok(setupView.el.textContent?.includes("Type a reference"));
     await editInput(setupView.el, "Character name", "Ariadne");
     await editInput(setupView.el, "Experience variable", "Hero[experience]!");
     await editInput(setupView.el, "Health (HP)", "125");
@@ -876,7 +876,7 @@ test("configured moves keep their stored slot numbers, and adding or removing a 
     ok(stored);
     equal(stored.specialMoves[1]?.file, "");
     equal(stored.specialMoves[1]?.minLevel, 1, "removal keeps the stored unlock fields");
-    ok(list.textContent?.includes("No moves are configured yet"), list.textContent ?? "");
+    ok(list.textContent?.includes("No configured moves"), list.textContent ?? "");
   } finally {
     view.unmount();
     view.el.remove();
@@ -913,6 +913,16 @@ test("an invalid move number is identified beside its field and nothing in that 
     const summary = view.el.querySelector('[aria-label="Special-move unlock summary"]')?.textContent ?? "";
     ok(summary.includes("experience at least 900"), summary);
     ok(summary.includes("level at least 0 (always met)"), summary);
+    await act(() => {
+      slot.value = "1";
+      slot.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    const conditions = view.el.querySelector<HTMLElement>('summary[aria-label="Unlock conditions, slot 12"]');
+    ok(conditions, "an unselected move exposes its own conditions");
+    await act(() => conditions.click());
+    ok(conditions.closest("details")?.open, "the condition details can be opened");
+    ok(conditions.closest("details")?.textContent?.includes("experience at least 900"));
+    equal(slot.value, "1", "inspecting another move does not change the selected slot");
   } finally {
     view.unmount();
     view.el.remove();

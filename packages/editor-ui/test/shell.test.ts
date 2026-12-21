@@ -1038,9 +1038,9 @@ test("the application menu, command palette, collapsible Game accordion, and Emp
   equal(appMenuBtn.getAttribute("aria-expanded"), "true");
   const viewCat = [...s.el.querySelectorAll<HTMLButtonElement>(".tkr-app-menu-category")].find((node) => node.textContent?.includes("View"))!;
   await click(viewCat);
-  const toggleGameItem = [...s.el.querySelectorAll<HTMLButtonElement>(".tkr-app-menu-item")].find((node) => node.textContent?.includes("Toggle Game Accordion"))!;
+  const toggleGameItem = [...s.el.querySelectorAll<HTMLButtonElement>(".tkr-app-menu-item")].find((node) => node.textContent?.includes("Toggle Game"))!;
   await click(toggleGameItem);
-  ok(s.el.querySelector("#tkr-panel-game") !== null, "Application Menu -> View -> Toggle Game Accordion opens the Game panel");
+  ok(s.el.querySelector("#tkr-panel-game") !== null, "Application Menu -> View -> Toggle Game opens the Game panel");
 
   // Collapsible Game accordion sections toggle data-collapsed
   const boardsGroup = s.el.querySelector<HTMLElement>('#tkr-panel-game [role="group"][aria-label="Boards"]')!;

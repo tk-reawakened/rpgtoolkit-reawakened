@@ -22,6 +22,7 @@ import { AssetRefreshContext } from "./asset-refresh.ts";
 import { CharacterEquipmentSection } from "./character-equipment-section.tsx";
 import type { CharacterEditing } from "./character-editing.ts";
 import { CharacterMovesSection } from "./character-moves-section.tsx";
+import { CharacterReferenceRow } from "./character-reference-row.tsx";
 import { CharacterProgressionPreview } from "./character-progression-preview.tsx";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
@@ -83,7 +84,7 @@ type AssetPickRequest = { readonly kind: AssetKind; readonly extensions: readonl
 type PendingDraft = { readonly generation: number; readonly count: number };
 
 
-const PROFILE_EMPTY = "No profile picture yet. Choose a bitmap or tile, or type a project reference.";
+const PROFILE_EMPTY = "No profile picture";
 
 function paintFrame(canvas: HTMLCanvasElement | null, frame: SpritePreviewFrame | null): void {
   if (canvas === null || frame === null) return;
@@ -499,16 +500,18 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
         </div>
         <div class="tkr-character-identity-fields">
           {textInput("Character name", "name", character.name, "name")}
-          <label class="tkr-character-reference">Profile picture
-            <span class="tkr-character-reference-row">
-              <input aria-label="Profile picture reference" value={text("profilePicture", character.profilePicture)} disabled={disabled} placeholder="No profile picture" onInput={(event) => editText("profilePicture", event.currentTarget.value)} onBlur={(event) => commitText("profilePicture", "profilePicture", event.currentTarget.value)} />
-            </span>
-          </label>
-          <div role="group" aria-label="Profile picture asset pickers" class="tkr-character-reference-actions">
-            <CommandButton command="character.chooseProfileBitmap" aria-label="Choose profile bitmap…">Choose bitmap…</CommandButton>
-            <CommandButton command="character.chooseProfileTile" aria-label="Choose profile tile…">Choose tile…</CommandButton>
-          </div>
-          {pickAsset === undefined && <p class="tkr-character-section-help">Asset picker unavailable here; type a project reference.</p>}
+          <CharacterReferenceRow label="Profile picture" actionsLabel="Profile picture actions" input={{
+            "aria-label": "Profile picture reference",
+            value: text("profilePicture", character.profilePicture),
+            disabled,
+            onInput: (event) => editText("profilePicture", event.currentTarget.value),
+            onBlur: (event) => commitText("profilePicture", "profilePicture", event.currentTarget.value),
+          }} actions={<>
+            <CommandButton command="character.chooseProfileBitmap" aria-label="Choose profile bitmap…">Choose profile bitmap…</CommandButton>
+            <CommandButton command="character.chooseProfileTile" aria-label="Choose profile tile…">Choose profile tile…</CommandButton>
+          </>}>
+            {pickAsset === undefined && <p class="tkr-character-section-help">Type a reference</p>}
+          </CharacterReferenceRow>
         </div>
       </div>
     </fieldset>
@@ -536,8 +539,11 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     </>)}
 
     {panel("advanced", <fieldset disabled={disabled}>
-      <legend>Script variable bindings</legend>
+      <legend>Script bindings</legend>
+      <details>
+      <summary>Binding details</summary>
       <p class="tkr-character-section-help">The script variables that hold this character's values while the game runs. Renaming the character does not change them.</p>
+      </details>
       {VARIABLES.map(([label, index]) => {
         const key = `variable:${index}`;
         const value = character.variableNames[index] ?? "";
