@@ -497,7 +497,7 @@ test("Choose brush reaches an empty sheet and returns to its toolbar button", as
     trigger.focus();
     await act(() => trigger.click());
     const focus = document.activeElement;
-    ok(focus?.matches('.tkr-board-browser[tabindex="-1"]'), "empty sheet focuses the picker, not its empty select");
+    ok(focus !== null && focus.matches('.tkr-board-browser[tabindex="-1"]'), "empty sheet focuses the picker, not its empty select");
     const status = document.getElementById(focus.getAttribute("aria-describedby") ?? "");
     equal(status?.textContent, "No brush sources", "the focused picker announces why the sheet is empty");
     focus.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
