@@ -169,6 +169,49 @@ test.describe("browser player", () => {
   });
 });
 
+test.describe("phone player", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
+
+  test("a player names a save in the mobile page, and Continue finds it after the app starts again (#5341)", async ({ page }) => {
+    const exported = await exportDemo();
+    // The app holds its one game under a fixed name.
+    const descriptor = { ...JSON.parse(Buffer.from(exported.descriptor.bytes).toString("utf8")) as object, file: "demo.tpk" };
+    // The app's files are kept here, outside the page, so they are still there after a restart.
+    const files = new Map<string, string>([
+      ["public/demo.tpk", Buffer.from(exported.package.bytes).toString("base64")],
+      ["public/demo.tpk.json", JSON.stringify(descriptor)],
+    ]);
+    await page.exposeFunction("__readFile", (path: string) => files.get(path) ?? null);
+    await page.exposeFunction("__writeFile", (path: string, data: string) => { files.set(path, data); });
+    await page.exposeFunction("__listFiles", (path: string) => [...files.keys()].filter((key) => key.startsWith(`${path}/`)).map((key) => key.slice(path.length + 1)));
+    await page.addInitScript(() => {
+      const app = window as unknown as {
+        Capacitor: unknown;
+        __readFile(path: string): Promise<string | null>;
+        __writeFile(path: string, data: string): Promise<void>;
+        __listFiles(path: string): Promise<string[]>;
+      };
+      app.Capacitor = { Plugins: { Filesystem: {
+        writeFile: ({ path, data }: { path: string; data: string }) => app.__writeFile(path, data),
+        async readFile({ path }: { path: string }) {
+          const data = await app.__readFile(path);
+          if (data === null) throw new Error(`absent ${path}`);
+          return { data };
+        },
+        async readdir({ path }: { path: string }) {
+          const names = await app.__listFiles(path);
+          return { files: [...new Set(names.map((name) => name.split("/")[0]!))].map((name) => ({ name, type: names.includes(name) ? "file" : "directory" })) };
+        },
+      } } };
+    });
+    await page.goto("/packages/runner-mobile/app/player.html");
+    await saveWithName(page, "Enter");
+    expect([...files.keys()].filter((path) => !path.startsWith("public/")), "the save is in the app's files").not.toEqual([]);
+    await page.reload();
+    await continueSave(page);
+  });
+});
+
 test("a desktop player names a save, and Continue finds it after a restart (#5318)", async () => {
   const exported = await exportDemo();
   const dataDir = mkdtempSync(join(tmpdir(), "tkr-save-name-"));

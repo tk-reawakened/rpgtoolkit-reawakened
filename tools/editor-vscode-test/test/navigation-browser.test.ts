@@ -397,6 +397,40 @@ test("a return without a captured origin view keeps the split-only origin focuse
   bench.dispose();
 });
 
+test("a link followed while a closed origin is read again does not lend its control to that return (#5367)", async () => {
+  const { root, web, element } = project();
+  root.put("Prg/door.prg", new TextEncoder().encode("end()\r\n"));
+  const bench = await benchFor(web, element);
+  await bench.openPath("Main/example.gam");
+  await settle(act);
+  const origin = web.workspace.documents()[0]!;
+  const visited = await bench.visit(origin, "Boards/village.brd");
+  ok(visited.ok);
+  await settle(act);
+  await click(button(element, "Split editor"));
+  ok((await bench.tabs.close(origin.identity.key)).closed);
+  await settle(act);
+
+  const open = web.workspace.open.bind(web.workspace);
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  web.workspace.open = async (path) => { if (path === origin.identity.path) await held; return open(path); };
+  const returning = bench.returnFromVisit();
+  const link = element.querySelector<HTMLElement>(".tkr-editor-slot-split .tkr-board-mode-menu > button")!;
+  await act(() => { link.focus(); });
+  ok((await bench.visit(visited.document, "Prg/door.prg")).ok);
+  await settle(act);
+  release();
+  const returned = await returning;
+  ok(returned.ok && returned.reopened);
+  await settle(act);
+  equal(bench.activeDocument()?.identity.path, "Main/example.gam");
+  ok(link.isConnected, "the other link's control could have taken the keyboard");
+  ok(element.ownerDocument.activeElement === element.querySelector(".tkr-editor-slot-primary"), "the pane of the returned file has it");
+  equal(bench.visits.getSnapshot().stack.length, 1, "the newer visit can still be returned from");
+  bench.dispose();
+});
+
 test("nested linked returns do not race view activation", async () => {
   const { web, element } = project();
   const bench = await benchFor(web, element);

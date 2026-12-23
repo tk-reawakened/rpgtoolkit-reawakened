@@ -667,8 +667,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       visits,
       returnFromVisit: async () => {
         let problem: string | null = null;
-        const returned = await visits.returnFromVisit(undefined, async (document, originViewKey) => {
-          problem = await showReturnedVisit(document, originViewKey);
+        const returned = await visits.returnFromVisit(undefined, async (document, visit) => {
+          problem = await showReturnedVisit(document, visit);
         });
         if (!returned.ok) return returned.message;
         return problem ?? returned.message;
@@ -837,17 +837,16 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     }
     return result;
   };
-  const focusReturned = (visit: VisitEntry | undefined, pane: HTMLElement | null): void => {
-    const opener = visit === undefined ? undefined : visitOpeners.get(visit);
+  const focusReturned = (visit: VisitEntry, pane: HTMLElement | null): void => {
+    const opener = visitOpeners.get(visit);
     if (opener?.isConnected === true) {
       opener.focus();
       if (element.ownerDocument.activeElement === opener) return;
     }
     pane?.focus({ preventScroll: true });
   };
-  const showReturnedVisit = async (document: AnyDocument, originViewKey: string | null): Promise<string | null> => {
-    // The visit stays on the stack until its origin is shown.
-    const visit = visits.getSnapshot().stack.at(-1);
+  const showReturnedVisit = async (document: AnyDocument, visit: VisitEntry): Promise<string | null> => {
+    const { originViewKey } = visit;
     const primaryOriginView = views.get(document.identity.key);
     const capturedPrimaryViewClosed = originViewKey !== null
       && originViewKey !== splitEntry?.viewKey
@@ -1758,8 +1757,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     },
     onReturnFromVisit: async () => {
       let problem: string | null = null;
-      const returned = await visits.returnFromVisit(undefined, async (document, originViewKey) => {
-        problem = await showReturnedVisit(document, originViewKey);
+      const returned = await visits.returnFromVisit(undefined, async (document, visit) => {
+        problem = await showReturnedVisit(document, visit);
       });
       if (!returned.ok) return returned.message;
       return problem ?? returned.message;
@@ -1850,8 +1849,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     },
     async returnFromVisit() {
       let problem: string | null = null;
-      const result = await visits.returnFromVisit(undefined, async (document, originViewKey) => {
-        problem = await showReturnedVisit(document, originViewKey);
+      const result = await visits.returnFromVisit(undefined, async (document, visit) => {
+        problem = await showReturnedVisit(document, visit);
       });
       if (problem !== null) await tell(problem);
       return result;

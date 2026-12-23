@@ -34,6 +34,8 @@ type LiveReport = {
 declare global {
   interface Window {
     __live?: LiveReport;
+    /** The running session, as on the web and desktop pages, for a test to read. */
+    __session?: LiveSession;
     __mobile?: LiveReport;
     __tkrDiagnostics?: DiagnosticsHook;
     Capacitor?: { Plugins?: { Filesystem?: MobileFilesystem } };
@@ -224,6 +226,7 @@ async function start(): Promise<void> {
         return;
       }
       activeSession = session;
+      window.__session = session;
       if (quitBeforeReady) {
         restart(sessionGeneration, session);
         return;

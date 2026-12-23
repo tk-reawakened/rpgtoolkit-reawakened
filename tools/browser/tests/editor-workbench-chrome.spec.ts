@@ -431,6 +431,10 @@ test("keyboard picking, the bottom panel's limit and hiding from a divider (#523
   // The window can limit it as well.
   await page.setViewportSize({ width: 1280, height: 420 });
   await expect.poll(async () => Math.abs((await told())[0]! - (await panel.boundingBox())!.height)).toBeLessThanOrEqual(8);
+  // Lower still, the window leaves less than the panel's least size, and the least size told goes down with it.
+  await page.setViewportSize({ width: 1280, height: 230 });
+  await expect.poll(async () => (await told())[1]).toBeLessThan(160);
+  expect(Number(await bottomHandle.getAttribute("aria-valuemin"))).toBeLessThanOrEqual((await told())[0]!);
   await page.setViewportSize({ width: 1280, height: 590 });
 
   // Hiding a panel from its divider removes the divider; focus goes to the toggle that shows the panel again.

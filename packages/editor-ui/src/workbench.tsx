@@ -58,7 +58,7 @@ export function PanelResizeHandle({ layout, panel, controls, title = panel.title
   const position = (event: PointerEvent) => bottom ? event.clientY : event.clientX;
   return <div class="tkr-separator" data-side={panel.side} role="separator" tabIndex={0}
     aria-orientation={bottom ? "horizontal" : "vertical"} aria-label={`Resize ${title}`}
-    aria-controls={controls} aria-valuemin={panel.minSize} aria-valuemax={limit ?? panel.maxSize} aria-valuenow={limit ?? panel.size}
+    aria-controls={controls} aria-valuemin={Math.min(panel.minSize, limit ?? panel.minSize)} aria-valuemax={limit ?? panel.maxSize} aria-valuenow={limit ?? panel.size}
     onPointerDown={(event) => {
       if (event.button !== 0 || drag.current !== null) return;
       event.preventDefault();
