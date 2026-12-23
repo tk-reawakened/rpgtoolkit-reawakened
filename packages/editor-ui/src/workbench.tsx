@@ -20,6 +20,24 @@ export function PanelResizeHandle({ layout, panel, controls, title = panel.title
   const drag = useRef<{ pointer: number; start: number; size: number } | null>(null);
   const bottom = panel.side === "bottom";
   const sign = panel.side === "left" ? 1 : -1;
+  // The stylesheet limits the bottom panel to part of the window, so the stored size can be larger than what is shown.
+  // Resizing starts from what is shown; otherwise the first steps back would change nothing on screen.
+  const shownSize = (): number => {
+    const height = bottom ? document.getElementById(controls)?.closest(".tkr-panel")?.getBoundingClientRect().height ?? 0 : 0;
+    return height > 0 ? Math.min(panel.size, Math.ceil(height / STEP) * STEP) : panel.size;
+  };
+  const hide = (handle: HTMLElement): void => {
+    // Hiding the panel removes this divider and the focus with it. The toggle that brings the panel back takes the focus.
+    const toggle = handle.closest(".tkr-workbench")?.querySelector<HTMLElement>(`[data-command="workbench.collapseSide.${panel.side}"]`);
+    if (onHide !== undefined) {
+      onHide();
+      toggle?.focus();
+      return;
+    }
+    layout.hide(panel.id);
+    // The divider stays when the side still shows another panel.
+    queueMicrotask(() => { if (!handle.isConnected) toggle?.focus(); });
+  };
   const position = (event: PointerEvent) => bottom ? event.clientY : event.clientX;
   return <div class="tkr-separator" data-side={panel.side} role="separator" tabIndex={0}
     aria-orientation={bottom ? "horizontal" : "vertical"} aria-label={`Resize ${title}`}
@@ -29,7 +47,7 @@ export function PanelResizeHandle({ layout, panel, controls, title = panel.title
       event.preventDefault();
       event.currentTarget.focus({ preventScroll: true });
       event.currentTarget.setPointerCapture(event.pointerId);
-      drag.current = { pointer: event.pointerId, start: position(event), size: panel.size };
+      drag.current = { pointer: event.pointerId, start: position(event), size: shownSize() };
     }}
     onPointerMove={(event) => {
       const active = drag.current;
@@ -43,11 +61,13 @@ export function PanelResizeHandle({ layout, panel, controls, title = panel.title
       const increase = bottom ? "ArrowUp" : panel.side === "left" ? "ArrowRight" : "ArrowLeft";
       if (event.key === increase || event.key === decrease) {
         event.preventDefault();
-        layout.resize(panel.id, (event.key === increase ? 1 : -1) * (event.shiftKey ? BIG_STEP : STEP));
+        const from = shownSize();
+        // At the visible limit there is nothing to grow into.
+        if (event.key === increase && from < panel.size) return;
+        layout.resize(panel.id, from - panel.size + (event.key === increase ? 1 : -1) * (event.shiftKey ? BIG_STEP : STEP));
       } else if (event.key === "Enter" || event.key === "Escape") {
         event.preventDefault();
-        if (onHide === undefined) layout.hide(panel.id);
-        else onHide();
+        hide(event.currentTarget);
       }
     }} />;
 }

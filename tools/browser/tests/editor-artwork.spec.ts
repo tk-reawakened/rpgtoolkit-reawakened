@@ -355,6 +355,52 @@ test("the workbench tileset drawer follows the editor and preserves unsaved shee
   await expectPixel(page, canvas, 3, 7, pink);
 });
 
+test("the keys keep the chosen tile and the draw cursor visible in a scrolled tileset (#5232)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  const tiles = Array.from({ length: 600 }, (_, index) => ORIGINAL.value.tiles[index % ORIGINAL.value.tiles.length]!);
+  const large = writeTileset({ ...ORIGINAL.value, tiles });
+  if (!large.ok) throw new Error(large.error.message);
+  await installProject(page, [{ path: "Main/example.gam", bytes: mainBytes }, { path: "Tiles/art.tst", bytes: Array.from(large.value) }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, "Tiles/art.tst");
+  const main = primary(page);
+  /** How far the marked rectangle is outside its scroll box, in screen pixels; 0 means all of it can be seen. */
+  const hidden = (marker: string, scroller: string): Promise<number> => main.locator(marker).evaluate((element, selector) => {
+    const mark = element.getBoundingClientRect();
+    const scroll = element.closest(selector)!;
+    const box = scroll.getBoundingClientRect();
+    return Math.max(0, box.left - mark.left, box.top - mark.top, mark.right - box.left - scroll.clientWidth, mark.bottom - box.top - scroll.clientHeight);
+  }, scroller);
+
+  const overview = main.getByRole("img", { name: /^Sheet overview/ });
+  const width = (await overview.boundingBox())!.width;
+  const scrollTop = () => overview.evaluate((element) => element.closest(".tkr-tileset-overview-scroll")!.scrollTop);
+  for (const [key, tile] of [["End", 600], ["ArrowUp", null], ["Home", 1]] as const) {
+    await overview.press(key);
+    if (tile !== null) await expect(overview).toHaveAttribute("aria-label", `Sheet overview, tile ${tile} of 600`);
+    await expect.poll(() => hidden(".tkr-tileset-overview rect", ".tkr-tileset-overview-scroll")).toBeLessThanOrEqual(1);
+    if (key === "End") expect(await scrollTop()).toBeGreaterThan(0);
+  }
+  expect((await overview.boundingBox())!.width).toBe(width);
+
+  await main.getByRole("button", { name: "Sheet", exact: true }).click();
+  const sheet = main.getByRole("img", { name: "Sheet pixel canvas" });
+  const sheetWidth = (await sheet.boundingBox())!.width;
+  const sheetTop = () => sheet.evaluate((element) => element.closest(".tkr-tileset-sheet-scroll")!.scrollTop);
+  // Choosing tiles: whole cells.
+  for (let step = 0; step < 20; step += 1) await sheet.press("ArrowDown");
+  expect(await sheetTop()).toBeGreaterThan(0);
+  await expect.poll(() => hidden(".tkr-tileset-sheet-overlay rect.tkr-tileset-sheet-selection", ".tkr-tileset-sheet-scroll")).toBeLessThanOrEqual(1);
+  // Drawing: single pixels. The view is moved away first, so the next key has to bring the cursor back.
+  await main.getByRole("button", { name: "Pencil", exact: true }).click();
+  await sheet.evaluate((element) => { element.closest(".tkr-tileset-sheet-scroll")!.scrollTop = 0; });
+  await sheet.press("ArrowDown");
+  await expect.poll(() => hidden(".tkr-tileset-sheet-cursor", ".tkr-tileset-sheet-scroll")).toBeLessThanOrEqual(1);
+  expect((await sheet.boundingBox())!.width).toBe(sheetWidth);
+});
+
 test("actual browser art gestures stay private until accepted, share history, and preserve stored files", async ({ page }, testInfo) => {
   // Actual input dispatch, independently mounted views, OPFS and reload require browser integration, not a subsecond unit.
   await page.setViewportSize({ width: 1600, height: 1000 });

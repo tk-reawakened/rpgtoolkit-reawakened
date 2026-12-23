@@ -2,6 +2,7 @@ import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
 import { TilesetInspector } from "./tileset-inspector.tsx";
 import { defineCommands, listCandidates, reservedFolder, stampFromBitmap, tilesetAllTilesLayout, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetMovePixels, tilesetSheetTransformPixels, type AssetCandidate, type PixelRgba, type ProjectLayout, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetLayout, type TilesetSheetPixelChange, type TilesetSheetSelection } from "@tk-reawakened/editor-model";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { revealInScroller } from "./reveal-in-scroller.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
@@ -417,6 +418,16 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     setCursor({ x: moved.x0 * snapshot.tileSize, y: moved.y0 * snapshot.tileSize });
   };
   /** Arrow keys while selecting: whole tiles; Shift extends the selection; Alt moves the selected artwork. */
+  // The keys can move the cursor outside the scrolled part of the sheet; the pointer cannot, so only the keys scroll it.
+  const keyed = useRef(false);
+  useLayoutEffect(() => {
+    if (!keyed.current) return;
+    keyed.current = false;
+    const size = selectionMode ? snapshot.tileSize : 1;
+    revealInScroller(canvas.current?.closest(".tkr-tileset-sheet-scroll") ?? null, canvas.current,
+      { x: Math.floor(cursor.x / size) * size, y: Math.floor(cursor.y / size) * size, width: size, height: size });
+  }, [cursor]);
+
   const stepCells = (dx: number, dy: number, extend: boolean, carry: boolean): void => {
     if (layout === null) return;
     if (carry) { applyMove(false, dx, dy); return; }
@@ -693,6 +704,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
                 : event.key === "ArrowUp" ? [0, -1] as const : event.key === "ArrowDown" ? [0, 1] as const : null;
               if (step !== null) {
                 event.preventDefault();
+                keyed.current = true;
                 stepCells(step[0], step[1], event.shiftKey, event.altKey);
               } else if ((event.key === "Enter" || event.key === " ") && !event.repeat) {
                 event.preventDefault();
@@ -708,6 +720,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
               : null;
             if (next !== null) {
               event.preventDefault();
+              keyed.current = true;
               if (gesture.current?.pointerId === null) stage([next.x, next.y]);
               else setCursor(next);
               return;
