@@ -3973,7 +3973,8 @@ start: {x: 16, y: 31, floor: ground}
   await expect(review).toContainText("Generated outputs need review before regeneration.");
   expect(await review.locator("p").nth(1).textContent()).toBe(detail);
   await review.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Scene saved and board built." })).toBeVisible();
+  // Play opens the game's tab as soon as the scene is saved, so the message may already be behind it (#5320).
+  await expect(page.locator('[role="status"]').filter({ hasText: "Scene saved and board built." })).toHaveCount(1);
   await expect.poll(async () => {
     const bytes = await storedBytesOrNull(page, folder, recordPath(outputPath));
     if (bytes === null) return null; // Not written yet: keep polling rather than throwing (#4872).
