@@ -66,7 +66,7 @@ import type { AuditionPanel } from "./board-audition.ts";
 import type { BrowserSelection } from "./brush.ts";
 import type { CharacterAuthoringViewProps } from "./character-authoring-view.tsx";
 import { CommandButton, CommandMenuButton, CommandScope, useEditorCommands, type CommandMenuChecks } from "./command-scope.tsx";
-import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands } from "./document-status.tsx";
+import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands, reloadReason } from "./document-status.tsx";
 import type { BoardPreferencesSource, BoardViewDocument } from "./mount.ts";
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import type { BoardArtworkVisitContext } from "./source-visit.ts";
@@ -136,7 +136,7 @@ function boardPngName(path: string): string {
 interface BoardConflictCommandContext {
   readonly canReview: boolean;
   readonly canKeep: boolean;
-  readonly canReload: boolean;
+  readonly canReload: true | string;
   readonly canCancel: boolean;
   review(): void;
   keep(): void;
@@ -150,7 +150,7 @@ const BOARD_CONFLICT_COMMANDS = defineCommands<BoardConflictCommandContext>([
   { id: "board.keepMine", label: "Keep my version", description: "Answer the disk conflict with the board in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canKeep || "This conflict cannot be answered now.", run: (context) => context.keep() },
   { id: "board.useDisk", label: "Use the version on disk", description: "Replace the board in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReload || "Reload unavailable here", run: (context) => context.reload() },
+    enabled: (context) => context.canReload, run: (context) => context.reload() },
   { id: "board.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
     enabled: (context) => context.canCancel || "The conflict is already being answered.", run: (context) => context.cancel() },
 ]);
@@ -901,7 +901,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const conflictCommands = useEditorCommands(BOARD_CONFLICT_COMMANDS, {
     canReview: conflict !== null && dismissed,
     canKeep: conflict !== null && !dismissed && !resolving && !readOnly,
-    canReload: conflict !== null && !dismissed && !resolving && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canReload: reloadReason({ conflict: conflict, dismissed: dismissed, busy: resolving, canReload: capabilities.has("conflictReload") }),
     canCancel: conflict !== null && !dismissed && !resolving,
     review: () => setDismissed(false),
     keep: () => { void resolve("keep-local"); },

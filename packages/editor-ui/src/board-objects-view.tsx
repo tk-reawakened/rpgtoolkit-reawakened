@@ -454,18 +454,18 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     const editable = !props.disabled && !saving;
     const choose: true | string = !editable ? "Board not editable"
       : locked ? "Unlock group first"
-      : kind === null ? "This reference is chosen in Board settings."
-        : navigation?.pickAsset === undefined ? "This host has no asset picker; type the reference instead." : true;
+      : kind === null ? "Use board settings"
+        : navigation?.pickAsset === undefined ? "Type reference instead" : true;
     const create: true | string = !editable ? "Board not editable"
-      : kind === null ? "This kind of file is not created from a placement."
-        : dirty ? "Apply or discard your changes before creating a new file."
-          : selectedIndex === null ? "Select a placement first."
+      : kind === null ? "Cannot create here"
+        : dirty ? "Resolve draft first"
+          : selectedIndex === null ? "Select object first"
             : locked ? "Unlock group first"
               : navigation?.referenceCreation === undefined || !canCreateReference(navigation.referenceCreation, kind)
-                ? "This host cannot create that kind of file." : true;
+                ? "Creation unavailable here" : true;
     const open: true | string = !editable ? "Board not editable"
-      : !described.ok ? described.message
-        : navigation?.open === undefined ? "This host cannot open referenced files." : true;
+      : !described.ok ? described.reason === "empty" ? "Choose file first" : "Reference not valid"
+        : navigation?.open === undefined ? "Opening unavailable here" : true;
     return {
       choose: { enabled: choose, run: () => { void chooseReference(field, set); } },
       create: { enabled: create, run: () => { void createReference(field); } },
@@ -615,9 +615,11 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     editable: !props.disabled && !saving,
     validDraft: editable && dirty && ownerMatches && source !== undefined,
     hasDraft: dirty && !saving,
-    canReturn: !props.disabled && !saving && !ownerMatches && draftOwner.index !== null && draftRevision.current === snapshot.revision,
+    saving,
+    canReturn: props.disabled ? "Board not editable" : saving ? "Save in progress" : draftOwner.index === null || !dirty ? "No object draft"
+      : ownerMatches ? "Draft already selected" : draftRevision.current === snapshot.revision || "Board has changed",
     locked,
-    draftSelected: ownerMatches && source !== undefined,
+    draftSelected: !ownerMatches ? "Select draft object" : source !== undefined || "Object no longer exists",
     canRemove,
     canMoveUp: canRemove && selectedIndex! > 0,
     canMoveDown: canRemove && selectedIndex! < records.length - 1,
@@ -645,11 +647,11 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         run: () => { void pickArrival(); },
       },
       applyArrival: {
-        enabled: arrivalActive && editable ? true : "No arrival picked",
+        enabled: !arrivalActive ? "No arrival picked" : editable ? true : notEditable,
         run: () => { void apply(); },
       },
       cancelArrival: {
-        enabled: arrivalActive && !saving ? true : "No arrival picked",
+        enabled: !arrivalActive ? "No arrival picked" : saving ? "Save in progress" : true,
         run: () => { setDirty(false); setDraft(source ?? null); setArrival(null); setMessage(null); },
       },
     },

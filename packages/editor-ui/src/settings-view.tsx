@@ -2,7 +2,7 @@ import { defineCommands, type ConflictChoice, type PendingEdits, type SaveFailur
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
-import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands } from "./document-status.tsx";
+import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands, reloadReason, saveReason } from "./document-status.tsx";
 import { DocumentHeader, documentFileName } from "./document-header.tsx";
 import { GameSettingsForm } from "./game-settings-form.tsx";
 import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
@@ -21,9 +21,9 @@ export interface SettingsViewProps {
 interface SettingsConflictCommandContext {
   readonly canReview: boolean;
   readonly canKeep: boolean;
-  readonly canReload: boolean;
+  readonly canReload: true | string;
   readonly canCancel: boolean;
-  readonly canSave: boolean;
+  readonly canSave: true | string;
   review(): void;
   keep(): void;
   reload(): void;
@@ -37,11 +37,11 @@ const SETTINGS_CONFLICT_COMMANDS = defineCommands<SettingsConflictCommandContext
   { id: "settings.keepMine", label: "Keep my version", description: "Answer the disk conflict with the settings in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canKeep || "This conflict cannot be answered now.", run: (context) => context.keep() },
   { id: "settings.useDisk", label: "Use the version on disk", description: "Replace the settings in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReload || "Reload unavailable here", run: (context) => context.reload() },
+    enabled: (context) => context.canReload, run: (context) => context.reload() },
   { id: "settings.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
     enabled: (context) => context.canCancel || "The conflict is already being answered.", run: (context) => context.cancel() },
   { id: "settings.save", label: "Game settings: Save", description: "Write the settings as they are now. A save that fails says why and keeps the changes.", category: "File",
-    enabled: (context) => context.canSave || "No saveable changes", run: (context) => context.save() },
+    enabled: (context) => context.canSave, run: (context) => context.save() },
 ]);
 
 /** The conflict group's four commands, as the shared status markup needs them by role. */
@@ -107,9 +107,9 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
   const commands = useEditorCommands(SETTINGS_CONFLICT_COMMANDS, {
     canReview: conflict !== null && conflictChoicesDismissed,
     canKeep: conflict !== null && !conflictChoicesDismissed && !resolving && !readOnly,
-    canReload: conflict !== null && !conflictChoicesDismissed && !resolving && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canReload: reloadReason({ conflict: conflict, dismissed: conflictChoicesDismissed, busy: resolving, canReload: capabilities.has("conflictReload") }),
     canCancel: conflict !== null && !conflictChoicesDismissed && !resolving,
-    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null && snapshot.dirty,
+    canSave: saveReason({ readOnly, saving: savePending || snapshot.saving, conflict: conflict !== null, dirty: snapshot.dirty }),
     review: () => setConflictChoicesDismissed(false),
     keep: () => { void resolve("keep-local"); },
     reload: () => { void resolve("reload"); },

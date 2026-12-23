@@ -516,7 +516,7 @@ test("Open sends the described item path and refuses a character file before ask
   opened.length = 0;
   const open = s.root.querySelector<HTMLButtonElement>('[data-command="board.object.openItem"]');
   ok(open?.disabled);
-  ok(open?.title.includes("Characters editor"));
+  equal(open?.title, "Reference not valid", "the row itself says why");
   ok(s.root.querySelector('[data-reference-kind="item"]')?.textContent?.includes("Characters editor"));
   await click(s.root, "Open item");
   deepEqual(opened, []);
@@ -685,4 +685,35 @@ test("an arrival that returns after the interaction changed is refused instead o
   equal(s.root.querySelector('[data-arrival-picked]'), null);
   const status = [...s.root.querySelectorAll('[role="status"]')].map((element) => element.textContent ?? "").join(" ");
   ok(status.includes("changed while the arrival was being picked"));
+});
+
+test("a draft's commands and the reference buttons give a true reason (#5306)", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  ok((await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 1, 1)' }, base] } })).ok);
+  const navigation: Navigation = {
+    open: async () => null, pickAsset: async () => null,
+    describeBoard: async () => ({ ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }),
+    pickArrival: async () => ({ picked: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 }, x: 2, y: 3, layer: 2 }),
+  };
+  await act(() => s.renderView("programs", 0, navigation));
+  const reason = (id: string): string | undefined => s.root.querySelector<HTMLButtonElement>(`[data-command="board.object.${id}"]`)?.title;
+  await click(s.root, "Pick arrival");
+  await act(() => { s.lock(["interactions"]); });
+  equal(reason("applyArrival"), "Unlock group first", "an arrival is picked, so that is not what is missing");
+  await act(() => { s.lock([]); });
+  await act(() => s.renderView("programs", 1, navigation));
+  equal(s.root.querySelector<HTMLButtonElement>('[data-command="board.object.returnToDraft"]')?.disabled, false);
+  ok((await s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: "a.tst1" })).ok);
+  await act(() => s.renderView("programs", 1, navigation));
+  equal(reason("returnToDraft"), "Board has changed");
+});
+
+test("a reference that cannot be chosen or opened says so shortly (#5306)", async () => {
+  const s = await setup("sprites", 0);
+  const reason = (id: string): string | undefined => s.root.querySelector<HTMLButtonElement>(`[data-command="board.object.${id}"]`)?.title;
+  equal(reason("chooseItem"), "Type reference instead");
+  equal(reason("openItem"), "Opening unavailable here");
+  await input(s.root, "Item definition", "");
+  equal(reason("openItem"), "Choose file first");
 });

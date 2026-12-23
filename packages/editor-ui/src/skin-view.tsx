@@ -6,11 +6,12 @@ import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { CharacterAuthoringViewProps } from "./character-authoring-view.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { reloadReason } from "./document-status.tsx";
 
 interface SkinCommandContext {
   readonly canSave: boolean;
   readonly canAnswerConflict: boolean;
-  readonly canReload: boolean;
+  readonly canReload: true | string;
   readonly canChoose: boolean;
   readonly picking: boolean;
   save(): void;
@@ -26,7 +27,7 @@ const SKIN_COMMANDS = defineCommands<SkinCommandContext>([
   { id: "skin.keepMine", label: "Keep my version", description: "Answer the disk conflict with the skin in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
   { id: "skin.useDisk", label: "Use the version on disk", description: "Replace the skin in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReload || "Reload unavailable here", run: (context) => context.useDisk() },
+    enabled: (context) => context.canReload, run: (context) => context.useDisk() },
   { id: "skin.chooseWindow", label: "Choose window graphic image…", description: "Pick the project image drawn behind the skin's window. A cancelled picker changes nothing.", category: "Edit",
     enabled: (context) => context.canChoose ? true : context.picking ? "An image is already being chosen." : "This host cannot choose a project image.", run: (context) => context.chooseWindow() },
   { id: "skin.chooseButton", label: "Choose button graphic image…", description: "Pick the project image drawn on the skin's buttons. A cancelled picker changes nothing.", category: "Edit",
@@ -259,7 +260,7 @@ export function NativeSkinView({ doc, capabilities, pendingEdits, onEdited, fs, 
   const commands = useEditorCommands(SKIN_COMMANDS, {
     canSave: !snapshot.saving && snapshot.readOnly === null,
     canAnswerConflict: snapshot.conflict !== null && !snapshot.saving,
-    canReload: snapshot.conflict !== null && !snapshot.saving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
+    canReload: reloadReason({ conflict: snapshot.conflict, busy: snapshot.saving, canReload: capabilities.has("conflictReload") }),
     canChoose: !disabled && pickAsset !== undefined && picking === null,
     picking: picking !== null,
     save: () => { void save(); },

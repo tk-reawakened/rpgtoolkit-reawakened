@@ -8,6 +8,7 @@ import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { NativeRegionBrushAuthoring } from "./native-region-brush-port.ts";
+import { reloadReason } from "./document-status.tsx";
 
 export type ArtworkSourceViewDocument = ViewDocument<ArtworkSourceSnapshot, ArtworkSourceCommand>;
 interface FieldApplyCommandContext {
@@ -25,7 +26,7 @@ interface ArtworkSourceCommandContext {
   readonly canDuplicateFrame: boolean;
   readonly canUpgradePre2: boolean;
   readonly canAnswerConflict: boolean;
-  readonly canReload: boolean;
+  readonly canReload: true | string;
   readonly hasDrafts: boolean;
   readonly canPreviewRecipeDraft: boolean;
   readonly canApplyRecipeDraft: boolean;
@@ -51,7 +52,7 @@ const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
   { id: "artworkSource.keepMine", label: "Keep my version", description: "Answer the disk conflict with the artwork in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
   { id: "artworkSource.useDisk", label: "Use the version on disk", description: "Replace the artwork in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReload || "Reload unavailable here", run: (context) => context.useDisk() },
+    enabled: (context) => context.canReload, run: (context) => context.useDisk() },
   { id: "artworkSource.discardDrafts", label: "Discard unapplied changes", description: "Throw away the field text and crop edits that have not been applied. The artwork source is not changed.", category: "Edit",
     enabled: (context) => context.hasDrafts || "There are no unapplied changes.", run: (context) => context.discard() },
   { id: "artworkSource.previewRecipeDraft", label: "Preview recipe draft", description: "Preview the composed recipe and overrides you typed without accepting an edit or changing saved bytes.", category: "Edit",
@@ -732,7 +733,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     canUpgradePre2: !disabled && snapshot.pixelSaveBlocked === null && /pre\.1(?:\+|$)/.test(artwork.version ?? "")
       && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy() && !pendingEdits.holdsDraft(),
     canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
-    canReload: snapshot.conflict !== null && !resolving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
+    canReload: reloadReason({ conflict: snapshot.conflict, busy: resolving, canReload: capabilities.has("conflictReload") }),
     hasDrafts: Object.keys(drafts).length > 0,
     canPreviewRecipeDraft: recipeDraftReady,
     canApplyRecipeDraft: recipeDraftReady,

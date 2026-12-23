@@ -5,7 +5,7 @@ import { defineCommands } from "./command-definitions.ts";
 export interface BoardOutlineCommandContext {
   readonly hiddenGuides: readonly BoardGuideGroup[];
   readonly lockedGuides: readonly BoardGuideGroup[];
-  readonly canRevealSelectedLayer: boolean;
+  readonly canRevealSelectedLayer: true | string;
   readonly hasOverlap: boolean;
   setGuideVisible(group: BoardGuideGroup, visible: boolean): void;
   setGuideLocked(group: BoardGuideGroup, locked: boolean): void;
@@ -47,7 +47,7 @@ export const BOARD_OUTLINE_COMMANDS = defineCommands<BoardOutlineCommandContext>
     label: "Reveal Selected Layer",
     description: "Shows the selected object’s layer and makes it the current layer. The board document is unchanged.",
     category: "View",
-    enabled: (context) => context.canRevealSelectedLayer || "Layer already current",
+    enabled: (context) => context.canRevealSelectedLayer,
     run: (context) => context.revealSelectedLayer(),
   },
   {

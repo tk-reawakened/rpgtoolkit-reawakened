@@ -17,6 +17,7 @@ import { TilesetSheetView, tileBrush, tilesetReference } from "./tileset-sheet-v
 import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import type { BoardArtworkVisitContext } from "./source-visit.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { reloadReason, saveReason } from "./document-status.tsx";
 
 const CANVAS_SIZE = 512;
 const DOS_COLOR_LABELS = Array.from({ length: 16 }, (_, index) => {
@@ -52,19 +53,19 @@ type TilePreview = TilePreviewBase & (
   | { readonly kind: "batch-destination"; readonly image: DecodedTexture; readonly items: readonly TileDestinationBatchItem[] }
 );
 type TilesetArtViewCommandContext = TilesetArtCommandContext & {
-  readonly destinationAvailable: boolean;
+  readonly destinationAvailable: true | string;
   readonly openDestination: () => void;
   readonly openSurface: (surface: "sheet" | "tile") => void;
   readonly onSheet: boolean;
   readonly selectCells: () => void;
-  readonly canUseOnBoard: boolean;
+  readonly canUseOnBoard: true | string;
   readonly useOnBoard: () => void;
   readonly grabberAvailable: boolean;
   readonly openGrabber: () => void;
-  readonly canSave: boolean;
+  readonly canSave: true | string;
   readonly canReviewConflict: boolean;
   readonly canKeepConflict: boolean;
-  readonly canReloadConflict: boolean;
+  readonly canReloadConflict: true | string;
   readonly canCancelConflict: boolean;
   saveArtwork(): void;
   reviewConflict(): void;
@@ -72,6 +73,16 @@ type TilesetArtViewCommandContext = TilesetArtCommandContext & {
   reloadConflict(): void;
   cancelConflict(): void;
 };
+
+/** Why the tile cannot be copied to another tileset now, or `true`; the first thing in the way is named. */
+export function tileDestinationReason(state: {
+  readonly available: boolean; readonly onTile: boolean; readonly selected: boolean; readonly previewing: boolean;
+  readonly choosingImage: boolean; readonly conflict: boolean; readonly readOnly: boolean; readonly canPaint: boolean;
+}): true | string {
+  return !state.available ? "Saving unavailable here" : !state.onTile ? "Open tile first" : !state.selected ? "Select tile first"
+    : state.previewing ? "Finish preview first" : state.choosingImage ? "Choosing image" : state.conflict ? "Resolve conflict first"
+    : state.readOnly ? "Tileset not editable" : state.canPaint || "Edit in progress";
+}
 
 const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
   ...TILESET_ART_COMMANDS.definitions,
@@ -82,17 +93,17 @@ const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
   { id: "tilesetSheet.selectCells", icon: "select", label: "Select cells", description: "Drag over the sheet to select whole tiles, to move, copy, mirror or flip them. Drawing resumes when you choose a drawing tool. Selecting changes no pixels.", category: "Edit",
     enabled: (context) => context.onSheet || "Open the sheet first", run: (context) => context.selectCells() },
   { id: "tilesetArt.useOnBoard", label: "Use on board", description: "Make this tile the board brush. Nothing is painted until you draw on a board.", category: "Edit",
-    enabled: (context) => context.canUseOnBoard || "Open a project to use this tile on a board", run: (context) => context.useOnBoard() },
+    enabled: (context) => context.canUseOnBoard, run: (context) => context.useOnBoard() },
   { id: "tilesetDestination.open", label: "Save Tile to Tileset", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
-    enabled: (context) => context.destinationAvailable || "Choose saveable tile", run: (context) => context.openDestination() },
+    enabled: (context) => context.destinationAvailable, run: (context) => context.openDestination() },
   { id: "tilesetArt.save", label: "Save", description: "Write this tile artwork as it is now. Nothing is written when there is nothing new to save.", category: "File",
-    enabled: (context) => context.canSave || "No saveable changes", run: (context) => context.saveArtwork() },
+    enabled: (context) => context.canSave, run: (context) => context.saveArtwork() },
   { id: "tilesetArt.reviewConflict", label: "Review conflict", description: "Show the choices for an artwork file that changed on disk while it had unsaved edits.", category: "File",
     enabled: (context) => context.canReviewConflict || "There is no dismissed conflict to review.", run: (context) => context.reviewConflict() },
   { id: "tilesetArt.keepConflict", label: "Keep my version", description: "Answer the disk conflict with the artwork in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canKeepConflict || "This conflict cannot be answered now.", run: (context) => context.keepConflict() },
   { id: "tilesetArt.reloadConflict", label: "Use the version on disk", description: "Replace the artwork in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReloadConflict || "Reload unavailable here", run: (context) => context.reloadConflict() },
+    enabled: (context) => context.canReloadConflict, run: (context) => context.reloadConflict() },
   { id: "tilesetArt.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
     enabled: (context) => context.canCancelConflict || "The conflict is already being answered.", run: (context) => context.cancelConflict() },
   { id: "tilesetGrabber.open", label: "Open Tile Grabber", description: "Extract a grid of tiles from an image and review their destination.", category: "Edit",
@@ -1050,19 +1061,20 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     openImageImport,
     isoExportAvailable: isoExport !== undefined && !isoExportPending,
     exportIso,
-    destinationAvailable: surface === "tile" && tileDestination !== undefined && active !== undefined && canPaint && previewOrigin === null && !pickingImage,
+    destinationAvailable: tileDestinationReason({ available: tileDestination !== undefined, onTile: surface === "tile", selected: active !== undefined, previewing: previewOrigin !== null,
+      choosingImage: pickingImage, conflict: conflict !== null, readOnly, canPaint }),
     openDestination,
     openSurface,
     onSheet: surface === "sheet",
     selectCells: () => { cancelGesture(); setShapeAnchor(null); setSelectingCells(true); },
-    canUseOnBoard: browser !== undefined && active !== undefined,
+    canUseOnBoard: browser === undefined ? "Open project first" : active !== undefined || "Select tile first",
     useOnBoard: () => browser?.session.update({ selection: tileBrush(doc.identity.path, tilesetReference(doc.identity.path, browser.layout), selectedTile) }),
     grabberAvailable: surface === "tile" && pickTileImage !== undefined && tileDestination !== undefined && canImport && previewOrigin === null && !pickingImage,
     openGrabber: openTileGrabber,
-    canSave: !saveDisabled,
+    canSave: saveReason({ readOnly, saving: savePending || snapshot.saving, conflict: conflict !== null, dirty: snapshot.dirty }),
     canReviewConflict: conflict !== null && conflictDismissed,
     canKeepConflict: conflict !== null && !conflictDismissed && !resolving && !readOnly,
-    canReloadConflict: conflict !== null && !conflictDismissed && !resolving && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canReloadConflict: reloadReason({ conflict: conflict, dismissed: conflictDismissed, busy: resolving, canReload: capabilities.has("conflictReload") }),
     canCancelConflict: conflict !== null && !conflictDismissed && !resolving,
     saveArtwork: () => { void save(); },
     reviewConflict: () => setConflictDismissed(false),

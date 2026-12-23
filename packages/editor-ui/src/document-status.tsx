@@ -18,6 +18,24 @@ export interface DocumentConflictCommands {
   readonly cancel: string;
 }
 
+/** Why Save cannot run now, or `true`. The first thing in the way is named: a file with a disk conflict usually has unsaved changes. */
+export function saveReason(state: { readonly readOnly: boolean; readonly saving: boolean; readonly conflict: boolean; readonly dirty: boolean }): true | string {
+  return state.readOnly ? "File read only" : state.saving ? "Save in progress" : state.conflict ? "Resolve conflict first" : state.dirty || "No unsaved changes";
+}
+
+/** Why the version on disk cannot be used now, or `true`. */
+export function reloadReason(state: {
+  readonly conflict: { readonly externalTitle: string | null } | null;
+  /** The conflict's choices are hidden until it is reviewed again. */
+  readonly dismissed?: boolean;
+  readonly busy: boolean;
+  /** Whether this host can read the file again in place. */
+  readonly canReload: boolean;
+}): true | string {
+  return state.conflict === null ? "No disk conflict" : state.busy ? "Resolving conflict" : state.dismissed === true ? "Review conflict first"
+    : !state.canReload ? "Reload unavailable here" : state.conflict.externalTitle !== null || "File missing on disk";
+}
+
 export interface DocumentReadOnlyNoteProps {
   /** The view's class prefix, e.g. `tkr-board`; the note is rendered as `<p class="{prefix}-readonly">`. */
   readonly prefix: string;

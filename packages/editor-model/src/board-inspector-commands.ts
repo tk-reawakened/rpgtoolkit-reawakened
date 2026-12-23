@@ -4,7 +4,7 @@ export interface BoardSettingsActions {
   readonly editable: boolean;
   readonly canDiscard: boolean;
   readonly canReturn: true | string;
-  readonly canSetInitial: boolean;
+  readonly canSetInitial: true | string;
   readonly confirming: boolean;
   readonly openReferenceEnabled: true | string;
   /** Whether a picture picker is available for the background image; a sentence when it is not. */
@@ -37,13 +37,13 @@ export const BOARD_SETTINGS_COMMANDS = defineCommands<BoardSettingsActions>([
   { id: "board.settings.applyStart", label: "Apply Player Start", description: "Uses the entered column, row and layer for this board’s player start. Indices begin at one. Nothing is written until Save.",
     category: "Edit", enabled: (board) => board.editable || "Board not editable", run: (board) => board.applyStart() },
   { id: "board.settings.confirmInitial", label: "Confirm Initial Board", description: "Changes the owning game’s startup board to this board. Save that game file separately.",
-    category: "Edit", enabled: (board) => board.confirming && board.canSetInitial || "There is no initial board confirmation", run: (board) => board.setInitial() },
+    category: "Edit", enabled: (board) => board.confirming ? board.canSetInitial : "There is no initial board confirmation", run: (board) => board.setInitial() },
   { id: "board.settings.cancelInitial", label: "Cancel Initial Board Change", description: "Closes the confirmation. The game’s initial board is not changed.",
     category: "Edit", enabled: (board) => board.confirming || "There is no initial board confirmation", run: (board) => board.cancelInitial() },
   { id: "board.settings.return", label: "Return to Origin Board", description: "Returns to the board that opened a linked asset. It does not apply the properties draft.",
     category: "Go", enabled: (board) => board.canReturn, run: (board) => board.returnToOrigin() },
   { id: "board.settings.setInitial", label: "Set as Initial Board", description: "Asks before changing the owning game’s initial board. The main game file is edited separately and must be saved separately.",
-    category: "Edit", enabled: (board) => board.canSetInitial || "No editable game", run: (board) => board.confirmInitial() },
+    category: "Edit", enabled: (board) => board.canSetInitial, run: (board) => board.confirmInitial() },
   { id: "board.settings.openReference", label: "Open Board Reference", description: "Opens the board link or thread program you last focused in its own editor tab, returning to this board. A cancelled visit changes nothing.",
     category: "Edit", enabled: (board) => board.openReferenceEnabled, run: (board) => board.openReference() },
   { id: "board.settings.chooseBackground", label: "Choose Background Image", description: "Pick the picture drawn behind this board's tiles. Choosing changes the settings draft only; the board's picture and file change when you apply, and cancelling changes nothing.",
@@ -70,10 +70,12 @@ export interface BoardObjectActions {
   /** The selected object is in a group locked in the scene outline, so it cannot be changed. */
   readonly locked: boolean;
   readonly hasDraft: boolean;
+  /** Whether an edit is being stored now, so the draft can be neither applied nor discarded. */
+  readonly saving: boolean;
   /** The draft belongs to the object that is selected now. */
-  readonly draftSelected: boolean;
+  readonly draftSelected: true | string;
   readonly confirming: boolean;
-  readonly canReturn: boolean;
+  readonly canReturn: true | string;
   readonly canRemove: boolean;
   readonly canMoveUp: boolean;
   readonly canMoveDown: boolean;
@@ -169,8 +171,8 @@ const objectReason = (board: { readonly hasDraft: boolean; readonly editable: bo
   board.hasDraft ? "Resolve draft first" : !board.editable ? "Board not editable" : board.locked ? "Unlock group first" : null;
 
 /** Why the draft cannot be applied now. A locked group comes last: unlocking helps only when it is all that is in the way. */
-const applyReason = (board: { readonly hasDraft: boolean; readonly editable: boolean; readonly draftSelected: boolean }): string =>
-  !board.editable ? "Board not editable" : !board.hasDraft ? "No object draft" : !board.draftSelected ? "Select draft object" : "Unlock group first";
+const applyReason = (board: { readonly hasDraft: boolean; readonly editable: boolean; readonly draftSelected: true | string }): string =>
+  !board.editable ? "Board not editable" : !board.hasDraft ? "No object draft" : board.draftSelected !== true ? board.draftSelected : "Unlock group first";
 
 export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions>([
   { id: "board.object.runOnce", label: "Run Once", description: "Fill the conditional activation fields with a fresh run-once pattern: a new variable id, no starting value, and the variable set to _guid after the first run. The draft changes; the board changes when you apply.",
@@ -182,9 +184,9 @@ export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions
   { id: "board.object.apply", label: "Apply Board Object Draft", description: "Updates only the object the draft was made for. It refuses if the object or board changed, and does not save the file.",
     category: "Edit", enabled: (board) => board.validDraft || applyReason(board), run: (board) => board.apply() },
   { id: "board.object.discard", label: "Discard Board Object Draft", description: "Discards the unapplied draft and shows the object as it is stored now. No edit is added.",
-    category: "Edit", enabled: (board) => board.hasDraft || "No object draft", run: (board) => board.discard() },
+    category: "Edit", enabled: (board) => board.hasDraft || (board.saving ? "Save in progress" : "No object draft"), run: (board) => board.discard() },
   { id: "board.object.returnToDraft", label: "Return to Board Object Draft", description: "Selects the slot the current draft belongs to without applying the draft.",
-    category: "Selection", enabled: (board) => board.canReturn || "No other draft", run: (board) => board.returnToDraft() },
+    category: "Selection", enabled: (board) => board.canReturn, run: (board) => board.returnToDraft() },
   { id: "board.object.confirmRemove", label: "Remove and renumber", description: "Renumbers later slots",
     category: "Edit", enabled: (board) => board.confirming && board.canRemove || "No pending removal", run: (board) => board.confirmRemove() },
   { id: "board.object.remove", label: "Remove object slot", description: "Confirm before removing",

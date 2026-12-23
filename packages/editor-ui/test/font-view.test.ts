@@ -611,3 +611,16 @@ test("the buttons, the keyboard and the host's own history are one stack: each t
   equal(undo().disabled, true);
   equal(control<HTMLButtonElement>(s.el, ".tkr-font-redo").disabled, false);
 });
+
+test("Save in a font with a disk conflict says to resolve it (#5306)", async () => {
+  const s = await setup();
+  await show(s);
+  const save = (): string => control<HTMLButtonElement>(s.el, ".tkr-font-save").title;
+  equal(save(), "No unsaved changes");
+  await press(pixel(s.el, 3, 3));
+  await release(pixel(s.el, 3, 3));
+  s.host.seed(PATH, encoder.encode(fontText((glyph, row) => (glyph === 70 && row === 0 ? 1 : original(glyph, row)))));
+  await act(async () => { await s.doc.checkExternal(); });
+  await settle();
+  equal(save(), "Resolve conflict first");
+});
