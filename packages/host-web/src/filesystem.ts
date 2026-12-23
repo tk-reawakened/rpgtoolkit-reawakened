@@ -67,10 +67,31 @@ export function createWebFileSystem(root: FileSystemDirectoryHandle, projectId: 
     const code = name === "NotFoundError" ? "not-found" : name === "IsADirectoryError" ? "is-a-directory" : name === "TypeMismatchError" ? "not-a-directory" : name === "NotAllowedError" || name === "SecurityError" ? "permission-denied" : "io-error";
     return platformError(code, `${path}: ${error instanceof Error ? error.message : String(error)}`);
   };
-  const dir = async (parts: readonly string[], create = false): Promise<FileSystemDirectoryHandle> => {
-    let handle = root;
-    for (const part of parts) handle = await handle.getDirectoryHandle(part, { create });
+  /**
+   * Folders already reached, by path. A handle names a path, not one folder on disk, so it still answers correctly after
+   * the folder is removed ("not found") or made again. Walking from the root each time was most of the wait when a
+   * project of several hundred files was created.
+   */
+  const reached = new Map<string, FileSystemDirectoryHandle>();
+  const step = async (parent: FileSystemDirectoryHandle, parts: readonly string[], create: boolean): Promise<FileSystemDirectoryHandle> => {
+    const handle = await parent.getDirectoryHandle(parts.at(-1)!, { create });
+    reached.set(parts.join("/"), handle);
     return handle;
+  };
+  const dir = async (parts: readonly string[], create = false): Promise<FileSystemDirectoryHandle> => {
+    if (parts.length === 0) return root;
+    if (!create) return reached.get(parts.join("/")) ?? await step(await dir(parts.slice(0, -1)), parts, false);
+    // Always ask for the last folder itself: another program may have removed it since it was reached.
+    const parent = parts.length === 1 ? root : reached.get(parts.slice(0, -1).join("/"));
+    if (parent !== undefined) {
+      try { return await step(parent, parts, true); }
+      catch (error) { if (parent === root || !(error instanceof DOMException && error.name === "NotFoundError")) throw error; }
+    }
+    return await step(await dir(parts.slice(0, -1), true), parts, true);
+  };
+  const forget = (parts: readonly string[]): void => {
+    const path = parts.join("/");
+    for (const key of reached.keys()) if (key === path || key.startsWith(`${path}/`)) reached.delete(key);
   };
   const file = async (parts: readonly string[], create = false): Promise<FileSystemFileHandle> => {
     if (!parts.length) throw new DOMException("Project root is a directory", "TypeMismatchError");
@@ -147,7 +168,7 @@ export function createWebFileSystem(root: FileSystemDirectoryHandle, projectId: 
       try { if (!parts.length) return platformOk({ kind: "directory", size: 0, modifiedMs: 0, executable: false }); const target = await dir(parts.slice(0, -1)); try { const handle = await target.getFileHandle(parts.at(-1)!); const entry = await handle.getFile(); return platformOk({ kind: "file", size: entry.size, modifiedMs: entry.lastModified, executable: null }); } catch (error) { if (!(error instanceof DOMException) || error.name !== "TypeMismatchError") throw error; await target.getDirectoryHandle(parts.at(-1)!); return platformOk({ kind: "directory", size: 0, modifiedMs: 0, executable: false }); } }
       catch (error) { return fail(error, path || "."); }
     },
-    async delete(path) { const parts = valid(path); if (!parts) return platformError("invalid-path", `Invalid project path: ${path}`); try { await (await dir(parts.slice(0, -1))).removeEntry(parts.at(-1)!, { recursive: true }); return platformOk(undefined); } catch (error) { return fail(error, path); } },
+    async delete(path) { const parts = valid(path); if (!parts) return platformError("invalid-path", `Invalid project path: ${path}`); try { await (await dir(parts.slice(0, -1))).removeEntry(parts.at(-1)!, { recursive: true }); forget(parts); return platformOk(undefined); } catch (error) { return fail(error, path); } },
     async rename(from, to) { const source = valid(from); const target = valid(to); if (!source || !target) return platformError("invalid-path", `Invalid project path: ${!source ? from : to}`); return platformError("unavailable", "File System Access does not provide a portable atomic rename."); },
     async watch(_path, _onChange) { return platformError("unavailable", "This browser cannot watch project changes."); },
   });

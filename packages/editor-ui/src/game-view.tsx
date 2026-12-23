@@ -14,14 +14,18 @@ export interface GameViewProps {
   readonly onOpen: (path: string) => void;
   /** A value that changes when the project's files may have, to read the groups again. */
   readonly version?: unknown;
+  /** The document in front, which the list marks when it holds it. */
+  readonly openPath?: string | null;
+  /** Every group folds when this number changes. */
+  readonly collapseRequests?: number;
 }
 
 /**
  * The Game view (T-02): the project's files grouped by what they are. Each group is a labelled list; a file with no
- * editor yet is shown as unavailable rather than offered. The first file is the one tab stop, and the arrow keys move
- * through every file across groups.
+ * editor yet is shown as unavailable rather than offered. One file is the tab stop, the open one if the list has it, and
+ * the arrow keys move through every file of the open groups.
  */
-export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
+export function GameView({ fs, layout, onOpen, version, openPath = null, collapseRequests = 0 }: GameViewProps) {
   const [groups, setGroups] = useState<readonly GameGroup[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -48,13 +52,22 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
     return () => { current = false; };
   }, [fs, layout, version]);
 
+  const answered = useRef(collapseRequests);
+  useEffect(() => {
+    if (answered.current === collapseRequests) return;
+    answered.current = collapseRequests;
+    setCollapsed(new Set((groups ?? []).map((group) => group.kind)));
+  }, [collapseRequests, groups]);
+
+  useEffect(() => { if (openPath !== null) setActive(openPath); }, [openPath]);
+
   useEffect(() => {
     if (!focus.current) return;
     focus.current = false;
     root.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
   });
 
-  const files = (groups ?? []).flatMap((group) => group.files);
+  const files = (groups ?? []).filter((group) => !collapsed.has(group.kind)).flatMap((group) => group.files);
   const current = files.find((file) => file.path === active) ?? files[0] ?? null;
   const move = (from: number, to: number): void => {
     const target = files[Math.max(0, Math.min(files.length - 1, to))];
@@ -114,6 +127,7 @@ export function GameView({ fs, layout, onOpen, version }: GameViewProps) {
                         class="tkr-game-file"
                         data-editor-commands="exclude"
                         tabIndex={file.path === current?.path ? 0 : -1}
+                        aria-current={file.path === openPath ? "true" : undefined}
                         aria-disabled={file.openable ? undefined : true}
                         aria-label={file.openable ? file.path : `${file.path}, no editor for this file yet`}
                         onClick={() => {

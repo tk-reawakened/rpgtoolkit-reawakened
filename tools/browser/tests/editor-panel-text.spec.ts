@@ -13,6 +13,7 @@ const POSITION = /^Player start marker: column \d+, row \d+, layer \d+$/;
 const isShort = (text: string): boolean => POSITION.test(text) || text.split(" · ").every((phrase) => phrase.split(" ").length <= 5);
 
 test("Game settings, Board settings and Tests show short lines and keep explanations behind help (#4999)", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
@@ -22,7 +23,8 @@ test("Game settings, Board settings and Tests show short lines and keep explanat
   await wizard.getByLabel("Game name").fill("Words");
   await wizard.getByLabel("BASIC DEMO! adventure").check();
   await wizard.getByRole("button", { name: "Create project" }).press("Enter");
-  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 20_000 });
+  // Copying the whole demo game into browser storage took over 20 s on a busy CI runner.
+  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 60_000 });
 
   const settings = page.locator('[aria-label="All game settings"]');
   for (const section of ["Project", "Startup", "Graphics", "Plugins"]) {
