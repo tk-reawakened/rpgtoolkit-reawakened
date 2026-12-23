@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BinaryReader, readBoard, type Board, type Result } from "@tk-reawakened/core";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 30.6 in the shipped browser editor: board settings stay in the shelf while the real canvas stays visible, an
 // appearance draft previews on that canvas, and the background image, image type, colour and ambient survive Save and
@@ -34,7 +35,7 @@ async function installFolder(page: Page): Promise<string> {
 }
 
 async function readBoardFile(page: Page, folder: string): Promise<Result<Board>> {
-  const bytes = await page.evaluate(async ({ name, path }) => {
+  const bytes = await evaluateStoredRead(page, async ({ name, path }) => {
     const parts = path.split("/");
     let handle = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
     for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { encodeScenePng } from "@tk-reawakened/editor-model";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 14.18 (T-83) in the real browser host, through the shipped editor page: a BMP, a PNG, a JPEG and an animated GIF
 // open read-only in the image viewer and draw the engine's own decode at 1:1 and zoomed. What the canvas shows is read
@@ -92,7 +93,7 @@ async function canvasPixel(page: Page, x: number, y: number): Promise<number[]> 
 }
 
 async function readProjectFile(page: Page, path: string): Promise<number[]> {
-  return page.evaluate(async (file) => {
+  return evaluateStoredRead(page, async (file) => {
     let handle = (window as ProofWindow).__tkrTestFolder!;
     const parts = file.split("/");
     for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);

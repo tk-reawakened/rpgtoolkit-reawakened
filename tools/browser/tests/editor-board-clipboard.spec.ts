@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { moveBoardCursor } from "./board-keyboard.ts";
 import { BinaryReader, readBoard, type Board } from "@tk-reawakened/core";
 import { boardToScreen, cellCentre, clampViewport, type BoardShape, type Cell } from "@tk-reawakened/editor-model";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 13.13 in the shipped browser editor page: the real `host-web` workbench in Chromium copies, cuts and pastes a
 // region of tiles and whole vectors through the browser's real clipboard with the real keyboard, and the saved board file
@@ -39,7 +40,7 @@ async function installFolder(page: Page): Promise<string> {
 }
 
 async function readSaved(page: Page, folder: string): Promise<Board> {
-  const bytes = await page.evaluate(async ({ name }) => {
+  const bytes = await evaluateStoredRead(page, async ({ name }) => {
     const handle = await (await (await navigator.storage.getDirectory()).getDirectoryHandle(name)).getDirectoryHandle("Boards");
     const found = await (await handle.getFileHandle("clip.brd")).getFile();
     return Array.from(new Uint8Array(await found.arrayBuffer()));

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { Frame, Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { BinaryReader, readBoard, readCharacter, readEnemy, readItem, writeBoard, writeCharacter, writeEnemy } from "@tk-reawakened/core";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 6 (#2967): the connected character, item and enemy authoring journeys, in the shipped browser host (ADR 0049).
 // This spec proves the character and enemy halves and the real battle they reach; the item/NPC board-placement journey
@@ -128,7 +129,7 @@ async function openFile(page: Page, path: string): Promise<void> {
 }
 
 async function readProjectFile(page: Page, path: string): Promise<Uint8Array> {
-  return new Uint8Array(await page.evaluate(async (file: string) => {
+  return new Uint8Array(await evaluateStoredRead(page, async (file: string) => {
     let handle = (window as ProofWindow).__tkrTestFolder!;
     const parts = file.split("/");
     for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);

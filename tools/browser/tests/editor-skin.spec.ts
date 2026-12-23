@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { runSkinAuthoringProof, SKIN_PROOF_PATH, skinProofFiles } from "@tk-reawakened/editor-vscode-test/skin-proof";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 14.2 (T-64, ADR 0045 option 3A) in the real browser host: the shipped editor page over an origin-private project
 // folder. The scenario itself is shared with the VS Code workbench proof (tools/editor-vscode-test/skin-proof.ts).
@@ -16,7 +17,7 @@ interface ProofWindow extends Window {
 test.use({ actionTimeout: 10_000 });
 
 async function readProjectFile(page: Page, path: string): Promise<Uint8Array> {
-  return new Uint8Array(await page.evaluate(async (file) => {
+  return new Uint8Array(await evaluateStoredRead(page, async (file) => {
     let handle = (window as ProofWindow).__tkrTestFolder!;
     const parts = file.split("/");
     for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);

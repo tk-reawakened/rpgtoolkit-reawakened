@@ -9,6 +9,7 @@ import { BinaryReader, expandSingleTileToRgba, expandTileToRgba, readBoard, read
 import { boardToScreen, clampViewport } from "@tk-reawakened/editor-model";
 import { CURATION_A, CURATION_B, CURATION_DEDUPE, CURATION_DEDUPE_BOARD, CURATION_GPH_16, CURATION_GPH_16_B, CURATION_GPH_32, CURATION_ISO, CURATION_NATIVE_ANIMATION, CURATION_NATIVE_BRUSH_OUTPUT, CURATION_NATIVE_COPY, CURATION_NATIVE_DUPLICATE, CURATION_NATIVE_OUTPUT, CURATION_REFERENCE_BOARD, CURATION_SQUARE_16, CURATION_SQUARE_32, curationFixtureFiles, nativeCurationFixtureFiles, type CurationFixtureFile } from "@tk-reawakened/editor-vscode-test/curation-fixture";
 import { runManagedCurationBrushProof, runNativeCurationCopyProof } from "@tk-reawakened/editor-vscode-test/native-curation-journey";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 interface PickerWindow extends Window {
   __tkrPickerReady?: true;
@@ -72,7 +73,7 @@ async function pickedFileExists(page: Page, path: string): Promise<boolean> {
 }
 
 async function readPickedFile(page: Page, path: string): Promise<Uint8Array> {
-  return new Uint8Array(await page.evaluate(async (relativePath) => {
+  return new Uint8Array(await evaluateStoredRead(page, async (relativePath) => {
     let folder = (window as PickerWindow).__tkrCurationFolder!;
     for (const name of relativePath.split("/").slice(0, -1)) folder = await folder.getDirectoryHandle(name);
     return [...new Uint8Array(await (await (await folder.getFileHandle(relativePath.split("/").at(-1)!)).getFile()).arrayBuffer())];
@@ -80,7 +81,7 @@ async function readPickedFile(page: Page, path: string): Promise<Uint8Array> {
 }
 
 async function readCurationHistory(page: Page): Promise<readonly string[]> {
-  return await page.evaluate(async () => {
+  return await evaluateStoredRead(page, async () => {
     const root = (window as PickerWindow).__tkrCurationFolder!;
     const rows: string[] = [];
     let history: FileSystemDirectoryHandle;

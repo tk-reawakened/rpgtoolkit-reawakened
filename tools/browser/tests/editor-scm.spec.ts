@@ -4,6 +4,7 @@ import { chmodSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, s
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { expect, test } from "@playwright/test";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 interface ScmProofWindow extends Window {
   __tkrScmFolder?: FileSystemDirectoryHandle;
@@ -84,7 +85,7 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     await expect(page.getByLabel("Unstaged text diff for tool.sh", { exact: true })).toContainText("initial");
     await page.getByRole("button", { name: "Stage tool.sh", exact: true }).click();
     await expect(page.getByRole("button", { name: "Stage tool.sh", exact: true })).toHaveCount(0);
-    const stagedTool = await page.evaluate(async () => {
+    const stagedTool = await evaluateStoredRead(page, async () => {
       const folder = (window as ScmProofWindow).__tkrScmFolder!;
       const gitDirectory = await folder.getDirectoryHandle(".git");
       const index = new Uint8Array(await (await (await gitDirectory.getFileHandle("index")).getFile()).arrayBuffer());
@@ -126,7 +127,7 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     await page.getByRole("button", { name: "Commit staged changes" }).click();
     await expect(page.getByText(/selected-folder browser commit/)).toBeVisible();
     await expect(page.getByRole("button", { name: "notes.txt", exact: true })).toBeVisible();
-    const committedTool = await page.evaluate(async () => {
+    const committedTool = await evaluateStoredRead(page, async () => {
       const folder = (window as ScmProofWindow).__tkrScmFolder!;
       const read = async (path: string): Promise<Uint8Array> => {
         const parts = path.split("/");
@@ -164,7 +165,7 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
       return null;
     });
     expect(committedTool).toEqual({ mode: 0o100755, oid: changedToolOid });
-    const bytes = await page.evaluate(async () => {
+    const bytes = await evaluateStoredRead(page, async () => {
       const folder = (window as ScmProofWindow).__tkrScmFolder!;
       const read = async (root: FileSystemDirectoryHandle, name: string): Promise<number[]> =>
         [...new Uint8Array(await (await (await root.getFileHandle(name)).getFile()).arrayBuffer())];
@@ -188,7 +189,7 @@ test("SCM uses the explicitly selected browser folder and keeps sibling bytes un
     await expect(page.getByRole("button", { name: "Stage nested", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Stage nested", exact: true }).click();
     await expect(page.getByRole("button", { name: "Stage nested", exact: true })).toHaveCount(0);
-    const stagedPaths = await page.evaluate(async () => {
+    const stagedPaths = await evaluateStoredRead(page, async () => {
       const folder = (window as ScmProofWindow).__tkrScmFolder!;
       const index = new Uint8Array(await (await (await folder.getDirectoryHandle(".git")).getFileHandle("index")).getFile().then((file) => file.arrayBuffer()));
       const view = new DataView(index.buffer, index.byteOffset, index.byteLength);

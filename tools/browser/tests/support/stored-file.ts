@@ -86,6 +86,30 @@ export async function readStoredFile(
   }
 }
 
+/**
+ * `page.evaluate` for a function that only reads stored files: when a file was replaced while it was read, the whole
+ * function runs again, up to `busyAttempts` times. A function that also writes must not use this. Any other error,
+ * `NotFoundError` included, is thrown at once, because the caller decides what an absent file means.
+ */
+export async function evaluateStoredRead<R, Arg = undefined>(
+  page: Pick<Page, "evaluate">,
+  read: (arg: Arg) => R | Promise<R>,
+  arg?: Arg,
+  retry: Pick<StoredFileRetry, "busyAttempts" | "delayMs" | "sleep"> = {},
+): Promise<R> {
+  const busyAttempts = retry.busyAttempts ?? 6;
+  const delayMs = retry.delayMs ?? 50;
+  const sleep = retry.sleep ?? ((milliseconds: number) => delay(milliseconds));
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await (page.evaluate as (read: (arg: Arg) => R | Promise<R>, arg?: Arg) => Promise<R>).call(page, read, arg);
+    } catch (error) {
+      if (attempt >= busyAttempts || !(error instanceof Error) || !/\bNotReadableError: /.test(error.message)) throw error;
+    }
+    await sleep(delayMs * attempt);
+  }
+}
+
 /** Read a project file through `readStoredFile`; `null` means still absent after `missingAttempts`. */
 export async function readStoredBytes(
   page: Page,

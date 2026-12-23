@@ -19,6 +19,7 @@ import {
   type Cell,
   type Viewport,
 } from "@tk-reawakened/editor-model";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 12.10 in the shipped browser editor page (`tools/browser/editor-web/index.html`): the real `host-web` workbench in Chromium, under the page's strict CSP,
 // creates a board in each coordinate layout through its own "New board…" dialog, then draws on the real canvas with the
@@ -81,7 +82,7 @@ async function installFolder(page: Page, files: readonly { readonly path: string
 }
 
 async function readFolderFile(page: Page, folder: string, path: string): Promise<Uint8Array> {
-  const bytes = await page.evaluate(async ({ name, file }) => {
+  const bytes = await evaluateStoredRead(page, async ({ name, file }) => {
     let handle = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
     const parts = file.split("/");
     for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);

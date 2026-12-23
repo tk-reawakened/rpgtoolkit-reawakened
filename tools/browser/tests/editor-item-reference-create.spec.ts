@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { BinaryReader, readItem } from "@tk-reawakened/core";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Issue #4972: an item reference row offers New… when the host can make that kind of file, the new program is written
 // through the host's own New Program path, and the reference is stored, saved and still there after reopening the item.
@@ -21,7 +22,7 @@ async function installEmptyDestination(page: Page, folder: string): Promise<void
 }
 
 async function readProjectFile(page: Page, folder: string, path: string): Promise<number[] | null> {
-  return page.evaluate(async ({ name, file }: { readonly name: string; readonly file: string }) => {
+  return evaluateStoredRead(page, async ({ name, file }: { readonly name: string; readonly file: string }) => {
     try {
       let directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
       const parts = file.split("/");
