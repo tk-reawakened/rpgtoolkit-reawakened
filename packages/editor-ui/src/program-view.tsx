@@ -225,7 +225,8 @@ interface ProgramCommandContext {
   readonly canSave: boolean;
   readonly canEdit: boolean;
   readonly showBookmarks: boolean;
-  readonly showReference: boolean;
+  /** Distraction-free mode hides or covers an open reference, wherever it is. */
+  readonly referenceOnScreen: boolean;
   readonly showVisualEvents: boolean;
   readonly canUseDisk: boolean;
   readonly hasChosen: boolean;
@@ -250,6 +251,10 @@ interface ProgramCommandContext {
   toggleStickyScroll(): void;
 }
 
+/** `true` while the creator can see the command chosen in the reference; otherwise the next step to take. */
+const chosenOnScreen = (context: Pick<ProgramCommandContext, "referenceOnScreen" | "hasChosen">): true | string =>
+  !context.referenceOnScreen ? "Open command reference" : context.hasChosen || "Choose command first";
+
 const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
   { id: "program.save", label: "Save", description: "Write this program as it is now. Nothing is written when it is read only.", category: "File",
     enabled: (context) => context.canSave || "The program is read only.", run: (context) => context.save() },
@@ -272,9 +277,9 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
   { id: "program.closeReference", label: "Close reference", description: "Hide the RPGCode quick reference. Nothing in the program changes.", category: "View",
     run: (context) => context.closeReference() },
   { id: "program.insertCommand", label: "Insert command", description: "Insert the chosen command at the cursor as one undoable edit. Nothing is saved until Save.", category: "Edit",
-    enabled: (context) => context.canEdit && context.showReference && context.hasChosen || "Choose a command and make the program editable first.", run: (context) => context.insertChosen() },
+    enabled: (context) => !context.canEdit ? "Program read only" : chosenOnScreen(context), run: (context) => context.insertChosen() },
   { id: "program.commandHelp", label: "Command help", description: "Read the selected RPGCode command's help.", category: "Help",
-    enabled: (context) => context.showReference && context.hasChosen || "Select a command first", run: (context) => context.openChosenHelp() },
+    enabled: (context) => chosenOnScreen(context), run: (context) => context.openChosenHelp() },
   // TOOL-14 navigation. Monaco binds the keys itself (F12, Alt+F12, Shift+F12, Ctrl/Cmd+Shift+O); these list them.
   { id: "program.goToDefinition", label: "Go to Definition (F12)", category: "Go",
     description: "Jump to the function the call under the cursor runs, opening its program in its own tab when another program defines it. On a built-in command, show it in the quick reference instead. Nothing in the program changes.",
@@ -333,6 +338,8 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const referenceToggleId = `${ids}-reference-toggle`;
   const drawer = inspector === undefined ? undefined : inspectorDrawer;
   const openReference = (): void => {
+    // Distraction-free mode covers the whole workbench, so opening the reference ends it: otherwise nothing would show.
+    setFocusMode(false);
     if (drawer === undefined) {
       setShowReference(true);
       queueMicrotask(() => referenceSearch.current?.focus());
@@ -1030,18 +1037,19 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
 
   const conflict = snapshot.conflict;
   const stateText = snapshot.saving ? "Saving…" : snapshot.dirty || typing ? "Unsaved changes" : "All changes saved";
+  const referenceOnScreen = showReference && !focusMode;
   const commandContext: ProgramCommandContext = {
     canSave: !readOnly,
     canEdit: !readOnly,
     showBookmarks,
-    showReference,
+    referenceOnScreen,
     showVisualEvents,
     canUseDisk: conflict !== null && capabilities.has("conflictReload") && conflict.externalTitle !== null,
     hasChosen: chosen !== null,
     save: () => { void save(); },
     insertHeader,
     toggleBookmarks: () => setShowBookmarks(!showBookmarks),
-    toggleReference: () => { if (showReference) closeReference(); else openReference(); },
+    toggleReference: () => { if (referenceOnScreen) closeReference(); else openReference(); },
     toggleVisualEvents: () => setShowVisualEvents(!showVisualEvents),
     focusMode: () => { setFocusMode(true); control.current.surface?.focus(); },
     exitFocus: () => setFocusMode(false),

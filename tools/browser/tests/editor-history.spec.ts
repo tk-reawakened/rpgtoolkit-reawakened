@@ -167,3 +167,51 @@ test("history is kept in the project, previews a saved version read-only, restor
   await expect(panel.getByRole("button", { name: "Project", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(rows.filter({ hasText: "Main/one.gam" }).first()).toBeVisible();
 });
+
+test("the History panel shows its empty state, and a damaged history record, in dark mode (#5284)", async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  const folderName = `TkrHistoryStates-${randomUUID()}`;
+  await page.addInitScript(async ({ bytes, folderName }: { readonly bytes: readonly number[]; readonly folderName: string }) => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folderName, { create: true });
+    const main = await (await root.getDirectoryHandle("Main", { create: true })).getFileHandle("one.gam", { create: true });
+    const writable = await main.createWritable();
+    await writable.write(new Uint8Array(bytes));
+    await writable.close();
+    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => root });
+  }, { bytes: validMain, folderName });
+  const open = async (): Promise<void> => {
+    await page.goto("/tools/browser/editor-web/index.html");
+    await page.getByRole("button", { name: "Open project folder" }).click();
+    await page.getByRole("button", { name: "Files", exact: true }).click();
+    await page.getByRole("treeitem", { name: /^Main,/ }).dblclick();
+    await page.getByRole("treeitem", { name: /^one\.gam/ }).dblclick();
+    await expect(page.getByLabel("Game title")).toBeVisible();
+    await showHistory(page);
+  };
+  const panel = page.getByRole("region", { name: "Document history" });
+  const capture = async (state: string): Promise<void> => {
+    for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), `${state} at ${width}: nothing is cut off`).toBe(false);
+      await page.screenshot({ path: testInfo.outputPath(`history-${state}-${width}.png`) });
+    }
+  };
+  await open();
+  await panel.getByRole("button", { name: "Project", exact: true }).click();
+  await panel.getByRole("button", { name: "Checkpoints", exact: true }).click();
+  await expect(panel.getByText("No versions yet", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("alert")).toHaveCount(0);
+  await capture("empty");
+
+  await page.evaluate(async (name) => {
+    const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
+    const entries = await (await root.getDirectoryHandle(".tkr-history", { create: true })).getDirectoryHandle("entries", { create: true });
+    const writable = await (await entries.getFileHandle("00000000-damaged.json", { create: true })).createWritable();
+    await writable.write("{ not json");
+    await writable.close();
+  }, folderName);
+  await open();
+  await expect(panel.getByRole("alert", { name: "History problems" })).toContainText("damaged");
+  await expect(panel.getByText("No versions yet", { exact: true })).toHaveCount(0);
+  await capture("error");
+});

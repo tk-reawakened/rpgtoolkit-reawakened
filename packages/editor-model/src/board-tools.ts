@@ -103,9 +103,9 @@ export type FloodArea =
   | { readonly ok: false; readonly message: string };
 
 export function floodArea(board: ToolBoard, layer: number, start: Cell, tile: string, acrossLayers: boolean): FloodArea {
-  if (!cellOnBoard(board, start.x, start.y)) return fail("That place is not on the board.");
+  if (!cellOnBoard(board, start.x, start.y)) return fail("Outside board");
   const target = boardTileAt(board, layer, start.x, start.y);
-  if (target === null) return fail("That place is not on the board.");
+  if (target === null) return fail("Outside board");
   const columns = board.grid.width;
   const layerCells = columns * board.grid.height;
   const reached = new Set<number>();
@@ -141,9 +141,9 @@ export function floodArea(board: ToolBoard, layer: number, start: Cell, tile: st
 
 /** The Flood fill tool (T-23): `floodArea` painted with `tile`, leaving cells that already show it unchanged. */
 export function floodFill(board: ToolBoard, layer: number, start: Cell, tile: string, acrossLayers: boolean): ToolOutcome {
-  if (!cellOnBoard(board, start.x, start.y)) return fail("That place is not on the board.");
+  if (!cellOnBoard(board, start.x, start.y)) return fail("Outside board");
   const target = boardTileAt(board, layer, start.x, start.y);
-  if (target === null) return fail("That place is not on the board.");
+  if (target === null) return fail("Outside board");
   // A region that already holds the tile is nothing to fill: answer before the walk, which would visit every cell of it.
   if (target === tile) return ok([]);
   const area = floodArea(board, layer, start, tile, acrossLayers);
@@ -243,7 +243,7 @@ export function stampCells(board: ToolBoard, layer: number, stamp: Stamp, at: Ce
   for (let y = 0; y < stamp.height; y += 1) {
     for (let x = 0; x < stamp.width; x += 1) {
       const cell = { x: at.x + x, y: at.y + y };
-      if (!cellOnBoard(board, cell.x, cell.y)) return fail(`${stamp.name} is ${stamp.width} × ${stamp.height} cells and does not fit with its corner here.`);
+      if (!cellOnBoard(board, cell.x, cell.y)) return fail(`Doesn't fit here · ${stamp.name} · ${stamp.width} × ${stamp.height} cells`);
       const tile = stamp.cells[y * stamp.width + x] ?? "";
       if (tile === "") continue;
       if (boardTileAt(board, layer, cell.x, cell.y) !== tile) changes.push({ layer, x: cell.x, y: cell.y, tile });

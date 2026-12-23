@@ -168,6 +168,6 @@ test("production browser workbench: copy, cut and paste whole vectors, with the 
   await page.getByRole("button", { name: "Select all points" }).click();
   await page.getByLabel("Select point 1").uncheck();
   await page.getByRole("button", { name: "Copy", exact: true }).click();
-  await expect(page.locator(".tkr-board-message")).toContainText("partial set of points");
+  await expect(page.locator(".tkr-board-message")).toContainText("Select every point · Board unchanged");
   await expect(state(page)).toHaveText("All changes saved");
 });

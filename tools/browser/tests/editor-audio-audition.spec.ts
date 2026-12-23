@@ -94,7 +94,7 @@ test("editor auditions real WAV, SF3-in-SF2-named MIDI banks and Ogg Opus, and S
   if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();
   await page.getByRole("treeitem", { name: /^audition\.brd,/ }).dblclick();
   const properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
-  await properties.locator("summary").click();
+  await properties.locator("summary").first().click();
   const field = properties.getByRole("textbox", { name: "Background music", exact: true });
   const group = properties.getByRole("group", { name: "Background music audition" });
   const play = group.getByRole("button", { name: "Play background music", exact: true });
@@ -231,7 +231,7 @@ test("a loose board auditions its root Media folder while a nested game Main is 
   const mirror = page.locator("#mirror");
   const mirrorProperties = mirror.locator(".tkr-board-properties");
   await expect(mirrorProperties).toBeVisible();
-  await mirrorProperties.locator("summary").click();
+  await mirrorProperties.locator("summary").first().click();
   const mirrorField = mirrorProperties.getByRole("textbox", { name: "Background music", exact: true });
   await mirrorField.fill("tone.wav");
   const mirrorPlay = mirrorProperties.getByRole("group", { name: "Background music audition" })
@@ -240,7 +240,7 @@ test("a loose board auditions its root Media folder while a nested game Main is 
   await expect.poll(async () => (await signal(page)).peak, { intervals: [25, 50, 75, 100], timeout: 7_000 }).toBeGreaterThan(0.002);
 
   const properties = page.locator(".tkr-board-inspector:visible").locator(".tkr-board-properties");
-  await properties.locator("summary").click();
+  await properties.locator("summary").first().click();
   const field = properties.getByRole("textbox", { name: "Background music", exact: true });
   const play = properties.getByRole("group", { name: "Background music audition" }).getByRole("button", { name: "Play background music", exact: true });
   await field.fill("tone.wav");
@@ -341,7 +341,7 @@ test("Save As refreshes a newly created game's owner before its split audition",
   const mirror = page.locator("#mirror");
   const properties = mirror.locator(".tkr-board-properties");
   await expect(properties).toBeVisible();
-  await properties.locator("summary").click();
+  await properties.locator("summary").first().click();
   const music = properties.getByRole("textbox", { name: "Background music", exact: true });
   await music.fill("b-tone.wav");
   await properties.getByRole("group", { name: "Background music audition" })

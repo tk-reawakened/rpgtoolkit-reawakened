@@ -4,8 +4,13 @@
  * own native field over the game, which gives it typing, editing, selection, paste, IME and screen-reader labelling,
  * and answers with the typed text as that `char`. Escape or Cancel answers with the engine's cancel action.
  *
- * The field's keys never reach the game: the form stops them before the page-level game listeners.
+ * Keys pressed in the field never reach the game: the form stops them before the page-level game listeners. Releases do
+ * reach it, so a key that was held when the field opened does not stay held in the game.
+ *
+ * Every player page uses `createSessionTextPrompt` (docs/spec/engine/runners.md#text-prompts).
  */
+
+import type { PendingInput } from "./host-state.ts";
 
 export interface TextPromptHooks {
   /** The visitor confirmed; `text` is the answer, possibly empty. */
@@ -67,13 +72,14 @@ export function createTextPrompt(viewport: HTMLElement, hooks: TextPromptHooks):
     // Keys typed here belong to the field, not the game (whose key listeners are on `window`).
     const contain = (event: KeyboardEvent): void => {
       event.stopPropagation();
-      if (event.type === "keydown" && event.key === "Escape") {
+      // The Enter that opened the prompt may still be held down; its repeats must not answer the empty field.
+      if (event.key === "Enter" && event.repeat) event.preventDefault();
+      if (event.key === "Escape") {
         event.preventDefault();
         hooks.onCancel(modalId);
       }
     };
     element.addEventListener("keydown", contain);
-    element.addEventListener("keyup", contain);
     element.addEventListener("submit", (event) => {
       event.preventDefault();
       hooks.onSubmit(modalId, input.value);
@@ -100,4 +106,37 @@ export function createTextPrompt(viewport: HTMLElement, hooks: TextPromptHooks):
     },
     close: remove,
   };
+}
+
+/** The part of a live session the field needs. */
+export interface TextPromptSession {
+  readonly tick: () => number;
+  readonly engine: { activeTextPrompt(): { readonly modalId: number; readonly question: string } | null };
+}
+
+export interface SessionTextPrompt {
+  /** Call once a frame: shows, keeps or removes the field to match what the script is waiting for. */
+  readonly update: () => void;
+  readonly close: () => void;
+}
+
+/** The field wired to a live session: the answer goes to the engine as a confirm key, and Cancel as its cancel action. */
+export function createSessionTextPrompt(
+  viewport: HTMLElement,
+  session: TextPromptSession,
+  queue: (input: PendingInput) => void,
+  dispatchAction: (action: "cancel", down: boolean, modalId: number) => void,
+): SessionTextPrompt {
+  const field = createTextPrompt(viewport, {
+    onSubmit: (_modalId, text) => {
+      const base = { kind: "key" as const, name: "ENTER", code: "Enter" };
+      queue({ tick: session.tick(), event: { ...base, char: text, down: true }, pointerGeometry: null });
+      queue({ tick: session.tick(), event: { ...base, char: null, down: false }, pointerGeometry: null });
+    },
+    onCancel: (modalId) => {
+      dispatchAction("cancel", true, modalId);
+      dispatchAction("cancel", false, modalId);
+    },
+  });
+  return { update: () => field.update(session.engine.activeTextPrompt()), close: field.close };
 }

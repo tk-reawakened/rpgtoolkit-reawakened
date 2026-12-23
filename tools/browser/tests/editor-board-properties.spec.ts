@@ -98,7 +98,7 @@ test("board properties, linked-program return and separately owned startup edits
     returnToBoardFromShelf: async () => {
       const shelf = page.locator(".tkr-board-inspector:visible");
       const settings = shelf.locator(".tkr-board-properties");
-      if (await settings.getAttribute("open") === null) await settings.locator("summary").click();
+      if (await settings.getAttribute("open") === null) await settings.locator("summary").first().click();
       const returnButton = settings.getByRole("button", { name: "Return to board", exact: true });
       await expect(returnButton).toBeVisible();
       await returnButton.click();

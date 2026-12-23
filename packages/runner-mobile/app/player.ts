@@ -8,6 +8,7 @@
 import { formatTitleBar, interactivePackage, type InputRecord } from "@tk-reawakened/runner-web";
 import { createFallbackTouchControls, isFallbackTouchControlTarget, shouldSuppressGameplayKey } from "@tk-reawakened/runner-web/touch-controls";
 import { attachPointerInput } from "@tk-reawakened/runner-web/pointer";
+import { createSessionTextPrompt } from "@tk-reawakened/runner-web/text-prompt";
 import { createLiveSession, type LiveSession } from "@tk-reawakened/runner-web/live-session";
 import { createDiagnosticsMode, diagnosticsRequested, exposeDiagnosticsMode, isDiagnosticsToggle, type DiagnosticsHook } from "@tk-reawakened/runner-web/diagnostics-mode";
 import { createObservedHostGeometry, observeHostState, reapplyObservedGeometryBeforePointer, reconcileObservedGeometryAfterAdvance, reconcileObservedHostFeaturesAfterAdvance, stampPendingInputs, type HostViewport, type PendingInput } from "@tk-reawakened/runner-web/host-state";
@@ -335,6 +336,8 @@ function run(
     dispatchFallbackAction,
     () => session.engine.surfaceCacheEpoch(),
   );
+  // A script's `prompt(...)` has no text field in the draw list; the page shows its own (#5318).
+  const textPrompt = createSessionTextPrompt(stage, session, (input) => pending.push(input), dispatchFallbackAction);
   const onContextMenu = (event: MouseEvent): void => event.preventDefault();
 
   window.addEventListener("keydown", onKeyDown);
@@ -357,6 +360,7 @@ function run(
     stopPointerInput();
     canvas.removeEventListener("contextmenu", onContextMenu);
     touchControls.close();
+    textPrompt.close();
     session.close();
   };
 
@@ -364,7 +368,8 @@ function run(
     frameId = null;
     if (disposed || !isCurrent()) return;
     hostObserver.poll();
-    touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared());
+    touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared() && session.engine.activeTextPrompt() === null);
+    textPrompt.update();
     accumulator += Math.max(0, now - previous);
     previous = now;
     const ticks = Math.floor(accumulator / stepMs);

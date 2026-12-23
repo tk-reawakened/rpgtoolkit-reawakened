@@ -383,6 +383,12 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
           <CommandButton command="navigator.collapseFolders" display="icon" />
         </>,
       }}
+      railActions={{
+        navigator: <>
+          <CommandMenuButton commands={NEW_MENU} label="New" icon="plus" class="tkr-navigator-new" />
+          <CommandButton command="navigator.refresh" display="icon" />
+        </>,
+      }}
       headerBar={
         <>
         <WorkbenchCommandBar

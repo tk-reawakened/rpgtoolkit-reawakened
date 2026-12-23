@@ -126,7 +126,7 @@ async function verifyVisible(tests: Locator, expected: ReturnType<typeof expecte
     expect(actualPixels).toMatchObject({ width: expected.frame.width, height: expected.frame.height, sha256: expected.frame.sha256 });
     for (const colour of actualPixels.colours) expect(colour.pixels, `The normal engine actor's ${colour.colour} pixels must be visible, not just a matching flat background.`).toBeGreaterThan(0);
   }).toPass({ intervals: [100, 200, 400], timeout: 5_000 });
-  await expect(tests.locator("figcaption")).toContainText(`at tick ${expected.frame.tick}.`);
+  await expect(tests.locator("figcaption")).toContainText(`tick ${expected.frame.tick}`);
   return item;
 }
 

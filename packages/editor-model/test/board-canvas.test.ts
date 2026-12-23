@@ -156,7 +156,7 @@ for (const [name, system, pixels] of LAYOUTS) {
     deepEqual(s.picks, [GRASS]);
     equal(edits(s), count, "picking is not an edit");
     await click(s, near(s, 1, 1));
-    equal(s.editor.getState().message?.text, "That cell is empty, so there is no tile to pick.");
+    equal(s.editor.getState().message?.text, "Empty cell");
     equal(edits(s), count);
   });
 
@@ -358,12 +358,12 @@ test("draw with no brush says so and edits nothing; a brush that is not a tile c
   const s = rig("2d");
   s.brush = null;
   await click(s, s.centre);
-  equal(s.editor.getState().message?.text, "Choose a tile in the tileset browser first.");
+  equal(s.editor.getState().message?.text, "Choose brush first");
   equal(edits(s), 0);
   s.brush = { kind: "stamp", stamp: { name: "house.tbm", width: 1, height: 1, cells: [GRASS], tints: [{ r: 0, g: 0, b: 0 }] } };
   s.editor.setTool("flood");
   await click(s, s.centre);
-  match(s.editor.getState().message?.text ?? "", /needs a single tile/);
+  match(s.editor.getState().message?.text ?? "", /^Choose single tile$/);
   equal(edits(s), 0);
 });
 
@@ -475,7 +475,7 @@ test("a stamp places the whole tile bitmap grid with its top-left on the clicked
   equal(refused.ok, false);
   await click(edge, { x: 7, y: 7 });
   equal(edits(edge), 0);
-  match(edge.editor.getState().message?.text ?? "", /does not fit/);
+  match(edge.editor.getState().message?.text ?? "", /^Doesn't fit here · house\.tbm · 2 × 2 cells/);
 });
 
 test("a tile bitmap with no drawn cells has no stamp, and a file that is not a bitmap is refused with its reason", () => {

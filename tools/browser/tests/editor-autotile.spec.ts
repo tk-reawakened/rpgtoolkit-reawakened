@@ -157,10 +157,9 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   await canvas(page).focus();
   await page.keyboard.press("a");
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(notes(page).first()).toContainText("Autotiling is on for Draw and Erase, Fill and Rectangle on this board only");
-  await expect(notes(page).first()).toContainText("Hold Shift to reshape only the set you are painting");
+  await expect(notes(page).first()).toContainText("Autotiling · Shift limits set");
   await page.keyboard.down("Shift");
-  await expect(notes(page).first()).toContainText("Shift is held: only cells of the set you are painting reshape");
+  await expect(notes(page).first()).toContainText("Autotiling · This set only");
   await page.keyboard.up("Shift");
 
   // A click seeds the isolated tile whichever tile of the set was picked (14), then its neighbour closes onto it.
@@ -209,7 +208,7 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   await page.getByRole("button", { name: "Draw", exact: true }).click();
   await page.locator(".tkr-tileset-browser select").selectOption("Tiles/Grass.tst");
   await page.locator('[data-browser-reference="Grass.tst1"] .tkr-tileset-browser-source').click();
-  await expect(notes(page).filter({ hasText: "not an autotile set" })).toHaveCount(1);
+  await expect(notes(page).filter({ hasText: "Not autotile set" })).toHaveCount(1);
   await click(near(0, 0));
   await expect(tiles(page, "Grass.tst1")).toHaveCount(1);
   await expect(tiles(page, "AUTOTILES_Water.tst52")).toHaveCount(0);
@@ -220,7 +219,7 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   await disclosure.press("Enter");
   await expect(page.getByRole("region", { name: "Legacy autotile set" })).toContainText("Recognised by name");
   await page.locator('[data-browser-reference$="autotiles_Marsh.tst3"] .tkr-tileset-browser-source').click();
-  await expect(notes(page).filter({ hasText: "not an autotile set" })).toHaveCount(0);
+  await expect(notes(page).filter({ hasText: "Not autotile set" })).toHaveCount(0);
   await click(near(-3, 2));
   await expect(page.getByRole("button", { name: /: nested\\autotiles_Marsh\.tst51$/ })).toHaveCount(1);
 
@@ -243,7 +242,7 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   await expect(ordinary.locator(".tkr-tileset-browser-autotile-gap")).toHaveCount(45);
   await expect(ordinary.locator("canvas[data-autotile-slot]")).toHaveCount(2);
   await page.getByRole("region", { name: "Tileset browser" }).getByRole("button", { name: "Select brush" }).first().click();
-  await expect(notes(page).filter({ hasText: "fewer than 52, so shapes 3, 4, 5" })).toHaveCount(1);
+  await expect(notes(page).filter({ hasText: "Missing shapes 3, 4, 5" })).toHaveCount(1);
   await click(near(3, -2));
   await expect(tiles(page, "village.tst51")).toHaveCount(1);
   await ordinary.getByRole("checkbox").uncheck();

@@ -177,7 +177,7 @@ test("Apply's command carries the reviewed lights and shading, and the document 
   ok(other.doc.apply({ type: "set-board-fields", fields: { lights: [{ ...light, nodes: [{ x: 8, y: 8 }, light.nodes[1]!] }] } }).ok);
   const staleLight = other.doc.apply(apply);
   equal(staleLight.ok, false);
-  ok(!staleLight.ok && /board changed since this edit was prepared/.test(staleLight.rejection.message));
+  ok(!staleLight.ok && /Edit out of date · Try again/.test(staleLight.rejection.message));
   equal(other.doc.getSnapshot().lights.length, 1);
   deepEqual(other.doc.getSnapshot().lights[0]?.nodes[0], { x: 8, y: 8 });
 
@@ -221,7 +221,7 @@ test("Apply refuses a board reloaded in place with another layout, even when its
   const before = JSON.stringify([stacked.getSnapshot().lights, stacked.getSnapshot().shadeLayers]);
   const refused = stacked.apply(apply);
   equal(refused.ok, false);
-  ok(!refused.ok && /board changed since this edit was prepared/.test(refused.rejection.message));
+  ok(!refused.ok && /Edit out of date · Try again/.test(refused.rejection.message));
   equal(JSON.stringify([stacked.getSnapshot().lights, stacked.getSnapshot().shadeLayers]), before, "no wrong cells were baked");
   ok(square.apply(apply).ok, "the layout it was reviewed for still accepts it");
 });

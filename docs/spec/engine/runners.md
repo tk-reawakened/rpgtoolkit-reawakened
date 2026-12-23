@@ -293,6 +293,16 @@ sends only the `focus` record on blur and never synthesises key-ups: on `focus.l
 keyboard key, because the host reports no key-up for a key released while its window is unfocused
 ([held direction movement](display-input-audio.md#reawakened-held-direction-movement), rule 4).
 
+<a id="text-prompts"></a>
+**A script's `prompt(question)` needs somewhere to type.** The core draws the question and an OK button and no text
+field; it waits for one confirm key and takes that key's `char` as the whole answer. While `Engine.activeTextPrompt()`
+is not `null`, every interactive runner MUST show its host's own text field for the question, give it the keyboard, and
+keep the keys pressed in it from the game. Key releases still reach the core, so a key held when the field opened does
+not stay held. The runner's own fallback touch controls are hidden meanwhile, because their confirm carries no text;
+the field has its own OK and Cancel. Confirming the field sends one confirm key whose `char` is the typed text, which
+may be empty. Cancelling sends the `cancel` action for that `modalId`, and the answer is `""`. The field goes away when
+`activeTextPrompt()` returns `null` or the session ends.
+
 Unlock is a runner event, not an input: a browser's first gesture releases audio without the core ever seeing it
 ([audio-media.md#audio-autoplay](audio-media.md#audio-autoplay)).
 
