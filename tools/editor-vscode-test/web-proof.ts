@@ -3227,7 +3227,7 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
     returnToBoardFromShelf: async () => {
       const targetShelf = await showVscodeBoardInspector(page, expect);
       const targetProperties = targetShelf.locator(".tkr-board-properties");
-      if (await targetProperties.getAttribute("open") === null) await targetProperties.locator("summary").click();
+      if (await targetProperties.getAttribute("open") === null) await targetProperties.locator("summary").first().click();
       const returnButton = targetProperties.getByRole("button", { name: "Return to board", exact: true });
       await expect(returnButton).toBeVisible();
       await returnButton.click();
@@ -3274,7 +3274,7 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
   await expect(splitShelf.locator(".tkr-board-inspector-header p")).toHaveText(PROPERTIES_BOARD.split("/").at(-1)!);
   const splitProperties = splitShelf.locator(".tkr-board-properties");
   if (!await splitProperties.getByLabel("Background music", { exact: true }).isVisible()) {
-    await splitProperties.locator("summary").click();
+    await splitProperties.locator("summary").first().click();
   }
   await splitProperties.getByLabel("Background music", { exact: true }).fill("split-proof.mid");
   await splitProperties.getByRole("button", { name: "Apply", exact: true }).click();
@@ -3288,7 +3288,7 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
   const otherViewShelf = await showVscodeBoardInspector(page, expect);
   const otherViewProperties = otherViewShelf.locator(".tkr-board-properties");
   if (!await otherViewProperties.getByLabel("Background music", { exact: true }).isVisible()) {
-    await otherViewProperties.locator("summary").click();
+    await otherViewProperties.locator("summary").first().click();
   }
   await expect(otherViewProperties.getByLabel("Background music", { exact: true })).toHaveValue("split-proof.mid");
   const inspectorScreenshot = process.env.TKR_VSCODE_BOARD_INSPECTOR_SCREENSHOT;
@@ -3300,7 +3300,7 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
   const undoShelf = await showVscodeBoardInspector(page, expect);
   const undoProperties = undoShelf.locator(".tkr-board-properties");
   if (!await undoProperties.getByLabel("Background music", { exact: true }).isVisible()) {
-    await undoProperties.locator("summary").click();
+    await undoProperties.locator("summary").first().click();
   }
   await expect(undoProperties.getByLabel("Background music", { exact: true })).toHaveValue(parsedShared.value.properties.backgroundMusic);
   await runCommand(page, expect, "File: Save");
@@ -3320,7 +3320,7 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
   await expect(neighborTab).toBeVisible();
   const neighborProperties = neighborShelf.locator(".tkr-board-properties");
   if (!await neighborProperties.getByLabel("Background music", { exact: true }).isVisible()) {
-    await neighborProperties.locator("summary").click();
+    await neighborProperties.locator("summary").first().click();
   }
   const neighborBytes = await readBacking(PROPERTIES_NEIGHBOR);
   await expect(neighborProperties.getByLabel("Background music", { exact: true })).toHaveValue("");

@@ -622,7 +622,7 @@ export async function runVscodeCreatorAcceptanceProof(
   boardEditor = await activeFrame(".tkr-board");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("All changes saved");
   const reopenedProperties = host.inspector().locator(".tkr-board-properties");
-  await reopenedProperties.locator("summary").click();
+  await reopenedProperties.locator("summary").first().click();
   await expect(reopenedProperties.getByLabel("North link", { exact: true })).toHaveValue("north.prg");
   await expect(reopenedProperties.getByRole("status").filter({ hasText: "Player start marker: column 2, row 2, layer 1" })).toBeVisible();
   await expect.poll(async () => (await decodeBoard()).properties.start).toEqual({ ...startPoint, layer: 1 });
