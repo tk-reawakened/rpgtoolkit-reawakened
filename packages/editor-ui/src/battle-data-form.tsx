@@ -211,9 +211,9 @@ export function useBattleDataForm<Snapshot extends DocumentSnapshot<Command> & H
     // before a revert's question and the revert itself settle the accepted edits without judging the field.
     refusal: (reason) => {
       if (Object.keys(draftsRef.current).length === 0) return null;
-      if (reason === "explicit") return "a field still holds text this file cannot store; correct it or discard it";
+      if (reason === "explicit") return "unfinished field text";
       // A host that cannot say whose save this is writes nothing while a field holds text, and the document stays unsaved.
-      if (reason === "guard") return "a field still holds text that is not part of the document yet. Leave the field to apply it, or discard it";
+      if (reason === "guard") return "unapplied field text";
       return null;
     },
     idle: async (reason) => {
@@ -232,7 +232,7 @@ export function useBattleDataForm<Snapshot extends DocumentSnapshot<Command> & H
       // its answer and the write, so no text can be typed in between.
       const outcome = await pendingEdits.settle("explicit");
       if (!outcome.ok) {
-        setMessage(`Nothing was saved: ${outcome.message}.`);
+        setMessage(`Not saved: ${outcome.message}`);
         return;
       }
       const result = await doc.save();
@@ -245,11 +245,11 @@ export function useBattleDataForm<Snapshot extends DocumentSnapshot<Command> & H
       if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
         // Text the document holds would refuse the save after the choice was consumed: refuse first, keeping both versions.
         const held = Object.keys(doc.getSnapshot().heldText);
-        if (held.length > 0) { setMessage(`Nothing was saved and the conflict is kept: ${held.join(", ")} holds text that is not a value yet.`); return; }
+        if (held.length > 0) { setMessage(`Not saved: fix ${held.join(", ")}`); return; }
         // Check the fields before the choice is consumed: a refusal afterwards would leave the other version adopted as the
         // baseline, the conflict gone and nothing written. A refused choice keeps the conflict and both versions.
         const outcome = await pendingEdits.settle("explicit");
-        if (!outcome.ok) { setMessage(`Nothing was saved and the conflict is kept: ${outcome.message}.`); return; }
+        if (!outcome.ok) { setMessage(`Not saved: ${outcome.message}`); return; }
       }
       const result = await doc.resolveConflict(choice);
       if (!result.ok) setMessage(result.message);
@@ -304,9 +304,8 @@ export function useBattleDataForm<Snapshot extends DocumentSnapshot<Command> & H
     const coalesce = live ? coalesceKey(key) : undefined;
     if (live) typed.current.set(key, text);
     const trimmed = text.trim();
-    const reason = trimmed === "" ? "enter a whole number"
-      : !WHOLE_NUMBER.test(trimmed) ? "enter a whole number: a decimal point or an exponent would be rounded into a value you did not type"
-      : null;
+    // A decimal point or an exponent would be rounded into a value the author did not type.
+    const reason = WHOLE_NUMBER.test(trimmed) ? null : "whole numbers only";
     let accepted: boolean;
     if (reason === null) {
       // Out of range: the document's own sentence says why, and the text is held with it.
@@ -340,13 +339,13 @@ interface SaveBarCommandContext {
 
 const SAVE_BAR_COMMANDS = defineCommands<SaveBarCommandContext>([
   { id: "battleData.save", label: "Save", description: "Write this fight data file as it is now. Fields holding text that is not a value yet must be corrected or discarded first.", category: "File",
-    enabled: (context) => context.canSave || "There is nothing new to save, a field holds unfinished text, or the file is read only.", run: (context) => context.save() },
+    enabled: (context) => context.canSave || "Saving unavailable", run: (context) => context.save() },
   { id: "battleData.keepMine", label: "Keep my version", description: "Answer the disk conflict with the editor's version. The version on disk is not read.", category: "File",
-    enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
+    enabled: (context) => context.canAnswerConflict || "No conflict", run: (context) => context.keepMine() },
   { id: "battleData.useDisk", label: "Use the version on disk", description: "Replace the editor's version with the file on disk.", category: "File",
-    enabled: (context) => context.canReload || "Reload unavailable here", run: (context) => context.useDisk() },
-  { id: "battleData.discardText", label: "Discard the unapplied text", description: "Throw away the field text that is not a value yet. The file is not changed.", category: "Edit",
-    enabled: (context) => context.canDiscard || "There is no unapplied text to discard.", run: (context) => context.discard() },
+    enabled: (context) => context.canReload || "Reload unavailable", run: (context) => context.useDisk() },
+  { id: "battleData.discardText", label: "Discard unapplied text", description: "Throw away the field text that is not a value yet. The file is not changed.", category: "Edit",
+    enabled: (context) => context.canDiscard || "Editing unavailable", run: (context) => context.discard() },
 ]);
 
 interface LinkRowCommandContext {
@@ -386,11 +385,11 @@ export function SaveBar<Command>({ form, capabilities }: {
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandButton command="battleData.useDisk">Use the version on disk</CommandButton>}
     </section>}
     {message !== null && (snapshot.conflict === null || !message.startsWith(snapshot.conflict.message)) && <p role="alert">{message}{Object.keys(form.drafts).length > 0 && Object.keys(snapshot.heldText).length === 0
-      ? <> <CommandButton command="battleData.discardText">Discard the unapplied text</CommandButton></>
+      ? <> <CommandButton command="battleData.discardText">Discard unapplied text</CommandButton></>
       : null}</p>}
     {Object.keys(snapshot.heldText).length > 0 && <p>
-      Some fields hold text that is not a value yet, so this file cannot be saved until it is corrected or discarded.
-      {" "}<CommandButton command="battleData.discardText">Discard the unapplied text</CommandButton>
+      Fix before saving.
+      {" "}<CommandButton command="battleData.discardText">Discard unapplied text</CommandButton>
     </p>}
   </CommandScope>;
 }
@@ -403,7 +402,7 @@ function shown<Command>(form: BattleDataFormBase<Command>, id: string, value: st
 /** Why a field's text is not a value yet; the document holds it, so it is unsaved and a save refuses with this reason. */
 function HeldNote<Command>({ form, id }: { readonly form: BattleDataFormBase<Command>; readonly id: string }): JSX.Element | null {
   const held = form.snapshot.heldText[id];
-  return held === undefined ? null : <small role="alert"> Not saved yet: {held.message}.</small>;
+  return held === undefined ? null : <small role="alert"> Not saved: {held.message}</small>;
 }
 
 /** A one-line field, registered so a save applies its draft first. */
@@ -594,7 +593,7 @@ export function useLinkedFile(
               return;
             }
             if (!resolved.exists) {
-              missing ??= { path: resolved.path, message: "No matching file in the project folder." };
+              missing ??= { path: resolved.path, message: "Missing file" };
               continue;
             }
             path = resolved.path;
@@ -611,7 +610,7 @@ export function useLinkedFile(
         }
         if (!active) return;
         if (result.ok) { publish({ state: "found", bytes: result.value, path }); return; }
-        missing ??= { path, message: result.error.message };
+        missing ??= { path, message: result.error.code === "not-found" ? "Missing file" : result.error.message };
       }
       if (active) publish({ state: "missing", path: missing!.path, message: missing!.message });
     })();
@@ -668,9 +667,9 @@ export function LinkRow<Command>({ form, id, label, value, hint, kind, extension
   const rowId = commandPart(id);
   const rowCommands = useEditorCommands(useMemo(() => defineCommands<LinkRowCommandContext>([
     { id: `battleData.chooseFile.${rowId}`, label: `Choose ${label.toLowerCase()}…`, description: `Pick the ${label.toLowerCase()} file from the project. A cancelled picker changes nothing.`, category: "Edit" as const,
-      enabled: (context) => context.canChoose || "This host cannot choose a project file here, or the form is busy.", run: (context) => context.choose() },
+      enabled: (context) => context.canChoose || "Choosing unavailable", run: (context) => context.choose() },
     { id: `battleData.openFile.${rowId}`, label: `Open ${label.toLowerCase()}`, description: `Open the ${label.toLowerCase()} file in its own editor. Nothing in this file changes.`, category: "Go" as const,
-      enabled: (context) => context.canOpen || "There is no matching file to open, or the reference is missing.", run: (context) => context.open() },
+      enabled: (context) => context.canOpen || "No matching file", run: (context) => context.open() },
   ]), [rowId, label]), {
     canChoose: navigation.pickAsset !== undefined && !busy && !form.locked,
     canOpen: canOpen && linked.state === "found",
@@ -691,9 +690,9 @@ export function LinkRow<Command>({ form, id, label, value, hint, kind, extension
       {canOpen && <CommandButton command={`battleData.openFile.${rowId}`} aria-label={`Open ${label.toLowerCase()}`}>Open</CommandButton>}
     </p>
     {linked.state === "checking" && <p role="status">Checking {drafts[id]?.text ?? value}…</p>}
-    {linked.state === "collision" && <p role="status">{linked.message} The reference is kept as typed; rename one of the files.</p>}
-    {linked.state === "invalid" && <p role="status">{linked.message} The reference is kept as typed. Choose the file, or type a file inside this folder.</p>}
-    {linked.state === "missing" && <p role="status">{linked.path} is not in the project ({linked.message}). The reference is kept as typed.</p>}
+    {linked.state === "collision" && <p role="status">{linked.message} Rename one file.</p>}
+    {linked.state === "invalid" && <p role="status">{linked.message} Reference kept.</p>}
+    {linked.state === "missing" && <p role="status">{linked.message}: {linked.path}</p>}
     {linked.state === "found" && children}
   </CommandScope>;
 }

@@ -136,7 +136,7 @@ export function itemCapabilityEnabled(fields: Pick<Item, ItemCapabilityId>, id: 
 /** What the stored flags currently make this item, in game-author words; empty when no capability is on. */
 export function itemCapabilitySummary(fields: Pick<Item, ItemCapabilityId>): string {
   const enabled = ITEM_CAPABILITIES.filter((capability) => fields[capability.id] === 1).map((capability) => capability.label.toLowerCase());
-  if (enabled.length === 0) return "No capability is on yet.";
+  if (enabled.length === 0) return "No uses";
   if (enabled.length === 1) return `${enabled[0]} is on.`;
   return `${enabled.slice(0, -1).join(", ")} and ${enabled.at(-1)} are on.`;
 }
@@ -149,7 +149,7 @@ export function itemCapabilitySummary(fields: Pick<Item, ItemCapabilityId>): str
 export function itemEligibilityIssue(fields: Pick<Item, "usedBy" | "allowedCharacters">): string | null {
   if (fields.usedBy !== 1) return null;
   if (fields.allowedCharacters.some((name) => name.trim() !== "")) return null;
-  return "Choose at least one character in the list, or allow every character, before limiting this item.";
+  return "Name a character";
 }
 
 /** Whether a stored flag edit would leave "only listed characters" selected with no name at all. */

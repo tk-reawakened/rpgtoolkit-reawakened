@@ -133,7 +133,7 @@ test("fight-background view keeps picker cancellation inert and exposes all six 
     for (const label of ["Background picture file", "Battle music file", "Menu cursor sound file", "Menu choice sound file", "Fighter ready sound file", "Action unavailable sound file"]) {
       ok(root.querySelector(`input[aria-label="${label}"]`), `missing ${label}`);
     }
-    ok(root.textContent?.includes("Audio audition is unavailable in this host."));
+    ok(root.textContent?.includes("Audio preview unavailable"));
     await act(() => button(root, "Choose battle music").click());
     await settle();
     equal(opened.document.getSnapshot().music, "battle.mid", "cancelling the picker does not change the stored value");
@@ -318,7 +318,7 @@ test("the linked status effect is described from its saved file, opens through t
     await settle();
     deepEqual(view.opened, [STE]);
     await type(field(view.root, "Status effect file"), "gone.ste");
-    await until(() => view.root.textContent?.includes("StatusE/gone.ste is not in the project") === true, "a missing linked file is reported");
+    await until(() => view.root.textContent?.includes("Missing file: StatusE/gone.ste") === true, "a missing linked file is reported");
     equal(view.doc.getSnapshot().statusEffect, "gone.ste", "the reference is kept as typed");
     ok(button(view.root, "Open status effect").disabled);
   } finally { view.dispose(); }
@@ -419,7 +419,7 @@ test("a refused field refuses the view's save with its reason and offers to disc
     await settle();
     ok(view.root.textContent?.includes("Nothing was saved"), "the save says it did not happen");
     deepEqual(view.host.bytesOf(SPC), fireball, "the file kept its bytes");
-    const discard = [...view.root.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard the unapplied text");
+    const discard = [...view.root.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard unapplied text");
     ok(discard, "the author can discard the refused text");
     await act(() => discard.click());
     await settle();
@@ -439,7 +439,7 @@ test("a linked file is found the way the game resolves it: a different case, or 
     await type(field(view.root, "Status effect file"), "burn");
     await until(() => view.root.textContent?.includes("Burn: 3 rounds") === true, "a reference without its extension resolves");
     const statusRow = field(view.root, "Status effect file").closest("fieldset");
-    ok(statusRow !== null && !statusRow.textContent?.includes("is not in the project"), "the status effect row reports nothing missing");
+    ok(statusRow !== null && !statusRow.textContent?.includes("Missing file: "), "the status effect row reports nothing missing");
   } finally { view.dispose(); }
 });
 
@@ -447,7 +447,7 @@ test("a reference that steps out of its folder is named as such at once, never l
   const view = await mountWithPending({ [SPC]: fireball, [STE]: burn });
   try {
     await type(field(view.root, "Status effect file"), "../burn.ste");
-    await until(() => view.root.textContent?.includes("cannot step out of its folder") === true, "the form explains the reference");
+    await until(() => view.root.textContent?.includes("Stay inside folder.") === true, "the form explains the reference");
     ok(!view.root.textContent?.includes("Checking"), "no read was sent, so nothing waits on one");
     equal(button(view.root, "Open status effect").disabled, true);
   } finally { view.dispose(); }
@@ -457,7 +457,7 @@ test("a Choose replaces the text that was typed, so the field and Save agree wit
   const view = await mountWithPending({ [SPC]: fireball, [STE]: burn }, "burn.ste");
   try {
     await type(field(view.root, "Status effect file"), "not-a-file");
-    ok(view.root.textContent?.includes("is not in the project"), "the typed reference is reported as missing");
+    ok(view.root.textContent?.includes("Missing file: "), "the typed reference is reported as missing");
     await act(() => button(view.root, "Choose status effect").click());
     await settle();
     equal(field(view.root, "Status effect file").value, "burn.ste");
@@ -470,7 +470,7 @@ test("a decimal that would round into a whole number is refused, not silently ro
   const view = await mountWithPending({ [SPC]: fireball, [STE]: burn });
   try {
     await type(field(view.root, "Damage (FP)"), "2147483646.99999999");
-    ok(view.root.textContent?.includes("a decimal point or an exponent would be rounded"));
+    ok(view.root.textContent?.includes("whole numbers only"));
     equal(view.doc.getSnapshot().damage, 12, "the document kept its value");
     deepEqual(view.doc.serialize(), fireball);
   } finally { view.dispose(); }
@@ -577,7 +577,7 @@ test("text a field cannot store is held in the document: unsaved, every save ref
     ok(!saved.ok && saved.failure.message.includes("not a value yet"), "any save, autosave included, refuses with the reason");
     deepEqual(view.host.bytesOf(SPC), fireball, "and writes nothing");
     equal(field(view.root, "Damage (FP)").value, "9999999999", "the text stays for the author");
-    ok(view.root.textContent?.includes("Not saved yet"), "the field says why");
+    ok(view.root.textContent?.includes("Not saved: "), "the field says why");
   } finally { view.dispose(); }
 });
 
@@ -614,7 +614,7 @@ test("a status reference without its extension resolves as the runtime does, and
     await act(() => { const input = field(root, "Status effect file"); input.value = "burn"; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); });
     await until(() => root.textContent?.includes("Burn: 3 rounds") === true, "an extensionless status resolves, as the runtime appends .ste");
     await act(() => { const input = field(root, "Program file"); input.value = "fireball"; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); });
-    await until(() => root.textContent?.includes("Prg/fireball is not in the project") === true, "an extensionless program is not completed");
+    await until(() => root.textContent?.includes("Missing file: Prg/fireball") === true, "an extensionless program is not completed");
     const programs = field(root, "Program file").closest("fieldset");
     ok(programs !== null);
     equal(button(programs as HTMLElement, "Open program").disabled, true, "Open is never offered for a file the game will not load");
@@ -624,7 +624,7 @@ test("a status reference without its extension resolves as the runtime does, and
     equal(field(root, "Status effect file").value, " burn ", "and the stored text is not rewritten");
     // A program is loaded by its exact text: a space around the name is another file, not the one that exists.
     await act(() => { const input = field(root, "Program file"); input.value = " fireball.prg"; input.dispatchEvent(new Event("input", { bubbles: true })); input.dispatchEvent(new Event("change", { bubbles: true })); });
-    await until(() => root.textContent?.includes("Prg/ fireball.prg is not in the project") === true, "a padded program reference is looked up exactly and is not found");
+    await until(() => root.textContent?.includes("Missing file: Prg/ fireball.prg") === true, "a padded program reference is looked up exactly and is not found");
     equal(button(programs as HTMLElement, "Open program").disabled, true, "and Open is not offered for it");
   } finally { handle.dispose(); root.remove(); }
 });
@@ -646,7 +646,7 @@ test("Save my version goes through the same guard: text a field refuses is not s
     await act(() => { button(view.root, "Save my version").click(); });
     await settle();
     deepEqual(view.host.bytesOf(SPC), theirs, "the other version was not replaced around the refused text");
-    ok(view.root.textContent?.includes("Nothing was saved"), "and the form says so");
+    ok(view.root.textContent?.includes("Not saved: fix smpCost"), "and the form says so");
     ok(view.doc.getSnapshot().conflict !== null, "the conflict is kept: nothing was adopted or written, so both versions are still the author's to choose between");
     ok([...view.root.querySelectorAll("button")].some((candidate) => candidate.textContent === "Use the version on disk"), "and the other choice is still offered");
   } finally { view.dispose(); }
@@ -667,7 +667,7 @@ test("the form's Save takes every view of the document into account, not only it
     await act(() => button(view.root, "Save").click());
     await settle();
     deepEqual(view.host.bytesOf(SPC), fireball, "nothing was written around the other view's text");
-    ok(view.root.textContent?.includes("Nothing was saved: a field in another view"), "and the form says why");
+    ok(view.root.textContent?.includes("Not saved: a field in another view"), "and the form says why");
     second();
     await act(() => button(view.root, "Save").click());
     await settle();
@@ -915,7 +915,7 @@ test("a listing miss cannot fall back to a host's Unicode-folding read", async (
   });
   try {
     await type(field(root, "Status effect file"), "CAFÉ.ste");
-    await until(() => root.textContent?.includes("CAFÉ.ste is not in the project") === true, "the ASCII resolver reports the file missing");
+    await until(() => root.textContent?.includes("CAFÉ.ste") && root.textContent.includes("Missing file: ") === true, "the ASCII resolver reports the file missing");
     equal(reads.some((path) => /caf[éÉ]\.ste$/i.test(path)), false, "no raw read can reopen the missing reference");
     equal(button(root, "Open status effect").disabled, true);
   } finally { handle.dispose(); root.remove(); }
@@ -994,7 +994,7 @@ const hasButton = (root: HTMLElement, label: string): boolean => [...root.queryS
 test("a plain picture or sound the host cannot open shows no Open, while its picker and checks stay", async () => {
   const view = await mountLinks({ image: "shot.png", music: "battle.wav", selectSound: "missing.png" }, { "Bitmap/shot.png": new Uint8Array([137, 80, 78, 71]), "Media/battle.wav": WAV_HEADER }, { audio: true });
   try {
-    await until(() => view.root.textContent?.includes("Media/missing.png is not in the project") === true, "a missing link is still diagnosed");
+    await until(() => view.root.textContent?.includes("Missing file: Media/missing.png") === true, "a missing link is still diagnosed");
     equal(hasButton(view.root, "Open background picture"), false, "a found PNG has no editor to open in");
     equal(hasButton(view.root, "Open battle music"), false, "a found WAV has no editor to open in");
     equal(hasButton(view.root, "Open menu cursor sound"), false, "an unknown name offers nothing to open either");
@@ -1022,7 +1022,7 @@ test("an empty or missing picture link offers Open only as far as its file types
     equal(button(view.root, "Open background picture").disabled, true, "a picture may be a .tbm, which opens");
     equal(hasButton(view.root, "Open battle music"), false, "no sound type this host opens");
     await type(field(view.root, "Background picture file"), "gone.tbm");
-    await until(() => view.root.textContent?.includes("Bitmap/gone.tbm is not in the project") === true, "a missing tile bitmap is reported");
+    await until(() => view.root.textContent?.includes("Missing file: Bitmap/gone.tbm") === true, "a missing tile bitmap is reported");
     equal(button(view.root, "Open background picture").disabled, true, "a missing file cannot be opened");
   } finally { view.dispose(); }
 });

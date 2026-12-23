@@ -73,7 +73,7 @@ const CAPABILITY_COMMANDS = ITEM_CAPABILITIES.map((capability) => ({
   description: `${capability.summary} This turns the capability on or off. It changes only the stored ${capability.label.toLowerCase()} flag: the fields it owns keep their values and return when it is turned on again.`,
   category: "Edit" as const,
   enabled: (context: ItemWorkspaceCommandContext): true | string =>
-    context.item === null ? "Open an item to change its capabilities."
+    context.item === null ? "Open an item"
       : context.readOnlyReason ?? true,
   run: (context: ItemWorkspaceCommandContext) => {
     const item = context.item;
@@ -96,8 +96,8 @@ const REFERENCE_COMMANDS = ([
   description: `Choose ${purpose} from the project. A cancelled picker changes nothing; a failure keeps the current reference and shows why.`,
   category: "Edit" as const,
   enabled: (context: ItemWorkspaceCommandContext): true | string =>
-    context.item === null ? "Open an item to choose its references."
-      : context.readOnlyReason ?? (context.pickerAvailable ? true : "This host has no asset picker; type the reference instead."),
+    context.item === null ? "Open an item"
+      : context.readOnlyReason ?? (context.pickerAvailable ? true : "Type a reference"),
   run: (context: ItemWorkspaceCommandContext) => {
     if (kind === "animations" || kind === "programs") context.choose(field as ItemReferenceField);
   },
@@ -146,10 +146,10 @@ export const ITEM_WORKSPACE_COMMANDS = defineCommands<ItemWorkspaceCommandContex
     description: "Chooses whether every character may equip the item or only the listed ones. It changes the eligibility flag only; names already in the list stay stored. Choosing listed characters needs at least one name.",
     category: "Edit",
     enabled: (context) => {
-      if (context.item === null) return "Open an item to change who may equip it.";
+      if (context.item === null) return "Open an item";
       if (context.readOnlyReason !== null) return context.readOnlyReason;
       if (context.item.usedBy === 0 && !context.item.allowedCharacters.some((name) => name.trim() !== "")) {
-        return "Type at least one character name before limiting the item to listed characters.";
+        return "Name a character";
       }
       return true;
     },
@@ -165,11 +165,11 @@ export const ITEM_WORKSPACE_COMMANDS = defineCommands<ItemWorkspaceCommandContex
     description: "Makes a new file for the reference field you last focused and stores it there, so the item points at a file that exists. The host asks where to put it and what to call it, then writes it through the same New command as the project tree; cancelling or a refusal keeps the current reference and says why. Nothing is created when the host cannot make that kind of file.",
     category: "Edit",
     enabled: (context) => {
-      if (context.item === null) return "Open an item to create its references.";
+      if (context.item === null) return "Open an item";
       if (context.readOnlyReason !== null) return context.readOnlyReason;
       const field = context.activeReference;
-      if (field === null) return "Focus a reference field first.";
-      return context.canCreate(field) ? true : "This host cannot create that kind of file.";
+      if (field === null) return "Focus a reference";
+      return context.canCreate(field) ? true : "Creation unavailable";
     },
     run: (context) => {
       if (context.activeReference !== null) context.createReference(context.activeReference);
@@ -181,11 +181,11 @@ export const ITEM_WORKSPACE_COMMANDS = defineCommands<ItemWorkspaceCommandContex
     description: "Opens the item reference in the field you last focused, in its own editor. A cancelled visit changes nothing; a host that cannot open it says why. Type a reference or choose one first.",
     category: "Edit",
     enabled: (context) => {
-      if (context.item === null) return "Open an item to open its references.";
+      if (context.item === null) return "Open an item";
       const field = context.activeReference;
-      if (field === null) return "Focus a reference field first.";
-      if (context.reference(field).trim() === "") return "This reference field is empty.";
-      return context.canOpen ? true : "This host cannot open that reference.";
+      if (field === null) return "Focus a reference";
+      if (context.reference(field).trim() === "") return "No reference";
+      return context.canOpen ? true : "Opening unavailable";
     },
     run: (context) => {
       if (context.activeReference !== null) context.openReference(context.activeReference);

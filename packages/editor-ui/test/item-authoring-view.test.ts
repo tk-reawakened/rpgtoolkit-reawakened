@@ -105,7 +105,7 @@ test("a capability switch changes only its flag and an inactive section keeps it
   const { doc, el, close } = await open(INVENTORY);
   await act(() => { tabs(el)[2]!.click(); });
   equal(selected(el), "Equipment");
-  ok(el.textContent?.includes("The Equipable capability is off"));
+  ok(el.textContent?.includes("Equipable is off"));
   await type(el, "Health (HP)", "10");
   equal(doc.getSnapshot().item?.equipBonus[0], 10, "the bonus is stored");
   await runCommand(el, "item.toggleEquipable");
@@ -115,7 +115,7 @@ test("a capability switch changes only its flag and an inactive section keeps it
   equal(doc.getSnapshot().item?.equipable, 0);
   equal(doc.getSnapshot().item?.equipBonus[0], 10, "turning the capability off kept the bonus");
   equal(input(el, "Health (HP)")?.disabled, true);
-  ok(el.textContent?.includes("The Equipable capability is off"));
+  ok(el.textContent?.includes("Equipable is off"));
   await runCommand(el, "item.toggleEquipable");
   equal(input(el, "Health (HP)")?.value, "10", "re-enabling shows the same value");
   close();
@@ -179,7 +179,7 @@ test("board and menu/battle uses are independent sections with their own program
 
   await act(() => { tabs(el)[3]!.click(); });
   equal(selected(el), "Board");
-  ok(!el.textContent?.includes("The Board-usable capability is off"));
+  ok(!el.textContent?.includes("Board-usable is off"));
   await type(el, "Board program", "Prg/glow.prg");
   await type(el, "Activation program", "Prg/talk.prg");
   equal(doc.getSnapshot().item?.multitaskProgram, "Prg/glow.prg");
@@ -196,7 +196,7 @@ test("board and menu/battle uses are independent sections with their own program
   equal(doc.getSnapshot().item?.menuUsable, 0);
   equal(input(el, "Menu HP change")?.disabled, true);
   equal(doc.getSnapshot().item?.menuUseHp, -5, "an inactive menu use keeps its signed effect");
-  ok(el.textContent?.includes("The Menu-usable capability is off"));
+  ok(el.textContent?.includes("Menu-usable is off"));
   await runCommand(el, "item.toggleMenuUsable");
   equal(input(el, "Menu HP change")?.value, "-5");
   close();

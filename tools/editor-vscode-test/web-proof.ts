@@ -4115,7 +4115,7 @@ export async function runVscodeBattleDataProof(page: Page, expect: Expect, workb
   const backgroundBytesBefore = await host.readBacking(backgroundPath);
   const backgroundFrame = await openProjectFile(page, backgroundPath, expect, '[data-tkr-editor="Fight background"]');
   const backgroundPanel = backgroundFrame.locator('[data-tkr-editor="Fight background"]');
-  await expect(backgroundPanel).toContainText("Audio audition is unavailable in this host.");
+  await expect(backgroundPanel).toContainText("Audio preview unavailable");
   const chooseBattleMusic = backgroundPanel.getByRole("button", { name: "Choose battle music", exact: true });
   await chooseBattleMusic.click();
   const audioPicker = page.locator(".quick-input-widget:visible");
@@ -4163,5 +4163,5 @@ export async function runVscodeBattleDataProof(page: Page, expect: Expect, workb
   for (const [label, value] of backgroundFields) await expect(reopenedBackground.getByLabel(`${label} file`, { exact: true })).toHaveValue(value);
   expect([...await host.readBacking(backgroundPath)]).toEqual([...expectedBackground]);
   expect(backgroundBytesBefore).not.toEqual(expectedBackground);
-  await expect(reopenedBackground).toContainText("Audio audition is unavailable in this host.");
+  await expect(reopenedBackground).toContainText("Audio preview unavailable");
 }

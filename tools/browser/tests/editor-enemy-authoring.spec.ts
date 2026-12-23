@@ -140,7 +140,7 @@ test('an enemy authors combat, moves, tactics, rewards and battle art, then save
   await expect(families.getByRole('button', { name: 'Idle', exact: true })).toHaveCount(0);
   await expect(families.getByRole('button', { name: 'Battle', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await retype(page, 'Rest animation file', ANIMATION);
-  await expect(editor.getByText(/Enemy change recorded|Graphics change recorded/).first()).toBeVisible();
+  await expect(editor.getByText(/Unsaved enemy change|Graphics change recorded/).first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Save active editor', exact: true }).click();
   await expect(page.getByRole('tab', { name: new RegExp(`^${ENEMY.replaceAll('.', '\\.')}$`) })).toBeVisible();
