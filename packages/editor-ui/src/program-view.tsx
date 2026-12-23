@@ -393,6 +393,11 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const [resolving, setResolving] = useState(false);
   const entries = useMemo(() => reference ?? commandReference(), [reference]);
   const visible = useMemo(() => filterCommandReference(entries, query), [entries, query]);
+  // A command the search has filtered out is no longer on screen, so Insert and Help must not still act on it.
+  const search = (next: string): void => {
+    setQuery(next);
+    if (chosen !== null && !filterCommandReference(entries, next).includes(chosen)) setChosen(null);
+  };
   // TOOL-14: where a definition, reference or built-in leads. The surface keeps one object; it reads the latest props.
   const navigationTargets = useRef({ entries, openLocation });
   navigationTargets.current = { entries, openLocation };
@@ -1077,7 +1082,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
             </div>
             <label>
               Find a command
-              <input ref={referenceSearch} type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
+              <input ref={referenceSearch} type="search" value={query} onInput={(event) => search(event.currentTarget.value)} />
             </label>
             <ul data-editor-commands="exclude" class="tkr-program-reference-list">
               {visible.map((entry) => (
