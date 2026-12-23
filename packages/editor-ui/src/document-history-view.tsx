@@ -69,11 +69,29 @@ function entryLabel(entry: DocumentHistoryEntry, withPath: boolean): string {
   return `${new Date(entry.savedAt).toLocaleString()} · ${withPath ? `${entry.path} · ` : ""}${REASON_LABEL[entry.reason]} · ${sizeText(entry.size)}${merged}${entry.groupId === null ? "" : " · in a group"}`;
 }
 
+/** Whether restoring this group acts on the file. A restore's own group also lists the files it left alone. */
+const groupActsOn = (group: CheckpointGroup, file: CheckpointGroup["files"][number]): boolean =>
+  group.reason !== "before-restore" || file.status === "written";
+
+/** Whether the file was absent at the moment the group holds, so restoring the group removes it. */
+const wasAbsent = (group: CheckpointGroup, file: CheckpointGroup["files"][number]): boolean =>
+  groupActsOn(group, file) && (group.reason === "named" ? file.after : file.before) === null;
+
+/** Each distinct failure once, naming the files it happened to. */
+function failureTexts(report: GroupRestoreReport): readonly string[] {
+  const paths = new Map<string, string[]>();
+  for (const file of report.files) {
+    if (file.result !== "failed") continue;
+    const message = file.message ?? "Restore failed.";
+    paths.set(message, [...(paths.get(message) ?? []), ...(file.path === "" || message.includes(file.path) ? [] : [file.path])]);
+  }
+  return [...paths].map(([message, files]) => files.length === 0 ? message : `${files.join(", ")}: ${message}`);
+}
+
 /** What restoring a checkpoint does: it covers every file listed, and a file that did not exist then is removed. */
 function groupConsequence(group: CheckpointGroup): string {
-  // A restore's own group also lists the files it left alone, and restoring it leaves them alone again.
-  const files = group.reason === "before-restore" ? group.files.filter((file) => file.status === "written") : group.files;
-  const removed = files.filter((file) => (group.reason === "named" ? file.after : file.before) === null).length;
+  const files = group.files.filter((file) => groupActsOn(group, file));
+  const removed = files.filter((file) => wasAbsent(group, file)).length;
   const restored = files.length - removed;
   const count = (files: number): string => `${files} file${files === 1 ? "" : "s"}`;
   const parts = [...(restored > 0 ? [`restores ${count(restored)}`] : []), ...(removed > 0 ? [`removes ${count(removed)}`] : [])];
@@ -238,6 +256,9 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   const choose = async (id: string): Promise<void> => {
     clearSelection();
     setSelected(id);
+    // Cleared now, not when the preview arrives: by then the line can hold the result of an earlier restore. In
+    // Checkpoints it can hold the instruction to choose this very checkpoint, so it stays.
+    if (tab !== "checkpoints") setStatus("");
     const started = turn.current;
     try {
       if (tab === "checkpoints") {
@@ -253,7 +274,6 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       if (started !== turn.current) return;
       if (preview === null) { setStatus("That history entry no longer exists."); return; }
       setShown({ path: preview.entry.path, bytes: preview.bytes, description: new Date(preview.entry.savedAt).toLocaleString() });
-      setStatus("");
     } catch (error) { if (started === turn.current) say(error); }
   };
   const showGroupFile = async (group: CheckpointGroup, path: string): Promise<void> => {
@@ -288,12 +308,12 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     } catch (error) { if (started === previewTurn.current) say(error); }
   };
 
-  const openReview = async (...[owner, request]: Parameters<OpenCurationReview>): Promise<void> => {
+  const openReview = async (started: number, ...[owner, request]: Parameters<OpenCurationReview>): Promise<void> => {
     if (openCurationReview === null) throw new Error("This history replacement requires the original game's Tileset Curator.");
     const problem = await openCurationReview(owner, request);
     if (problem === null) {
-      setStatus("");
-      setReport(null);
+      // A review opened for an earlier selection leaves this selection's own report and status alone.
+      if (started === turn.current) { setStatus(""); setReport(null); }
       reload();
     } else setStatus(problem);
   };
@@ -306,7 +326,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       const protection = outcome.files.find((file) => file.result === "curation-review-required");
       if (protection?.result === "curation-review-required" && openCurationReview !== null) {
         if (timelineId !== null) {
-          await openReview(originalCurationOwner(protection.path, protection.curationGroups), { action: "history-review", source: { kind: "timeline", entryId: timelineId } });
+          await openReview(started, originalCurationOwner(protection.path, protection.curationGroups), { action: "history-review", source: { kind: "timeline", entryId: timelineId } });
         } else {
           setStatus(`Nothing was restored. Select ${protection.path} in the checkpoint and confirm Restore to review that path in the curator.`);
         }
@@ -314,7 +334,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       }
       const finished = outcome.restoreGroupId === null ? "Nothing was restored." : "Restore finished. It was recorded as its own group, so it can be undone.";
       // Without the report on screen, the status is the only place a failure can be read.
-      const failures = started === turn.current ? [] : new Set(outcome.files.flatMap((file) => file.result === "failed" ? [file.message ?? `${file.path} failed.`] : []));
+      const failures = started === turn.current ? [] : failureTexts(outcome);
       setStatus([finished, ...failures].join(" "));
       reload();
     } catch (error) { say(error); }
@@ -328,14 +348,14 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
         if (!listed.ok) throw new Error(listed.error.message);
         const group = listed.value.find((entry): entry is CheckpointGroup => entry.id === id && "files" in entry);
         if (group?.schema === 4 && group.curationOwner !== null) {
-          await openReview(group.curationOwner, { action: "recover", groupId: id, mode: "inverse", repairPaths: [], adoptPaths: [] });
+          await openReview(started, group.curationOwner, { action: "recover", groupId: id, mode: "inverse", repairPaths: [], adoptPaths: [] });
           return;
         }
         if (path !== null && group?.files.some((file) => file.path === path) === true) {
           const protection = await workspace.checkpoints.curationProtection(path);
           if (!protection.ok) throw new Error(protection.error.message);
           if (protection.value !== null) {
-            await openReview(originalCurationOwner(path, protection.value.groups), { action: "history-review", source: { kind: "checkpoint", groupId: id, path } });
+            await openReview(started, originalCurationOwner(path, protection.value.groups), { action: "history-review", source: { kind: "checkpoint", groupId: id, path } });
             return;
           }
         }
@@ -500,7 +520,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     {selectedGroup !== undefined && <section aria-label="Checkpoint contents">
       <h3>{selectedGroup.name ?? selectedGroup.reason}</h3>
       <ul>{selectedGroup.files.map((file) => <li key={file.path}>
-        <button type="button" data-editor-commands="exclude" aria-pressed={groupPath === file.path} onClick={() => void showGroupFile(selectedGroup, file.path)}>{file.path}{(selectedGroup.reason === "named" ? file.after : file.before) === null ? " (did not exist)" : ""}</button>
+        <button type="button" data-editor-commands="exclude" aria-pressed={groupPath === file.path} onClick={() => void showGroupFile(selectedGroup, file.path)}>{file.path}{wasAbsent(selectedGroup, file) ? " (did not exist)" : ""}</button>
         {` · ${file.status.replace(/-/g, " ")}`}
       </li>)}</ul>
       {selectedGroup.uncovered.length > 0 && <div><p>History does not keep these files, so they cannot be restored:</p>

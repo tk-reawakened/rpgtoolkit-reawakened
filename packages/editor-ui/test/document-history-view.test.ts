@@ -199,6 +199,124 @@ test("a preview that arrives after the document changed is not shown (#5271)", a
   ok(fixture.el.querySelector("select[aria-label='Compare with']") === null);
 });
 
+/** Hold a method's answers until released, so a test can change the selection first. */
+function hold(owner: object, name: string, answer?: () => unknown): { release(): Promise<void> } {
+  const target = owner as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  const original = target[name]!.bind(owner);
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let settled = (): void => {};
+  const done = new Promise<void>((resolve) => { settled = resolve; });
+  target[name] = async (...args) => {
+    await held;
+    try { return answer === undefined ? await original(...args) : answer(); } finally { settled(); }
+  };
+  return { release: async () => { release(); await act(async () => { await done; await yieldTurn(); await yieldTurn(); }); } };
+}
+
+/** Two saved versions of the document and one of another, chosen in Project so both can be selected. */
+async function twoVersions(t: { after(done: () => void): void }): Promise<Fixture> {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  await fixture.workspace.history.keep(OTHER, exampleMain(9), "before-delete");
+  show(fixture);
+  await click(fixture.el, "Project", () => buttonWithOrNull(fixture.el, "before a delete") !== null);
+  await clickRow(fixture.el, "before a run");
+  return fixture;
+}
+const statusOf = (fixture: Fixture): string => [...fixture.el.querySelectorAll(".tkr-history > [role=status]")].map((item) => item.textContent).join(" ");
+
+test("a comparison that arrives after another version was chosen is not shown (#5284)", async (t) => {
+  const fixture = await twoVersions(t);
+  await settleUntil(() => fixture.el.querySelector("select[aria-label='Compare with']") !== null, "the comparison choice");
+  const late = hold(fixture.host.fs, "read");
+  const select = fixture.el.querySelector<HTMLSelectElement>("select[aria-label='Compare with']")!;
+  await act(() => { select.value = "current"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+  await clickRow(fixture.el, "before a delete");
+  await late.release();
+  await settleUntil(() => fixture.el.querySelectorAll(".tkr-history-preview").length > 0, "the new version's preview");
+  equal(fixture.el.querySelectorAll(".tkr-history-preview").length, 1, "only the new version is shown");
+});
+
+test("a preview error that arrives after another version was chosen is not shown (#5284)", async (t) => {
+  const fixture = await twoVersions(t);
+  const store = fixture.workspace.history;
+  const preview = store.preview.bind(store);
+  const late = hold(store, "preview", () => { throw new Error("Old version unreadable"); });
+  await clickRow(fixture.el, "before a delete");
+  store.preview = preview;
+  await clickRow(fixture.el, "before a run");
+  await late.release();
+  ok(!statusOf(fixture).includes("Old version unreadable"));
+});
+
+test("a restore that finishes after another version was chosen names the file that failed and shows no report (#5284)", async (t) => {
+  const fixture = await twoVersions(t);
+  const late = hold(fixture.workspace, "restoreHistoryEntry",
+    () => ({ groupId: "g", restoreGroupId: null, files: [{ path: PATH, result: "failed", message: "Disk full." }] }));
+  await click(fixture.el, "Restore this version", () => buttonWithOrNull(fixture.el, "Confirm restore") !== null);
+  await act(() => { buttonWith(fixture.el, "Confirm restore").click(); });
+  await clickRow(fixture.el, "before a delete");
+  await late.release();
+  ok(fixture.el.querySelector("[aria-label='Restore report']") === null, "its Undo and Retry are not offered beside another version");
+  equal(statusOf(fixture), `Nothing was restored. ${PATH}: Disk full.`);
+});
+
+test("a curator review that opens after another version was chosen leaves that version's report alone (#5284)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  await fixture.workspace.history.keep(OTHER, exampleMain(9), "before-delete");
+  let opened = (): void => {};
+  const opening = new Promise<null>((resolve) => { opened = () => resolve(null); });
+  let asked = false;
+  const answers = [
+    { groupId: "g", restoreGroupId: null, files: [{ path: PATH, result: "curation-review-required", message: "Review first.", curationGroups: [{ id: "c", owner: { mainPath: PATH, projectFolder: "" } }] }] },
+    { groupId: "h", restoreGroupId: null, files: [{ path: OTHER, result: "failed", message: "Disk full." }] },
+  ];
+  (fixture.workspace as unknown as { restoreHistoryEntry: () => Promise<unknown> }).restoreHistoryEntry = async () => answers.shift();
+  void act(() => {
+    mountHistory(fixture.el, { workspace: fixture.workspace, files: fixture.host.fs, activePath: PATH, openCurationReview: () => { asked = true; return opening; } });
+  });
+  await click(fixture.el, "Project", () => buttonWithOrNull(fixture.el, "before a delete") !== null);
+  const restoreRow = async (row: string, finished: () => boolean): Promise<void> => {
+    await clickRow(fixture.el, row);
+    await click(fixture.el, "Restore this version", () => buttonWithOrNull(fixture.el, "Confirm restore") !== null);
+    await click(fixture.el, "Confirm restore", finished);
+  };
+  const report = (): string => fixture.el.querySelector("[aria-label='Restore report']")?.textContent ?? "";
+  await restoreRow("before a run", () => asked);
+  await restoreRow("before a delete", () => report().includes("Disk full."));
+  await act(async () => { opened(); await yieldTurn(); await yieldTurn(); });
+  match(report(), /Disk full\./, "the report on screen belongs to the version chosen now");
+  equal(statusOf(fixture), "Nothing was restored.");
+});
+
+test("choosing a checkpoint keeps the message that led to it (#5284)", async (t) => {
+  const fixture = await twoVersions(t);
+  await click(fixture.el, "Create project checkpoint", () => buttonWithOrNull(fixture.el, "named checkpoint") !== null);
+  const said = statusOf(fixture);
+  match(said, /saved: /);
+  await clickRow(fixture.el, "named checkpoint");
+  await settle();
+  equal(statusOf(fixture), said);
+});
+
+test("a document switch in Project or Checkpoints keeps the selection and drops only the confirmation (#5284)", async (t) => {
+  const fixture = await twoVersions(t);
+  await fixture.workspace.createNamedCheckpoint("Before the cave");
+  for (const [timeline, row, path] of [["Project", "before a run", OTHER], ["Checkpoints", "Before the cave", PATH]] as const) {
+    await click(fixture.el, timeline, () => buttonWithOrNull(fixture.el, row) !== null);
+    await clickRow(fixture.el, row);
+    await click(fixture.el, "Delete from history", () => buttonWithOrNull(fixture.el, "Confirm delete") !== null);
+    show({ ...fixture, activePath: path });
+    await settle();
+    ok(buttonWithOrNull(fixture.el, "Confirm delete") === null, `${timeline}: the confirmation is dropped`);
+    equal(buttonWith(fixture.el, row).getAttribute("aria-pressed"), "true", `${timeline}: the selection stays`);
+  }
+});
+
 test("Cancel returns focus to the action that asked, and restore sits above the preview (#5271)", async (t) => {
   const fixture = await setUp();
   t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
@@ -264,6 +382,34 @@ test("a restore's own checkpoint does not count a file it left alone (#5271)", a
   }
   deepEqual(said.sort(), ["Whole checkpoint: restores 1 file", "Whole checkpoint: restores 2 files", "Whole checkpoint: restores 3 files"],
     "the undo wrote one file, the first restore two, and the named checkpoint holds all three");
+});
+
+test("a file a restore kept is not described as missing (#5284)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  const path = "Prg/one.prg";
+  const write = async (text: string): Promise<void> => { ok((await fixture.host.fs.write(path, new TextEncoder().encode(text))).ok); };
+  await write("first");
+  const named = await fixture.workspace.createNamedCheckpoint("Before the cave");
+  await write("second");
+  const first = await fixture.workspace.restoreHistoryGroup(named.id);
+  await write("third");
+  await fixture.workspace.restoreHistoryGroup(first.restoreGroupId!);
+  const listed = await fixture.workspace.checkpoints.list();
+  ok(listed.ok);
+  const kept = listed.value.find((group) => "files" in group && group.files.some((file) => file.path === path && file.status === "kept-changed"));
+  ok(kept !== undefined && "files" in kept && kept.files.find((file) => file.path === path)!.before === null, "the group records no earlier bytes for the kept file");
+  show(fixture);
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Before the cave") !== null);
+  let seen = false;
+  for (const row of fixture.el.querySelectorAll<HTMLButtonElement>("ol[aria-label='History entries'] button")) {
+    await act(() => { row.click(); });
+    const item = [...fixture.el.querySelectorAll("[aria-label='Checkpoint contents'] li")].find((candidate) => candidate.textContent?.startsWith(path) === true && candidate.textContent.includes("kept changed"));
+    if (item === undefined) continue;
+    seen = true;
+    equal(item.textContent, `${path} · kept changed`);
+  }
+  ok(seen, "the kept file is listed");
 });
 
 test("creating a checkpoint does not carry the chosen document version into Checkpoints (#5271)", async (t) => {
