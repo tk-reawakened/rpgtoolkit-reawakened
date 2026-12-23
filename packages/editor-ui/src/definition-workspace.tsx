@@ -241,8 +241,8 @@ export function ItemWorkspace(props: DefinitionWorkspaceProps) {
     section,
     show: setSection,
     item: snapshot.item,
-    readOnlyReason: snapshot.readOnly?.message ?? (snapshot.conflict !== null ? "Resolve the external-change conflict before editing this item."
-      : snapshot.saving ? "The item is being saved." : null),
+    readOnlyReason: snapshot.readOnly?.message ?? (snapshot.conflict !== null ? "Resolve conflict first"
+      : snapshot.saving ? "Saving item" : null),
     setCapability: (capability, enabled) => handlers.current?.setCapability(capability, enabled),
     setEligibilityListed: (listed) => handlers.current?.setEligibilityListed(listed),
     choose: (field) => handlers.current?.choose(field),
@@ -362,8 +362,8 @@ export function EnemyWorkspace(props: DefinitionWorkspaceProps) {
     section,
     show: setSection,
     enemy: snapshot.enemy,
-    readOnlyReason: snapshot.readOnly?.message ?? (snapshot.conflict !== null ? "Resolve the external-change conflict before editing this enemy."
-      : snapshot.saving ? "The enemy is being saved." : null),
+    readOnlyReason: snapshot.readOnly?.message ?? (snapshot.conflict !== null ? "Resolve conflict first"
+      : snapshot.saving ? "Saving enemy" : null),
     activeReference,
     choose: (target) => handlers.current?.choose(target),
     openReference: (target) => handlers.current?.openReference(target),

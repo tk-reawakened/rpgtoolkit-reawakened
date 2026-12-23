@@ -135,6 +135,37 @@ test('overview edits identity, combat stats and both critical chances', async ()
   close();
 });
 
+test('any stored run flag but 0 lets the player run, as in the game (#5301)', async () => {
+  const { el, doc, close } = await open(enemyBytes({ canRun: 2 }));
+  const toggle = button(el, 'enemy.toggleCanRun');
+  equal(toggle?.getAttribute('aria-pressed'), 'true');
+  ok(toggle?.closest('fieldset')?.textContent?.includes('Player may run · Escape runs program'));
+  await runCommand(el, 'enemy.toggleCanRun');
+  equal(doc.getSnapshot().enemy?.canRun, 0);
+  equal(button(el, 'enemy.toggleCanRun')?.getAttribute('aria-pressed'), 'false');
+  close();
+});
+
+test('enemy edits say why they are off while a save runs or a change on disk waits (#5301)', async () => {
+  const { host, doc, el, close } = await open(enemyBytes());
+  const reasons = (): (string | undefined)[] => commandScopeRegistry(el.querySelector('.tkr-definition-workspace')!)!.getCommands()
+    .map((command) => command.disabledReason);
+  ok(!reasons().includes('Resolve conflict first'));
+  ok(doc.apply({ type: 'set-enemy-flag', field: 'canRun', value: 0 }).ok);
+  let saving: Promise<unknown> = Promise.resolve();
+  void act(() => { saving = doc.save(); });
+  ok(reasons().includes('Saving enemy'), String(reasons()));
+  await act(async () => { await saving; });
+  await settle();
+  ok(!reasons().includes('Saving enemy'));
+  ok(doc.undo());
+  host.seed(PATH, enemyBytes({ hp: 45 }));
+  await act(async () => { equal(await doc.checkExternal(), 'conflict'); });
+  await settle();
+  ok(reasons().includes('Resolve conflict first'), String(reasons()));
+  close();
+});
+
 test('an invalid number marks the field and describes it with the error before the hint', async () => {
   const { el, close } = await open(enemyBytes());
   const hint = input(el, 'Critical hit received')!.getAttribute('aria-describedby')!;

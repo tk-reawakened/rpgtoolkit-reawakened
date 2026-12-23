@@ -38,6 +38,12 @@
     "onCommand:tkr.insertProgramCommand",
     "onCommand:tkr.openProgramAuthoringGuide",
     "onCommand:tkr.openWhatsNew",
+    "onCommand:tkr.help.saving",
+    "onCommand:tkr.help.lightsShading",
+    "onCommand:tkr.help.bitmapFont",
+    "onCommand:tkr.help.testingPackaging",
+    "onCommand:tkr.help.drawingTiles",
+    "onCommand:tkr.help.effects",
     "onCommand:tkr.help.firstBoard",
     "onCommand:tkr.help.dailyTip",
     "onCommand:tkr.help.firstBoard.back",
@@ -172,6 +178,30 @@
       {
         "command": "tkr.openWhatsNew",
         "title": "RPG Toolkit: What's New"
+      },
+      {
+        "command": "tkr.help.saving",
+        "title": "RPG Toolkit: Help: Saving and external file changes"
+      },
+      {
+        "command": "tkr.help.lightsShading",
+        "title": "RPG Toolkit: Help: Lights and shading on a board"
+      },
+      {
+        "command": "tkr.help.bitmapFont",
+        "title": "RPG Toolkit: Help: Drawing a bitmap font"
+      },
+      {
+        "command": "tkr.help.testingPackaging",
+        "title": "RPG Toolkit: Help: Testing and packaging"
+      },
+      {
+        "command": "tkr.help.drawingTiles",
+        "title": "RPG Toolkit: Help: Drawing tiles"
+      },
+      {
+        "command": "tkr.help.effects",
+        "title": "RPG Toolkit: Help: Items, enemies and effects"
       },
       {
         "command": "tkr.help.firstBoard",
