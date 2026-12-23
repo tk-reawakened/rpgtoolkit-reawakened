@@ -24,7 +24,7 @@ import { coordLayout, pixelToTile, tileToPixel, usesPixelCoordinates } from "@tk
 import type { BoardImage, BoardPoint, BoardProgram, BoardSprite, BoardVector } from "@tk-reawakened/core";
 import type { Colorref } from "@tk-reawakened/core";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { BoardViewDocument } from "./mount.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
@@ -70,6 +70,8 @@ const NO_LOCKS: readonly BoardGuideGroup[] = [];
 const labels: Record<BoardObjectKind, string> = { vectors: "Vector", programs: "Program", sprites: "Sprite", images: "Image" };
 const flag = (value: number, bit: number): boolean => (value & bit) !== 0;
 const withFlag = (value: number, bit: number, enabled: boolean): number => enabled ? value | bit : value & ~bit;
+/** Boards store each coordinate as a signed 32-bit whole number. */
+const storable = (value: number): boolean => value === (value | 0);
 const asInt = (value: string): number => value.trim() === "" ? Number.NaN : Number(value);
 
 /** The picked arrival in the destination's own words, for the inspector's status line. */
@@ -108,6 +110,12 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   /** The value each reference row shows now, so a command's enabled state and run read the same text the author sees. */
   const referenceValues = useRef(new Map<string, string>());
   const dialog = useRef<HTMLDialogElement>(null);
+  const vertices = useRef<HTMLDetailsElement>(null);
+  const [verticesOpen, setVerticesOpen] = useState(false);
+  const [vertexRecovery, setVertexRecovery] = useState(0);
+  useLayoutEffect(() => {
+    if (vertexRecovery > 0) vertices.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
+  }, [vertexRecovery]);
   useEffect(() => {
     if (!dirty) {
       sourceBaseline.current = source ?? null;
@@ -147,6 +155,14 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     const currentSource = latest[mode][selectedIndex];
     if (latest.revision !== draftRevision.current || sourceBaseline.current === null || currentSource === undefined || !sameStoredValue(currentSource, sourceBaseline.current)) {
       setMessage("This object changed while the draft was open. Discard the draft or refresh the selection before applying.");
+      return;
+    }
+    const badPoint = "points" in draft ? draft.points.findIndex((point) => !storable(point.x) || !storable(point.y)) : -1;
+    if (badPoint >= 0) {
+      // The fields may be folded away, so open them and go to the one to correct.
+      setMessage(`Fix point ${badPoint + 1}`);
+      setVerticesOpen(true);
+      setVertexRecovery((current) => current + 1);
       return;
     }
     if (mode === "programs") {
@@ -206,7 +222,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     finally { finish(); setSaving(false); }
   };
   const input = (label: string, value: string | number, change: (value: string) => void, numeric = false) => <label class="tkr-board-object-field">{label}{numeric ? <input aria-label={label} type="number" value={String(value)} disabled={disabled || saving} onInput={(event) => { setDirty(true); change(event.currentTarget.value); }} /> : <input aria-label={label} type="text" value={String(value)} disabled={disabled || saving} onInput={(event) => { setDirty(true); change(event.currentTarget.value); }} />}</label>;
-  const pointTable = (points: readonly BoardPoint[]) => <details><summary>Vertices (board pixels)</summary><fieldset class="tkr-board-object-points"><legend>Exact vertices</legend>{points.map((point, index) => <fieldset key={index}><legend>Point {index + 1}</legend><label><input type="checkbox" aria-label={`Select point ${index + 1}`} checked={pointSelection.includes(index)} disabled={disabled} onChange={(event) => onSelectPoints(event.currentTarget.checked ? [...pointSelection, index] : pointSelection.filter((selected) => selected !== index))} />Select</label>{(["x", "y"] as const).map((axis) => <label>{axis.toUpperCase()}<input aria-label={`Point ${index + 1} ${axis.toUpperCase()}`} type="number" value={point[axis]} disabled={disabled || saving} onInput={(event) => { const value = asInt(event.currentTarget.value); setDirty(true); setDraft((current) => { if (current === null || !("points" in current)) return current; const next = current.points.map((p, i) => i === index ? { ...p, [axis]: value } : p); return { ...current, points: next } as RecordValue; }); }} /></label>)}</fieldset>)}</fieldset></details>;
+  const pointTable = (points: readonly BoardPoint[]) => <details ref={vertices} open={verticesOpen} onToggle={(event) => setVerticesOpen(event.currentTarget.open)}><summary>Vertices (board pixels){points.map((point, index) => storable(point.x) && storable(point.y) ? null : <strong key={index} class="tkr-board-object-vertex-error"> Fix point {index + 1}</strong>)}</summary><fieldset class="tkr-board-object-points"><legend>Exact vertices</legend>{points.map((point, index) => <fieldset key={index}><legend>Point {index + 1}</legend><label><input type="checkbox" aria-label={`Select point ${index + 1}`} checked={pointSelection.includes(index)} disabled={disabled} onChange={(event) => onSelectPoints(event.currentTarget.checked ? [...pointSelection, index] : pointSelection.filter((selected) => selected !== index))} />Select</label>{(["x", "y"] as const).map((axis) => <label>{axis.toUpperCase()}<input aria-label={`Point ${index + 1} ${axis.toUpperCase()}`} type="number" value={point[axis]} aria-invalid={storable(point[axis]) ? undefined : true} disabled={disabled || saving} onInput={(event) => { const value = asInt(event.currentTarget.value); setDirty(true); setDraft((current) => { if (current === null || !("points" in current)) return current; const next = current.points.map((p, i) => i === index ? { ...p, [axis]: value } : p); return { ...current, points: next } as RecordValue; }); }} /></label>)}</fieldset>)}</fieldset></details>;
   const check = (label: string, checked: boolean, change: (checked: boolean) => void) => <label><input type="checkbox" aria-label={label} checked={checked} disabled={disabled || saving} onChange={(event) => { setDirty(true); change(event.currentTarget.checked); }} />{label}</label>;
   const linkedInput = async (kind: "program" | "sprite" | "image", value: string, set: (value: string) => void) => {
     const picked = await navigation?.pickAsset(kind, value);
@@ -667,7 +683,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       <dialog ref={dialog} aria-labelledby={titleId} onClose={() => setConfirm(false)}>
         <h2 id={titleId}>Remove {labels[mode].toLowerCase()} slot?</h2>
         <p>Later slots renumber.</p>
-        <p>Undo restores object. Undo restores order.</p>
+        <p>Undo reverses this.</p>
         <form method="dialog">
           <button type="submit" value="cancel" autofocus>Cancel</button>
           <CommandButton command="board.object.confirmRemove">Remove and renumber</CommandButton>

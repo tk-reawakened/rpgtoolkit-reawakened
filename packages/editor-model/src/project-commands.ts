@@ -128,7 +128,7 @@ export const PROJECT_COMMANDS = defineCommands<ProjectCommandContext>([
   {
     id: "project.packageGame",
     label: "Package Game…",
-    description: "Prepares the game for players: checks it, lists every file that will be included, then lets you download the package, its install descriptor and a setup ZIP. Open documents are saved first; nothing in the project is changed.",
+    description: "Prepares the game for players: checks it, lists every file that will be included, then lets you download the package, its install descriptor and a setup ZIP. Save your work first: packaging uses the saved files, and stops if an open document has unsaved changes. Nothing in the project is changed.",
     category: "File",
     run: (project) => project.packageGame(),
   },
@@ -275,15 +275,15 @@ export interface PackageCommandContext {
 }
 
 const reviewed = (pkg: PackageCommandContext): true | string =>
-  pkg.busy ? "The package is still being worked on" : !pkg.prepared ? "Prepare the package first" : !pkg.inventoryReviewed ? "Review the included and excluded files first" : true;
+  pkg.busy ? "Package in progress" : !pkg.prepared ? "Prepare package first" : !pkg.inventoryReviewed ? "Review files first" : true;
 
 export const PACKAGE_COMMANDS = defineCommands<PackageCommandContext>([
   {
     id: "package.prepare",
     label: "Prepare Package",
-    description: "Saves open documents, checks the game and lists the files the package will include. Nothing is downloaded or written to the project.",
+    description: "Checks the saved game and lists the files the package will include. Stops and names the documents if any open one has unsaved changes; it does not save them. Nothing is downloaded or written to the project.",
     category: "File",
-    enabled: (pkg) => pkg.busy ? "The package is still being worked on" : pkg.canPrepare,
+    enabled: (pkg) => pkg.busy ? "Package in progress" : pkg.canPrepare,
     run: (pkg) => pkg.prepare(),
   },
   {
@@ -291,7 +291,7 @@ export const PACKAGE_COMMANDS = defineCommands<PackageCommandContext>([
     label: "Close Package Game",
     description: "Closes the Package Game steps. Anything already downloaded stays where your browser saved it.",
     category: "File",
-    enabled: (pkg) => !pkg.busy || "The package is still being worked on",
+    enabled: (pkg) => !pkg.busy || "Package in progress",
     run: (pkg) => pkg.close(),
   },
   {
@@ -323,8 +323,8 @@ export const PACKAGE_COMMANDS = defineCommands<PackageCommandContext>([
     label: "Download Setup ZIP",
     description: "Downloads the reviewed setup ZIP through the browser's normal download.",
     category: "File",
-    enabled: (pkg) => pkg.busy ? "The package is still being worked on" : !pkg.setupBuilt ? "Build the setup ZIP first"
-      : !pkg.setupReviewed ? "Review the setup ZIP contents first" : true,
+    enabled: (pkg) => pkg.busy ? "Package in progress" : !pkg.setupBuilt ? "Build setup first"
+      : !pkg.setupReviewed ? "Review setup first" : true,
     run: (pkg) => pkg.downloadSetup(),
   },
 ]);

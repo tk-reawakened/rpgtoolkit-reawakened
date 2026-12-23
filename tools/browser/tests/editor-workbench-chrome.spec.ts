@@ -349,6 +349,59 @@ test("navigator disclosures and editable Game settings", async ({ page }, testIn
   await expect(filesChevron).toHaveCSS("transform", "none");
 });
 
+test("keyboard picking, the bottom panel's limit and hiding from a divider (#5232)", async ({ page }) => {
+  // A short window, so the stylesheet's limit on the bottom panel is below the size the layout can store.
+  await page.setViewportSize({ width: 1280, height: 590 });
+  await openBoard(page);
+  const canvas = page.getByRole("img", { name: "The board as the engine draws it" });
+  await expect(canvas).toBeVisible();
+  const controls = page.getByRole("group", { name: "Panel visibility" });
+  const inspector = page.getByRole("complementary", { name: "Board inspector", exact: true });
+
+  // Space answers a waiting pick; it does not use the tool behind it. Erase would clear this cell.
+  await page.locator('[data-command="board.toolErase"]').first().click();
+  const target = page.locator('.tkr-board-cell[aria-label^="Column 2, row 1:"]');
+  const before = await target.getAttribute("aria-label");
+  expect(before).not.toContain("empty");
+  await inspector.getByText("Board settings", { exact: true }).click();
+  await inspector.getByRole("button", { name: "Set player start", exact: true }).click();
+  const waiting = page.getByText("Choose a board cell for the player start", { exact: false });
+  await expect(waiting).toBeVisible();
+  await canvas.focus();
+  await canvas.press("ArrowRight");
+  await page.keyboard.down("Space");
+  await expect(waiting).toBeHidden();
+  await page.keyboard.down("Space"); // Held down: a repeat is not a stroke.
+  await page.keyboard.up("Space");
+  await expect(page.getByRole("tab", { name: /village\.brd, unsaved changes/ })).toBeVisible();
+  await expect(target).toHaveAttribute("aria-label", before!);
+
+  // Growing stops at the visible limit, so the first step back is seen at once.
+  const bottom = controls.locator('[data-command="workbench.collapseSide.bottom"]');
+  if (await bottom.getAttribute("aria-pressed") !== "true") await bottom.click();
+  const panel = page.locator(".tkr-dock-bottom > .tkr-panel");
+  const bottomHandle = page.locator(".tkr-dock-bottom").getByRole("separator");
+  for (let step = 0; step < 6; step += 1) await bottomHandle.press("Shift+ArrowUp");
+  const limit = (await panel.boundingBox())!.height;
+  expect(limit).toBeLessThan(590);
+  await bottomHandle.press("ArrowDown");
+  // The limit is 354 px here, 2 px above a whole step: the panel must still move by about a step.
+  await expect.poll(async () => (await panel.boundingBox())!.height).toBeLessThan(limit - 8);
+
+  // Hiding a panel from its divider removes the divider; focus goes to the toggle that shows the panel again.
+  await bottomHandle.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(bottom).toBeFocused();
+  const right = controls.locator('[data-command="workbench.collapseSide.right"]');
+  for (const key of ["Escape", "Enter"]) {
+    await page.getByRole("separator", { name: "Resize Inspector", exact: true }).press(key);
+    await expect(inspector).toBeHidden();
+    await expect(right).toBeFocused();
+    await right.press("Enter");
+    await expect(inspector).toBeVisible();
+  }
+});
+
 test("Game settings explains when the active game file disappeared", async ({ page }) => {
   await openBoard(page);
   await page.getByRole("button", { name: "Game", exact: true }).click();
