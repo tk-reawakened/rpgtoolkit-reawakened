@@ -124,7 +124,7 @@ test("the Autotile toggle starts off, follows A, and says what it does while on"
   match(toggle(s).textContent ?? "", /Autotile \(A\): on/);
   match(text(s), /Autotiling · Shift limits set/);
   await act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", shiftKey: true })); });
-  match(text(s), /Autotiling · This set only/);
+  match(text(s), /Autotiling · Nothing reshapes/, "no autotile set is chosen, so Shift leaves nothing to reshape");
   await act(() => { window.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", shiftKey: false })); });
   match(text(s), /Autotiling · Shift limits set/);
   s.dispose();
@@ -139,6 +139,13 @@ test("a recognised set paints and reshapes through the view; an ordinary set is 
   equal(tileAt(s, s.centre), "Tiles\\village.tst3");
   await choose(s, "Tiles\\AUTOTILES_village.tst3", undefined, { autotileTileCount: 52 });
   equal(notes(s).filter((note) => /Not autotile set|Missing shapes/.test(note)).length, 0);
+  const shift = (type: "keydown" | "keyup") => act(() => { window.dispatchEvent(new KeyboardEvent(type, { key: "Shift", shiftKey: type === "keydown" })); });
+  await shift("keydown");
+  match(text(s), /Autotiling · This set only/);
+  await keyboard(s, { key: "e" });
+  match(text(s), /Autotiling · Nothing reshapes/, "erasing with Shift reshapes nothing");
+  await keyboard(s, { key: "d" });
+  await shift("keyup");
   await click(s, { x: s.centre.x + 1, y: s.centre.y + 1 });
   await click(s, { x: s.centre.x + 2, y: s.centre.y + 1 });
   equal(tileAt(s, { x: s.centre.x + 1, y: s.centre.y + 1 }), "Tiles\\AUTOTILES_village.tst48");

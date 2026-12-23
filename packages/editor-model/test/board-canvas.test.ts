@@ -475,7 +475,7 @@ test("a stamp places the whole tile bitmap grid with its top-left on the clicked
   equal(refused.ok, false);
   await click(edge, { x: 7, y: 7 });
   equal(edits(edge), 0);
-  match(edge.editor.getState().message?.text ?? "", /does not fit/);
+  match(edge.editor.getState().message?.text ?? "", /^Doesn't fit here · house\.tbm · 2 × 2 cells/);
 });
 
 test("a tile bitmap with no drawn cells has no stamp, and a file that is not a bitmap is refused with its reason", () => {

@@ -709,7 +709,7 @@ test("a stale editor snapshot cannot cut: the stored board enforces the cut's re
   for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
   release();
   equal(await cut, false, "the stored board refuses a cut whose slots are not what the editor read");
-  match(editor.getState().message!.text, /board changed since this edit was prepared/);
+  match(editor.getState().message!.text, /Edit out of date · Try again/);
   deepEqual(authoritative.serialize(), afterChange);
   deepEqual(authoritative.getSnapshot().vectors.map((record) => record.handle), ["B", "A"]);
   ok(!host.clipboardText.includes("tkr-board-clipboard"));
@@ -737,7 +737,7 @@ test("a stale editor snapshot cannot cut a changed region cell either", async ()
   editor.pointerUp({ x: 0, y: 0 }, {});
   editor.selectAll();
   equal(await editor.cut(async () => true), false);
-  match(editor.getState().message!.text, /board changed since this edit was prepared/);
+  match(editor.getState().message!.text, /Edit out of date · Try again/);
   deepEqual(authoritative.serialize(), afterChange);
   equal(boardTileAt(authoritative.getSnapshot(), 0, a.x, a.y), ROCK, "the cell the other view wrote is untouched");
   ok(board.grid.width > 0);
@@ -759,7 +759,7 @@ test("a clip without an origin pastes only at the cursor and never invents (0, 0
   const before = s.doc.serialize();
   s.host.clipboardText = JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "region", width: 3, height: 1, tiles: [GRASS, GRASS, GRASS], shades: null });
   equal(await s.editor.paste(), false);
-  match(s.editor.getState().message!.text, /does not say where it was copied from/);
+  match(s.editor.getState().message!.text, /^Doesn't fit here · 3 × 1 cells · Board unchanged · Source cell unknown$/);
   deepEqual(s.doc.serialize(), before);
   ok(bytes.length > 0);
 });
@@ -840,7 +840,7 @@ test("a stale editor snapshot cannot paste objects over what another view added"
   });
   editor.setMode("vectors");
   equal(await editor.paste(), false, "a paste built on a stale family is refused");
-  match(editor.getState().message!.text, /board changed since this edit was prepared/);
+  match(editor.getState().message!.text, /Edit out of date · Try again/);
   deepEqual(authoritative.serialize(), afterChange, "the object another view added is still there");
   deepEqual(authoritative.getSnapshot().vectors.map((record) => record.handle), ["A", "B"]);
 });

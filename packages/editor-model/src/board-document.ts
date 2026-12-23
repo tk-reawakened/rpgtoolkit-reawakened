@@ -535,7 +535,7 @@ function storedTile(board: Board, layer: number, x: number, y: number): string |
 /** Why a command's precondition is not met, or `null` when it is (or there is none). */
 function unmetPrecondition(previous: Board, precondition: BoardPrecondition | undefined): string | null {
   if (precondition === undefined) return null;
-  const changed = "The board changed since this edit was prepared, so applying it would change something that was not read. Nothing was changed.";
+  const changed = "Edit out of date · Try again";
   for (const cell of precondition.cells ?? []) {
     if (storedTile(previous, cell.layer, cell.x, cell.y) !== cell.tile) return changed;
   }

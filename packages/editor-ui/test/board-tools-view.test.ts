@@ -367,7 +367,7 @@ test("a tile bitmap chosen in the browser is stamped whole in one edit, and a st
   await act(() => button(s, ".tkr-board-undo").click());
   equal(tileAt(s, 0, near(s, 1, 0)), "");
   await click(s, { x: 7, y: 7 });
-  match(alerts(s).join(" "), /does not fit/);
+  match(alerts(s).join(" "), /Doesn't fit here · house\.tbm · 2 × 1 cells/);
   equal(s.host.editedEvents.length, 1);
 });
 

@@ -913,7 +913,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
         const atOrigin = pasteRegion(board, layer, clip, origin);
         if (atOrigin.ok) { anchor = origin; outcome = atOrigin; }
       }
-      if (!outcome.ok) { error(origin === null ? `${outcome.message} The clipboard does not say where it was copied from, so it can only be pasted at the cursor.` : outcome.message); return false; }
+      if (!outcome.ok) { error(origin === null ? `${outcome.message} · Source cell unknown` : outcome.message); return false; }
       const result = await applyTiles("paste", { ok: true, cells: outcome.edit.cells, shadeCells: outcome.edit.shadeCells });
       // The stored board decides whether anything changed; a no-op paste still selects its destination, so "copy, paste,
       // copy again" takes the pasted cells. A refused paste selects nothing.
@@ -930,7 +930,6 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       return result.ok;
     }
     if (state.mode !== clip.family) {
-      const modes = ["tiles", "vectors", "programs", "sprites", "images"];
       error(`Nothing pasted · Switch to ${clip.family[0]!.toUpperCase()}${clip.family.slice(1)}`);
       return false;
     }
@@ -1122,7 +1121,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     },
     setLayerVisible(layer, visible) {
       if (!visible && layer === state.layer) {
-        error("Choose another layer");
+        error("Current layer stays visible · Choose another layer");
         return false;
       }
       const hidden = visible ? state.hidden.filter((index) => index !== layer) : state.hidden.includes(layer) ? state.hidden : [...state.hidden, layer].sort((a, b) => a - b);

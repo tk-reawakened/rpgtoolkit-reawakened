@@ -200,7 +200,7 @@ export function pasteRegion(board: ClipBoard, layer: number, clip: RegionClip, a
       const x = at.x + column;
       const y = at.y + row;
       if (!cellOnBoard(board, x, y)) {
-        return fail(`Region too large · ${clip.width} × ${clip.height} cells · Board unchanged`);
+        return fail(`Doesn't fit here · ${clip.width} × ${clip.height} cells · Board unchanged`);
       }
       // Every covered cell is named, even where this view already shows it: the stored board decides what changed.
       cells.push({ layer, x, y, tile });

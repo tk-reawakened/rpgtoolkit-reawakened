@@ -553,9 +553,9 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     let current = true;
     void browser.fs.read(selection.path).then((read) => {
       if (!current) return;
-      if (!read.ok) return setStampError(`Brush file unreadable · ${selection.path}`);
+      if (!read.ok) return setStampError(`Brush file unreadable · ${selection.path} · ${read.error.message}`);
       const parsed = stampFromBitmap(read.value, selection.path, selection.label);
-      if (!parsed.ok) return setStampError(`Unsupported tile bitmap · ${selection.path}`);
+      if (!parsed.ok) return setStampError(`Unsupported tile bitmap · ${selection.path} · ${parsed.error.message}`);
       setStamp({ path: selection.path, value: parsed.value });
     });
     return () => { current = false; };
@@ -1216,7 +1216,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       </div>
       {state.mode === "tiles" && autoTiling ? <div class="tkr-board-notes">
         <p role="status" class="tkr-board-note tkr-board-autotile-note">
-          {shiftHeld ? "Autotiling · This set only" : "Autotiling · Shift limits set"}
+          {!shiftHeld ? "Autotiling · Shift limits set" : state.tool !== "erase" && autotileBrushSource !== null ? "Autotiling · This set only" : "Autotiling · Nothing reshapes"}
         </p>
         {brush?.kind === "tile" && autotileBrushSource === null
           ? <p class="tkr-board-note tkr-board-autotile-note" role="note">Not autotile set · Paints ordinary tile</p>

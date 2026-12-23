@@ -35,7 +35,7 @@ An autotile set lets the board editor choose the edge and corner tiles for you a
 
 ## Painting a board with autotiles
 
-Turn on **Autotiling** in the board editor, then paint with a tile from an autotile set. It works with Draw and Erase, Fill and Rectangle, on this board only.
+Turn on **Autotile** in the board editor, then paint with a tile from an autotile set. It works with Draw and Erase, Fill and Rectangle, on this board only.
 
 - Each edit reshapes the 3 × 3 cells around it on the current layer. On a stacked isometric board that is 5 rows by 3 columns. One **Undo** takes the whole edit back.
 - Hold Shift to reshape only the set you are painting. While Shift is held, erasing or painting an ordinary tile reshapes nothing.
