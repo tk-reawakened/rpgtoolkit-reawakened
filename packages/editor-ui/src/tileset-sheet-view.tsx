@@ -2,7 +2,7 @@ import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
 import { TilesetInspector } from "./tileset-inspector.tsx";
 import { defineCommands, listCandidates, reservedFolder, stampFromBitmap, tilesetAllTilesLayout, tilesetArtFill, tilesetArtGesturePixels, tilesetArtReplace, tilesetArtSample, tilesetSheetCellAt, tilesetSheetLayout, tilesetSheetMovePixels, tilesetSheetTransformPixels, type AssetCandidate, type PixelRgba, type ProjectLayout, type TilesetArtSnapshot, type TilesetArtTool, type TilesetArtTransform, type TilesetSheetLayout, type TilesetSheetPixelChange, type TilesetSheetSelection } from "@tk-reawakened/editor-model";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { revealInScroller } from "./reveal-in-scroller.ts";
+import { revealInScrollers } from "./reveal-in-scroller.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
@@ -403,12 +403,12 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     target.getContext("2d")?.putImageData(source, -x, -y, x, y, width, height);
   }, [cell, selection, snapshot.tileSize, snapshot.tiles]);
 
-  const applyMove = (copy: boolean, columns = Number(moveX), rows = Number(moveY)): void => {
-    if (!enabled || layout === null || selection === null) return;
+  const applyMove = (copy: boolean, columns = Number(moveX), rows = Number(moveY)): boolean => {
+    if (!enabled || layout === null || selection === null) return false;
     const result = tilesetSheetMovePixels(layout, snapshot.tiles, selection, columns, rows, copy);
     if (!result.ok) {
       setMessage(result.message);
-      return;
+      return false;
     }
     setMessage("");
     if (result.changes.length > 0) onPaint(result.changes, snapshot.revision);
@@ -416,25 +416,28 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     const moved = { x0: selection.x0 + columns, y0: selection.y0 + rows, x1: selection.x1 + columns, y1: selection.y1 + rows };
     setSelection(moved);
     setCursor({ x: moved.x0 * snapshot.tileSize, y: moved.y0 * snapshot.tileSize });
+    return true;
   };
-  /** Arrow keys while selecting: whole tiles; Shift extends the selection; Alt moves the selected artwork. */
   // The keys can move the cursor outside the scrolled part of the sheet; the pointer cannot, so only the keys scroll it.
   const keyed = useRef(false);
   useLayoutEffect(() => {
     if (!keyed.current) return;
     keyed.current = false;
     const size = selectionMode ? snapshot.tileSize : 1;
-    revealInScroller(canvas.current?.closest(".tkr-tileset-sheet-scroll") ?? null, canvas.current,
+    revealInScrollers(canvas.current,
       { x: Math.floor(cursor.x / size) * size, y: Math.floor(cursor.y / size) * size, width: size, height: size });
   }, [cursor]);
 
+  /** Arrow keys while selecting: whole tiles; Shift extends the selection; Alt moves the selected artwork. */
   const stepCells = (dx: number, dy: number, extend: boolean, carry: boolean): void => {
     if (layout === null) return;
-    if (carry) { applyMove(false, dx, dy); return; }
+    // A move can be refused, and then the cursor stays where it is.
+    if (carry) { if (applyMove(false, dx, dy)) keyed.current = true; return; }
     const size = snapshot.tileSize;
     const from = [Math.floor(cursor.x / size), Math.floor(cursor.y / size)] as const;
     const to = [Math.max(0, Math.min(layout.width - 1, from[0] + dx)), Math.max(0, Math.min(layout.height - 1, from[1] + dy))] as const;
     const point = [to[0] * size, to[1] * size] as const;
+    keyed.current = true;
     setCursor({ x: point[0], y: point[1] });
     if (extend) {
       keyboardAnchor.current ??= [from[0] * size, from[1] * size];
@@ -704,7 +707,6 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
                 : event.key === "ArrowUp" ? [0, -1] as const : event.key === "ArrowDown" ? [0, 1] as const : null;
               if (step !== null) {
                 event.preventDefault();
-                keyed.current = true;
                 stepCells(step[0], step[1], event.shiftKey, event.altKey);
               } else if ((event.key === "Enter" || event.key === " ") && !event.repeat) {
                 event.preventDefault();

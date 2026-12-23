@@ -1,6 +1,6 @@
 import { tilesetAllTilesLayout, type TilesetArtSnapshot } from "@tk-reawakened/editor-model";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
-import { revealInScroller } from "./reveal-in-scroller.ts";
+import { revealInScrollers } from "./reveal-in-scroller.ts";
 
 /**
  * The whole tileset in miniature, beside the tile being drawn: a press on any tile opens that tile, and
@@ -41,7 +41,7 @@ export function TilesetOverview({ snapshot, tile, onChoose }: {
   useLayoutEffect(() => {
     if (!keyed.current) return;
     keyed.current = false;
-    revealInScroller(canvas.current?.closest(".tkr-tileset-overview-scroll") ?? null, canvas.current, { x: x * size, y: y * size, width: size, height: size });
+    revealInScrollers(canvas.current, { x: x * size, y: y * size, width: size, height: size });
   }, [x, y, size]);
   return <div class="tkr-tileset-overview-scroll"><div class="tkr-tileset-overview" style={{ "--tkr-sheet-columns": layout.width }}>
     <canvas ref={canvas} role="img" tabIndex={0} data-editor-commands="exclude" aria-label={`Sheet overview, tile ${tile + 1} of ${snapshot.tiles.length}`} onKeyDown={(event) => {

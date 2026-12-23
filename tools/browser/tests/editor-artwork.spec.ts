@@ -393,6 +393,18 @@ test("the keys keep the chosen tile and the draw cursor visible in a scrolled ti
   for (let step = 0; step < 20; step += 1) await sheet.press("ArrowDown");
   expect(await sheetTop()).toBeGreaterThan(0);
   await expect.poll(() => hidden(".tkr-tileset-sheet-overlay rect.tkr-tileset-sheet-selection", ".tkr-tileset-sheet-scroll")).toBeLessThanOrEqual(1);
+  // With nothing selected this move is refused. It must leave nothing behind for the next pointer press to scroll.
+  await sheet.press("Alt+ArrowDown");
+  const sheetScroll = main.locator(".tkr-tileset-sheet-scroll");
+  await sheetScroll.evaluate((element) => { element.scrollTop = 8; });
+  await sheetScroll.click({ position: { x: 12, y: 6 } });
+  await expect(main.locator(".tkr-tileset-sheet-overlay rect.tkr-tileset-sheet-selection")).toHaveAttribute("y", "0");
+  expect(await sheetTop()).toBe(8);
+  // The open bottom panel leaves an editor area shorter than the sheet's own scroll box, so that area has to scroll too.
+  await page.getByRole("group", { name: "Panel visibility" }).locator('[data-command="workbench.collapseSide.bottom"]').click();
+  await expect.poll(() => main.locator(".tkr-tileset-sheet-main").evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
+  for (let step = 0; step < 20; step += 1) await sheet.press("ArrowDown");
+  await expect.poll(() => hidden(".tkr-tileset-sheet-overlay rect.tkr-tileset-sheet-selection", ".tkr-tileset-sheet-main")).toBeLessThanOrEqual(1);
   // Drawing: single pixels. The view is moved away first, so the next key has to bring the cursor back.
   await main.getByRole("button", { name: "Pencil", exact: true }).click();
   await sheet.evaluate((element) => { element.closest(".tkr-tileset-sheet-scroll")!.scrollTop = 0; });

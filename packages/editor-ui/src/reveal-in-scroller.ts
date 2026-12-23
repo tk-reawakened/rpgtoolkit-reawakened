@@ -13,9 +13,20 @@ function shift(start: number, end: number, from: number, to: number): number {
   return end > to ? Math.min(end - to, start - from) : 0;
 }
 
-/** Scroll `scroller` as little as possible so `rect` of the picture on `canvas` is visible. Its zoom does not change. */
-export function revealInScroller(scroller: Element | null, canvas: HTMLCanvasElement | null, rect: PictureRect): void {
-  if (scroller === null || canvas === null || canvas.width === 0 || canvas.height === 0) return;
+/**
+ * Scroll the boxes around `canvas` as little as possible so `rect` of its picture is visible. Its zoom does not change.
+ * A short window can clip the picture's own scroll box too, so each box is moved in turn, from the inside out.
+ */
+export function revealInScrollers(canvas: HTMLCanvasElement | null, rect: PictureRect): void {
+  if (canvas === null || canvas.width === 0 || canvas.height === 0) return;
+  for (let box = canvas.parentElement; box !== null; box = box.parentElement) {
+    if (box.scrollHeight <= box.clientHeight && box.scrollWidth <= box.clientWidth) continue;
+    const { overflowX, overflowY } = getComputedStyle(box);
+    if (/auto|scroll/.test(`${overflowX} ${overflowY}`)) revealIn(box, canvas, rect);
+  }
+}
+
+function revealIn(scroller: Element, canvas: HTMLCanvasElement, rect: PictureRect): void {
   const picture = canvas.getBoundingClientRect();
   const box = scroller.getBoundingClientRect();
   const left = box.left + scroller.clientLeft;

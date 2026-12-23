@@ -24,7 +24,7 @@ export function PanelResizeHandle({ layout, panel, controls, title = panel.title
   // Resizing starts from what is shown; otherwise the first steps back would change nothing on screen.
   const shownSize = (): number => {
     const height = bottom ? document.getElementById(controls)?.closest(".tkr-panel")?.getBoundingClientRect().height ?? 0 : 0;
-    return height > 0 ? Math.min(panel.size, Math.ceil(height / STEP) * STEP) : panel.size;
+    return height > 0 ? Math.min(panel.size, Math.floor((height + 0.5) / STEP) * STEP) : panel.size;
   };
   const hide = (handle: HTMLElement): void => {
     // Hiding the panel removes this divider and the focus with it. The toggle that brings the panel back takes the focus.

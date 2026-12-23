@@ -345,7 +345,7 @@ test("navigator disclosures and editable Game settings", async ({ page }, testIn
 
 test("keyboard picking, the bottom panel's limit and hiding from a divider (#5232)", async ({ page }) => {
   // A short window, so the stylesheet's limit on the bottom panel is below the size the layout can store.
-  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.setViewportSize({ width: 1280, height: 590 });
   await openBoard(page);
   const canvas = page.getByRole("img", { name: "The board as the engine draws it" });
   await expect(canvas).toBeVisible();
@@ -363,8 +363,10 @@ test("keyboard picking, the bottom panel's limit and hiding from a divider (#523
   await expect(waiting).toBeVisible();
   await canvas.focus();
   await canvas.press("ArrowRight");
-  await canvas.press("Space");
+  await page.keyboard.down("Space");
   await expect(waiting).toBeHidden();
+  await page.keyboard.down("Space"); // Held down: a repeat is not a stroke.
+  await page.keyboard.up("Space");
   await expect(page.getByRole("tab", { name: /village\.brd, unsaved changes/ })).toBeVisible();
   await expect(target).toHaveAttribute("aria-label", before!);
 
@@ -375,9 +377,10 @@ test("keyboard picking, the bottom panel's limit and hiding from a divider (#523
   const bottomHandle = page.locator(".tkr-dock-bottom").getByRole("separator");
   for (let step = 0; step < 6; step += 1) await bottomHandle.press("Shift+ArrowUp");
   const limit = (await panel.boundingBox())!.height;
-  expect(limit).toBeLessThan(600);
+  expect(limit).toBeLessThan(590);
   await bottomHandle.press("ArrowDown");
-  await expect.poll(async () => (await panel.boundingBox())!.height).toBeLessThan(limit);
+  // The limit is 354 px here, 2 px above a whole step: the panel must still move by about a step.
+  await expect.poll(async () => (await panel.boundingBox())!.height).toBeLessThan(limit - 8);
 
   // Hiding a panel from its divider removes the divider; focus goes to the toggle that shows the panel again.
   await bottomHandle.press("Escape");
