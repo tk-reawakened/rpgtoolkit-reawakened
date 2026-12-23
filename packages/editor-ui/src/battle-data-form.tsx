@@ -351,6 +351,13 @@ const SAVE_BAR_COMMANDS = defineCommands<SaveBarCommandContext>([
 /** What a link row says about a reference that names no file, as opposed to one that cannot be read. */
 const MISSING_FILE = "Missing file";
 
+/** Why a linked file cannot be used now, or null when it was found. */
+export function linkedFileProblem(linked: LinkedFile): string | null {
+  if (linked.state === "found") return null;
+  if (linked.state === "checking") return "Checking file";
+  return linked.state === "missing" && linked.message !== MISSING_FILE ? "File unreadable" : "No matching file";
+}
+
 interface LinkRowCommandContext {
   readonly canChoose: boolean;
   /** Why the file cannot be opened now, or null when it can. */
@@ -594,9 +601,13 @@ export function useLinkedFile(
           try {
             const resolved = await resolveDocumentPath({ list: (folderPath: string) => fs.list!(folderPath) }, candidate);
             if (!resolved.ok) {
+              if (resolved.kind === "read") {
+                unreadable ??= { path: candidate, message: resolved.error.message };
+                continue;
+              }
               // Two files differ only in case: the reference names neither, so the form says so instead of previewing
               // whichever spelling happens to read.
-              if (active) publish({ state: "collision", message: resolved.kind === "case-conflict" ? resolved.message : resolved.error.message });
+              if (active) publish({ state: "collision", message: resolved.message });
               return;
             }
             if (!resolved.exists) {
@@ -680,9 +691,7 @@ export function LinkRow<Command>({ form, id, label, value, hint, kind, extension
       enabled: (context) => context.openReason ?? true, run: (context) => context.open() },
   ]), [rowId, label]), {
     canChoose: navigation.pickAsset !== undefined && !busy && !form.locked,
-    openReason: linked.state === "checking" ? "Checking file"
-      : linked.state === "missing" && linked.message !== MISSING_FILE ? "File unreadable"
-      : linked.state === "found" && canOpen ? null : "No matching file",
+    openReason: linkedFileProblem(linked) ?? (canOpen ? null : "No matching file"),
     choose: () => { void choose(); },
     open: () => { void openLinked(); },
   });

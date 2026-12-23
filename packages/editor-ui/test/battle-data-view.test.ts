@@ -943,6 +943,30 @@ test("a linked file says whether it is being checked, missing or unreadable (#53
   } finally { handle.dispose(); root.remove(); }
 });
 
+test("a folder that cannot be listed leaves its files unreadable, not in collision (#5301)", async () => {
+  const host = createMemoryPlatformServices({ files: { [BKG_PATH]: example(BKG_PATH) } });
+  const opened = await openBattleBackgroundDocument(host.fs, createDocumentIdentity("memory-project", BKG_PATH));
+  ok(opened.ok);
+  ok(opened.document.apply({ type: "set-battle-background-text", field: "music", value: "battle.wav" }).ok);
+  const audition = {
+    controls: { subscribe: () => () => {}, getSnapshot: () => ({ loop: false, note: null }), setReference: () => {}, setLoop: () => {}, play: async () => {}, stop: () => {}, dispose: () => {} },
+    commands: { execute: async () => ({ ok: true as const, value: undefined }) },
+  } as unknown as AuditionPanel;
+  const root = document.createElement("div");
+  document.body.append(root);
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
+    document: opened.document,
+    services: { ...host, fs: { ...host.fs, list: async () => platformError("permission-denied", "Access refused.") } },
+    audition,
+    navigation: { open: async () => null },
+  });
+  try {
+    await until(() => root.textContent?.includes("Access refused.: Media/battle.wav") === true, "the refused file is named");
+    ok(!root.textContent?.includes("Rename one file."));
+    equal(button(root, "Play battle music").title, "File unreadable", "Play gives the reason its file row gives");
+  } finally { handle.dispose(); root.remove(); }
+});
+
 test("a listing miss cannot fall back to a host's Unicode-folding read", async () => {
   const lower = "StatusE/café.ste";
   const host = createMemoryPlatformServices({ files: { [SPC]: fireball, [lower]: burn } });

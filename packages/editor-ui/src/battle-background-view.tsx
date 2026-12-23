@@ -1,7 +1,7 @@
 import { createCommandRegistry, type BattleBackgroundCommand, type BattleBackgroundDocumentSnapshot, type CommandRegistry } from "@tk-reawakened/editor-model";
 import { useLayoutEffect, useMemo } from "preact/hooks";
 import type { JSX } from "preact";
-import { LinkRow, SaveBar, useBattleDataForm, useLinkedFile, type BattleDataFormProps, type LinkedFile } from "./battle-data-form.tsx";
+import { LinkRow, SaveBar, useBattleDataForm, linkedFileProblem, useLinkedFile, type BattleDataFormProps, type LinkedFile } from "./battle-data-form.tsx";
 import type { AuditionPanel } from "./board-audition.ts";
 import type { ViewDocument } from "./mount.ts";
 import { CommandButton, CommandProvider } from "./command-scope.tsx";
@@ -32,11 +32,11 @@ const BATTLE_BACKGROUND_AUDITION_IDS = [
  * The audition commands, under the ids the host registers. A button is drawn from these; running one asks the host's
  * audition port, so one action keeps one command id in the pane, the palette and the host menu.
  */
-function auditionCommands(panel: AuditionPanel, enabled = true): CommandRegistry {
+function auditionCommands(panel: AuditionPanel, problem: string | null = null): CommandRegistry {
   const definitions = [["battle-background.audition.stop", "Stop fight-background audition"], ...BATTLE_BACKGROUND_AUDITION_IDS] as const;
   return createCommandRegistry(definitions.map(([id, label]) => ({
     id, label, category: "Run" as const,
-    ...(enabled ? {} : { disabled: true, disabledReason: "No matching file" }),
+    ...(problem === null ? {} : { disabled: true, disabledReason: problem }),
     run: () => { void panel.commands.execute(id); },
   })));
 }
@@ -88,7 +88,7 @@ export function BattleBackgroundView(props: BattleBackgroundViewProps): JSX.Elem
 
 function AudioAudition({ panel, field: cue, linked, label }: { readonly panel: AuditionPanel; readonly field: "music" | "selectSound" | "chooseSound" | "readySound" | "cantDoSound"; readonly linked: LinkedFile; readonly label: string }): JSX.Element {
   const state = useDocumentSnapshot(panel.controls);
-  return <CommandProvider commands={auditionCommands(panel, linked.state === "found")}>
+  return <CommandProvider commands={auditionCommands(panel, linkedFileProblem(linked))}>
     <div class="tkr-board-audition" role="group" aria-label={`${label} audition`}>
       <CommandButton command={`battle-background.audition.play.${cue}`}>Play {label.toLowerCase()}</CommandButton>
       <CommandButton command="battle-background.audition.stop">Stop</CommandButton>
