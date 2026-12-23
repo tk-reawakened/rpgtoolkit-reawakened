@@ -125,6 +125,17 @@ test("creating passes what was typed, and a refused creation says why and keeps 
   equal(field<HTMLInputElement>(rig, "Name").value, "village", "what was typed is kept");
 });
 
+test("a creation that breaks says why and lets the questions be used again (#5208)", async () => {
+  const rig = await show();
+  await type(field(rig, "Name"), "village");
+  rig.holdCreate = { ...deferred(), promise: Promise.reject(new Error("The disk is full.")) };
+  await submit(rig);
+  await act(async () => { await Promise.resolve(); });
+  match(alerts(rig).join(" "), /The disk is full\./);
+  await submit(rig);
+  equal(rig.created.length, 2, "the questions can be answered again");
+});
+
 test("choosing a template fills the layout, size, layers and background, and an unreadable template says why", async () => {
   const rig = await show([{ path: "Boards/start.brd", name: "start.brd" }, { path: "Boards/bad.brd", name: "bad.brd" }]);
   const select = field<HTMLSelectElement>(rig, "Start from");

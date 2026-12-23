@@ -1288,6 +1288,21 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     },
   ];
 
+  /** Opens a file that New has just written. The file stays when that fails, so say so: nothing was rolled back. */
+  const openCreated = async (path: string): Promise<void> => {
+    try {
+      await tree.refresh();
+      await openPath(path);
+    } catch (error) {
+      await services.dialogs.ask({
+        message: `${path} saved · Not opened`,
+        detail: `${error instanceof Error ? error.message : String(error)} Open it from Files.`,
+        choices: [{ id: "ok", label: "OK" }],
+        cancel: "ok",
+      });
+    }
+  };
+
   const newBoard = async (): Promise<string | null> => {
     if (openNewBoard !== null || disposed) return null;
     const preferences = createPreferences({ settings: services.settings, projectLayer: services.capabilities.has("folderWrite") });
@@ -1297,8 +1312,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const result = await createBoardFile(services.fs, projectLayout, settings, createWizardHistory(workspace.checkpoints), project.project.id);
       if (!result.ok) return result;
       const problem = await rememberNewBoard(preferences, settings);
-      await tree.refresh();
-      await openPath(result.path);
+      await openCreated(result.path);
       if (problem !== null) await tell(problem);
       return result;
     };
@@ -1360,8 +1374,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       await tell(result.message);
       return null;
     }
-    await tree.refresh();
-    await openPath(result.path);
+    await openCreated(result.path);
     return result.path;
   };
 
@@ -1371,7 +1384,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const result = await createAnimationFile(webCheckpointEnvironment(project), path);
     if (!result.ok) { await tell(result.error.message); return null; }
     if (result.value.files.some((file) => file.status !== "written")) { await tell("Animation creation stopped. Open Project recovery to review and retry."); return null; }
-    await tree.refresh(); await openPath(result.value.files[0]!.path);
+    await openCreated(result.value.files[0]!.path);
     return result.value.files[0]!.path;
   };
   const newFont = async (): Promise<string | null> => {
@@ -1384,8 +1397,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       await tell(result.message);
       return null;
     }
-    await tree.refresh();
-    await openPath(result.path);
+    await openCreated(result.path);
     return result.path;
   };
 
@@ -1399,8 +1411,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       await tell(result.message);
       return null;
     }
-    await tree.refresh();
-    await openPath(result.path);
+    await openCreated(result.path);
     return result.path;
   };
 
