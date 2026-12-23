@@ -353,6 +353,24 @@ test("a visit opens the linked document and returns to its origin; a closed orig
   equal(visits.getSnapshot().stack.length, 0, "a visit that did not open is not recorded");
 });
 
+test("a refused return keeps the visit unless the host confirms that the origin is gone (#5167)", async () => {
+  const { workspace } = setup();
+  const visits = createVisits(workspace);
+  visits.begin("Chrs/hero.tem", "Boards/village.brd");
+  visits.begin("Boards/village.brd", "Boards/caves/mine.brd");
+  const stack = visits.getSnapshot().stack;
+
+  const refused = await visits.returnFromVisit(async () => ({ ok: false, message: "still saving", originMissing: false }));
+  deepEqual(refused, { ok: false, reason: "origin-unavailable", message: "Boards/village.brd could not be returned to (still saving). Nothing was changed; you can try again." });
+  const threw = await visits.returnFromVisit(async () => { throw new Error("busy"); });
+  ok(!threw.ok && threw.reason === "origin-unavailable");
+  deepEqual(visits.getSnapshot(), { stack, canReturn: true }, "the same return can be tried again");
+
+  const gone = await visits.returnFromVisit(async () => ({ ok: false, message: "no such file", originMissing: true }));
+  ok(!gone.ok && gone.reason === "origin-lost");
+  deepEqual(visits.getSnapshot().stack, stack.slice(0, 1), "only the lost visit is used up");
+});
+
 test("overlapping asynchronous returns admit only one operation at a time", async () => {
   const { workspace } = setup();
   const originPath = "Boards/village.brd";

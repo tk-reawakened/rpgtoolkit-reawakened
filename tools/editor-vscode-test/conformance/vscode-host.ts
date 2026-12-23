@@ -988,6 +988,9 @@ export interface NavigationTab {
   /** The webview's side of the bridge: what a view calls to follow a link or choose an asset. */
   remote(): { visit(path: string): Promise<import("@tk-reawakened/host-vscode/testing").VisitOutcome>; returnFromVisit(): Promise<import("@tk-reawakened/host-vscode/testing").ReturnOutcome>; pickAsset(request: import("@tk-reawakened/host-vscode/testing").AssetPickRequest): Promise<import("@tk-reawakened/editor-model").PickOutcome> };
   close(): Promise<void>;
+  /** Type a game title into the settings view, for a tab on a game file. */
+  type(title: string): Promise<void>;
+  save(): Promise<void>;
 }
 
 export interface NavigationHost {
@@ -999,6 +1002,10 @@ export interface NavigationHost {
   /** The files, case-sensitively, as `listGame` and the provider read them. */
   fileSystem(): ReturnType<typeof createVscodeFileSystemWithPort>;
   disk(path: string): Promise<Uint8Array | null>;
+  /** Another program writes the file, or deletes it with `null`. */
+  writeOutside(path: string, bytes: Uint8Array | null): Promise<void>;
+  /** Hold the next write the host starts (only that one) until it is released. */
+  holdNextWrite(): HeldWrite;
   /** How many documents (models) the workbench has open. */
   modelsOpen(): number;
   openPaths(): readonly string[];
@@ -1015,9 +1022,13 @@ export function createVscodeNavigationHost(desktop: boolean, gam: Uint8Array, fi
       return remote;
     },
     close: async () => { await editor.close("discard"); },
+    type: (title) => editor.type(title),
+    save: () => editor.save(),
   });
   return {
     name: host.name,
+    writeOutside: (path, bytes) => host.writeOutside(path, bytes),
+    holdNextWrite: () => host.holdNextWrite(),
     script: host.script,
     capabilities: host.capabilities,
     async open(path) {
