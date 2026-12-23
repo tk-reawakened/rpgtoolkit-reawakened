@@ -272,6 +272,8 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
   const [choices, setChoices] = useState<Choices>(NO_CHOICES);
   const [name, setName] = useState(initial?.name ?? "");
   const [main, setMain] = useState(initial?.main ?? "");
+  /** Whether another game was chosen in this form, so what was picked may belong to the one before. */
+  const [switched, setSwitched] = useState(false);
   const [board, setBoard] = useState(initial?.kind === "board" ? initial.start.board : "");
   const [boardAt, setBoardAt] = useState(startOf(initial?.kind === "board" ? initial.start : undefined));
   const [boardParty, setBoardParty] = useState<string[]>(initial?.kind === "board" ? [...initial.party] : []);
@@ -331,19 +333,26 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
     return () => { current = false; };
   }, [fs, layout, folder, version]);
 
-  const boards = withChosen(board, choices.boards);
-  const programs = withChosen(program, choices.programs);
-  const fixtureBoards = withChosen(fixtureBoard, choices.boards);
-  // Characters, start board and picture of the game folder that was left do not exist for the game chosen now.
+  // Once the game has changed, a file counts only when the chosen game lists it, or when the setup itself names it for that game.
   const leftFolder = initial?.projectFolder !== undefined && keptFolder === undefined;
-  const partyNow = leftFolder ? boardParty.filter((path) => choices.characters.includes(path)) : boardParty;
-  const fixturePartyNow = leftFolder ? fixtureParty.filter((path) => choices.characters.includes(path)) : fixtureParty;
-  const fixtureBoardNow = leftFolder && !choices.boards.includes(fixtureBoard) ? "" : fixtureBoard;
-  const pictureNow = leftFolder && !choices.pictures.includes(windowGraphic) ? "" : windowGraphic;
+  const ownBoard = initial?.kind === "board" ? initial.start.board : fixture?.start?.board;
+  const ownParty = initial?.kind === "board" ? initial.party : fixture?.party ?? [];
+  const ofThisGame = (value: string, options: readonly string[], own: readonly (string | undefined)[]): string =>
+    !(switched || leftFolder) || options.includes(value) || (!leftFolder && own.includes(value)) ? value : "";
+  const partyOfThisGame = (party: readonly string[]): string[] => party.filter((path) => ofThisGame(path, choices.characters, ownParty) !== "");
+  const boardNow = ofThisGame(board, choices.boards, [ownBoard]);
+  const programNow = ofThisGame(program, choices.programs, [initial?.kind === "program" ? initial.program : undefined]);
+  const fixtureBoardNow = ofThisGame(fixtureBoard, choices.boards, [ownBoard]);
+  const pictureNow = ofThisGame(windowGraphic, choices.pictures, [fixture?.windowGraphic]);
+  const partyNow = partyOfThisGame(boardParty);
+  const fixturePartyNow = partyOfThisGame(fixtureParty);
+  const boards = withChosen(boardNow, choices.boards);
+  const programs = withChosen(programNow, choices.programs);
+  const fixtureBoards = withChosen(fixtureBoardNow, choices.boards);
   const activeBoard = active !== null && choices.boards.includes(active) ? active : null;
   const activeProgram = active !== null && choices.programs.includes(active) ? active : null;
-  const chosenBoard = board === "" && activeBoard !== null ? activeBoard : pick(board, boards);
-  const chosenProgram = program === "" && activeProgram !== null ? activeProgram : pick(program, programs);
+  const chosenBoard = boardNow === "" && activeBoard !== null ? activeBoard : pick(boardNow, boards);
+  const chosenProgram = programNow === "" && activeProgram !== null ? activeProgram : pick(programNow, programs);
 
   const beginFocusIntent = (): RunFocusIntent => {
     focusIntent.current?.dispose();
@@ -548,7 +557,7 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
           </button>
         ))}
       </div>
-      {mains.length > 1 ? <Select label="Game" value={chosenMain} options={mains} onChange={setMain} /> : null}
+      {mains.length > 1 ? <Select label="Game" value={chosenMain} options={mains} onChange={(value) => { setMain(value); setSwitched(true); }} /> : null}
       {section("game", [], mains.length === 1 ? <p>{chosenMain}</p> : null)}
       {section(
         "board",

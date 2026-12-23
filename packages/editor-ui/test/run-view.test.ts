@@ -727,6 +727,68 @@ test("another game chosen for a board setup takes none of the first game's files
   await c.dispose();
 });
 
+test("a setup taken back to its first game keeps none of the other game's files (#5303)", async () => {
+  const saved = { name: "Kept", kind: "board", main: MAIN, projectFolder: "Second", start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 }, party: ["Second/Chrs/hero.tem"] };
+  const c = await heldControl({ ...setupFile(saved), ...SECOND, "Main/other.gam": exampleMain(9) });
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  const game = (): HTMLSelectElement => labelled<HTMLSelectElement>(c.el, "Game", "select");
+  await choose(game(), "Main/other.gam");
+  await untilListed(() => !c.button("Save").disabled);
+  await choose(labelled<HTMLSelectElement>(c.el, "Party", "select"), "Chrs/hero.tem");
+  equal(c.button("Save and run").disabled, false, "a member of the game chosen now counts");
+  await choose(game(), MAIN);
+  await untilListed(() => !c.button("Save").disabled);
+  equal(c.button("Save and run").title, "Choose party members");
+  await choose(labelled<HTMLSelectElement>(c.el, "Party", "select"), "Second/Chrs/hero.tem");
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [saved]);
+  await c.dispose();
+});
+
+test("a folder that cannot be listed does not bring the first game's board or program into another game (#5303)", async () => {
+  for (const [saved, expected] of [
+    [{ name: "Kept", kind: "board", main: MAIN, projectFolder: "Second", start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 }, party: ["Second/Chrs/hero.tem"] }, "Second/Boards/far.brd"],
+    [{ name: "Kept", kind: "program", main: MAIN, projectFolder: "Second", program: "Second/Prg/hello.prg", fixture: { party: [], start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 } } }, "Second/Prg/hello.prg"],
+  ] as const) {
+    const files = { ...setupFile(saved), ...SECOND, "Main/other.gam": exampleMain(9) };
+    const listing = createMemoryPlatformServices({ files }).fs;
+    const c = await heldControl(files, async (path) => path === "Misc" ? { ok: false, error: { code: "permission-denied", message: "no" } } as never : listing.list(path));
+    await editSetup(c, "Kept");
+    await until(() => [...c.el.querySelectorAll("option")].some((option) => option.value === "Main/other.gam"));
+    await choose(labelled<HTMLSelectElement>(c.el, "Game", "select"), "Main/other.gam");
+    await untilListed(() => !c.button("Save").disabled);
+    ok(![...c.el.querySelectorAll("option")].some((option) => option.value === expected), expected);
+    await c.dispose();
+  }
+});
+
+test("a setup taken back to its first game keeps its own files when a folder cannot be listed (#5303)", async () => {
+  const saved = { name: "Kept", kind: "board", main: MAIN, projectFolder: "Second", start: { board: "Second/Boards/hidden.brd", x: 1, y: 1, layer: 1 }, party: ["Second/Chrs/hidden.tem"] };
+  const files = { ...setupFile(saved), ...SECOND, "Main/other.gam": exampleMain(9) };
+  const listing = createMemoryPlatformServices({ files }).fs;
+  const c = await heldControl(files, async (path) => path === "Second/Boards" || path === "Second/Chrs" ? { ok: false, error: { code: "permission-denied", message: "no" } } as never : listing.list(path));
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  const game = (): HTMLSelectElement => labelled<HTMLSelectElement>(c.el, "Game", "select");
+  await choose(game(), "Main/other.gam");
+  await untilListed(() => !c.button("Save").disabled);
+  await choose(game(), MAIN);
+  await untilListed(() => !c.button("Save").disabled);
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [saved]);
+  await c.dispose();
+});
+
+test("a setup whose game is gone takes no party from that game's folder (#5303)", async () => {
+  const c = await heldControl({ ...setupFile({ name: "Kept", kind: "board", main: "Main/gone.gam", projectFolder: "Second", start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 }, party: ["Second/Chrs/hero.tem"] }), ...SECOND });
+  await editSetup(c, "Kept");
+  await untilListed(() => c.button("Save and run").title === "Choose party members");
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "board", start: { board: "Boards/caves.brd", x: 1, y: 1, layer: 1 }, party: [] }]);
+  await c.dispose();
+});
+
 test("a program setup takes no start board, party or picture of the game that was left (#5303)", async () => {
   const files = { ...setupFile({ name: "Kept", kind: "program", main: MAIN, projectFolder: "Second", program: "Second/Prg/hello.prg", fixture: { windowGraphic: "Second/Bitmap/w.png", party: ["Second/Chrs/hero.tem"], start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 } } }), ...SECOND, "Main/other.gam": exampleMain(9) };
   const c = await heldControl(files);
