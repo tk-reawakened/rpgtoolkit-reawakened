@@ -46,6 +46,7 @@ export interface BoardViewCommandContext {
   readonly eraseSelection: () => void;
   readonly clearSelection: () => void;
   readonly paintBrush: () => void;
+  readonly editTile: () => void;
   readonly paintTile: () => void;
   readonly confirmCut: () => void;
   readonly zoomIn: () => void;
@@ -121,6 +122,7 @@ export const BOARD_VIEW_COMMANDS = defineCommands<BoardViewCommandContext>([
   { id: "board.copySelection", label: "Copy Selection", description: "Copies selected board cells. Copies them by the entered row and column offset; one undo removes the copy.", category: EDIT, enabled: (c) => !c.readOnly && c.hasSelection || "Select board cells first", run: (c) => c.moveSelection(true) },
   { id: "board.eraseSelection", label: "Erase Selection", description: "Erases selected board content. Changes the board; one undo restores it.", category: EDIT, enabled: (c) => !c.readOnly && c.hasSelection || "Select editable board cells first", run: (c) => c.eraseSelection() },
   { id: "board.clearSelection", label: "Clear Selection", description: "Clears the current board selection. Changes only view state; nothing is saved.", category: SELECTION, enabled: (c) => c.hasSelection || "No cells selected", run: (c) => c.clearSelection() },
+  { id: "board.editTile", label: "Edit Cell Tile", description: "Shows the tile name of the cell under the cursor, so you can read it or type another. Opens a field under the canvas and moves the keyboard there; Enter paints the typed tile, and Escape closes the field and changes nothing.", category: EDIT, enabled: (c) => c.mode === "tiles" || "Switch to Tiles mode", run: (c) => c.editTile() },
   { id: "board.paintTile", label: "Paint Tile", description: "Changes the tile in the current board cell. Applies the entered tile; one undo restores the cell.", category: EDIT, enabled: (c) => !c.readOnly && c.mode === "tiles" || "Tile painting is unavailable now", run: (c) => c.paintTile() },
   { id: "board.paintBrush", label: "Paint Selected Brush", description: "Paints the selected tile into the current board cell. Changes one board cell; one undo restores it.", category: EDIT, enabled: (c) => !c.readOnly && c.hasBrush || "Choose an editable board tile first", run: (c) => c.paintBrush() },
   { id: "board.editArtwork", label: "Edit Tile Artwork", description: "Opens the artwork of the selected tiles, or of the cell under the cursor, in its editor. The board keeps its view and selection, and Return to board goes back. Saving the artwork changes every place that uses that tile.", category: EDIT, enabled: (c) => c.artworkRefusal === null || c.artworkRefusal, run: (c) => c.editArtwork() },

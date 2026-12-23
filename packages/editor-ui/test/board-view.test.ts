@@ -300,6 +300,52 @@ test("layer labels use the one-based title slots without changing the unused zer
   deepEqual(s.doc.getSnapshot().layerTitles, ["unused zero", "Ground", "Canopy"]);
 });
 
+test("the cell's tile field opens on request, paints with Enter and closes unchanged with Escape (#5024)", async () => {
+  const s = await setup();
+  await show(s);
+  const canvas = s.el.querySelector<HTMLCanvasElement>(".tkr-board-canvas")!;
+  const row = s.el.querySelector<HTMLElement>(".tkr-board-cell-row")!;
+  const key = async (target: HTMLElement, name: string): Promise<void> => {
+    await act(async () => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+      await nextTurn();
+    });
+  };
+  const type = async (value: string): Promise<void> => {
+    await act(() => {
+      field(s.el).value = value;
+      field(s.el).dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  ok(row.hidden, "the row is not part of the default view");
+  const before = boardTileAt(s.doc.getSnapshot(), 0, 0, 0)!;
+
+  await act(() => canvas.focus());
+  await key(canvas, "Enter");
+  ok(!row.hidden);
+  equal(document.activeElement, field(s.el));
+  equal(field(s.el).value, before);
+
+  await type("village.tst2");
+  await key(field(s.el), "Escape");
+  ok(row.hidden);
+  equal(document.activeElement, canvas, "the keyboard is back on the board");
+  equal(field(s.el).value, before);
+  equal(boardTileAt(s.doc.getSnapshot(), 0, 0, 0), before, "Escape changes nothing");
+  equal(s.doc.getSnapshot().dirty, false);
+
+  const current = cell(s.el, 1, 1);
+  await act(() => current.focus());
+  await key(current, "Enter");
+  equal(document.activeElement, field(s.el));
+  await type("village.tst2");
+  await key(field(s.el), "Enter");
+  equal(boardTileAt(s.doc.getSnapshot(), 0, 0, 0), "village.tst2");
+  ok(row.hidden, "a painted cell needs the field no longer");
+  equal(document.activeElement, cell(s.el, 1, 1), "the keyboard is back on the cell it came from");
+  s.el.remove();
+});
+
 test("both the Board canvas and screen-reader cell grid can be reached by keyboard", async () => {
   const s = await setup();
   await show(s);
