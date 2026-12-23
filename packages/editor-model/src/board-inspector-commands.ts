@@ -67,6 +67,8 @@ export type BoardReferenceRow = "program" | "item" | "activationProgram" | "mult
 export interface BoardObjectActions {
   readonly editable: boolean;
   readonly validDraft: boolean;
+  /** The selected object is in a group locked in the scene outline, so it cannot be changed. */
+  readonly locked: boolean;
   readonly hasDraft: boolean;
   readonly confirming: boolean;
   readonly canReturn: boolean;
@@ -160,6 +162,10 @@ const BOARD_REFERENCE_COMMANDS: readonly CommandDefinition<BoardObjectActions>[]
   ];
 });
 
+/** Why the selected object cannot be moved or removed now, or `null` when only the selection itself stops it. */
+const objectReason = (board: { readonly hasDraft: boolean; readonly editable: boolean; readonly locked: boolean }): string | null =>
+  board.hasDraft ? "Resolve draft first" : !board.editable ? "Board not editable" : board.locked ? "Unlock group first" : null;
+
 export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions>([
   { id: "board.object.runOnce", label: "Run Once", description: "Fill the conditional activation fields with a fresh run-once pattern: a new variable id, no starting value, and the variable set to _guid after the first run. The draft changes; the board changes when you apply.",
     category: "Edit", enabled: (board) => board.runOnceReason, run: (board) => board.runOnce() },
@@ -168,7 +174,7 @@ export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions
   { id: "board.object.add", label: "Add Board Object", description: "Places one object of the current kind at the canvas cursor. It stays unsaved until Save.",
     category: "Edit", enabled: (board) => board.editable && !board.hasDraft || "Apply or discard the draft before adding an object", run: (board) => board.create() },
   { id: "board.object.apply", label: "Apply Board Object Draft", description: "Updates only the object the draft was made for. It refuses if the object or board changed, and does not save the file.",
-    category: "Edit", enabled: (board) => board.validDraft || "Select the draft’s original object to apply it", run: (board) => board.apply() },
+    category: "Edit", enabled: (board) => board.validDraft || (board.locked ? "Unlock group first" : "Select the draft’s original object to apply it"), run: (board) => board.apply() },
   { id: "board.object.discard", label: "Discard Board Object Draft", description: "Discards the unapplied draft and shows the object as it is stored now. No edit is added.",
     category: "Edit", enabled: (board) => board.hasDraft || "There is no object draft to discard", run: (board) => board.discard() },
   { id: "board.object.returnToDraft", label: "Return to Board Object Draft", description: "Selects the slot the current draft belongs to without applying the draft.",
@@ -176,11 +182,11 @@ export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions
   { id: "board.object.confirmRemove", label: "Remove and renumber", description: "Renumbers later slots",
     category: "Edit", enabled: (board) => board.confirming && board.canRemove || "No pending removal", run: (board) => board.confirmRemove() },
   { id: "board.object.remove", label: "Remove object slot", description: "Confirm before removing",
-    category: "Edit", enabled: (board) => board.canRemove || (board.hasDraft ? "Resolve draft first" : board.editable ? "Select object first" : "Board not editable"), run: (board) => board.remove() },
+    category: "Edit", enabled: (board) => board.canRemove || objectReason(board) || "Select object first", run: (board) => board.remove() },
   { id: "board.object.moveUp", label: "Move slot up", description: "Stored order only",
-    category: "Edit", enabled: (board) => board.canMoveUp || "Cannot move earlier", run: (board) => board.moveUp() },
+    category: "Edit", enabled: (board) => board.canMoveUp || objectReason(board) || "Cannot move earlier", run: (board) => board.moveUp() },
   { id: "board.object.moveDown", label: "Move slot down", description: "Stored order only",
-    category: "Edit", enabled: (board) => board.canMoveDown || "Cannot move later", run: (board) => board.moveDown() },
+    category: "Edit", enabled: (board) => board.canMoveDown || objectReason(board) || "Cannot move later", run: (board) => board.moveDown() },
   ...BOARD_EXIT_COMMANDS,
   ...BOARD_REFERENCE_COMMANDS,
 ]);

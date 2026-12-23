@@ -262,17 +262,17 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   const heading = inspector().locator("summary", { hasText: "Vertices (board pixels)" });
   await heading.press("Enter");
   await expect(firstX).toBeHidden();
-  await expect(heading.getByText("Fix point 1", { exact: true })).toBeVisible();
+  await expect(heading.getByText("Fix point 1 · Number missing", { exact: true })).toBeVisible();
   // Only the point to fix is in the error colour, not the rest of the form.
   const colour = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).color);
-  expect(await colour(heading.getByText("Fix point 1", { exact: true }))).not.toBe(await colour(heading));
+  expect(await colour(heading.getByText("Fix point 1 · Number missing", { exact: true }))).not.toBe(await colour(heading));
   expect(await colour(inspector().locator(".tkr-board-object-form"))).toBe(await colour(inspector().locator(".tkr-board-objects")));
   await page.screenshot({ path: testInfo.outputPath("folded-vertices-error.png") });
   await inspector().getByRole("button", { name: "Apply", exact: true }).press("Enter");
   await expect(firstX).toBeFocused();
   await expect(firstX).toBeInViewport();
   await firstX.fill("32");
-  await expect(heading.getByText("Fix point 1", { exact: true })).toHaveCount(0);
+  await expect(heading.getByText("Fix point 1")).toHaveCount(0);
   // A negative coordinate can be typed over the old one, sign first (#5286).
   for (const [typed, stored] of [["-5", "-5"], ["32", "32"]] as const) {
     await firstX.selectText();

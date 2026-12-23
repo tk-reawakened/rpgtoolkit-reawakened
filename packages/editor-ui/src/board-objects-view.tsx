@@ -72,6 +72,16 @@ const flag = (value: number, bit: number): boolean => (value & bit) !== 0;
 const withFlag = (value: number, bit: number, enabled: boolean): number => enabled ? value | bit : value & ~bit;
 /** Boards store each coordinate as a signed 32-bit whole number. */
 const storable = (value: number): boolean => value === (value | 0);
+/** The first point the file cannot store and what is wrong with it, or `null`. */
+const pointProblem = (points: readonly BoardPoint[]): { readonly point: number; readonly text: string } | null => {
+  for (const [index, point] of points.entries()) {
+    for (const value of [point.x, point.y]) {
+      if (storable(value)) continue;
+      return { point: index + 1, text: Number.isNaN(value) ? "Number missing" : Number.isInteger(value) ? "Outside allowed range" : "Whole numbers only" };
+    }
+  }
+  return null;
+};
 const asInt = (value: string): number => value.trim() === "" ? Number.NaN : Number(value);
 
 /**
@@ -86,6 +96,8 @@ function NumberInput({ label, value, disabled, invalid = false, onText }: {
   readonly onText: (text: string) => void;
 }) {
   const [typed, setTyped] = useState<{ readonly text: string; readonly before: string | number } | null>(null);
+  // Once the record has taken the typed number, its old number coming back is Discard or Undo, not a refusal.
+  useEffect(() => { setTyped((now) => now !== null && !Object.is(value, now.before) && Object.is(Number(value), asInt(now.text)) ? { ...now, before: value } : now); }, [value]);
   // The record may take the typed number, or refuse it and stay as it was. Any other number came from elsewhere.
   const current = typed !== null && (Object.is(Number(value), asInt(typed.text)) || Object.is(value, typed.before));
   return <input aria-label={label} type="number" value={current ? typed.text : Number.isNaN(value) ? "" : String(value)} aria-invalid={invalid ? true : undefined} disabled={disabled}
@@ -124,6 +136,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   const [arrival, setArrival] = useState<{ text: string; target: BoardExitTarget; x: number; y: number; layer: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [pointRefused, setPointRefused] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const confirmTarget = useRef<{ readonly mode: BoardObjectKind; readonly index: number; readonly revision: number } | null>(null);
   /** The value each reference row shows now, so a command's enabled state and run read the same text the author sees. */
@@ -176,10 +189,10 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       setMessage("This object changed while the draft was open. Discard the draft or refresh the selection before applying.");
       return;
     }
-    const badPoint = "points" in draft ? draft.points.findIndex((point) => !storable(point.x) || !storable(point.y)) : -1;
-    if (badPoint >= 0) {
+    if ("points" in draft && pointProblem(draft.points) !== null) {
       // The fields may be folded away, so open them and go to the one to correct.
-      setMessage(`Fix point ${badPoint + 1}`);
+      setMessage(null);
+      setPointRefused(true);
       setVerticesOpen(true);
       setVertexRecovery((current) => current + 1);
       return;
@@ -228,7 +241,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       command = exitEdit.command;
     }
     const finish = submitted.current.begin();
-    setSaving(true); setMessage(null);
+    setPointRefused(false); setSaving(true); setMessage(null);
     try {
       const result = await doc.apply(command, { expectedRevision: draftRevision.current });
       if (!result.ok) { setMessage(result.rejection.message); return; }
@@ -241,7 +254,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     finally { finish(); setSaving(false); }
   };
   const input = (label: string, value: string | number, change: (value: string) => void, numeric = false) => <label class="tkr-board-object-field">{label}{numeric ? <NumberInput label={label} value={value} disabled={disabled || saving} onText={(text) => { setDirty(true); change(text); }} /> : <input aria-label={label} type="text" value={String(value)} disabled={disabled || saving} onInput={(event) => { setDirty(true); change(event.currentTarget.value); }} />}</label>;
-  const pointTable = (points: readonly BoardPoint[]) => <details ref={vertices} open={verticesOpen} onToggle={(event) => setVerticesOpen(event.currentTarget.open)}><summary>Vertices (board pixels){points.map((point, index) => storable(point.x) && storable(point.y) ? null : <strong key={index} class="tkr-board-object-vertex-error"> Fix point {index + 1}</strong>)}</summary><fieldset class="tkr-board-object-points"><legend>Exact vertices</legend>{points.map((point, index) => <fieldset key={index}><legend>Point {index + 1}</legend><label><input type="checkbox" aria-label={`Select point ${index + 1}`} checked={pointSelection.includes(index)} disabled={disabled} onChange={(event) => onSelectPoints(event.currentTarget.checked ? [...pointSelection, index] : pointSelection.filter((selected) => selected !== index))} />Select</label>{(["x", "y"] as const).map((axis) => <label>{axis.toUpperCase()}<NumberInput label={`Point ${index + 1} ${axis.toUpperCase()}`} value={point[axis]} invalid={!storable(point[axis])} disabled={disabled || saving} onText={(text) => { const value = asInt(text); setDirty(true); setDraft((current) => { if (current === null || !("points" in current)) return current; const next = current.points.map((p, i) => i === index ? { ...p, [axis]: value } : p); return { ...current, points: next } as RecordValue; }); }} /></label>)}</fieldset>)}</fieldset></details>;
+  const pointTable = (points: readonly BoardPoint[]) => <details ref={vertices} open={verticesOpen} onToggle={(event) => setVerticesOpen(event.currentTarget.open)}><summary>Vertices (board pixels){points.map((point, index) => storable(point.x) && storable(point.y) ? null : <strong key={index} class="tkr-board-object-vertex-error"> Fix point {index + 1} · {pointProblem([point])?.text}</strong>)}</summary><fieldset class="tkr-board-object-points"><legend>Exact vertices</legend>{points.map((point, index) => <fieldset key={index}><legend>Point {index + 1}</legend><label><input type="checkbox" aria-label={`Select point ${index + 1}`} checked={pointSelection.includes(index)} disabled={disabled} onChange={(event) => onSelectPoints(event.currentTarget.checked ? [...pointSelection, index] : pointSelection.filter((selected) => selected !== index))} />Select</label>{(["x", "y"] as const).map((axis) => <label>{axis.toUpperCase()}<NumberInput label={`Point ${index + 1} ${axis.toUpperCase()}`} value={point[axis]} invalid={!storable(point[axis])} disabled={disabled || saving} onText={(text) => { const value = asInt(text); setDirty(true); setDraft((current) => { if (current === null || !("points" in current)) return current; const next = current.points.map((p, i) => i === index ? { ...p, [axis]: value } : p); return { ...current, points: next } as RecordValue; }); }} /></label>)}</fieldset>)}</fieldset></details>;
   const check = (label: string, checked: boolean, change: (checked: boolean) => void) => <label><input type="checkbox" aria-label={label} checked={checked} disabled={disabled || saving} onChange={(event) => { setDirty(true); change(event.currentTarget.checked); }} />{label}</label>;
   const linkedInput = async (kind: "program" | "sprite" | "image", value: string, set: (value: string) => void) => {
     const picked = await navigation?.pickAsset(kind, value);
@@ -591,12 +604,15 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   };
   const ownerMatches = draftOwner.kind === mode && draftOwner.index === selectedIndex;
   const editable = !disabled && !saving;
+  // The refusal stays only while there is a point to correct.
+  const refusedPoint = pointRefused && draft !== null && "points" in draft ? pointProblem(draft.points) : null;
   const canRemove = editable && !dirty && selectedIndex !== null && source !== undefined;
   const commands = useEditorCommands(BOARD_INSPECTOR_OBJECT_COMMANDS, {
     editable: !props.disabled && !saving,
     validDraft: editable && dirty && ownerMatches && source !== undefined,
     hasDraft: dirty && !saving,
     canReturn: !props.disabled && !saving && !ownerMatches && draftOwner.index !== null && draftRevision.current === snapshot.revision,
+    locked,
     canRemove,
     canMoveUp: canRemove && selectedIndex! > 0,
     canMoveDown: canRemove && selectedIndex! < records.length - 1,
@@ -635,7 +651,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     runOnceReason: mode !== "programs" || draft === null || !("initialVar" in draft) ? "Only a program placement has conditional activation fields." : editable ? true : "This board is not editable now.",
     pickColourReason: draft === null || !("transparent" in draft) ? "Only a board image has a transparency colour." : editable ? true : "This board is not editable now.",
     apply: () => { void apply(); },
-    discard: () => { setDirty(false); setArrival(null); setMessage(null); },
+    discard: () => { setPointRefused(false); setDirty(false); setArrival(null); setMessage(null); },
     runOnce: () => {
       const id = globalThis.crypto.randomUUID().replaceAll("-", "");
       setDirty(true);
@@ -679,6 +695,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       </> : null}
       {dirty ? <CommandButton command="board.object.discard">Discard draft</CommandButton> : null}
       {message === null ? null : <p role="status">{message}</p>}
+      {refusedPoint === null ? null : <p role="status">Fix point {refusedPoint.point} · {refusedPoint.text}</p>}
       <CommandButton command="board.object.add">Add {labels[mode].toLowerCase()}</CommandButton>
       <details>
         <summary>Object storage</summary>
