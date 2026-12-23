@@ -273,6 +273,15 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await expect(firstX).toBeInViewport();
   await firstX.fill("32");
   await expect(heading.getByText("Fix point 1", { exact: true })).toHaveCount(0);
+  // A negative coordinate can be typed over the old one, sign first (#5286).
+  for (const [typed, stored] of [["-5", "-5"], ["32", "32"]] as const) {
+    await firstX.selectText();
+    await firstX.pressSequentially(typed);
+    await expect(firstX).toHaveValue(stored);
+    await inspector().getByRole("button", { name: "Apply", exact: true }).click();
+    await expect(inspector().getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
+    await expect(firstX).toHaveValue(stored);
+  }
   await inspector().getByLabel("Type", { exact: true }).selectOption("1");
   await inspector().getByRole("button", { name: "Apply", exact: true }).click();
   await inspector().getByRole("button", { name: "Add vector", exact: true }).click();
@@ -299,6 +308,14 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await picker.getByRole("button", { name: "Use objects-chest.itm…", exact: true }).click();
   await page.getByRole("button", { name: "Use it", exact: true }).click();
   await expect(picker).toBeHidden();
+  // A tile position refuses a half-typed number and keeps the old one; the sign being typed stays (#5286).
+  await inspector().getByLabel("Position units", { exact: true }).selectOption("tiles");
+  const tileX = inspector().getByLabel("X tile", { exact: true });
+  await tileX.selectText();
+  await tileX.pressSequentially("-2");
+  await tileX.blur();
+  await expect(tileX).toHaveValue("-2");
+  await inspector().getByLabel("Position units", { exact: true }).selectOption("pixels");
   await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).fill("32");
   await inspector().getByLabel("Y pixel (bottom-centre)", { exact: true }).fill("64");
   await inspector().getByRole("button", { name: "Apply", exact: true }).click();
