@@ -106,7 +106,7 @@ test("listing characters with no name is refused, and clearing the last listed n
   const listed = doc.apply({ type: "set-item-flag", field: "usedBy", value: 1 });
   ok(!listed.ok);
   equal(listed.rejection.reason, "invalid");
-  ok(listed.rejection.message.includes("Choose at least one character"));
+  ok(listed.rejection.message.includes("Name a character"));
   deepEqual(doc.getSnapshot(), before, "the refused edit changes nothing");
 
   apply(doc, { type: "set-item-character", index: 1, value: "Mira" });

@@ -14,10 +14,10 @@ export const ENEMY_BINARY_MINOR = 1;
 
 /** The documented AI levels; any other stored byte is left alone (docs/spec/engine/plugins-and-battle.md#enemy-ai). */
 export const ENEMY_AI_LEVELS = [
-  { value: 0, label: "Low", behaviour: "Random target; half physical attacks, half special moves." },
-  { value: 1, label: "Medium", behaviour: "Special moves until special-move power runs out." },
-  { value: 2, label: "High", behaviour: "The weakest target; half physical attacks, half special moves." },
-  { value: 3, label: "Very high", behaviour: "The weakest target, using special moves first." },
+  { value: 0, label: "Low", summary: "Random target, mixed attacks", behaviour: "Random target; half physical attacks, half special moves." },
+  { value: 1, label: "Medium", summary: "Moves until SMP empty", behaviour: "Special moves until special-move power runs out." },
+  { value: 2, label: "High", summary: "Weakest target, mixed attacks", behaviour: "The weakest target; half physical attacks, half special moves." },
+  { value: 3, label: "Very high", summary: "Weakest target, moves first", behaviour: "The weakest target, using special moves first." },
 ] as const;
 
 export type EnemyAiLevelValue = (typeof ENEMY_AI_LEVELS)[number]["value"];
@@ -127,13 +127,13 @@ export function enemyAiLevelLabel(value: number): string {
 }
 
 export function enemyAiLevelBehaviour(value: number): string {
-  return ENEMY_AI_LEVELS.find((level) => level.value === value)?.behaviour
-    ?? "This stored level is not one of the four the format documents. The editor leaves it unchanged unless you choose a documented level.";
+  return ENEMY_AI_LEVELS.find((level) => level.value === value)?.summary
+    ?? "Unknown level kept";
 }
 
 /** Whether the player may run from this enemy, in game-author words. */
 export function enemyCanRunLabel(canRun: number): string {
-  return canRun === 1 ? "The player may run from this enemy." : "The player cannot run from this enemy.";
+  return canRun === 1 ? "Player may run" : "Player cannot run";
 }
 
 /** The two critical fields are separate chances, described in the one-in-N wording the format uses. */
