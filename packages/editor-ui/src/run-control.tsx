@@ -1,6 +1,7 @@
 import { defineCommands, deleteLaunchSetup, launchOfSetup, readLaunchSetups, saveLaunchSetup, type LaunchSetup, type LaunchSetupEntry, type Launcher, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { FileSystemService, RunHandle, RunStatus } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { trapTab } from "./focus-trap.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { releaseFocusIntentWhenStarted, watchRunFocusIntent, type RunFocusIntent } from "./run-focus-intent.ts";
 import { RunView, type RunSetupOutcome, type RunSetupStore } from "./run-view.tsx";
@@ -244,17 +245,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
             if (event.key === "Escape") {
               event.stopPropagation();
               closeForm({ kind: "cancelled" });
-            } else if (event.key === "Tab") {
-              const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(
-                "button:not(:disabled), input:not(:disabled), select:not(:disabled), summary",
-              )].filter((control) => control.tabIndex >= 0 && control.closest("[hidden]") === null);
-              const first = controls[0];
-              const last = controls.at(-1);
-              if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
-                event.preventDefault();
-                (event.shiftKey ? last : first)?.focus();
-              }
-            }
+            } else trapTab(event, event.currentTarget);
           }}
         >
           <div class="tkr-run-dialog">

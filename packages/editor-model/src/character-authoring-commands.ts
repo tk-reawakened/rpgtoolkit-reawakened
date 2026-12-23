@@ -19,6 +19,9 @@ export interface CharacterAuthoringCommandContext {
   chooseProfileTile(): void | Promise<void>;
   chooseLevelUpProgram(): void | Promise<void>;
   openLevelUpProgram(): void | Promise<void>;
+  /** A move slot, not on screen, that holds text the file cannot store; `null` when there is none. */
+  readonly hiddenMoveProblem: number | null;
+  showMoveProblem(): void;
 }
 
 function allow(enabled: boolean, reason: string): true | string {
@@ -31,7 +34,7 @@ export const CHARACTER_AUTHORING_COMMANDS = defineCommands<CharacterAuthoringCom
     label: "Choose the profile bitmap…",
     description: "Opens the project's bitmap picker and sets the character's profile picture to the chosen image. Cancelling changes nothing.",
     category: "Edit",
-    enabled: (context) => allow(!context.disabled && context.pickerAvailable, context.disabled ? "The document is read-only or has an external change." : "This host cannot choose a project file."),
+    enabled: (context) => allow(!context.disabled && context.pickerAvailable, context.disabled ? "Editing unavailable" : "Type a reference"),
     run: (context) => context.chooseProfileBitmap(),
   },
   {
@@ -39,7 +42,7 @@ export const CHARACTER_AUTHORING_COMMANDS = defineCommands<CharacterAuthoringCom
     label: "Choose the profile tile…",
     description: "Opens the project's tile picker and sets the character's profile picture to the chosen tile. Cancelling changes nothing.",
     category: "Edit",
-    enabled: (context) => allow(!context.disabled && context.pickerAvailable, context.disabled ? "The document is read-only or has an external change." : "This host cannot choose a project file."),
+    enabled: (context) => allow(!context.disabled && context.pickerAvailable, context.disabled ? "Editing unavailable" : "Type a reference"),
     run: (context) => context.chooseProfileTile(),
   },
   {
@@ -47,7 +50,7 @@ export const CHARACTER_AUTHORING_COMMANDS = defineCommands<CharacterAuthoringCom
     label: "Choose the level-up program…",
     description: "Opens the project's program picker and sets the level-up program reference. The program still runs only when a level is gained; cancelling changes nothing.",
     category: "Edit",
-    enabled: (context) => allow(!context.disabled && context.pickerAvailable, context.disabled ? "The document is read-only or has an external change." : "This host cannot choose a project file."),
+    enabled: (context) => allow(!context.disabled && context.pickerAvailable, context.disabled ? "Editing unavailable" : "Type a reference"),
     run: (context) => context.chooseLevelUpProgram(),
   },
   {
@@ -56,9 +59,17 @@ export const CHARACTER_AUTHORING_COMMANDS = defineCommands<CharacterAuthoringCom
     description: "Opens the character's level-up program (.prg) in its own editor and remembers the way back to the character, section and row. The program runs only when a level is gained; opening it changes nothing. A missing file, a reference that is not a .prg file, or a host that cannot open programs says why.",
     category: "Go",
     enabled: (context) => {
-      if (context.levelUpProgram === "") return "This character has no level-up program reference.";
-      return context.canOpenLevelUpProgram ? true : "This host cannot open that level-up program. Enter a .prg program this editor can open.";
+      if (context.levelUpProgram === "") return "No level-up program";
+      return context.canOpenLevelUpProgram ? true : "Enter .prg file";
     },
     run: (context) => context.openLevelUpProgram(),
+  },
+  {
+    id: "character.showMoveProblem",
+    label: "Fix Special-Move Slot",
+    description: "Goes to the special-move field that stops the character from being saved: shows the Moves section and the field's slot, and puts the keyboard focus in the field. Nothing is changed.",
+    category: "Go",
+    enabled: (context) => allow(context.hiddenMoveProblem !== null, "No hidden problems"),
+    run: (context) => context.showMoveProblem(),
   },
 ]);

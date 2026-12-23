@@ -375,6 +375,94 @@ test("character inspector follows focused view through board and split transitio
 });
 
 
+test("move references work from the keyboard at a narrow width: names, picker, Open and Return, recovery (#5264)", async ({ page }, testInfo) => {
+  const long = "a-very-long-special-move-file-name-that-does-not-fit-one-line-in-a-narrow-editor.spc";
+  const files = sampleProjectFiles();
+  const fireball = files.find((file) => file.path === "SpcMove/fireball.spc")!;
+  await installFolderPicker(page, [...files, { path: `SpcMove/${long}`, bytes: fireball.bytes }]);
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto("/tools/browser/editor-web/index.html");
+  await waitForFolderPicker(page);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await page.getByRole("treeitem", { name: "Chrs, folder, closed", exact: true }).press("ArrowRight");
+  await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
+  const authoring = page.getByRole("region", { name: "Character authoring" });
+  const sections = page.getByRole("tablist", { name: "Character sections" });
+  await sections.getByRole("tab", { name: "Moves" }).click();
+  const slot = authoring.getByLabel("Special-move slot", { exact: true });
+  const file = authoring.getByLabel("Special-move file", { exact: true });
+  await slot.selectOption("2");
+  await file.fill(long);
+  await authoring.getByRole("button", { name: "Apply special-move slot 2", exact: true }).press("Enter");
+
+  // The whole name can be read, selected or not: it wraps inside its row and is not cut off.
+  const row = authoring.getByRole("button", { name: "Select special-move slot 2", exact: true });
+  for (const [other, pressed] of [["2", "true"], ["1", "false"]] as const) {
+    await slot.selectOption(other);
+    await expect(row).toHaveAttribute("aria-pressed", pressed);
+    await expect(row).toContainText(long);
+    await row.scrollIntoViewIfNeeded();
+    const fits = await row.evaluate((button) => {
+      const title = button.querySelector(".tkr-character-move-row-title")!;
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const text = range.getBoundingClientRect();
+      for (let box: Element | null = title; box !== null && !box.matches(".tkr-character-moves"); box = box.parentElement) {
+        const edge = box.getBoundingClientRect();
+        if (text.left < edge.left - 1 || text.right > edge.right + 1 || (box === button && text.bottom > edge.bottom + 1)) return false;
+      }
+      return text.right <= innerWidth && getComputedStyle(title).textOverflow !== "ellipsis";
+    });
+    expect(fits, `slot 2's name is whole while slot ${other} is selected`).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`moves-slot-${other}.png`) });
+  }
+
+  // Tab and Shift+Tab stay in the picker until it closes, and Escape goes back to the button.
+  const choose = authoring.getByRole("button", { name: "Choose special-move file…", exact: true });
+  await choose.press("Enter");
+  const picker = page.locator(".tkr-picker-overlay");
+  await expect(picker.getByRole("option", { name: "fireball.spc", exact: true })).toBeVisible();
+  const inside = (): Promise<boolean> => picker.evaluate((overlay) => overlay.contains(document.activeElement));
+  for (const key of ["Tab", "Shift+Tab"]) {
+    for (let press = 0; press < 12; press += 1) {
+      await page.keyboard.press(key);
+      expect(await inside(), `${key} ${press + 1} stays in the picker`).toBe(true);
+    }
+  }
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
+  await expect(choose).toBeFocused();
+
+  // Open follows the applied file, says so, and Return comes back to Open with the draft kept.
+  await file.fill("heal.spc");
+  await expect(authoring.getByText("Opens applied file: fireball.spc", { exact: true })).toBeVisible();
+  const open = authoring.getByRole("button", { name: "Open special-move file", exact: true });
+  await open.press("Enter");
+  await expect(page.locator(".tkr-battle-data-editor:visible")).toBeVisible();
+  await expect(page.getByRole("tab", { name: /fireball\.spc/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Return to board", exact: true }).press("Enter");
+  await expect(open).toBeFocused();
+  await expect(file).toHaveValue("heal.spc");
+
+  // An invalid value in another slot and section stops the save; one button leads to the field.
+  await authoring.getByLabel("Minimum level", { exact: true }).fill("1.5");
+  await slot.selectOption("2");
+  await sections.getByRole("tab", { name: "Overview" }).click();
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByRole("tab", { name: /ada\.tem, unsaved changes/ })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("move-problem.png") });
+  await authoring.getByRole("button", { name: "Fix move slot 1", exact: true }).press("Enter");
+  await expect(sections.getByRole("tab", { name: "Moves" })).toHaveAttribute("aria-selected", "true");
+  await expect(slot).toHaveValue("1");
+  const level = authoring.getByLabel("Minimum level", { exact: true });
+  await expect(level).toBeFocused();
+  await level.fill("3");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByRole("tab", { name: /ada\.tem$/ })).toBeVisible();
+});
+
 test("moves and equipment are edited beside their summaries, undone, and saved with sparse slot identity (#2965)", async ({ page }) => {
   const characterPath = "Chrs/ada.tem";
   await installFolderPicker(page, [
@@ -398,8 +486,8 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
   const moveList = authoring.getByRole("group", { name: "Configured special moves" });
   await expect(moveList.getByRole("button", { name: "Select special-move slot 1" })).toHaveAttribute("aria-pressed", "true");
   await expect(moveList).toContainText("Slot 1: fireball.spc");
-  await expect(authoring.getByRole("status", { name: "Special-move unlock summary" })).toContainText("Unlocked when any one of these is met");
-  await expect(authoring.getByRole("status", { name: "Special-move reference status" })).toContainText("Found in the project: SpcMove/fireball.spc.");
+  await expect(authoring.getByRole("status", { name: "Special-move unlock summary" })).toContainText("Any one unlocks");
+  await expect(authoring.getByRole("status", { name: "Special-move reference status" })).toContainText("Found: SpcMove/fireball.spc");
   await authoring.getByLabel("Special-move slot", { exact: true }).selectOption("2");
   await authoring.getByLabel("Special-move file", { exact: true }).fill("SpcMove/flare.spc");
   await authoring.getByLabel("Minimum experience", { exact: true }).fill("500");

@@ -1,5 +1,6 @@
 import {
   CHARACTER_AUTHORING_COMMANDS,
+  CHARACTER_MOVE_FIRST_SLOT,
   classifyImageReference,
   projectLayoutForDocumentPath,
   reservedFolder,
@@ -74,6 +75,7 @@ export interface CharacterPanels {
   readonly active: CharacterSection;
   readonly panelId: (section: CharacterSection) => string;
   readonly tabId: (section: CharacterSection) => string;
+  readonly show: (section: CharacterSection) => void;
 }
 
 type TextField = "name" | "profilePicture" | "specialMoveCategory" | "levelUpProgram";
@@ -182,9 +184,9 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     && /\.prg$/i.test(levelUpProgram)
     && (canOpen?.(levelUpProgramPath) ?? true);
   const openLevelUpProgram = async (): Promise<void> => {
-    if (levelUpProgram === "") { setFeedback("This character has no level-up program reference."); return; }
-    if (!/\.prg$/i.test(levelUpProgram)) { setFeedback("The level-up program reference must end in .prg to open it here."); return; }
-    if (open === undefined) { setFeedback("This host cannot open a level-up program."); return; }
+    if (levelUpProgram === "") { setFeedback("No level-up program"); return; }
+    if (!/\.prg$/i.test(levelUpProgram)) { setFeedback("Enter .prg file"); return; }
+    if (open === undefined) { setFeedback("Opening unavailable"); return; }
     const problem = await open(levelUpProgramPath);
     if (problem !== null) setFeedback(problem);
   };
@@ -195,6 +197,8 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const errorsRef = useRef(errors);
   const [locked, setLocked] = useState(false);
+  const [moveSlot, setMoveSlot] = useState(CHARACTER_MOVE_FIRST_SLOT);
+  const [moveRecovery, setMoveRecovery] = useState(0);
   // `useId` would repeat across separately rendered views (see settings-view.tsx), so take a prefix once.
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -454,6 +458,13 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     requestAsset,
     feedback: setFeedback,
   };
+  // A move field that cannot be stored stops a save, but its slot or section may not be the one on screen.
+  const invalidMoveSlots = Object.keys(errors).flatMap((key) => {
+    const match = /^move:(\d+):/.exec(key);
+    return match === null || drafts[key] === undefined ? [] : [Number(match[1])];
+  });
+  const movesShown = sections === undefined || sections.active === "moves";
+  const hiddenMoveProblem = movesShown && invalidMoveSlots.includes(moveSlot) ? null : invalidMoveSlots[0] ?? null;
   const authoringCommands = useEditorCommands(CHARACTER_AUTHORING_COMMANDS, {
     disabled,
     pickerAvailable: pickAsset !== undefined,
@@ -463,6 +474,13 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
     chooseProfileTile: () => pickProfileReference("tiles"),
     chooseLevelUpProgram: pickLevelUpProgram,
     openLevelUpProgram,
+    hiddenMoveProblem,
+    showMoveProblem: () => {
+      if (hiddenMoveProblem === null) return;
+      sections?.show("moves");
+      setMoveSlot(hiddenMoveProblem);
+      setMoveRecovery((count) => count + 1);
+    },
   });
   const textInput = (label: string, key: string, value: string, field: TextField): JSX.Element => (
     <label>{label}<input aria-label={label} value={text(key, value)} disabled={disabled} onInput={(event) => editText(key, event.currentTarget.value)} onBlur={(event) => commitText(field, key, event.currentTarget.value)} /></label>
@@ -489,6 +507,9 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
 
   return <CommandScope commands={authoringCommands} as="section" class={sections === undefined ? "tkr-character-authoring" : "tkr-character-authoring tkr-character-authoring-sectioned"} aria-label="Character authoring">
     {sections === undefined && <h2>Character</h2>}
+    {hiddenMoveProblem !== null && <p class="tkr-character-move-problem" role="alert">
+      <CommandButton command="character.showMoveProblem">Fix move slot {hiddenMoveProblem}</CommandButton>
+    </p>}
     {panel("overview", <>
     {/* Identity: the portrait beside the name and its reference, as in the connected-editor mockup. */}
     <fieldset class="tkr-character-identity" disabled={disabled}>
@@ -566,8 +587,8 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
           <option value="0">Yes</option><option value="1">No</option>
         </select>
       </label>
-      {character.hasSpecialMoves !== 0 && <p role="status" class="tkr-character-section-help">The stored flag says this character has no special moves. The configured slots are kept and stay editable; choosing Yes makes them available again.</p>}
-      <CharacterMovesSection character={character} editing={editing} pickerAvailable={pickAsset !== undefined}
+      {character.hasSpecialMoves !== 0 && <p role="status" class="tkr-character-section-help">Moves kept, disabled</p>}
+      <CharacterMovesSection slot={moveSlot} setSlot={setMoveSlot} recovery={moveRecovery} character={character} editing={editing} pickerAvailable={pickAsset !== undefined}
         fs={fs} projectId={projectId} documentPath={doc.identity.path}
         {...(open === undefined ? {} : { open })}
         {...(canOpen === undefined ? {} : { canOpen })} />
@@ -587,7 +608,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
       {textInput("Level-up program", "levelUpProgram", character.levelUpProgram, "levelUpProgram")}
       <CommandButton command="character.chooseLevelUpProgram" aria-label="Choose level-up program">Choose level-up program…</CommandButton>
       <CommandButton command="character.openLevelUpProgram" aria-label="Open level-up program">Open level-up program</CommandButton>
-      {pickAsset === undefined && <p>Asset picker unavailable here; enter the project program reference above.</p>}
+      {pickAsset === undefined && <p>Type a reference</p>}
       <label>Level-up type
         <select aria-label="Level-up type" value={text("growth:levelUpType", String(character.levelUpType))} onChange={(event) => {
           const value = Number(event.currentTarget.value);

@@ -97,10 +97,10 @@ export function characterMoveAvailability(move: CharacterSpecialMove): Character
   const clauses = conditions.map((condition) => condition.alwaysMet ? `${condition.label} (always met)` : condition.label);
   if (!variableRuleConfigured) clauses.push("no variable rule (its name is empty)");
   const availableFromStart = experience.alwaysMet || level.alwaysMet;
-  let summary = `Unlocked when any one of these is met: ${clauses.join("; ")}.`;
-  if (availableFromStart) summary += " An always-met rule makes the move available from the start.";
+  let summary = `Any one unlocks: ${clauses.join("; ")}.`;
+  if (availableFromStart) summary += " Available from start.";
   if (unusedRequiredValue !== null) {
-    summary += ` The required value "${unusedRequiredValue}" is not a rule because no variable name is set.`;
+    summary += ` Unused value: "${unusedRequiredValue}" (no variable name).`;
   }
   return {
     conditions,
