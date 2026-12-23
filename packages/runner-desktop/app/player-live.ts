@@ -379,7 +379,7 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
     () => session.engine.surfaceCacheEpoch(),
   );
   // A script's `prompt(...)` has no text field in the draw list; the page shows its own (#5318).
-  const textPrompt = createSessionTextPrompt(stage, session, (input) => pending.push(input), dispatchFallbackAction);
+  const textPrompt = createSessionTextPrompt(stage, session, (input) => pending.push(input), dispatchFallbackAction, hostObserver);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);

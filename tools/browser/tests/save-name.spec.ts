@@ -17,7 +17,7 @@ const root = fileURLToPath(new URL("../../../", import.meta.url));
 // Each test starts the real exported game twice, with up to 25 s allowed for each start.
 test.describe.configure({ timeout: 120_000 });
 
-type PlayerWindow = Window & { __session?: LiveSession; __live?: { readonly error?: string } };
+type PlayerWindow = Window & { __session?: LiveSession; __live?: { readonly error?: string }; __tkrDiagnostics?: () => boolean; __padButtons?: number[] };
 
 /** What the player can act on now. The stock menu draws on a surface, so its state is read from the running script. */
 function game(page: Page) {
@@ -58,8 +58,8 @@ async function press(page: Page, key: string, expected: Partial<Game>): Promise<
 
 const exportDemo = async () => exportTitleProject(await createTitleProject());
 
-/** New Game, then Save, New save, and a typed name, confirmed with Enter in the field or Space on its OK button. */
-async function saveWithName(page: Page, confirm: "Enter" | "Space"): Promise<void> {
+/** New Game, then Save, with New save selected. */
+async function reachNewSave(page: Page): Promise<void> {
   await expect.poll(() => game(page), { timeout: 25_000 }).toMatchObject({ titleFocus: ["New Game"] });
   await press(page, "Enter", { board: "boards/home.brd" });
   // Read through the opening's messages until the player is free to act.
@@ -72,7 +72,11 @@ async function saveWithName(page: Page, confirm: "Enter" | "Space"): Promise<voi
   for (const menuRow of [1, 2, 3]) await press(page, "ArrowDown", { ...LISTENING, menuRow });
   // The list of saves takes over the menu's cursor, so it starts again at the first row.
   await press(page, "Enter", { ...LISTENING, menuRow: 0 });
+}
 
+/** A new game saved with a typed name, confirmed with Enter in the field or Space on its OK button. */
+async function saveWithName(page: Page, confirm: "Enter" | "Space"): Promise<void> {
+  await reachNewSave(page);
   // Enter is still held, and repeating, when the field opens. That must not answer it, and the game must see the release.
   await page.evaluate(() => { window.addEventListener("keyup", (event) => { document.body.dataset["released"] = event.key; }); });
   await page.keyboard.down("Enter");
@@ -113,6 +117,55 @@ test.describe("browser player", () => {
     await expect(page.getByRole("button", { name: "Confirm" }), "the touch buttons come back").toBeVisible();
     await page.reload();
     await continueSave(page);
+  });
+
+  test("a controller confirms or cancels the typed name, and a held key types nothing (#5325)", async ({ page }) => {
+    await page.addInitScript(() => {
+      const view = window as PlayerWindow;
+      view.__padButtons = [];
+      navigator.getGamepads = () => [{
+        index: 0, connected: true, mapping: "standard", axes: [0, 0],
+        buttons: Array.from({ length: 17 }, (_, index) => ({ pressed: view.__padButtons!.includes(index) })),
+      } as unknown as Gamepad];
+    });
+    const button = async (index: number): Promise<void> => {
+      await page.evaluate((pressed) => { (window as PlayerWindow).__padButtons = [pressed]; }, index);
+      // Held for several frames, as a thumb does; the release must not answer anything either.
+      await page.evaluate(() => new Promise<void>((resolve) => { let left = 6; const step = () => { left -= 1; if (left === 0) resolve(); else requestAnimationFrame(step); }; step(); }));
+      await page.evaluate(() => { (window as PlayerWindow).__padButtons = []; });
+    };
+    const exported = await exportDemo();
+    await bootPublishedPackage(page, expect, {
+      archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
+    }, "/packages/runner-web/app/index.html?mode=streaming");
+    await reachNewSave(page);
+    const field = page.getByRole("dialog").getByRole("textbox", { name: "Save name" });
+    await page.keyboard.down("Space");
+    await expect(field).toBeFocused();
+    await page.keyboard.down("Space");
+    await page.keyboard.up("Space");
+    await expect(field).toHaveValue("");
+    await page.keyboard.type("A b");
+    await expect(field, "a Space pressed in the field is typed").toHaveValue("A b");
+    const diagnostics = (): Promise<boolean | undefined> => page.evaluate(() => (window as PlayerWindow).__tkrDiagnostics?.());
+    expect(await diagnostics()).toBe(false);
+    await page.keyboard.press("F3");
+    expect(await diagnostics()).toBe(true);
+    await page.keyboard.press("F3");
+
+    await button(1);
+    await expect(field).toHaveCount(0);
+    await expect.poll(() => game(page)).toMatchObject({ ...LISTENING, prompt: null, menuRow: 3 });
+    expect((await game(page))?.menuMessage).not.toContain("Saved");
+
+    // Cancelling goes back to the menu, with Save still selected.
+    await press(page, "Enter", { ...LISTENING, menuRow: 0 });
+    await press(page, "Enter", { prompt: "Save name" });
+    await expect(field).toBeFocused();
+    await page.keyboard.type("Pad save");
+    await button(0);
+    await expect.poll(() => game(page)).toMatchObject({ prompt: null, menuMessage: "Saved Pad save" });
+    await expect(field).toHaveCount(0);
   });
 });
 

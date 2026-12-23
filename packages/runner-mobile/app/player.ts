@@ -337,7 +337,7 @@ function run(
     () => session.engine.surfaceCacheEpoch(),
   );
   // A script's `prompt(...)` has no text field in the draw list; the page shows its own (#5318).
-  const textPrompt = createSessionTextPrompt(stage, session, (input) => pending.push(input), dispatchFallbackAction);
+  const textPrompt = createSessionTextPrompt(stage, session, (input) => pending.push(input), dispatchFallbackAction, hostObserver);
   const onContextMenu = (event: MouseEvent): void => event.preventDefault();
 
   window.addEventListener("keydown", onKeyDown);

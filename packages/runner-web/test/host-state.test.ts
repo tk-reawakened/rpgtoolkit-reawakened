@@ -375,6 +375,62 @@ test("live gamepad polling records normalized physical state changes and disconn
   }
 });
 
+test("a claimed controller button never reaches the game, and one held from before still reports its release (#5325)", () => {
+  const axes = [0, 0];
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false }));
+  const gamepad = { index: 0, connected: true, mapping: "standard", axes, buttons } as unknown as Gamepad;
+  let connected = true;
+  const browser = makeBrowserEnvironment(() => connected ? [gamepad] : []);
+  const restore = installGlobals(browser.globals);
+  const inputs: InputRecord["event"][] = [];
+  let observer: HostStateObserver | null = null;
+  const seen = (): (readonly [boolean, number, number])[] =>
+    inputs.splice(0).flatMap((event) => event.kind === "gamepad" ? [[event.connected, event.axes.x, event.buttons] as const] : []);
+  const set = (...pressed: number[]): void => { buttons.forEach((button, index) => { button.pressed = pressed.includes(index); }); };
+  try {
+    observer = observeHostState(makeHost(640, 480), viewSize, (event) => inputs.push(event));
+    let active = false;
+    const pressed: number[] = [];
+    observer.claimGamepadButtons({ active: () => active, press: (button) => pressed.push(button) });
+    set(3);
+    observer.poll();
+    deepEqual(seen(), [[true, 0, 0], [true, 0, 1 << 3]], "nothing is claimed yet");
+
+    active = true;
+    set(3, 0);
+    axes[0] = 1;
+    observer.poll();
+    observer.poll();
+    deepEqual(pressed, [0], "a press is told once, and a button already held is not a press");
+    deepEqual(seen(), [[true, 1000, 1 << 3]], "the stick still reports; the claimed button does not");
+    set(0);
+    observer.poll();
+    deepEqual(seen(), [[true, 1000, 0]], "the earlier button's release is reported");
+
+    active = false;
+    observer.poll();
+    const snapshot = observer.snapshotForRestore().observations.at(-1);
+    deepEqual(snapshot, { kind: "host.gamepads", devices: [{ device: 0, axes: { x: 1000, y: 0 }, buttons: 0 }] }, "still held after the claim ends: still kept back");
+    set();
+    observer.poll();
+    set(0);
+    observer.poll();
+    deepEqual(seen(), [[true, 1000, 1]], "pressed again, it is the game's");
+    deepEqual(pressed, [0]);
+
+    active = true;
+    connected = false;
+    observer.poll();
+    connected = true;
+    observer.poll();
+    deepEqual(pressed, [0, 0], "a controller whose first report is a press counts as pressing it");
+    deepEqual(seen(), [[false, 0, 0], [true, 1000, 0]]);
+  } finally {
+    observer?.dispose();
+    restore();
+  }
+});
+
 test("gamepad polling accepts only the standard mapping and emits devices in ascending order", () => {
   const pad = (index: number, mapping: string, pressed = false) => ({
     index, connected: true, mapping, axes: [0, 0],
@@ -439,6 +495,7 @@ test("live host capabilities are reconciled after save restore as logged feature
   const observer: HostStateObserver = {
     poll() {},
     resampleGamepads() {},
+    claimGamepadButtons() {},
     currentFeatures: () => ({ ...current }),
     snapshotForRestore: () => ({ pending: [], observations: [] }),
     dispose() {},
