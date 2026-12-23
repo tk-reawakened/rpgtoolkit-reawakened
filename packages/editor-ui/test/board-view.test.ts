@@ -346,6 +346,87 @@ test("the cell's tile field opens on request, paints with Enter and closes uncha
   s.el.remove();
 });
 
+test("text typed in the tile field while a paint is pending is kept when the board changes first (#5335)", async () => {
+  const s = await setup();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  s.view.apply = async (command) => { const result = s.doc.apply(command); await held; return result; };
+  await show(s);
+  const row = s.el.querySelector<HTMLElement>(".tkr-board-cell-row")!;
+  const type = async (value: string): Promise<void> => {
+    await act(() => {
+      field(s.el).value = value;
+      field(s.el).dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const key = async (target: HTMLElement, name: string): Promise<void> => {
+    await act(async () => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+      await nextTurn();
+    });
+  };
+  await act(() => cell(s.el, 1, 1).focus());
+  await key(cell(s.el, 1, 1), "Enter");
+  await type("village.tst2");
+  // The document takes the paint at once; its answer is still on the way when more is typed and the tile changes again.
+  await act(() => {
+    field(s.el).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    field(s.el).value = "village.tst";
+    field(s.el).dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  equal(boardTileAt(s.doc.getSnapshot(), 0, 0, 0), "village.tst2");
+  equal(field(s.el).value, "village.tst", "the newer text stays");
+  await act(async () => { release(); await nextTurn(); });
+  ok(!row.hidden, "the field stays open for the text that is not painted yet");
+  equal(field(s.el).value, "village.tst");
+
+  await type("village.tst1");
+  await key(field(s.el), "Enter");
+  equal(boardTileAt(s.doc.getSnapshot(), 0, 0, 0), "village.tst1");
+  ok(row.hidden);
+  // Text that was painted is not "newer": the field follows the board again.
+  await act(() => { ok(s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: "village.tst2" }).ok); });
+  equal(field(s.el).value, "village.tst2");
+  // Neither is text dropped with Escape, nor text for another cell.
+  await key(cell(s.el, 1, 1), "Enter");
+  await type("dropped");
+  await key(field(s.el), "Escape");
+  await act(() => { ok(s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: "village.tst1" }).ok); });
+  equal(field(s.el).value, "village.tst1");
+  await key(cell(s.el, 1, 1), "Enter");
+  await type("dropped");
+  await act(() => cell(s.el, 2, 1).click());
+  equal(field(s.el).value, boardTileAt(s.doc.getSnapshot(), 0, 1, 0));
+  s.el.remove();
+});
+
+test("Escape on the board closes the open tile field before it clears the selection (#5335)", async () => {
+  const s = await setup();
+  await show(s);
+  const canvas = s.el.querySelector<HTMLCanvasElement>(".tkr-board-canvas")!;
+  const row = s.el.querySelector<HTMLElement>(".tkr-board-cell-row")!;
+  const key = async (target: HTMLElement, init: KeyboardEventInit): Promise<void> => {
+    await act(async () => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+      await nextTurn();
+    });
+  };
+  await act(() => cell(s.el, 1, 1).focus());
+  await key(cell(s.el, 1, 1), { key: "Enter" });
+  await act(() => canvas.focus());
+  await key(canvas, { key: "a", ctrlKey: true });
+  const selected = (): number => s.el.querySelectorAll('[role="gridcell"][aria-selected="true"]').length;
+  equal(selected(), 12);
+  ok(!row.hidden);
+  await key(canvas, { key: "Escape" });
+  ok(row.hidden, "the first Escape closes the field");
+  ok(document.activeElement === canvas, "the keyboard stays on the board");
+  equal(selected(), 12, "and keeps the selection");
+  await key(canvas, { key: "Escape" });
+  equal(selected(), 1, "the next Escape clears the selection");
+  s.el.remove();
+});
+
 test("both the Board canvas and screen-reader cell grid can be reached by keyboard", async () => {
   const s = await setup();
   await show(s);
