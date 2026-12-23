@@ -402,7 +402,7 @@ test("the connected board surface opens and edits a placement in the desktop edi
 async function chooseInPalette(page: Page, name: string): Promise<void> {
   const search = page.getByLabel("Search commands and files");
   await search.fill(name);
-  await expect(page.getByRole("option", { selected: true }).filter({ hasText: name })).toBeVisible();
+  await expect(page.getByRole("listbox", { name: "Matching commands and files" }).locator('[role="option"][aria-selected="true"]:not([aria-disabled="true"])').filter({ hasText: name })).toBeVisible();
   await search.press("Enter");
 }
 
@@ -412,8 +412,9 @@ async function runFromPalette(page: Page, name: string): Promise<void> {
 }
 
 /**
- * Complete a word that only Monaco's own worker can offer. Monaco asks that worker for words only when the language
- * server has no suggestion, so a prefix that no command starts with needs it however fast the server answers (#5262).
+ * Complete a word that the language server cannot offer, so Monaco's word suggestions must. Monaco asks that worker for words only when the language
+ * server has no suggestion, so a prefix that no command starts with needs it however fast the server answers (#5262). Monaco can
+ * fall back to the page itself when the worker fails, so callers also check the worker's URL and the fallback warning.
  */
 async function completeWordFromMonacoWorker(page: Page): Promise<void> {
   await page.getByRole("textbox", { name: /^Program text/ }).first().focus();
@@ -422,8 +423,11 @@ async function completeWordFromMonacoWorker(page: Page): Promise<void> {
   await page.keyboard.press("Control+Space");
   await expect(page.locator(".suggest-widget").getByRole("option", { name: /^workspace/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.keyboard.press("ControlOrMeta+z");
-  await expect(page.locator(".monaco-editor .view-lines")).not.toContainText(/worksp(?!ace)/);
+  // A pause while typing splits the text into several edits, so undo until the program is as it was.
+  await expect(async () => {
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(page.locator(".tkr-program-state")).toContainText("All changes saved", { timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
 }
 
 test("desktop workspace preferences and language services survive restart and share one program document", async () => {
