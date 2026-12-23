@@ -804,7 +804,7 @@ test("a command the search filters out is no longer selected, so Insert and Help
   const registry = createCommandRegistry();
   const stop = connectEditorCommands(s.el, registry);
   try {
-    const search = s.el.querySelector<HTMLInputElement>(".tkr-program-reference input[type=search]")!;
+    let search = s.el.querySelector<HTMLInputElement>(".tkr-program-reference input[type=search]")!;
     const find = async (text: string): Promise<void> => {
       await act(() => { search.value = text; search.dispatchEvent(new Event("input", { bubbles: true })); });
     };
@@ -815,7 +815,15 @@ test("a command the search filters out is no longer selected, so Insert and Help
     await find("mwi");
     ok(s.el.querySelector(".tkr-program-reference-detail") !== null, "a search that still lists the command keeps it selected");
     equal(blocked("program.commandHelp"), undefined);
+    equal(blocked("program.insertCommand"), undefined);
+    await act(() => { registry.execute("program.closeReference"); });
+    await settled();
+    ok(blocked("program.insertCommand") !== undefined, "Insert needs the reference on screen");
+    await act(() => { registry.execute("program.toggleReference"); });
+    await settled();
+    equal(blocked("program.insertCommand"), undefined, "opening it again shows the same command");
 
+    search = s.el.querySelector<HTMLInputElement>(".tkr-program-reference input[type=search]")!;
     await find("no such command");
     ok(s.el.querySelector(".tkr-program-reference-detail") === null, "its details are gone");
     equal(blocked("program.commandHelp"), "Select a command first");

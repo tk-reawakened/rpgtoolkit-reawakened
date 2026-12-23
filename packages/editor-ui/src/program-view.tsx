@@ -272,7 +272,7 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
   { id: "program.closeReference", label: "Close reference", description: "Hide the RPGCode quick reference. Nothing in the program changes.", category: "View",
     run: (context) => context.closeReference() },
   { id: "program.insertCommand", label: "Insert command", description: "Insert the chosen command at the cursor as one undoable edit. Nothing is saved until Save.", category: "Edit",
-    enabled: (context) => context.canEdit && context.hasChosen || "Choose a command and make the program editable first.", run: (context) => context.insertChosen() },
+    enabled: (context) => context.canEdit && context.showReference && context.hasChosen || "Choose a command and make the program editable first.", run: (context) => context.insertChosen() },
   { id: "program.commandHelp", label: "Command help", description: "Read the selected RPGCode command's help.", category: "Help",
     enabled: (context) => context.showReference && context.hasChosen || "Select a command first", run: (context) => context.openChosenHelp() },
   // TOOL-14 navigation. Monaco binds the keys itself (F12, Alt+F12, Shift+F12, Ctrl/Cmd+Shift+O); these list them.
