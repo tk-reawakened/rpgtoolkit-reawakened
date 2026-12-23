@@ -248,3 +248,58 @@ test("web createFolder makes an empty folder and its parents, accepts an existin
     ok(!invalid.ok && invalid.error.code === "invalid-path", `"${path}"`);
   }
 });
+
+/** A folder handle that, like a browser's, names a path: it answers for whatever is at that path now. */
+function pathHandle(root: FakeDirectory, parts: readonly string[], counts: { lookups: number }): FileSystemDirectoryHandle {
+  const here = async (): Promise<FakeDirectory> => {
+    let at = root;
+    for (const part of parts) at = await at.getDirectoryHandle(part);
+    return at;
+  };
+  return {
+    kind: "directory",
+    getDirectoryHandle: async (name: string, options?: { create?: boolean }) => {
+      counts.lookups += 1;
+      await (await here()).getDirectoryHandle(name, options);
+      return pathHandle(root, [...parts, name], counts);
+    },
+    getFileHandle: async (name: string, options?: { create?: boolean }) => await (await here()).getFileHandle(name, options),
+    entries: async function* () { yield* (await here()).entries(); },
+    removeEntry: async (name: string) => { await (await here()).removeEntry(name); },
+  } as unknown as FileSystemDirectoryHandle;
+}
+
+test("a folder already reached is not looked up from the root again", async () => {
+  const counts = { lookups: 0 };
+  const fs = createWebFileSystem(pathHandle(new FakeDirectory(), [], counts), "project");
+  ok((await fs.write("A/B/C/first.bin", new Uint8Array([1]))).ok);
+  counts.lookups = 0;
+  for (let index = 0; index < 10; index += 1) {
+    ok((await fs.read("A/B/C/first.bin")).ok);
+    ok((await fs.stat("A/B/C/first.bin")).ok);
+    ok((await fs.list("A/B/C")).ok);
+  }
+  equal(counts.lookups, 0, "reading, checking and listing in a known folder look nothing up");
+  ok((await fs.write("A/B/C/second.bin", new Uint8Array([2]))).ok);
+  equal(counts.lookups, 1, "making a file asks for its folder once, not for every folder above it");
+});
+
+test("a folder that another program removes or makes again is seen as it is now", async () => {
+  const root = new FakeDirectory();
+  const fs = createWebFileSystem(pathHandle(root, [], { lookups: 0 }), "project");
+  ok((await fs.write("A/B/old.bin", new Uint8Array([1]))).ok);
+  await root.removeEntry("A");
+  for (const result of [await fs.read("A/B/old.bin"), await fs.list("A/B"), await fs.stat("A/B/old.bin")]) {
+    ok(!result.ok && result.error.code === "not-found");
+  }
+  ok((await fs.createFolder("A/B")).ok);
+  ok((await root.getDirectoryHandle("A")).children.has("B"), "the removed folders are really made again");
+  await root.removeEntry("A");
+  ok((await fs.write("A/B/new.bin", new Uint8Array([2]))).ok);
+  const names = await fs.list("A/B");
+  ok(names.ok);
+  deepEqual(names.value.map((entry) => entry.name), ["new.bin"]);
+  ok((await fs.delete("A")).ok);
+  const gone = await fs.list("A/B");
+  ok(!gone.ok && gone.error.code === "not-found");
+});
