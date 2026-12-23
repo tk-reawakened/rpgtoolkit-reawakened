@@ -88,7 +88,7 @@ export async function runBoardPropertiesProof(host: BoardPropertiesProofHost, ex
   const properties = () => host.inspector().locator(".tkr-board-properties");
   const reveal = async () => {
     if (!await properties().getByLabel("North link", { exact: true }).isVisible()) {
-      await properties().locator("summary").click();
+      await properties().locator("summary").first().click();
     }
     await expect(properties().getByLabel("North link", { exact: true })).toBeVisible();
   };

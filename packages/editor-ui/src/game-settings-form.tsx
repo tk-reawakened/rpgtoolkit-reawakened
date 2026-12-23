@@ -393,7 +393,10 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     return (
       <fieldset class="tkr-settings-keys" key="movementScanCodes" aria-describedby={info.describedBy}>
         <legend>{MAIN_SETTINGS.movementScanCodes.label}</legend>
-        <p class="tkr-settings-hint">Select box · Press key</p>
+        <div class="tkr-help-line">
+          <p class="tkr-settings-hint">Select box · Press key</p>
+          <HelpTip label="Movement keys"><p>Select a direction's box and press the physical key that moves the player that way.</p></HelpTip>
+        </div>
         {MOVEMENT_DIRECTION_LABELS.map((direction, slot) => {
           const code = codes[slot] ?? 0;
           return (
@@ -682,8 +685,9 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
                 <ul>
                   {snapshot.plugins.map((source, index) => (
                     <li key={index} class="tkr-help-line">
-                      <strong>{source.package ?? "Nothing"}</strong>
-                      <HelpTip label={source.package ?? "Nothing"}>{`From ${source.owner}. ${source.detail}`}</HelpTip>
+                      <strong>{source.package ?? "Not loaded"}</strong>
+                      {source.package === null ? <span>{source.owner}</span> : null}
+                      <HelpTip label={source.package ?? source.owner}>{`From ${source.owner}. ${source.detail}`}</HelpTip>
                     </li>
                   ))}
                 </ul>

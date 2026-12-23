@@ -177,6 +177,16 @@ test("adding a package shows its description, an unknown one says it is kept as 
   match(s.el.querySelector(".tkr-settings-sources")?.textContent ?? "", /mystery_pack\?From the TKR package list\./);
 });
 
+test("a Windows plugin the player cannot load is listed by name as not loaded (#4999)", async () => {
+  const s = await shown();
+  await click(button(s.el, "Add command plugin"));
+  await enter(field(s.el, "Command plugin 1"), "foo.dll");
+  const row = [...s.el.querySelectorAll(".tkr-settings-sources li")].find((item) => item.textContent?.includes("foo.dll"));
+  const shownText = [...row!.children].filter((child) => child.tagName !== "DETAILS").map((child) => child.textContent);
+  deepEqual(shownText, ["Not loaded", 'command plugin slot 1 ("foo.dll")']);
+  ok(row!.querySelector('summary[aria-label=\'Help: command plugin slot 1 ("foo.dll")\']') !== null);
+});
+
 test("extended run-time keys and enemies are edited by slot: Add opens the first free slot, Remove empties it", async () => {
   const s = await shown();
   await click(button(s.el, "Add run-time key"));
