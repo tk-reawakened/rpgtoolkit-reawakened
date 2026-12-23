@@ -448,7 +448,9 @@ test.describe("the desktop editor's process boundary", () => {
       // The Help menu's own entries stay enabled over the dialog, so they work there too; the palette runs them without it (#5154).
       const opened = (): Promise<readonly string[]> => app.evaluate(() => (globalThis as typeof globalThis & { readonly tkrAboutCalls?: readonly string[] }).tkrAboutCalls ?? []);
       const sofar = approvedLinks.map(([, approvedUrl]): string => approvedUrl);
-      await clickNativeMenuItem(`tkr:command:${ABOUT_LINK_COMMAND_IDS.codicons}`);
+      const codicons = `tkr:command:${ABOUT_LINK_COMMAND_IDS.codicons}`;
+      expect(await app.evaluate(({ Menu }, id) => Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled, codicons)).toBe(true);
+      await clickNativeMenuItem(codicons);
       sofar.push(ABOUT_LINKS.codicons);
       await expect.poll(opened).toEqual(sofar);
       await expect(dialog).toBeVisible();

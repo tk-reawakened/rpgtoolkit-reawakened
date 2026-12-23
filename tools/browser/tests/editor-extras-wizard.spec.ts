@@ -153,7 +153,10 @@ test("cancelling without a folder picker leaves nothing in browser storage or th
   await name.fill("Kept");
   await createProject(page, wizard);
   expect(await rememberedProjects(page)).toEqual(["Kept"]);
-  expect((await everyEntry(page, "storage")).filter((path) => path.endsWith("/Main/Kept.gam"))).toHaveLength(1);
+  const after = await everyEntry(page, "storage");
+  expect(after.filter((path) => path.endsWith("/Main/Kept.gam"))).toHaveLength(1);
+  // Only that one project folder: a write that a cancel had left running would show here too.
+  expect(after.filter((path) => /^[^/]+\/([^/]+\/)?$/u.test(path))).toEqual(["tkr-editor-browser-projects/", expect.stringMatching(/^tkr-editor-browser-projects\/[^/]+\/$/u)]);
 });
 
 test("real browser wizard keeps extras unchecked and independent of Blank and Demo", async ({ browser }, testInfo) => {
