@@ -321,7 +321,7 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   await retype(page, "Special move 2", "heal.spc");
 
   await enemy.getByRole("tab", { name: "Tactics", exact: true }).click();
-  await enemy.getByRole("button", { name: "Use the custom AI program instead", exact: true }).click();
+  await enemy.getByRole("button", { name: "Use custom AI", exact: true }).click();
   await retype(page, "AI program", "slime-ai.prg");
   await retype(page, "Run-away program", "slime-run.prg");
 
@@ -674,12 +674,12 @@ test("every definition surface opens, navigates and saves by keyboard, with revi
   const enemySections = enemy.getByRole("tablist", { name: "Enemy sections" });
   await enemySections.getByRole("tab", { name: "Tactics", exact: true }).press("Enter");
   await page.keyboard.press("Tab");
-  const runToggle = enemy.getByRole("button", { name: "The player may run from this enemy", exact: true });
+  const runToggle = enemy.getByRole("button", { name: "Allow running away", exact: true });
   await expect(runToggle).toBeFocused();
   const runWasPressed = await runToggle.getAttribute("aria-pressed");
   await page.keyboard.press("Enter");
   await expect(runToggle).toHaveAttribute("aria-pressed", runWasPressed === "true" ? "false" : "true");
-  const customAi = enemy.getByRole("button", { name: "Use the custom AI program instead", exact: true });
+  const customAi = enemy.getByRole("button", { name: "Use custom AI", exact: true });
   await customAi.focus();
   await page.keyboard.press("Enter");
   await expect(customAi).toHaveAttribute("aria-pressed", "true");

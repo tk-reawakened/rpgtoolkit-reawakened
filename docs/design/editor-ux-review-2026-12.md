@@ -322,7 +322,7 @@ The owner asked for global actions that are "clear and consistent". This audit c
 | A8 | Save every dirty document | Button "Save All" (tooltip "Save every open document"); command "Save All Open Documents" | **Save All** |
 | A9 | Go back to the file on disk | "Revert Active Document"; dialog button "Revert" | **Revert to Saved** |
 | A10 | Close | "Close Active Tab"; dialog "Don't save" | **Close Tab** (dialog: Save / Don't Save / Cancel) |
-| A11 | Throw away text the file cannot store | "Discard the unapplied text" (battle data, [ADR 0022 D16](../adr/0022-shared-editor-authoring-contracts.md#d16--typing-in-a-form-field-is-an-edit-3385)); "Discard unapplied changes" (artwork, clip); "Discard draft"; "Discard properties draft"; Game settings has none (correct it or undo) | One shared action, using D16's name, **Discard the unapplied text**, offered beside the field in every form, Game settings included |
+| A11 | Throw away text the file cannot store | "Discard unapplied text" (battle data, [ADR 0022 D16](../adr/0022-shared-editor-authoring-contracts.md#d16--typing-in-a-form-field-is-an-edit-3385)); "Discard unapplied changes" (artwork, clip); "Discard draft"; "Discard properties draft"; Game settings has none (correct it or undo) | One shared action, using D16's name, **Discard unapplied text**, offered beside the field in every form, Game settings included |
 | A12 | "Save" for things that are not saving the document | "Save PNG" (an export), "Save Tile to Tileset" and "Save Imported Tiles to Tileset" (they edit another document), "Save selection as brush" (makes a brush) | Keep **Save** for writing the document's file: **Export PNG…**, **Copy Tile to Tileset**, **Copy Tiles to Tileset**, **Make Brush from Selection** |
 
 ### Undo that does not behave the same everywhere
@@ -337,7 +337,7 @@ Filed 2026-12-10 as [Epic 35](https://github.com/tk-reawakened/rpgtoolkit-reawak
 
 1. A7–A10 and A12: rename only (command labels, header, menus, help). Low risk, and it makes every later change read consistently.
 2. A1–A5: convert to per-field commit, using the Game settings pattern (typing is marked in the input capture phase; commit on change; settle before a save; an invalid value stays and refuses the save).
-3. A11: one shared **Discard the unapplied text** control beside an invalid field, Game settings included.
+3. A11: one shared **Discard unapplied text** control beside an invalid field, Game settings included.
 4. A13: the Ctrl/Cmd+Z rule in fields, in every host.
 5. A14 and A15: after the owner decides (decisions 12 and 13 below).
 
