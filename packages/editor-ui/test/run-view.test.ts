@@ -190,6 +190,9 @@ test("Run game saves unsaved work first; the status view shows the run's snapsho
 
   await act(() => host.runs[0]!.report({ state: "stalled", stalledOn: "Tiles/grass.tst", tick: 12, board: "Boards/village.brd" }));
   equal(current.querySelector(".tkr-run-state")?.textContent, "Waiting for a file: Tiles/grass.tst (tick 12, on Boards/village.brd)");
+  await act(() => host.runs[0]!.report({ state: "paused", stalledOn: null, tick: 12 }));
+  equal(current.querySelector(".tkr-run-state")?.textContent, "Paused · Click the game (tick 12, on Boards/village.brd)", "a game that lost focus is not Running (#5159)");
+  ok([...current.querySelectorAll("button")].some((button) => button.textContent === "Stop"), "a paused game can still be stopped");
   await act(() => host.runs[0]!.report({ state: "running", stalledOn: null, tick: 13, diagnostics: [{ code: "asset.missing", file: "Boards/village.brd", line: 0, message: "Tiles/gone.tst is missing" }] }));
   equal(current.querySelector(".tkr-run-diagnostics li")?.textContent, "Boards/village.brd: Tiles/gone.tst is missing (asset.missing)");
   const stop = [...current.querySelectorAll("button")].find((button) => button.textContent === "Stop")!;

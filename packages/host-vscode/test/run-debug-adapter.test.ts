@@ -68,6 +68,8 @@ test("launch starts one run, shows its snapshot, and reports state and diagnosti
   const output = run.console();
   assert.equal(output.match(/Running at tick/g)?.length, 1, "a tick alone is not a state change");
   assert.match(output, /Running at tick 4 on Boards\/village\.brd\./);
+  run.runs[0]!.report({ state: "paused", tick: 5 });
+  assert.match(run.console(), /Paused at tick 5\. Click the game to go on\./, "a game that lost focus is not running (#5159)");
   const diagnostic = run.events("output").find((message) => message.body?.category === "stderr");
   assert.equal(diagnostic?.body?.output, "Prg/a.prg:7: E-UNKNOWN-COMMAND: Unknown command Foo\n");
   assert.deepEqual(diagnostic?.body?.source, { name: "a.prg", path: "Prg/a.prg" });

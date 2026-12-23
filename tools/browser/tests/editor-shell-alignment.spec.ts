@@ -15,6 +15,7 @@ for (const deviceScaleFactor of [1, 2]) test.describe(`at ${deviceScaleFactor}x`
   test.use({ deviceScaleFactor, viewport: { width: 1440, height: 900 } });
 
   test("tabs meet the editor, the split button is as tall as a tab, and each toolbar row shares one centre (#4996, #4997, #5000)", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
     await page.goto("/tools/browser/editor-web/index.html");
@@ -23,7 +24,8 @@ for (const deviceScaleFactor of [1, 2]) test.describe(`at ${deviceScaleFactor}x`
     await wizard.getByLabel("Game name").fill("Aligned");
     await wizard.getByLabel("BASIC DEMO! adventure").check();
     await wizard.getByRole("button", { name: "Create project" }).press("Enter");
-    await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 20_000 });
+    // Copying the whole demo game into browser storage took over 20 s on a busy CI runner.
+    await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "Command palette", exact: true }).click();
     const palette = page.getByRole("dialog", { name: "Command palette" });
     await palette.getByRole("combobox").fill("town.brd");

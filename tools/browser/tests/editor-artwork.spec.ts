@@ -2707,7 +2707,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   expect(await storedBytes(page, folder, "Boards/source.brd")).toEqual(boardBytes);
 
   // Paint the empty cell and save: the intended cell shows the new pixel in the composed picture, and nothing else moved.
-  await moveBoardCursor(page.getByRole("region", { name: "Board", exact: true }), 2, 1);
+  await (await moveBoardCursor(page.getByRole("region", { name: "Board", exact: true }), 2, 1)).press("Enter");
   await page.locator(".tkr-board-brush").click();
   await expect(page.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
