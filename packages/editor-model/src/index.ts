@@ -945,7 +945,7 @@ export {
   type TreeRow,
   type TreeSnapshot,
 } from "./project-tree.ts";
-export { createVisits, type ReturnResult, type VisitEntry, type VisitResult, type VisitSnapshot, type Visits } from "./visits.ts";
+export { createVisits, type ReturnResult, type VisitEntry, type VisitResult, type VisitReturnOpener, type VisitReturnOpenResult, type VisitSnapshot, type Visits } from "./visits.ts";
 export {
   createLayoutModel,
   DEFAULT_WORKBENCH_PANELS,
