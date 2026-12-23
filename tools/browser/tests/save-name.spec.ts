@@ -58,8 +58,8 @@ async function press(page: Page, key: string, expected: Partial<Game>): Promise<
 
 const exportDemo = async () => exportTitleProject(await createTitleProject());
 
-/** New Game, then Save, New save, and a typed name. */
-async function saveWithName(page: Page): Promise<void> {
+/** New Game, then Save, New save, and a typed name, confirmed with Enter in the field or Space on its OK button. */
+async function saveWithName(page: Page, confirm: "Enter" | "Space"): Promise<void> {
   await expect.poll(() => game(page), { timeout: 25_000 }).toMatchObject({ titleFocus: ["New Game"] });
   await press(page, "Enter", { board: "boards/home.brd" });
   // Read through the opening's messages until the player is free to act.
@@ -85,7 +85,8 @@ async function saveWithName(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Confirm" })).toBeHidden();
   await page.keyboard.type("My save 1");
   await expect(field).toHaveValue("My save 1");
-  await press(page, "Enter", { prompt: null, menuMessage: "Saved My save 1" });
+  if (confirm === "Space") await page.getByRole("dialog").getByRole("button", { name: "OK" }).focus();
+  await press(page, confirm, { prompt: null, menuMessage: "Saved My save 1" });
   await expect(field).toHaveCount(0);
 }
 
@@ -108,7 +109,7 @@ test.describe("browser player", () => {
     await bootPublishedPackage(page, expect, {
       archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
     }, "/packages/runner-web/app/index.html?mode=streaming");
-    await saveWithName(page);
+    await saveWithName(page, "Space");
     await expect(page.getByRole("button", { name: "Confirm" }), "the touch buttons come back").toBeVisible();
     await page.reload();
     await continueSave(page);
@@ -138,7 +139,7 @@ test("a desktop player names a save, and Continue finds it after a restart (#531
     }
   };
   try {
-    await play(saveWithName);
+    await play((page) => saveWithName(page, "Enter"));
     await play(continueSave);
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
