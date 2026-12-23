@@ -40,6 +40,17 @@ for (const deviceScaleFactor of [1, 2]) test.describe(`at ${deviceScaleFactor}x`
     expect(Math.abs(split!.top - tabs[0]!.top), "the split button starts with the tabs").toBeLessThanOrEqual(0.5);
     expect(Math.abs(split!.bottom - tabs[0]!.bottom), "the split button ends with the tabs").toBeLessThanOrEqual(0.5);
 
+    // The bar hides its overflow, so a focus ring outside these controls would be cut off.
+    for (const selector of [".tkr-split-commands button", ".tkr-tab-active"]) {
+      await page.locator(selector).focus();
+      await page.keyboard.press("Shift");
+      const ring = await page.locator(selector).evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { drawn: style.outlineStyle !== "none", outside: parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset) };
+      });
+      expect(ring, `${selector} draws its whole focus ring`).toEqual({ drawn: true, outside: 0 });
+    }
+
     const controls = await edges(page, ".tkr-board-controls > *");
     const rows: Edges[][] = [];
     for (const control of controls) {
