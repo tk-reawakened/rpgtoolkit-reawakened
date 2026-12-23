@@ -368,7 +368,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
   }));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.forgetReturn", async () => {
     const uri = vscode.window.activeTextEditor?.document.uri ?? activeCustomEditorUri();
-    await vscode.window.showInformationMessage(uri === undefined ? "No linked visit" : core.forgetLinkedVisit(uri).message);
+    await vscode.window.showInformationMessage(uri === undefined ? "Open project file" : core.forgetLinkedVisit(uri).message);
   }));
   // Pre-save recovery capture for a project document, shared by VS Code's save participant and the artwork editor's
   // own Save button. Returns null when the document is not a dirty project document, so nothing needs capturing.

@@ -61,7 +61,8 @@ test("a run says Paused while the game is out of focus, even with its tab hidden
     session.advance = (ticks, inputs) => { watch.asked += ticks; return watch.last = advance(ticks, inputs); };
     const post = MessagePort.prototype.postMessage;
     MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...rest: unknown[]) {
-      watch.posted.push(message as Status);
+      // Sound goes through a port as well; only the run's status has a state and a tick.
+      if (typeof message === "object" && message !== null && "state" in message && "tick" in message) watch.posted.push(message as Status);
       Reflect.apply(post, this, [message, ...rest]);
     } as typeof post;
     Reflect.set(window, "__watch", watch);
