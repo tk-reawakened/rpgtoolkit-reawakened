@@ -164,10 +164,10 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
     path: activeSource !== null && [".tst", ".iso"].includes(suffix(activeSource.path)) ? activeSource.path : null,
     port: context.curationPort,
     open: () => setCurating(true),
-    brushable: cursorItem === null ? "Pick a tile in the tileset sheet first."
+    brushable: cursorItem === null ? "Choose tile first"
       : cursorItem.boardTile !== null || cursorItem.stamp !== null ? true
         : "This tile bitmap has no cells, so it cannot be a brush. Open it to give it a size.",
-    openable: cursorItem === null ? "Pick a tile in the tileset sheet first."
+    openable: cursorItem === null ? "Choose tile first"
       : context.openSource === undefined ? "This host cannot open another editor from the tileset sheet."
         : sourceEditorId(cursorItem.path) !== null ? true
           : "Animated tiles, single pictures and isometric tilesets have no artwork editor yet.",

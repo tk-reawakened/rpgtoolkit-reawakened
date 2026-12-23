@@ -356,7 +356,7 @@ export const STORED_PROJECT_COMMANDS = defineCommands<StoredProjectCommandContex
     label: "Delete Browser Project…",
     description: "Removes a project kept in browser storage, with all its files. Asks you to confirm first; it cannot be undone.",
     category: "File",
-    enabled: (store) => store.storedProjects === 0 ? "No project is kept in browser storage" : storing(store),
+    enabled: (store) => store.storedProjects === 0 ? "No stored projects" : storing(store),
     run: (store) => store.deleteProject(),
   },
 ]);

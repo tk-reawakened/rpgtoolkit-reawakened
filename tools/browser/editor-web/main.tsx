@@ -402,7 +402,7 @@ function projectOpenContext(): ProjectOpenCommandContext {
 /** The actions on browser storage projects, in the palette with the help commands whether or not a project is open. */
 function storeContext(): StoredProjectCommandContext {
   return {
-    offered: browserStorage || "This browser opens folders, so your projects are folders on your computer",
+    offered: browserStorage || "Open folder instead",
     busy: openingControls.disabled,
     storedProjects: storedProjects.length,
     importArchive: () => importInput.click(),
@@ -417,7 +417,7 @@ function pageCommandContext(): PageCommandContext {
   return {
     // The visible fieldset blocks competing clicks. Opens are still allowed to overlap deliberately: the page tracks
     // each request and rolls the older candidate back, so this command has no "already opening" guard.
-    canOpenSelectedGame: projectWithChoices === null ? "No project with a game list is open"
+    canOpenSelectedGame: projectWithChoices === null ? "Open project first"
       : gameSelect.value === "" ? "Select a game to open first" : true,
     canSaveAll: current === null ? "No project is open" : true,
     canSaveAs: hasDocument ? true : noDocument,

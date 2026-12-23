@@ -344,7 +344,7 @@ const SAVE_BAR_COMMANDS = defineCommands<SaveBarCommandContext>([
   { id: "battleData.keepMine", label: "Keep my version", description: "Answer the disk conflict with the editor's version. The version on disk is not read.", category: "File",
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
   { id: "battleData.useDisk", label: "Use the version on disk", description: "Replace the editor's version with the file on disk.", category: "File",
-    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.useDisk() },
+    enabled: (context) => context.canReload || "Reload unavailable here", run: (context) => context.useDisk() },
   { id: "battleData.discardText", label: "Discard the unapplied text", description: "Throw away the field text that is not a value yet. The file is not changed.", category: "Edit",
     enabled: (context) => context.canDiscard || "There is no unapplied text to discard.", run: (context) => context.discard() },
 ]);

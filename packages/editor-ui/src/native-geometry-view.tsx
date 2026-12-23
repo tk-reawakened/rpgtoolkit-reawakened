@@ -204,7 +204,7 @@ const GEOMETRY_COMMANDS = defineCommands<GeometryCommandContext>([
   { id: "geometry.keepMine", label: "Keep my version", description: "Answer the disk conflict with the shapes in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepConflict() },
   { id: "geometry.useDisk", label: "Use the version on disk", description: "Replace the shapes in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.reloadConflict() },
+    enabled: (context) => context.canReload || "Reload unavailable here", run: (context) => context.reloadConflict() },
   { id: "geometry.newSolid", label: "New solid barrier", description: "Start drawing a collision shape. Nothing is written until you apply it and save.", category: "Edit",
     enabled: (context) => context.canStartShape || "Finish or cancel the shape being drawn first.", run: (context) => context.newSolid() },
   { id: "geometry.newUnder", label: "New walk-behind region", description: "Start drawing a walk-behind region. Nothing is written until you apply it and save.", category: "Edit",

@@ -235,8 +235,8 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const [splitDocumentId] = useState(() => `tkr-split-document-${globalThis.crypto.randomUUID()}`);
   const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
   const splitUnavailableReason = splitPane !== null
-    ? "A second editor pane is already open."
-    : primary === null ? "Open an editor before splitting." : null;
+    ? "Already split"
+    : primary === null ? "Open editor first" : null;
   const workbenchExtraCommands = useMemo(() => extraCommands?.map((command) =>
     command.id === "browser.splitView" && splitUnavailableReason !== null
       ? { ...command, disabled: true, disabledReason: splitUnavailableReason }
@@ -301,7 +301,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     open: (symbol) => problems.open(symbol.path, symbol.line, symbol.character),
   }, [problems]);
   const problemsCommands = useEditorCommands(PROBLEMS_COMMANDS, {
-    locationAvailable: "Focus a problem or bookmark row to choose it.",
+    locationAvailable: "Focus row first",
     openLocation: () => {},
     available: problems === undefined ? "This editor has no language server, so programs cannot be checked here." : true,
     refresh: () => void problems?.refresh(),
@@ -340,7 +340,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       : [],
   ), [splitAvailable, splitPane !== null, tabsSnapshot.tabs, onSelectSplitDocument]);
   const returnCommands = useMemo(() => bindCommands(SHELL_COMMANDS, () => ({
-    canReturn: visits?.getSnapshot().canReturn === true ? true as const : "There is no linked-board visit to return from.",
+    canReturn: visits?.getSnapshot().canReturn === true ? true as const : "No linked visit",
     returnToBoard: () => {
       if (visits?.getSnapshot().canReturn === true && onReturnFromVisit !== undefined) void onReturnFromVisit().then(setReturnMessage);
     },

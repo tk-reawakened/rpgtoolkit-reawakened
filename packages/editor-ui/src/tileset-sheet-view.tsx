@@ -40,7 +40,7 @@ interface SheetCommandContext {
 }
 
 const selectedEdit = (context: SheetCommandContext): true | string => !context.editable
-  ? "The tileset cannot be edited now"
+  ? "Tileset not editable"
   : context.hasSelection || "Select sheet cells first";
 
 const SHEET_COMMANDS = defineCommands<SheetCommandContext>([
@@ -53,9 +53,9 @@ const SHEET_COMMANDS = defineCommands<SheetCommandContext>([
   { id: "tilesetSheet.flipCells", icon: "flip", label: "Flip selected cells", description: "Flip selected sheet cells and their local pixels as one undoable artwork edit.", category: "Edit",
     enabled: selectedEdit, run: (context) => context.transform("flip-vertical") },
   { id: "tilesetSheet.grow", label: "Grow sheet", description: "Add paintable cells without changing tile numbers. Saves the tileset before the larger layout; project History can restore the layout.", category: "Edit",
-    enabled: (context) => context.canGrow || "Choose a saved tile bitmap in a writable tileset", run: (context) => context.grow() },
+    enabled: (context) => context.canGrow || "Choose writable bitmap", run: (context) => context.grow() },
   { id: "tilesetSheet.saveBrush", label: "Save selection as brush", description: "Persist the selected sheet cells as a new legacy bitmap brush.", category: "File",
-    enabled: (context) => context.canSaveBrush || "Select sheet cells, name the brush, and choose a writable bitmap", run: (context) => context.saveBrush() },
+    enabled: (context) => context.canSaveBrush || "Complete brush setup", run: (context) => context.saveBrush() },
   { id: "tilesetSheet.useOnBoard", label: "Use on board", description: "Make this the board brush. A saved layout becomes a stamp of the whole sheet; with all tiles shown, the selected tile becomes the brush. Nothing is painted until you draw on a board.", category: "Edit",
     enabled: (context) => context.canUseOnBoard || "Select a tile, or choose a saved sheet layout", run: (context) => context.useOnBoard() },
   { id: "tilesetSheet.grid", icon: "grid", label: "Cell grid", description: "Show or hide cell guides without changing artwork.", category: "View",

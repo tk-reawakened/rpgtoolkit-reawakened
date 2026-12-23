@@ -246,6 +246,15 @@ test("the palette keeps old search terms and returns focus to its header and men
   await search.press("Escape");
   await expect(menu).toBeFocused();
 
+  // Ctrl+P reaches the same search, also from the board (#5266).
+  const board = page.getByRole("img", { name: "The board as the engine draws it" });
+  await board.press("Control+p");
+  await expect(search).toBeFocused();
+  await search.fill("village.tst");
+  await expect(page.getByRole("option").filter({ hasText: "Tiles/village.tst" })).toBeVisible();
+  await search.press("Escape");
+  await expect(board).toBeFocused();
+
   await menu.press("Control+Shift+p");
   await expect(search).toBeFocused();
   await search.fill("village.brd");
@@ -341,6 +350,21 @@ test("navigator disclosures and editable Game settings", async ({ page }, testIn
   await boardsFolder.press("ArrowLeft");
   await expect(boardsFolder).toHaveAttribute("aria-expanded", "false");
   await expect(filesChevron).toHaveCSS("transform", "none");
+});
+
+test("the application menu's disabled reasons are short (#5266)", async ({ page }) => {
+  await openBoard(page);
+  await expect(page.getByRole("img", { name: "The board as the engine draws it" })).toBeVisible();
+  await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
+  const categories = page.locator(".tkr-app-menu-category");
+  const reasons = new Set<string>();
+  for (let index = 0; index < await categories.count(); index += 1) {
+    await categories.nth(index).click();
+    for (const reason of await page.locator(".tkr-app-menu-item .tkr-command-palette-reason").allTextContents()) reasons.add(reason);
+  }
+  expect(reasons).toContain("Resolve draft first");
+  // Six words is the longest left here. The three-word goal for every editor is the design language's, not this test's.
+  expect([...reasons].filter((reason) => reason.split(/\s+/).length > 6)).toEqual([]);
 });
 
 test("Game settings explains when the active game file disappeared", async ({ page }) => {

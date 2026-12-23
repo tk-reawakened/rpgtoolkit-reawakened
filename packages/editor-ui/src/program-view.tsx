@@ -268,7 +268,7 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
   { id: "program.keepMine", label: "Keep my version", description: "Answer the disk conflict with the program in this editor. The version on disk is not read.", category: "File",
     run: (context) => context.keepMine() },
   { id: "program.useDisk", label: "Use the version on disk", description: "Replace the program in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canUseDisk || "This host cannot safely reload the file in place.", run: (context) => context.useDisk() },
+    enabled: (context) => context.canUseDisk || "Reload unavailable here", run: (context) => context.useDisk() },
   { id: "program.closeReference", label: "Close reference", description: "Hide the RPGCode quick reference. Nothing in the program changes.", category: "View",
     run: (context) => context.closeReference() },
   { id: "program.insertCommand", label: "Insert command", description: "Insert the chosen command at the cursor as one undoable edit. Nothing is saved until Save.", category: "Edit",
