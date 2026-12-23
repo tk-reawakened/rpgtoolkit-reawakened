@@ -1001,13 +1001,20 @@ test("a game that loses focus while a save loads stays paused until focus return
       return bytes;
     };
   });
+  const before = await page.evaluate(() => window.__session!.tick());
   await page.locator("#screen").focus();
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => (window as Window & { __loadedWhileBlurred?: boolean }).__loadedWhileBlurred === true, undefined, { timeout: 45_000 });
-  await page.waitForTimeout(500);
-  const paused = await page.evaluate(() => window.__session!.tick());
-  await page.waitForTimeout(250);
-  expect(await page.evaluate(() => window.__session!.tick())).toBe(paused);
+  // The save was made earlier, so loading it moves the tick back.
+  const paused = await page.waitForFunction((tick) => {
+    const now = window.__session!.tick();
+    return now < tick ? { tick: now } : false;
+  }, before, { timeout: 45_000 }).then(async (handle) => (await handle.jsonValue() as { tick: number }).tick);
+  const later = await page.evaluate(async () => {
+    for (let frame = 0; frame < 20; frame += 1) await new Promise(requestAnimationFrame);
+    return window.__session!.tick();
+  });
+  expect(later).toBe(paused);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await page.waitForFunction((tick) => window.__session!.tick() > tick, paused, { timeout: 5_000 });
 });
