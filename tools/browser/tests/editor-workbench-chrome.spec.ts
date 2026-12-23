@@ -277,6 +277,12 @@ test("navigator disclosures and editable Game settings", async ({ page }, testIn
   const settings = page.getByRole("button", { name: "Game settings", exact: true });
   await expect(settings).toBeVisible();
   await expect(settings).toBeEnabled();
+  // Game settings is one ordinary row (#5232): it does not stretch down the panel and push the file groups away.
+  const fileRow = game.getByRole("button", { name: "Boards/village.brd", exact: true });
+  const [settingsBox, fileBox, groupsBox] = await Promise.all([settings, fileRow, game.locator(".tkr-game-groups")].map((row) => row.boundingBox()));
+  expect(Math.abs(settingsBox!.height - fileBox!.height)).toBeLessThanOrEqual(1);
+  expect(groupsBox!.y - (settingsBox!.y + settingsBox!.height)).toBeLessThan(fileBox!.height);
+  await page.screenshot({ path: testInfo.outputPath("game-settings-row.png") });
   await page.emulateMedia({ colorScheme: "dark" });
   await settings.evaluate((element) => {
     const root = element.ownerDocument.documentElement;
