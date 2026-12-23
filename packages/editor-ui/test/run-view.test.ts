@@ -611,6 +611,11 @@ test("a setup saved by a refused Save and run can be saved again under a new nam
 });
 
 const savedSetups = (host: MemoryPlatformServices): unknown => (JSON.parse(new TextDecoder().decode(host.bytesOf(LAUNCH_SETUPS_PATH)!)) as { configurations: unknown }).configurations;
+/** Wait in steps: an effect that a render starts, such as listing another game's folder, runs only when a step ends. */
+async function untilListed(done: () => boolean): Promise<void> {
+  for (let step = 0; step < 50 && !done(); step += 1) await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 0)); });
+  ok(done(), "the awaited state was never reached");
+}
 async function editSetup(c: Awaited<ReturnType<typeof heldControl>>, name: string): Promise<void> {
   await until(() => c.el.querySelectorAll('select[aria-label="Run setup"] option').length === 3);
   await choose(c.el.querySelector<HTMLSelectElement>('select[aria-label="Run setup"]')!, name);
@@ -659,6 +664,7 @@ test("another game chosen for a setup does not keep the first game's folder (#53
   await editSetup(c, "Kept");
   await until(() => !c.button("Save and run").disabled);
   await choose(labelled<HTMLSelectElement>(c.el, "Game", "select"), "Main/other.gam");
+  await untilListed(() => !c.button("Save and run").disabled);
   await saveForm(c);
   deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "game", main: "Main/other.gam" }]);
   await c.dispose();
@@ -700,10 +706,61 @@ test("a setup that names no game follows the open one, and saving it names none 
   await c.dispose();
 });
 
+test("another game chosen for a board setup takes none of the first game's files, also before its own are listed (#5303)", async () => {
+  const files = { ...setupFile({ name: "Kept", kind: "board", main: MAIN, projectFolder: "Second", start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 }, party: ["Second/Chrs/hero.tem"] }), ...SECOND, "Main/other.gam": exampleMain(9) };
+  const listing = createMemoryPlatformServices({ files }).fs;
+  let hold: Promise<void> | undefined;
+  let release!: () => void;
+  const c = await heldControl(files, async (path) => { await hold; return listing.list(path); });
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  hold = new Promise<void>((resolve) => { release = resolve; });
+  await choose(labelled<HTMLSelectElement>(c.el, "Game", "select"), "Main/other.gam");
+  for (const label of ["Save", "Save and run"]) equal(c.button(label).title, "Loading project files…", label);
+  deepEqual([...c.el.querySelectorAll<HTMLButtonElement>(".tkr-run-launch button")].map((launch) => launch.title), Array(3).fill("Loading project files…"));
+  hold = undefined;
+  release();
+  await untilListed(() => !c.button("Save").disabled);
+  equal(c.button("Save and run").title, "Choose party members");
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "board", main: "Main/other.gam", start: { board: "Boards/caves.brd", x: 1, y: 1, layer: 1 }, party: [] }]);
+  await c.dispose();
+});
+
+test("a program setup takes no start board, party or picture of the game that was left (#5303)", async () => {
+  const files = { ...setupFile({ name: "Kept", kind: "program", main: MAIN, projectFolder: "Second", program: "Second/Prg/hello.prg", fixture: { windowGraphic: "Second/Bitmap/w.png", party: ["Second/Chrs/hero.tem"], start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 } } }), ...SECOND, "Main/other.gam": exampleMain(9) };
+  const c = await heldControl(files);
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  await choose(labelled<HTMLSelectElement>(c.el, "Game", "select"), "Main/other.gam");
+  await untilListed(() => c.button("Save and run").title === "Choose start board");
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "program", main: "Main/other.gam", program: "Prg/hello.prg", fixture: { party: [] } }]);
+  await c.dispose();
+});
+
+test("a missing game and a folder that cannot be listed do not make the form read the project again and again (#5303)", async () => {
+  const files = { ...setupFile({ name: "Kept", kind: "game", main: "Main/gone.gam", projectFolder: "Second" }), ...SECOND };
+  const listing = createMemoryPlatformServices({ files }).fs;
+  let roots = 0;
+  // The open game's folder holds a link: the whole-project search passes it by, the game's own listing cannot read it.
+  const c = await heldControl(files, async (path) => {
+    if (path === "") roots += 1;
+    if (path === "Boards" && !searching()) return { ok: false, error: { code: "permission-denied", message: "no" } } as never;
+    return listing.list(path);
+  });
+  function searching(): boolean { return new Error().stack?.includes("listMains") === true; }
+  await editSetup(c, "Kept");
+  await untilListed(() => !c.button("Save and run").disabled);
+  for (let turn = 0; turn < 20; turn += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 1)); });
+  ok(roots <= 3, `the project was read ${roots} times`);
+  await c.dispose();
+});
+
 test("a setup whose game is gone does not keep that game's folder (#5303)", async () => {
   const c = await heldControl(setupFile({ name: "Kept", kind: "game", main: "Main/gone.gam", projectFolder: "Second" }));
   await editSetup(c, "Kept");
-  await until(() => !c.button("Save and run").disabled);
+  await untilListed(() => !c.button("Save and run").disabled);
   await saveForm(c);
   deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "game" }]);
   await c.dispose();

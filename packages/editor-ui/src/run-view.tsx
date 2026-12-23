@@ -77,9 +77,13 @@ interface Choices {
   readonly pictures: readonly string[];
   /** Whether every folder could be listed; when one could not, a file that is not in the lists may still exist. */
   readonly complete: boolean;
+  /** The same for the main files alone, which are looked for in the whole project and not only in one game's folder. */
+  readonly mainsComplete: boolean;
+  /** The game folder the other lists come from. */
+  readonly folder: string | null;
 }
 
-const NO_CHOICES: Choices = { mains: [], boards: [], programs: [], characters: [], pictures: [], complete: false };
+const NO_CHOICES: Choices = { mains: [], boards: [], programs: [], characters: [], pictures: [], complete: false, mainsComplete: false, folder: null };
 
 /** The three launches' names, the same in every host (ADR 0022 D8.1). */
 const LAUNCH_LABEL: Readonly<Record<LaunchKind, string>> = {
@@ -295,15 +299,17 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
 
   // A choice that is gone from the project falls back to the first that is there; the document in front is offered first.
   // While a folder cannot be listed, nothing shows that the choice is gone, so it stays.
-  const withChosen = (value: string, options: readonly string[]): readonly string[] =>
-    value === "" || choices.complete || choices === NO_CHOICES || options.includes(value) ? options : [...options, value];
+  const withChosen = (value: string, options: readonly string[], complete = choices.complete): readonly string[] =>
+    value === "" || complete || choices === NO_CHOICES || options.includes(value) ? options : [...options, value];
   const pick = (value: string, options: readonly string[]): string => options.includes(value) ? value : options[0] ?? "";
-  const mains = withChosen(main, choices.mains);
+  const mains = withChosen(main, choices.mains, choices.mainsComplete);
   const chosenMain = main === "" && openMain !== undefined && mains.includes(openMain) ? openMain : pick(main, mains);
   // What a setup says that the form does not show is kept. Its folder belongs to its game, so another game drops it.
   const gameReplaced = main !== (initial?.main ?? "") || (main !== "" && chosenMain !== "" && chosenMain !== main);
   const keptFolder = gameReplaced ? undefined : initial?.projectFolder;
   const folder = keptFolder ?? layout.projectFolder;
+  /** The lists are still those of the game chosen before, so nothing may be saved or started from them. */
+  const relisting = choices !== NO_CHOICES && choices.folder !== folder;
 
   useEffect(() => {
     let current = true;
@@ -314,6 +320,8 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
       setChoices({
         mains: found.mains,
         complete: found.complete && listed.failures.length === 0,
+        mainsComplete: found.complete,
+        folder,
         boards: filesOf(listed.groups, "boards", ".brd"),
         programs: filesOf(listed.groups, "programs", ".prg"),
         characters: filesOf(listed.groups, "characters", ".tem"),
@@ -326,6 +334,12 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
   const boards = withChosen(board, choices.boards);
   const programs = withChosen(program, choices.programs);
   const fixtureBoards = withChosen(fixtureBoard, choices.boards);
+  // Characters, start board and picture of the game folder that was left do not exist for the game chosen now.
+  const leftFolder = initial?.projectFolder !== undefined && keptFolder === undefined;
+  const partyNow = leftFolder ? boardParty.filter((path) => choices.characters.includes(path)) : boardParty;
+  const fixturePartyNow = leftFolder ? fixtureParty.filter((path) => choices.characters.includes(path)) : fixtureParty;
+  const fixtureBoardNow = leftFolder && !choices.boards.includes(fixtureBoard) ? "" : fixtureBoard;
+  const pictureNow = leftFolder && !choices.pictures.includes(windowGraphic) ? "" : windowGraphic;
   const activeBoard = active !== null && choices.boards.includes(active) ? active : null;
   const activeProgram = active !== null && choices.programs.includes(active) ? active : null;
   const chosenBoard = board === "" && activeBoard !== null ? activeBoard : pick(board, boards);
@@ -369,38 +383,39 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
   const keptFixtureId = fixture?.id;
   const base = { main: chosenMain, projectFolder: folder };
   /** Why a list is empty: a folder that could not be listed may hold what is missing. */
+  const unlisted = listFailed ? "Project files unavailable" : "Loading project files…";
   const noneOf = (reason: string): string => choices.complete ? reason : "Project files unavailable";
   // Until the project is listed, nothing is known to be missing.
-  const noMain = listFailed ? "Project files unavailable" : choices === NO_CHOICES ? "Loading project files…" : chosenMain === "" ? noneOf("No main file") : null;
+  const noMain = listFailed || relisting || choices === NO_CHOICES ? unlisted : chosenMain === "" ? choices.mainsComplete ? "No main file" : "Project files unavailable" : null;
 
   const missing: Readonly<Record<LaunchKind, string | null>> = {
     game: null,
-    board: chosenBoard === "" ? noneOf("No boards") : boardParty.length === 0 ? "Choose party members"
-      : boardParty.length > 5 ? "Five members maximum" : null,
-    program: chosenProgram === "" ? noneOf("No programs") : fixtureBoard === "" ? "Choose start board" : null,
+    board: chosenBoard === "" ? noneOf("No boards") : partyNow.length === 0 ? "Choose party members"
+      : partyNow.length > 5 ? "Five members maximum" : null,
+    program: chosenProgram === "" ? noneOf("No programs") : fixtureBoardNow === "" ? "Choose start board" : null,
   };
   const reasonFor = (kind: LaunchKind): string | null => launcher.unavailable(kind) ?? noMain ?? missing[kind];
 
   const fixtureFields = () => ({
-    party: fixtureParty,
+    party: fixturePartyNow,
     ...(font === "" ? {} : { font }),
     ...(fontSize === "" ? {} : { fontSize: Number(fontSize) }),
-    ...(windowGraphic === "" ? {} : { windowGraphic }),
-    ...(fixtureBoard === "" ? {} : { start: { board: fixtureBoard, ...fixtureAt } }),
+    ...(pictureNow === "" ? {} : { windowGraphic: pictureNow }),
+    ...(fixtureBoardNow === "" ? {} : { start: { board: fixtureBoardNow, ...fixtureAt } }),
   });
   // Only the board tab shows the seed, which starts as the setup's own; the other tabs keep it.
   const seed = boardSeed === "" ? {} : { seed: Number(boardSeed) };
   const request = (kind: LaunchKind, fixtureId: string): Launch =>
     kind === "game" ? { kind: "game", ...base, ...seed }
-      : kind === "board" ? { kind: "board", ...base, start: { board: chosenBoard, ...boardAt }, party: boardParty, expectedFiles: null, ...seed }
+      : kind === "board" ? { kind: "board", ...base, start: { board: chosenBoard, ...boardAt }, party: partyNow, expectedFiles: null, ...seed }
         : { kind: "program", ...base, ...seed, program: chosenProgram, fixture: { id: keptFixtureId ?? fixtureId, ...fixtureFields() } };
   /** The setup as saved: the main file only when the project has a choice of them, so the setup follows the open game (D8.7). */
   const setupOf = (setupName: string): LaunchSetup => {
     // With no game to choose, such as before the project is listed, the setup keeps the one it already names.
     const keptMain = chosenMain === "" ? initial?.main : main === "" && chosenMain === openMain ? undefined
-      : mains.length > 1 || (main !== "" && !choices.complete) ? chosenMain : undefined;
+      : mains.length > 1 || (main !== "" && !choices.mainsComplete) ? chosenMain : undefined;
     const own = { name: setupName, ...(keptMain === undefined ? {} : { main: keptMain }), ...(keptFolder === undefined ? {} : { projectFolder: keptFolder }), ...seed };
-    if (activeTab === "board") return { ...own, kind: "board", start: { board: chosenBoard, ...boardAt }, party: [...boardParty] };
+    if (activeTab === "board") return { ...own, kind: "board", start: { board: chosenBoard, ...boardAt }, party: [...partyNow] };
     if (activeTab === "program") return { ...own, kind: "program", program: chosenProgram, fixture: { ...(keptFixtureId === undefined ? {} : { id: keptFixtureId }), ...fixtureFields() } };
     return { ...own, kind: "game" };
   };
@@ -469,7 +484,7 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
   };
 
   const saveReason = store === undefined ? null
-    : store.readOnly ?? (name.trim() === "" ? "Name setup first" : null);
+    : store.readOnly ?? (name.trim() === "" ? "Name setup first" : relisting ? unlisted : null);
   const runReason = reasonFor(activeTab);
   const working = busy === null ? null : WORK_REASON[busy];
   const definitions = useMemo(() => [
@@ -541,7 +556,7 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
         <>
           <Select label="Board" value={chosenBoard} options={boards} onChange={setBoard} />
           <Position value={boardAt} onChange={setBoardAt} />
-          <PartySelect value={boardParty} options={choices.characters} onChange={setBoardParty} />
+          <PartySelect value={partyNow} options={choices.characters} onChange={setBoardParty} />
           <label class="tkr-run-field">Seed
             <input type="number" step={1} value={boardSeed} onInput={(event) => setBoardSeed(event.currentTarget.value)} />
           </label>
@@ -552,9 +567,9 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
         ["Isolated scene", "No saved games"],
         <>
           <Select label="Program" value={chosenProgram} options={programs} onChange={setProgram} />
-          <Select label="Start board" value={fixtureBoard} options={fixtureBoards} onChange={setFixtureBoard} none="No board" />
-          {fixtureBoard === "" ? null : <Position value={fixtureAt} onChange={setFixtureAt} />}
-          <PartySelect value={fixtureParty} options={choices.characters} onChange={setFixtureParty} />
+          <Select label="Start board" value={fixtureBoardNow} options={fixtureBoards} onChange={setFixtureBoard} none="No board" />
+          {fixtureBoardNow === "" ? null : <Position value={fixtureAt} onChange={setFixtureAt} />}
+          <PartySelect value={fixturePartyNow} options={choices.characters} onChange={setFixtureParty} />
           <label class="tkr-run-field">
             Font
             <input type="text" value={font} onInput={(event) => setFont(event.currentTarget.value)} />
@@ -563,7 +578,7 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
             Font size
             <input type="number" min={1} step={1} value={fontSize} onInput={(event) => setFontSize(event.currentTarget.value)} />
           </label>
-          <Select label="Message window picture" value={windowGraphic} options={choices.pictures} onChange={setWindowGraphic} none="None" />
+          <Select label="Message window picture" value={pictureNow} options={choices.pictures} onChange={setWindowGraphic} none="None" />
         </>,
       )}
       {store === undefined && onDone === undefined ? null : (
