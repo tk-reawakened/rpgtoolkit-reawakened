@@ -185,6 +185,14 @@ test("a command menu lists commands, moves with arrows, runs one and closes, and
   equal(reopened.querySelector("[role=menu]"), null);
 });
 
+test("a menu has the keyboard as soon as it is in the page, before anything is drawn (#5371)", () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  // No `act`: it would also run the effects that a browser runs only after the paint.
+  render(h(ShelfView, { menu: true }), host);
+  ok(document.activeElement === host.querySelector("[role=menuitem]"), "the first item has the keyboard");
+});
+
 test("Escape closes an open menu from its toggle, so a fast Escape cannot leave it open", async () => {
   host = document.createElement("div");
   document.body.append(host);
