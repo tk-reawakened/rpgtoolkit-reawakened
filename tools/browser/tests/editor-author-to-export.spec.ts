@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { moveBoardCursor } from "./board-keyboard.ts";
 import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile, readTileBitmap, readZip, writeBoard, writeItem, writeTileBitmap } from "@tk-reawakened/core";
 import { provePackagePlayback } from "@tk-reawakened/editor-vscode-test/package-playback";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // The Epic 12 creator acceptance journey in the shipped browser host: the real new-project wizard makes a folder,
 // the creator saves edits through the real editors, reloads, exports the reviewed bytes, and plays only those bytes.
@@ -55,7 +56,7 @@ async function installEmptyDestination(page: Page, folder: string): Promise<void
 }
 
 async function readProjectFile(page: Page, folder: string, path: string): Promise<number[] | null> {
-  return page.evaluate(async ({ name, file }: { readonly name: string; readonly file: string }) => {
+  return evaluateStoredRead(page, async ({ name, file }: { readonly name: string; readonly file: string }) => {
     try {
       let directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
       const parts = file.split("/");

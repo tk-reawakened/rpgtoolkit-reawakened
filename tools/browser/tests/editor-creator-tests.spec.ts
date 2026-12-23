@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { rasterize, type AssetKey, type DrawList, type RasterAsset, type RasterSurfaces } from "@tk-reawakened/core";
 import { CREATOR_TEST_ACTOR_RGB, CREATOR_TEST_CASE_NAME, CREATOR_TEST_SPEC_PATH, createCreatorTestFiles } from "@tk-reawakened/editor-vscode-test";
 import { isIgnoredProjectPath, runCreatorSpecs, type CreatorFrameObservation, type SpecProjectFile } from "@tk-reawakened/script-spec";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 const PAGE = "/tools/browser/editor-web/index.html";
 const MAIN = new Uint8Array(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
@@ -50,7 +51,7 @@ async function rememberProject(page: Page, id: string, files: readonly SpecProje
 
 /** Independently read the real saved project, including any bookkeeping the production host has persisted. */
 async function savedInventory(page: Page, project: string): Promise<readonly SpecProjectFile[]> {
-  const files = await page.evaluate(async (project) => {
+  const files = await evaluateStoredRead(page, async (project) => {
     const files: { path: string; bytes: number[] }[] = [];
     const visit = async (directory: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
       for await (const [name, entry] of directory.entries()) {
@@ -264,7 +265,7 @@ test("saved creator tests use the real engine, save Monaco edits, retain reports
   await expect(tests.getByRole("status")).toHaveText("Failed: 0 passing cases, 1 failing cases, 0 skipped cases.");
   const failedExpected = expectedRun(await savedInventory(page, project), project, false);
   const failed = await verifyVisible(tests, failedExpected);
-  const stored = await page.evaluate(async ({ project, path }) => {
+  const stored = await evaluateStoredRead(page, async ({ project, path }) => {
     let folder = await (await navigator.storage.getDirectory()).getDirectoryHandle(project);
     const parts = path.split("/");
     const name = parts.pop();

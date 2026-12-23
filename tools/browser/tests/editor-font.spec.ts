@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 13.20 (T-65) in the real browser host, through the shipped editor page: its workbench (files panel, tabs and the
 // bitmap font editor) over an origin-private project folder. A glyph is drawn with the real pointer and the real keyboard,
@@ -94,7 +95,7 @@ const ink = (page: Page): Promise<string> => editor(page).evaluate((element) =>
     .join(" "));
 
 async function readProjectFile(page: Page, path: string): Promise<number[]> {
-  return await page.evaluate(async (file) => {
+  return await evaluateStoredRead(page, async (file) => {
     let handle = (window as ProofWindow).__tkrTestFolder!;
     const parts = file.split("/");
     for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);

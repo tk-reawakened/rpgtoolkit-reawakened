@@ -299,6 +299,11 @@ A runner that reports its status to an editor MUST report `paused`, not `running
 until the next `focus.gained`. It sends the change at once, even if its host has stopped drawing frames. A failure or a
 wait for an asset is reported ahead of a pause. A game that waits for input while it has focus is `running`.
 
+When the engine can go no further, for example because the game has no first character
+([step 8](main-loop-and-startup.md)), it consumes no more ticks and `Engine.failure()` is the diagnostic that stopped it,
+which need not be the last one reported. The runner MUST then report `failed` once, with that diagnostic's message and
+file, and never `running`. It ends its session, so nothing goes on playing.
+
 <a id="text-prompts"></a>
 **A script's `prompt(question)` needs somewhere to type.** The core draws the question and an OK button and no text
 field; it waits for one confirm key and takes that key's `char` as the whole answer. While `Engine.activeTextPrompt()`
@@ -308,6 +313,13 @@ not stay held. The runner's own fallback touch controls are hidden meanwhile, be
 the field has its own OK and Cancel. Confirming the field sends one confirm key whose `char` is the typed text, which
 may be empty. Cancelling sends the `cancel` action for that `modalId`, and the answer is `""`. The field goes away when
 `activeTextPrompt()` returns `null` or the session ends.
+
+In plain terms, a controller works the field too: A keeps the typed name and B cancels. While `activeTextPrompt()` is
+not `null`, a controller button that is newly pressed is not reported to the core, and stays unreported until it is
+released. If the game's controller is enabled, button 0 (A) then confirms the field exactly as its OK does, and button 1
+(B) cancels it. These two are fixed: the game's own bindings do not apply to the host's field. Sticks, releases, and
+buttons already held when the prompt opened are reported as usual. A key that was already held when the field opened
+types nothing into it, and the diagnostics key (F3) still works while the field has the keyboard.
 
 Unlock is a runner event, not an input: a browser's first gesture releases audio without the core ever seeing it
 ([audio-media.md#audio-autoplay](audio-media.md#audio-autoplay)).

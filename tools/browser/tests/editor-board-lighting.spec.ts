@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { BinaryReader, readBoard } from "@tk-reawakened/core";
 import { boardToScreen, cellCentre, clampViewport, type BoardShape, type Cell } from "@tk-reawakened/editor-model";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 13.12 in the shipped browser editor page: the real `host-web` workbench in Chromium paints shading on the real
 // canvas with the real mouse and keyboard, adds and moves a light, converts it to shading, undoes the conversion, saves to
@@ -36,7 +37,7 @@ async function installFolder(page: Page): Promise<string> {
 }
 
 async function readBoardFile(page: Page, folder: string): Promise<ReturnType<typeof readBoard>> {
-  const bytes = await page.evaluate(async ({ name }) => {
+  const bytes = await evaluateStoredRead(page, async ({ name }) => {
     const handle = await (await (await navigator.storage.getDirectory()).getDirectoryHandle(name)).getDirectoryHandle("Boards");
     const found = await (await handle.getFileHandle("glow.brd")).getFile();
     return Array.from(new Uint8Array(await found.arrayBuffer()));
@@ -45,7 +46,7 @@ async function readBoardFile(page: Page, folder: string): Promise<ReturnType<typ
 }
 
 async function boardBytes(page: Page, folder: string): Promise<number[]> {
-  return page.evaluate(async ({ name }) => {
+  return evaluateStoredRead(page, async ({ name }) => {
     const handle = await (await (await navigator.storage.getDirectory()).getDirectoryHandle(name)).getDirectoryHandle("Boards");
     const found = await (await handle.getFileHandle("glow.brd")).getFile();
     return Array.from(new Uint8Array(await found.arrayBuffer()));

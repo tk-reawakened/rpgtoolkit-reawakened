@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 interface ProofWindow extends Window { __clipFolder?: FileSystemDirectoryHandle }
 test.use({ actionTimeout: 10_000 });
@@ -41,7 +42,7 @@ test("native clip editing preserves comments and changes only the selected prope
   await editor.getByLabel("Delay (seconds)").fill("0.25");
   await editor.getByRole("button", { name: "Apply delay", exact: true }).click();
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
-  const readSaved = () => page.evaluate(async () => {
+  const readSaved = () => evaluateStoredRead(page, async () => {
     const root = (window as ProofWindow).__clipFolder!;
     const file = await (await (await root.getDirectoryHandle("Misc")).getFileHandle("sword-swing.tkranm")).getFile();
     return [...new Uint8Array(await file.arrayBuffer())];

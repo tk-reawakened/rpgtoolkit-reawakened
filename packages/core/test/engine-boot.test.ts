@@ -1928,13 +1928,38 @@ test("a game with no player stops with the ruled diagnostic and runs no board", 
   const game = authorGame({ ...SCRIPTED, initChar: "" });
   const doubles = makeDoubles();
   const engine = bootEngine(game, doubles);
+  equal(engine.failure(), null);
   const result = run(engine, game.files, 30);
+  equal(engine.failure()?.code, "startup.no-player", "a runner can tell that this game will never run, and why (#5331)");
   const stopped = result.diagnostics.find((diagnostic) => diagnostic.code === "startup.no-player");
   equal(stopped?.message, "an initial character must be defined");
   equal(result.requests.includes("boards/start.brd"), false);
   const next = engine.advance(5, []);
   equal(next.ticksRun, 0);
   equal(doubles.state().engine.boot?.stage, "stopped");
+});
+
+test("the reported failure is the problem that stopped the game, not a script mistake beside it (#5331)", () => {
+  const play = (enter: string, startup = "end()\n") => {
+    const game = authorGame({
+      startup: "start.prg",
+      initChar: "hero.tem",
+      boards: { "start.brd": { enter: "enter.prg", threads: [], tiles: [40, 30] } },
+      programs: { "start.prg": startup, "enter.prg": enter },
+    });
+    const engine = bootEngine(game, makeDoubles());
+    const result = run(engine, game.files, 20);
+    return { engine, codes: result.diagnostics.map((diagnostic) => diagnostic.message) };
+  };
+  for (const enter of ['bitmap("nope.png")\nnosuchcommand(1)\nsleep(1)\nend()\n', 'nosuchcommand(1)\nbitmap("nope.png")\nend()\n']) {
+    const { engine, codes } = play(enter);
+    ok(codes.some((message) => message.includes("nosuchcommand")), "the script mistake is reported too");
+    equal(engine.failure()?.code, "asset.missing");
+    equal(engine.failure()?.file, "nope.png");
+  }
+  equal(play('bitmap("first.png")\nbitmap("second.png")\nend()\n').engine.failure()?.file, "first.png", "the first of two");
+  equal(play("nosuchcommand(1)\nend()\n").engine.failure(), null, "a script mistake alone does not stop the game");
+  equal(play("end()\n", 'if(1==1)\n{\nbitmap("nope.png")\nreset()\n}\nend()\n').engine.failure(), null, "a reset clears it");
 });
 
 test("a restored saved game skips initBoard and its board entry", () => {

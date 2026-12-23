@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 import { BinaryReader, createEmptyMainFile, decodeBoard, readCharacter, readMainFile, readPreVectorBoard, writeMainFile } from "@tk-reawakened/core";
 import type { CheckpointGroup } from "@tk-reawakened/editor-model";
 import { replayWizardProgress } from "@tk-reawakened/editor-vscode-test/history-proof";
-import { readStoredBytes } from "./support/stored-file.ts";
+import { evaluateStoredRead, readStoredBytes } from "./support/stored-file.ts";
 
 interface ProofWindow extends Window {
   __tkrCspViolations?: string[];
@@ -183,7 +183,7 @@ test("a character's name and stats are edited, left and returned to, saved and r
   await expect(health).not.toHaveAttribute("aria-invalid", "true");
   await page.keyboard.press("ControlOrMeta+s");
   const saved = async (): Promise<string> => {
-    const bytes = await page.evaluate(async () => {
+    const bytes = await evaluateStoredRead(page, async () => {
       const root = (window as ProofWindow).__tkrTestFolder!;
       const file = await (await (await root.getDirectoryHandle("Chrs")).getFileHandle("ada.tem")).getFile();
       return Array.from(new Uint8Array(await file.arrayBuffer()));
@@ -521,7 +521,7 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
 
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   const saved = async (): Promise<string> => {
-    const bytes = await page.evaluate(async () => {
+    const bytes = await evaluateStoredRead(page, async () => {
       const root = (window as ProofWindow).__tkrTestFolder!;
       const file = await (await (await root.getDirectoryHandle("Chrs")).getFileHandle("ada.tem")).getFile();
       return Array.from(new Uint8Array(await file.arrayBuffer()));
@@ -792,7 +792,7 @@ test("selected game opening reports pending work, blocks competing opens, and re
   await expect(page.getByLabel("Game title")).toHaveValue("Example Game");
   await expect(page.locator("#host-status")).toContainText("First.gam");
   await expect(page.getByRole("button", { name: "Open project folder" })).toBeEnabled();
-  const disk = await page.evaluate(async () => {
+  const disk = await evaluateStoredRead(page, async () => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");
     const file = await (await root.getFileHandle("First.gam")).getFile();
@@ -1046,7 +1046,7 @@ test("browser Save As opens its copy when an unrelated game cannot be read", asy
   await expect(page.locator("#host-status")).toContainText("Main/copy.gam (saved as a copy of Main/example.gam)");
   await expect(page.getByRole("tab", { name: "Main/copy.gam", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Main/example.gam", exact: true })).toHaveCount(0);
-  const bytes = await page.evaluate(async () => {
+  const bytes = await evaluateStoredRead(page, async () => {
     const root = (window as ProofWindow).__tkrTestFolder!;
     const main = await root.getDirectoryHandle("Main");
     return Array.from(new Uint8Array(await (await (await main.getFileHandle("copy.gam")).getFile()).arrayBuffer()));
@@ -1443,7 +1443,7 @@ test("a board test starts a fresh selected board, party and position in the real
   await form.getByRole("button", { name: "Save and run", exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Run setup" })).toHaveValue("Village start");
-  const savedSetups = await page.evaluate(async () => {
+  const savedSetups = await evaluateStoredRead(page, async () => {
     const picker = Reflect.get(window, "showDirectoryPicker") as () => Promise<FileSystemDirectoryHandle>;
     const file = await (await (await picker()).getDirectoryHandle(".tkr")).getFileHandle("launch.json");
     return JSON.parse(await (await file.getFile()).text()) as unknown;
@@ -1505,7 +1505,7 @@ test("an edit before the player handshake prevents a stale game from starting", 
 });
 
 test("Run does not take focus after a nonfocusable editor click during launch", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1535,12 +1535,12 @@ test("Run does not take focus after a nonfocusable editor click during launch", 
   await page.mouse.click(point!.x, point!.y);
   await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
   release();
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Run does not take focus back after keyboard focus moves during launch", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1559,12 +1559,12 @@ test("Run does not take focus back after keyboard focus moves during launch", as
   await page.keyboard.press("Tab");
   await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
   release();
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Run does not take focus back after the browser tab loses visibility during launch", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1588,12 +1588,12 @@ test("Run does not take focus back after the browser tab loses visibility during
     document.dispatchEvent(new Event("visibilitychange"));
   });
   release();
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Run intent expires when a launch setup save is pending", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1626,12 +1626,12 @@ test("Run intent expires when a launch setup save is pending", async ({ page }) 
     const release = Reflect.get(window, "__tkrReleaseTestFileWrite") as (target: string) => void;
     release("launch.json");
   });
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Escape cancels a pending setup-launch focus handoff after the setup closes", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1653,12 +1653,12 @@ test("Escape cancels a pending setup-launch focus handoff after the setup closes
   await expect(form).toHaveCount(0);
   await page.keyboard.press("Escape");
   release();
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Run hands focus to the current game tab, then leaves it when the creator switches away", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1714,7 +1714,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await expect(wizard).toHaveCount(0);
 
   const plannedWrites = ["Prg/start.prg", "Boards/start.brd", "Chrs/start.tem", "Tiles/starter.tst", "Main/Quest.gam"];
-  const disk = await page.evaluate(async (expectedPaths) => {
+  const disk = await evaluateStoredRead(page, async (expectedPaths) => {
     const root = (window as ProofWindow).__tkrTestFolder!;
     const found: string[] = [];
     const walk = async (directory: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
@@ -1849,7 +1849,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await save.click();
   await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
 
-  const readFiles = () => page.evaluate(async () => {
+  const readFiles = () => evaluateStoredRead(page, async () => {
     const root = (window as ProofWindow).__tkrTestFolder!;
     const bytes = async (folder: string, name: string) => {
       const directory = await root.getDirectoryHandle(folder);
@@ -1936,7 +1936,7 @@ test("browser workbench installs the music and sound effects the wizard offers, 
   await expect(page.getByLabel("Game title")).toHaveValue("Quest");
   await expect(wizard).toHaveCount(0);
 
-  const hashes = await page.evaluate(async (paths) => {
+  const hashes = await evaluateStoredRead(page, async (paths) => {
     const root = (window as ProofWindow).__tkrTestFolder!;
     const read = async (path: string): Promise<{ hash: string; bytes: number[] }> => {
       const parts = path.split("/");
@@ -2001,7 +2001,7 @@ test("browser board upgrade rechecks changed game ownership and refuses a siblin
   const refusal = page.getByRole("dialog").filter({ hasText: "Save the upgraded copy inside the source board's owning game." });
   await expect(refusal).toBeVisible();
   await refusal.getByRole("button", { name: "OK", exact: true }).click();
-  const disk = await page.evaluate(async ({ sourcePath, destinationPath }) => {
+  const disk = await evaluateStoredRead(page, async ({ sourcePath, destinationPath }) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");
     const sourceParts = sourcePath.split("/");
@@ -2083,7 +2083,7 @@ test("browser board upgrade preserves loose Boards ownership while a declared ga
   await saveDialog.getByRole("textbox").fill(destination);
   await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("tab", { name: destination, exact: true })).toBeVisible();
-  await expect.poll(async () => page.evaluate(async ({ path, original }) => {
+  await expect.poll(async () => evaluateStoredRead(page, async ({ path, original }) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) return false;
     try {
@@ -2092,7 +2092,7 @@ test("browser board upgrade preserves loose Boards ownership while a declared ga
       return bytes.length > 0 && (bytes.length !== original.length || bytes.some((value, index) => value !== original[index]));
     } catch { return false; }
   }, { path: destination, original: sourceBytes })).toBe(true);
-  const actualSource = await page.evaluate(async () => {
+  const actualSource = await evaluateStoredRead(page, async () => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");
     const folder = await root.getDirectoryHandle("Boards");
@@ -2139,7 +2139,7 @@ test("browser board upgrade uses live Main inventory after the originally select
   await selectedSave.getByRole("textbox").fill(selectedCopy);
   await selectedSave.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("tab", { name: selectedCopy, exact: true })).toBeVisible();
-  await expect.poll(async () => page.evaluate(async ({ path, original }) => {
+  await expect.poll(async () => evaluateStoredRead(page, async ({ path, original }) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) return false;
     try {
@@ -2170,7 +2170,7 @@ test("browser board upgrade uses live Main inventory after the originally select
   await saveDialog.getByRole("textbox").fill(destination);
   await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("tab", { name: destination, exact: true })).toBeVisible();
-  await expect.poll(async () => page.evaluate(async ({ path, original }) => {
+  await expect.poll(async () => evaluateStoredRead(page, async ({ path, original }) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) return false;
     try {
@@ -2182,7 +2182,7 @@ test("browser board upgrade uses live Main inventory after the originally select
       return bytes.length > 0 && (bytes.length !== original.length || bytes.some((value, index) => value !== original[index]));
     } catch { return false; }
   }, { path: destination, original: sourceBytes })).toBe(true);
-  const disk = await page.evaluate(async ({ sourcePath, destinationPath }) => {
+  const disk = await evaluateStoredRead(page, async ({ sourcePath, destinationPath }) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");
     const read = async (path: string) => {
@@ -2391,7 +2391,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   const cancelledPreview = page.getByRole("dialog").filter({ hasText: `Upgrade pre-vector board: ${sourcePath}?` });
   await expect(cancelledPreview).toContainText("19 × 14 tiles across 8 layer(s), 2128 stored tile cells, 32 vectors, 24 programs, 2 sprites, and 1 shading layer(s).");
   await cancelledPreview.getByRole("button", { name: "Cancel", exact: true }).click();
-  const cancelledState = await page.evaluate(async ({ sourceName, destinationName }) => {
+  const cancelledState = await evaluateStoredRead(page, async ({ sourceName, destinationName }) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");
     const boards = await (await (await root.getDirectoryHandle("Game")).getDirectoryHandle("Example")).getDirectoryHandle("Boards");
@@ -2422,7 +2422,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("tab", { name: copyPath, exact: true })).toBeVisible();
 
-  const disk = await page.evaluate(async ({ source, destination }) => {
+  const disk = await evaluateStoredRead(page, async ({ source, destination }) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");
     const read = async (path: string) => {
@@ -2473,7 +2473,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   await page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true }).press("ArrowRight");
   await page.getByRole("treeitem", { name: /^warp00000002\.prg, program editor/ }).dblclick();
   const scriptEditor = page.locator(".monaco-editor");
-  const readPathBytes = async (path: string): Promise<number[]> => await page.evaluate(async (filePath) => {
+  const readPathBytes = async (path: string): Promise<number[]> => await evaluateStoredRead(page, async (filePath) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");
     const parts = filePath.split("/");
@@ -2634,7 +2634,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
 
   await expect.poll(async () => {
     try {
-      const savedBytes = await page.evaluate(async (path) => {
+      const savedBytes = await evaluateStoredRead(page, async (path) => {
         const root = (window as ProofWindow).__tkrTestFolder;
         if (!root) throw new Error("The owned browser folder is missing.");
         const parts = path.split("/");
@@ -2648,7 +2648,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
       return 0;
     }
   }, { timeout: 30_000 }).toBe(4);
-  const pixelCopyBytes = await page.evaluate(async (path) => {
+  const pixelCopyBytes = await evaluateStoredRead(page, async (path) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");
     const parts = path.split("/");
@@ -2692,7 +2692,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   // Release the active runner before the final backing-store snapshot; its runtime file reads can hold the browser
   // provider's per-file read path while the proof is checking the persisted source, conversion copies, and script.
   await stopRun();
-  const finalFiles = await page.evaluate(async ({ source, upgraded, pixelCopy, script }) => {
+  const finalFiles = await evaluateStoredRead(page, async ({ source, upgraded, pixelCopy, script }) => {
     const root = (window as ProofWindow).__tkrTestFolder;
     if (!root) throw new Error("The owned browser folder is missing.");
     const read = async (path: string) => {

@@ -14,6 +14,7 @@ import {
   type Cell,
   type Viewport,
 } from "@tk-reawakened/editor-model";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 8 (T-25), neighbour aware autotiling, in the shipped browser editor page: the real host-web workbench in Chromium
 // under its strict CSP, the real mouse and keyboard, and the project folder as the browser's own origin-private file
@@ -52,7 +53,7 @@ async function installFolder(page: Page, files: readonly PickerInput[]): Promise
 }
 
 async function readFolderFile(page: Page, path: string): Promise<Uint8Array> {
-  return Uint8Array.from(await page.evaluate(async (file) => {
+  return Uint8Array.from(await evaluateStoredRead(page, async (file) => {
     let handle = (window as ProofWindow).__tkrTestFolder!;
     const parts = file.split("/");
     for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);

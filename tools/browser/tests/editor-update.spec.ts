@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { editorCacheVersion } from "../editor-cache-version.mjs";
 import { editorUpdateCheckIntervalMs } from "../editor-web/update-lifecycle.ts";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 const editorUrl = "/tools/browser/editor-web/index.html";
 const workerPath = resolve("tools/browser/editor-web/service-worker.js");
@@ -448,12 +449,14 @@ test("a clean source Save As blocks tab closing and project switching until its 
     await commandSearch.press("Enter");
     await expect.poll(() => page.evaluate(() =>
       (window as UpdateTestWindow).__tkrNextFolder === undefined), { timeout: 5_000 }).toBe(true);
+    // Release the write only after the switch is refused: once the copy is written, the other project may open (#5343).
+    await expect(page.getByText(`${programPath} is still open; Main/example.gam was not opened.`)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("tab", { name: programPath, exact: true })).toBeVisible();
     expect(loadCount).toBe(loadsBeforeClose);
 
     await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.());
     await expect(page.getByRole("tab", { name: "Prg/copy.prg", exact: true })).toBeVisible();
-    const copiedBytes = await page.evaluate(async () => {
+    const copiedBytes = await evaluateStoredRead(page, async () => {
       const root = (window as UpdateTestWindow).__tkrTestFolder;
       if (root === undefined) throw new Error("The test project folder is missing.");
       const file = await (await root.getDirectoryHandle("Prg")).getFileHandle("copy.prg");
