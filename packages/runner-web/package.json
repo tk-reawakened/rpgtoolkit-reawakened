@@ -41,6 +41,10 @@
       "types": "./dist/touch-controls.d.ts",
       "default": "./dist/touch-controls.js"
     },
+    "./text-prompt": {
+      "types": "./dist/text-prompt.d.ts",
+      "default": "./dist/text-prompt.js"
+    },
     "./host-state": {
       "types": "./dist/host-state.d.ts",
       "default": "./dist/host-state.js"
