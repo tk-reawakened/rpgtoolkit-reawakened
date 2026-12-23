@@ -2,7 +2,7 @@ import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { test } from "node:test";
 import { createWebFileSystem, readBoundedWebProjectFile } from "../src/filesystem.ts";
 
-type FakeFile = { bytes: Uint8Array; denyWrite?: boolean; reportedSize?: number; streamFactory?: () => ReadableStream<Uint8Array> };
+type FakeFile = { bytes: Uint8Array; denyWrite?: boolean; reportedSize?: number; streamFactory?: () => ReadableStream<Uint8Array>; beforeContents?: () => void; opened?: number };
 type FakeNode = FakeDirectory | FakeFile;
 
 class FakeDirectory {
@@ -31,14 +31,14 @@ class FakeDirectory {
     const file = existing ?? { bytes: new Uint8Array() };
     this.children.set(name, file);
     return {
-      getFile: async () => ({
+      getFile: async () => (file.opened = (file.opened ?? 0) + 1, {
         size: file.reportedSize ?? file.bytes.length,
         lastModified: 1,
-        arrayBuffer: async () => file.bytes.slice().buffer,
+        arrayBuffer: async () => { file.beforeContents?.(); return file.bytes.slice().buffer; },
         stream: () => file.streamFactory?.() ?? new ReadableStream<Uint8Array>({
           start(controller) { controller.enqueue(file.bytes.slice()); controller.close(); },
         }),
-        slice: (start = 0, end = file.bytes.length) => ({ arrayBuffer: async () => file.bytes.slice(start, end).buffer }) as Blob,
+        slice: (start = 0, end = file.bytes.length) => ({ arrayBuffer: async () => { file.beforeContents?.(); return file.bytes.slice(start, end).buffer; } }) as Blob,
       } as File),
       createWritable: async () => {
         if (file.denyWrite || denyNewFileWrite) throw new DOMException("Permission denied", "NotAllowedError");
@@ -179,6 +179,45 @@ test("web filesystem reads a bounded file prefix", async () => {
   ok(invalid !== undefined && !invalid.ok && invalid.error.code === "invalid-path");
 });
 
+
+test("a file replaced by a save while it is read is opened again, and is never reported as missing (#5337)", async () => {
+  for (const name of ["NotFoundError", "NotReadableError"]) {
+    const { root, fs } = fixture();
+    const file = root.children.get("game.gam") as FakeFile;
+    /** The next `count` reads of the contents meet a save that has just written `bytes`. */
+    const replaceDuring = (count: number, bytes: readonly number[]): void => {
+      file.opened = 0;
+      let left = count;
+      file.beforeContents = () => { if (left > 0) { left -= 1; file.bytes = new Uint8Array(bytes); throw new DOMException("replaced", name); } };
+      file.streamFactory = () => new ReadableStream<Uint8Array>({
+        start(controller) {
+          try { file.beforeContents!(); controller.enqueue(file.bytes.slice()); controller.close(); } catch (error) { controller.error(error); }
+        },
+      });
+    };
+    const reads = [
+      ["read", () => fs.read("game.gam"), [4, 5, 6]],
+      ["readPrefix", () => fs.readPrefix!("game.gam", 2), [4, 5]],
+      ["readBounded", () => fs.readProjectBounded("project", "game.gam", 3, new AbortController().signal), [4, 5, 6]],
+    ] as const;
+    for (const [label, read, expected] of reads) {
+      replaceDuring(4, [4, 5, 6]);
+      const result = await read();
+      ok(result.ok, `${label} after ${name}`);
+      deepEqual([...result.value], expected, `${label} gives the saved contents`);
+      equal(file.opened, 5);
+
+      replaceDuring(Number.POSITIVE_INFINITY, [7]);
+      const refused = await read();
+      ok(!refused.ok);
+      equal(refused.error.code, "io-error", `${label}: the file exists, so it is not "not found"`);
+      equal(file.opened, 5, "the attempts are limited");
+    }
+    root.children.delete("game.gam");
+    const missing = await fs.read("game.gam");
+    ok(!missing.ok && missing.error.code === "not-found", "a missing file is reported at once");
+  }
+});
 
 test("web filesystem distinguishes a final directory from a non-directory parent during file access", async () => {
   const { root, fs } = fixture();
