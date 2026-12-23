@@ -76,12 +76,12 @@ type TilesetArtViewCommandContext = TilesetArtCommandContext & {
 
 /** Why the tile cannot be copied to another tileset now, or `true`; the first thing in the way is named. */
 export function tileDestinationReason(state: {
-  readonly available: boolean; readonly onTile: boolean; readonly selected: boolean; readonly previewing: boolean;
-  readonly choosingImage: boolean; readonly conflict: boolean; readonly readOnly: boolean; readonly canPaint: boolean;
+  readonly available: boolean; readonly readOnly: boolean; readonly hasTiles: boolean; readonly onTile: boolean; readonly selected: boolean;
+  readonly previewing: boolean; readonly choosingImage: boolean; readonly conflict: boolean; readonly hasCanvas: boolean; readonly saving: boolean; readonly canPaint: boolean;
 }): true | string {
-  return !state.available ? "Saving unavailable here" : !state.onTile ? "Open tile first" : !state.selected ? "Select tile first"
+  return !state.available ? "Saving unavailable here" : state.readOnly ? "Tileset not editable" : !state.hasTiles ? "No tiles yet" : !state.onTile ? "Open tile first" : !state.selected ? "Select tile first"
     : state.previewing ? "Finish preview first" : state.choosingImage ? "Choosing image" : state.conflict ? "Resolve conflict first"
-    : state.readOnly ? "Tileset not editable" : state.canPaint || "Edit in progress";
+    : !state.hasCanvas ? "Pixel canvas unavailable" : state.saving ? "Save in progress" : state.canPaint || "Edit in progress";
 }
 
 const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
@@ -787,7 +787,6 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     if (effective.length > 0) applyCommand({ type: "paint-tileset-sheet-pixels", changes: effective });
   };
   const conflict = snapshot.conflict;
-  const saveDisabled = readOnly || savePending || snapshot.saving || conflict !== null || !snapshot.dirty;
 
   const coordinateAt = (clientX: number, clientY: number, width: number, height: number): { x: number; y: number } => {
     const bounds = canvas.current?.getBoundingClientRect();
@@ -1062,7 +1061,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
     isoExportAvailable: isoExport !== undefined && !isoExportPending,
     exportIso,
     destinationAvailable: tileDestinationReason({ available: tileDestination !== undefined, onTile: surface === "tile", selected: active !== undefined, previewing: previewOrigin !== null,
-      choosingImage: pickingImage, conflict: conflict !== null, readOnly, canPaint }),
+      choosingImage: pickingImage, conflict: conflict !== null, readOnly, hasTiles, hasCanvas: canvasIssue === null, saving: savePending, canPaint }),
     openDestination,
     openSurface,
     onSheet: surface === "sheet",

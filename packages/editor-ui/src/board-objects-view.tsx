@@ -452,19 +452,20 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     const described = boardReferenceDescriptor(role, referenceValue(field));
     const kind = assetKindOf(role);
     const editable = !props.disabled && !saving;
-    const choose: true | string = !editable ? "Board not editable"
+    const closed = saving ? "Save in progress" : "Board not editable";
+    const choose: true | string = !editable ? closed
       : locked ? "Unlock group first"
       : kind === null ? "Use board settings"
         : navigation?.pickAsset === undefined ? "Type reference instead" : true;
-    const create: true | string = !editable ? "Board not editable"
+    const create: true | string = !editable ? closed
       : kind === null ? "Cannot create here"
         : dirty ? "Resolve draft first"
           : selectedIndex === null ? "Select object first"
             : locked ? "Unlock group first"
               : navigation?.referenceCreation === undefined || !canCreateReference(navigation.referenceCreation, kind)
                 ? "Creation unavailable here" : true;
-    const open: true | string = !editable ? "Board not editable"
-      : !described.ok ? described.reason === "empty" ? "Choose file first" : "Reference not valid"
+    const open: true | string = !editable ? closed
+      : !described.ok ? described.reason === "empty" ? "Choose file first" : "Cannot open here"
         : navigation?.open === undefined ? "Opening unavailable here" : true;
     return {
       choose: { enabled: choose, run: () => { void chooseReference(field, set); } },
@@ -605,7 +606,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   };
   const ownerMatches = draftOwner.kind === mode && draftOwner.index === selectedIndex;
   const editable = !disabled && !saving;
-  const notEditable = locked && !props.disabled && !saving ? "Unlock group first" : "Board not editable";
+  const notEditable = locked && !props.disabled && !saving ? "Unlock group first" : saving ? "Save in progress" : "Board not editable";
   // The refusal stays only while the draft it was about is shown with a point to correct.
   const refusedPoint = pointRefused && ownerMatches && draft !== null && "points" in draft ? pointProblem(draft.points) : null;
   const refusalOver = pointRefused && refusedPoint === null;

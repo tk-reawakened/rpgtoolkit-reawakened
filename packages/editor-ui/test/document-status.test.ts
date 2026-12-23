@@ -154,21 +154,21 @@ test("Save names what is in the way, and a disk conflict is not called an unchan
 });
 
 test("Use the version on disk is called unavailable only on a host that cannot do it (#5306)", () => {
-  const base = { conflict: { externalTitle: "Theirs" }, dismissed: false, busy: false, canReload: true };
+  const base = { conflict: { kind: "changed" as const, externalTitle: "Theirs" }, dismissed: false, busy: false, canReload: true };
   equal(status.reloadReason(base), true);
-  deepEqual([{ conflict: null }, { conflict: null, canReload: false }, { busy: true }, { dismissed: true }, { canReload: false }, { conflict: { externalTitle: null } }]
+  deepEqual([{ conflict: null }, { conflict: null, canReload: false }, { busy: true }, { dismissed: true }, { canReload: false }, { conflict: { kind: "deleted" as const, externalTitle: null } }, { conflict: { kind: "changed" as const, externalTitle: null } }]
     .map((change) => short(status.reloadReason({ ...base, ...change }))),
-  ["No disk conflict", "No disk conflict", "Resolving conflict", "Review conflict first", "Reload unavailable here", "File missing on disk"]);
+  ["No disk conflict", "No disk conflict", "Resolving conflict", "Review conflict first", "Reload unavailable here", "File missing on disk", "Disk version unreadable"]);
 });
 
 test("a tile's destination and a brush name what to do first (#5306)", async () => {
   const { tileDestinationReason } = await import("../dist/tileset-art-view.js");
   const { brushSaveReason } = await import("../dist/tileset-sheet-view.js");
-  const tile = { available: true, onTile: true, selected: true, previewing: false, choosingImage: false, conflict: false, readOnly: false, canPaint: true };
+  const tile = { available: true, hasTiles: true, hasCanvas: true, saving: false, onTile: true, selected: true, previewing: false, choosingImage: false, conflict: false, readOnly: false, canPaint: true };
   equal(tileDestinationReason(tile), true);
-  deepEqual([{ available: false }, { onTile: false }, { selected: false }, { previewing: true }, { choosingImage: true }, { conflict: true, canPaint: false }, { readOnly: true, canPaint: false }, { canPaint: false }]
+  deepEqual([{ available: false }, { onTile: false }, { selected: false }, { previewing: true }, { choosingImage: true }, { conflict: true, canPaint: false }, { readOnly: true, onTile: false, canPaint: false }, { hasTiles: false, selected: false }, { hasCanvas: false, canPaint: false }, { saving: true, canPaint: false }, { canPaint: false }]
     .map((change) => short(tileDestinationReason({ ...tile, ...change }))),
-  ["Saving unavailable here", "Open tile first", "Select tile first", "Finish preview first", "Choosing image", "Resolve conflict first", "Tileset not editable", "Edit in progress"]);
+  ["Saving unavailable here", "Open tile first", "Select tile first", "Finish preview first", "Choosing image", "Resolve conflict first", "Tileset not editable", "No tiles yet", "Pixel canvas unavailable", "Save in progress", "Edit in progress"]);
   const brush = { enabled: true, saving: false, available: true, sheet: true, loaded: true, selected: true, named: true };
   equal(brushSaveReason(brush), true);
   deepEqual([{ enabled: false }, { saving: true }, { available: false }, { sheet: false, loaded: false }, { loaded: false }, { selected: false, named: false }, { named: false }]

@@ -171,8 +171,8 @@ const objectReason = (board: { readonly hasDraft: boolean; readonly editable: bo
   board.hasDraft ? "Resolve draft first" : !board.editable ? "Board not editable" : board.locked ? "Unlock group first" : null;
 
 /** Why the draft cannot be applied now. A locked group comes last: unlocking helps only when it is all that is in the way. */
-const applyReason = (board: { readonly hasDraft: boolean; readonly editable: boolean; readonly draftSelected: true | string }): string =>
-  !board.editable ? "Board not editable" : !board.hasDraft ? "No object draft" : board.draftSelected !== true ? board.draftSelected : "Unlock group first";
+const applyReason = (board: { readonly saving: boolean; readonly hasDraft: boolean; readonly editable: boolean; readonly draftSelected: true | string }): string =>
+  board.saving ? "Save in progress" : !board.editable ? "Board not editable" : !board.hasDraft ? "No object draft" : board.draftSelected !== true ? board.draftSelected : "Unlock group first";
 
 export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions>([
   { id: "board.object.runOnce", label: "Run Once", description: "Fill the conditional activation fields with a fresh run-once pattern: a new variable id, no starting value, and the variable set to _guid after the first run. The draft changes; the board changes when you apply.",

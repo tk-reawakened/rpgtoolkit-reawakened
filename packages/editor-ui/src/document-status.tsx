@@ -1,4 +1,4 @@
-import type { ReadOnlyReason } from "@tk-reawakened/editor-model";
+import type { ExternalChange, ReadOnlyReason } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
 import { CommandButton, CommandScope } from "./command-scope.tsx";
 import type { CommandRegistry } from "@tk-reawakened/editor-model";
@@ -25,7 +25,7 @@ export function saveReason(state: { readonly readOnly: boolean; readonly saving:
 
 /** Why the version on disk cannot be used now, or `true`. */
 export function reloadReason(state: {
-  readonly conflict: { readonly externalTitle: string | null } | null;
+  readonly conflict: Pick<ExternalChange, "kind" | "externalTitle"> | null;
   /** The conflict's choices are hidden until it is reviewed again. */
   readonly dismissed?: boolean;
   readonly busy: boolean;
@@ -33,7 +33,7 @@ export function reloadReason(state: {
   readonly canReload: boolean;
 }): true | string {
   return state.conflict === null ? "No disk conflict" : state.busy ? "Resolving conflict" : state.dismissed === true ? "Review conflict first"
-    : !state.canReload ? "Reload unavailable here" : state.conflict.externalTitle !== null || "File missing on disk";
+    : !state.canReload ? "Reload unavailable here" : state.conflict.externalTitle !== null || (state.conflict.kind === "deleted" ? "File missing on disk" : "Disk version unreadable");
 }
 
 export interface DocumentReadOnlyNoteProps {

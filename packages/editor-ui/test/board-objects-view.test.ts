@@ -516,7 +516,7 @@ test("Open sends the described item path and refuses a character file before ask
   opened.length = 0;
   const open = s.root.querySelector<HTMLButtonElement>('[data-command="board.object.openItem"]');
   ok(open?.disabled);
-  equal(open?.title, "Reference not valid", "the row itself says why");
+  equal(open?.title, "Cannot open here", "the row itself says why");
   ok(s.root.querySelector('[data-reference-kind="item"]')?.textContent?.includes("Characters editor"));
   await click(s.root, "Open item");
   deepEqual(opened, []);
