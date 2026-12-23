@@ -796,6 +796,45 @@ test("quick reference opens on search, closes to its toggle, and insertion retur
   ok(toggle.isSameNode(document.activeElement), "Escape returns focus to the reference toggle");
   equal(textOf(s), inserted);
 });
+test("a command the search filters out is no longer selected, so Insert and Help cannot act on it (#5273)", async () => {
+  const { createCommandRegistry } = await import("@tk-reawakened/editor-model");
+  const { connectEditorCommands } = await import("../dist/editor-commands.js");
+  const s = await setup({ content: "before\n" });
+  show(s);
+  const registry = createCommandRegistry();
+  const stop = connectEditorCommands(s.el, registry);
+  try {
+    let search = s.el.querySelector<HTMLInputElement>(".tkr-program-reference input[type=search]")!;
+    const find = async (text: string): Promise<void> => {
+      await act(() => { search.value = text; search.dispatchEvent(new Event("input", { bubbles: true })); });
+    };
+    const blocked = (id: string): string | undefined => registry.getCommands().find((command) => command.id === id)?.disabledReason;
+    await find("mwin");
+    const row = [...s.el.querySelectorAll<HTMLButtonElement>(".tkr-program-reference-list button")].find((item) => /^mwin\(/i.test(item.textContent ?? ""))!;
+    await act(() => { row.focus(); row.click(); });
+    await find("mwi");
+    ok(s.el.querySelector(".tkr-program-reference-detail") !== null, "a search that still lists the command keeps it selected");
+    equal(blocked("program.commandHelp"), undefined);
+    equal(blocked("program.insertCommand"), undefined);
+    await act(() => { registry.execute("program.closeReference"); });
+    await settled();
+    ok(blocked("program.insertCommand") !== undefined, "Insert needs the reference on screen");
+    await act(() => { registry.execute("program.toggleReference"); });
+    await settled();
+    equal(blocked("program.insertCommand"), undefined, "opening it again shows the same command");
+
+    search = s.el.querySelector<HTMLInputElement>(".tkr-program-reference input[type=search]")!;
+    await find("no such command");
+    ok(s.el.querySelector(".tkr-program-reference-detail") === null, "its details are gone");
+    equal(blocked("program.commandHelp"), "Select a command first");
+    await act(() => { registry.execute("program.insertCommand"); registry.execute("program.commandHelp"); });
+    await settled();
+    equal(textOf(s), "before\n", "nothing was inserted");
+    ok(s.el.querySelector("dialog.tkr-help-document") === null, "no help opened");
+    await find("");
+    ok(s.el.querySelector(".tkr-program-reference-detail") === null, "clearing the search does not select it again");
+  } finally { stop(); }
+});
 test("command insertion still reaches the document when its tab is disposed before the queued command runs", async () => {
   const s = await setup({ content: "before\n" });
   const gate = deferred<void>();
