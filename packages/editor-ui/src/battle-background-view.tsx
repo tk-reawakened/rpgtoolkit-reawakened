@@ -80,8 +80,8 @@ export function BattleBackgroundView(props: BattleBackgroundViewProps): JSX.Elem
     {snapshot.readySound !== "" && props.audition !== undefined && <AudioAudition panel={props.audition} field="readySound" linked={ready} label="Fighter ready sound" />}
     {field("cantDoSound", "Action unavailable sound", snapshot.cantDoSound, "media", BATTLE_AUDIO_EXTENSIONS, cantDo)}
     {snapshot.cantDoSound !== "" && props.audition !== undefined && <AudioAudition panel={props.audition} field="cantDoSound" linked={cantDo} label="Action unavailable sound" />}
-    {props.audition === undefined && <p role="status">Audio audition is unavailable in this host. The stored references are unchanged.</p>}
-    {snapshot.residueBytes > 0 && <p role="status">{snapshot.residueBytes} byte(s) after the last sound are kept exactly as they are.</p>}
+    {props.audition === undefined && <p role="status">Audio preview unavailable</p>}
+    {snapshot.residueBytes > 0 && <p role="status">Extra bytes kept: {snapshot.residueBytes}</p>}
   </main>;
   return props.audition === undefined ? body : <CommandProvider commands={auditionCommands(props.audition)}>{body}</CommandProvider>;
 }

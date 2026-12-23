@@ -42,7 +42,7 @@ export function SpecialMoveView(props: SpecialMoveViewProps): JSX.Element {
     <fieldset class="tkr-battle-data-identity">
       <legend>Move</legend>
       <Text form={form} id="name" label="Name" value={snapshot.name} command={(value) => ({ type: "set-special-move-text", field: "name", value })} />
-      <Lines form={form} id="description" label="Description" value={snapshot.description} hint="Line breaks are kept as the file stores them." command={(value) => ({ type: "set-special-move-text", field: "description", value })} />
+      <Lines form={form} id="description" label="Description" value={snapshot.description} hint="Line breaks kept" command={(value) => ({ type: "set-special-move-text", field: "description", value })} />
     </fieldset>
     <fieldset class="tkr-battle-data-grid">
       <legend>Combat effects</legend>
@@ -61,14 +61,14 @@ export function SpecialMoveView(props: SpecialMoveViewProps): JSX.Element {
         <p>Battle: {snapshot.battleByte} · Menu: {snapshot.menuByte}</p>
       </details>
     </fieldset>
-    <Link form={form} id="statusEffect" label="Status effect" value={snapshot.statusEffect} hint="A .ste file in the project, applied to the target." kind="statusEffects" extensions={[".ste"]} navigation={navigation} linked={statusFile} command={(value) => ({ type: "set-special-move-text", field: "statusEffect", value })}>
+    <Link form={form} id="statusEffect" label="Status effect" value={snapshot.statusEffect} hint="Applied to target" kind="statusEffects" extensions={[".ste"]} navigation={navigation} linked={statusFile} command={(value) => ({ type: "set-special-move-text", field: "statusEffect", value })}>
       {linkedStatus === null ? null : linkedStatus.ok
-        ? <p role="status">{linkedStatus.text} Open it to change these numbers; it keeps its own undo history.</p>
+        ? <p role="status">{linkedStatus.text}</p>
         : <p role="status">{linkedStatus.message}</p>}
     </Link>
-    <Link form={form} id="animation" label="Animation" value={snapshot.animation} hint="An .anm file in the project, played when the move is used." kind="animations" extensions={[".anm"]} navigation={navigation} linked={animationFile} command={(value) => ({ type: "set-special-move-text", field: "animation", value })} />
-    <Link form={form} id="program" label="Program" value={snapshot.program} hint="A .prg file in the project, run when the move is used." kind="programs" extensions={[".prg"]} navigation={navigation} linked={programFile} command={(value) => ({ type: "set-special-move-text", field: "program", value })} />
-    {snapshot.residueBytes > 0 && <p role="status">{snapshot.residueBytes} byte(s) after the last field are kept exactly as they are.</p>}
+    <Link form={form} id="animation" label="Animation" value={snapshot.animation} hint="Plays when used" kind="animations" extensions={[".anm"]} navigation={navigation} linked={animationFile} command={(value) => ({ type: "set-special-move-text", field: "animation", value })} />
+    <Link form={form} id="program" label="Program" value={snapshot.program} hint="Runs when used" kind="programs" extensions={[".prg"]} navigation={navigation} linked={programFile} command={(value) => ({ type: "set-special-move-text", field: "program", value })} />
+    {snapshot.residueBytes > 0 && <p role="status">Extra bytes kept: {snapshot.residueBytes}</p>}
     </div>
   </main>;
 }

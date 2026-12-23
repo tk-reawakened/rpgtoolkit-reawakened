@@ -29,12 +29,12 @@ function effectsOf(status: StatusEffect): string[] {
 /** Describe the status effect stored in `bytes`; a file that is not a status effect says so and names `path`. */
 export function describeLinkedStatusEffect(bytes: Uint8Array, path: string): LinkedStatusEffect {
   const read = readStatusEffect(new BinaryReader(bytes, path));
-  if (!read.ok) return { ok: false, message: `${path} is not a status effect this editor can read: ${read.error.message}` };
+  if (!read.ok) return { ok: false, message: `${path} is unreadable: ${read.error.message}` };
   const status = read.value;
   const effects = effectsOf(status);
   const name = status.name === "" ? "(unnamed)" : status.name;
   const rounds = `${status.rounds} round${status.rounds === 1 ? "" : "s"}`;
-  return { ok: true, name, rounds: status.rounds, effects, text: `${name}: ${rounds}${effects.length === 0 ? "; no per-round effect is turned on" : `; ${effects.join("; ")}`}.` };
+  return { ok: true, name, rounds: status.rounds, effects, text: `${name}: ${rounds}${effects.length === 0 ? "; no round effects" : `; ${effects.join("; ")}`}.` };
 }
 
 /**
@@ -48,10 +48,10 @@ export function linkReferenceProblem(reference: string): string | null {
   // different file than the same name without.
   if (reference === "") return null;
   const slashed = reference.split("\\").join("/");
-  if (/^\/|^[A-Za-z]:/.test(slashed)) return "A reference is relative to its own folder and cannot start with a separator or a drive.";
+  if (/^\/|^[A-Za-z]:/.test(slashed)) return "Use relative path.";
   const segments = slashed.split("/");
-  if (segments.some((segment) => segment === "." || segment === "..")) return "A reference cannot step out of its folder with a \".\" or \"..\" segment.";
-  if (segments.some((segment) => segment === "")) return "A reference cannot hold an empty folder name.";
+  if (segments.some((segment) => segment === "." || segment === "..")) return "Stay inside folder.";
+  if (segments.some((segment) => segment === "")) return "Empty folder name.";
   return null;
 }
 

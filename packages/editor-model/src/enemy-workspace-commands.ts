@@ -72,7 +72,7 @@ export function defaultEnemySection(_enemy: Pick<Enemy, "name"> | null): EnemySe
 }
 
 function editable(context: EnemyWorkspaceCommandContext): true | string {
-  if (context.enemy === null) return "Open an enemy to edit it.";
+  if (context.enemy === null) return "Open an enemy";
   return context.readOnlyReason ?? true;
 }
 
@@ -95,8 +95,8 @@ function referenceCommand(
     description: `Choose ${purpose} from the project. A cancelled picker changes nothing; a failure keeps the current reference and shows why.`,
     category: "Edit",
     enabled: (context) => {
-      if (context.enemy === null) return "Open an enemy to choose its references.";
-      return context.readOnlyReason ?? (context.pickerAvailable ? true : "This host has no asset picker; type the reference instead.");
+      if (context.enemy === null) return "Open an enemy";
+      return context.readOnlyReason ?? (context.pickerAvailable ? true : "Type a reference");
     },
     run: (context) => context.choose(target),
   };
@@ -117,10 +117,10 @@ function listReferenceCommand(list: EnemyListField): {
     description: `Chooses the special-move file for the ${label.toLowerCase()} row you last focused. A cancelled picker changes nothing; the row keeps its stored reference.`,
     category: "Edit",
     enabled: (context) => {
-      if (context.enemy === null) return "Open an enemy to choose its references.";
+      if (context.enemy === null) return "Open an enemy";
       if (context.readOnlyReason !== null) return context.readOnlyReason;
       if ((context.enemy[list] ?? []).length === 0) return `Add a ${label.toLowerCase()} row first.`;
-      return context.pickerAvailable ? true : "This host has no asset picker; type the reference instead.";
+      return context.pickerAvailable ? true : "Type a reference";
     },
     run: (context) => context.choose({ field: list }),
   };
@@ -160,9 +160,9 @@ function removeCommand(list: EnemyListField): {
     description: `Removes the ${label.toLowerCase()} row you last focused. Later rows move down one slot, so save and review the list after removing an entry in the middle.`,
     category: "Edit",
     enabled: (context) => {
-      if (context.enemy === null) return "Open an enemy to edit its lists.";
+      if (context.enemy === null) return "Open an enemy";
       if (context.readOnlyReason !== null) return context.readOnlyReason;
-      if ((context.enemy[list] ?? []).length === 0) return `There is no ${label.toLowerCase()} row to remove.`;
+      if ((context.enemy[list] ?? []).length === 0) return "No rows";
       return true;
     },
     run: (context) => context.removeEntry(list),
@@ -175,8 +175,8 @@ const AI_LEVEL_COMMANDS = ENEMY_AI_LEVELS.map((level) => ({
   description: `Chooses the built-in ${level.label.toLowerCase()} AI level. ${level.behaviour} This changes only the stored AI level; a custom AI program keeps its reference.`,
   category: "Edit" as const,
   enabled: (context: EnemyWorkspaceCommandContext): true | string =>
-    context.enemy === null ? "Open an enemy to choose its AI."
-      : context.readOnlyReason ?? (context.enemy.aiLevel === level.value ? `The ${level.label.toLowerCase()} AI level is already chosen.` : true),
+    context.enemy === null ? "Open an enemy"
+      : context.readOnlyReason ?? (context.enemy.aiLevel === level.value ? "Already chosen" : true),
   run: (context: EnemyWorkspaceCommandContext) => context.setAiLevel(level.value),
 }));
 
@@ -245,9 +245,9 @@ export const ENEMY_WORKSPACE_COMMANDS = defineCommands<EnemyWorkspaceCommandCont
     description: "Opens the reference in the field or list row you last focused, in its own editor. A cancelled visit changes nothing; a host that cannot open it says why. Type a reference or choose one first.",
     category: "Edit",
     enabled: (context) => {
-      if (context.enemy === null) return "Open an enemy to open its references.";
-      if (context.activeReference === null) return "Focus a reference field or list row first.";
-      return context.canOpen ? true : "This host cannot open that reference.";
+      if (context.enemy === null) return "Open an enemy";
+      if (context.activeReference === null) return "Focus a reference";
+      return context.canOpen ? true : "Opening unavailable";
     },
     run: (context) => {
       if (context.activeReference !== null) context.openReference(context.activeReference);
@@ -258,7 +258,7 @@ export const ENEMY_WORKSPACE_COMMANDS = defineCommands<EnemyWorkspaceCommandCont
     label: "Add Enemy to Game Encounters",
     description: "Opens the game's main file, where the random-encounter pool lists this enemy with a skill level. The enemy definition is not changed; the main file is saved separately.",
     category: "Edit",
-    enabled: (context) => context.enemy === null ? "Open an enemy first." : context.canAddToGame ? true : "This host has no owning main game file to open.",
+    enabled: (context) => context.enemy === null ? "Open an enemy" : context.canAddToGame ? true : "No main file",
     run: (context) => context.addToGame(),
   },
 ]);
