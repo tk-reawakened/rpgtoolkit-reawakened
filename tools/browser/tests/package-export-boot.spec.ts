@@ -53,8 +53,8 @@ test("the reviewed editor download boots in the real web runner without its sour
   await page.getByRole("menuitem", { name: "Package Game…" }).click();
   await page.getByLabel("Release version").fill("1.0.0");
   await page.getByRole("button", { name: "Prepare package", exact: true }).click();
-  await expect(page.locator(".tkr-files-package-status")).toContainText("Preflight passed");
-  await page.getByLabel("I reviewed the included and excluded files.").check();
+  await expect(page.locator(".tkr-files-package-status")).toContainText("Ready to review");
+  await page.getByLabel("Files reviewed").check();
 
   const archiveDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /^Download .+\.tpk$/ }).click();

@@ -46,7 +46,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
       if (!listing.ok) {
         setMainFiles([]);
         setMainPath("");
-        setPackageMessage(`Could not list Main/: ${listing.error.message}`);
+        setPackageMessage(`Main folder unavailable: ${listing.error.message}`);
         return;
       }
       const paths = listing.value
@@ -54,8 +54,8 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
         .map((entry) => `Main/${entry.name}`);
       setMainFiles(paths);
       setMainPath(paths[0] ?? "");
-      setPackageMessage(paths.length === 0 ? "No .gam main files were found in Main/." : "");
-    }).catch(() => { if (live) setPackageMessage("Could not list the project's Main folder."); });
+      setPackageMessage(paths.length === 0 ? "No main files" : "");
+    }).catch(() => { if (live) setPackageMessage("Main folder unavailable"); });
     return () => { live = false; prepareRequest.current += 1; };
   }, [fs, opened]);
 
@@ -69,7 +69,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
     const request = ++prepareRequest.current;
     setPackageBusy(true);
     resetReview();
-    setPackageMessage("Checking for unsaved work and preparing the package…");
+    setPackageMessage("Checking saved files…");
     void onPackage(mainPath, packageVersion).then((outcome) => {
       if (request !== prepareRequest.current) return;
       if (!outcome.ok) {
@@ -77,9 +77,9 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
         return;
       }
       setPrepared(outcome.prepared);
-      setPackageMessage("Preflight passed. Review the game inventory before downloading package files or building a setup ZIP.");
+      setPackageMessage("Ready to review");
     }).catch(() => {
-      if (request === prepareRequest.current) setPackageMessage("Package export failed before completion. No successful export was reported.");
+      if (request === prepareRequest.current) setPackageMessage("Packaging failed");
     }).finally(() => {
       if (request === prepareRequest.current) setPackageBusy(false);
     });
@@ -88,27 +88,27 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
     if (prepared === null) return;
     const setup = prepareGameSetup(prepared);
     if (!setup.ok) {
-      setPackageMessage(`The setup ZIP could not be built: ${setup.message}`);
+      setPackageMessage(`Setup not built: ${setup.message}`);
       return;
     }
     setPreparedSetup(setup.value);
     setSetupReviewed(false);
-    setPackageMessage("Review the setup ZIP contents and dependencies before downloading.");
+    setPackageMessage("Review setup contents");
   };
   const download = (artifact: PackageArtifact): void => {
     setPackageBusy(true);
-    setPackageMessage(`Starting download for ${artifact.fileName}…`);
+    setPackageMessage(`Starting download: ${artifact.fileName}`);
     void onDownload(artifact).then((result) => {
       setPackageMessage(result.ok
-        ? `Download started for ${artifact.fileName}. If your browser saved it under a different name (for example with " (1)" added because a file of that name already existed), rename it back to exactly ${artifact.fileName} before using it.`
+        ? `Download started: ${artifact.fileName}`
         : result.message);
-    }).catch(() => setPackageMessage(`Could not start the download for ${artifact.fileName}.`))
+    }).catch(() => setPackageMessage(`Download failed: ${artifact.fileName}`))
       .finally(() => setPackageBusy(false));
   };
 
   const commands = useEditorCommands<PackageCommandContext>(PACKAGE_COMMANDS, {
     busy: packageBusy,
-    canPrepare: mainFiles.length === 0 ? "No .gam main file was found in Main/" : packageVersion.trim().length === 0 ? "Enter the release version first" : true,
+    canPrepare: mainFiles.length === 0 ? "No main files" : packageVersion.trim().length === 0 ? "Enter release version" : true,
     prepared: prepared !== null,
     inventoryReviewed,
     setupBuilt: preparedSetup !== null,
@@ -132,7 +132,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
           setMainPath(event.currentTarget.value);
           const changed = prepared !== null;
           resetReview();
-          if (changed) setPackageMessage("Main file changed. Prepare and review the package again.");
+          if (changed) setPackageMessage("Prepare again");
         }}
         disabled={packageBusy || mainFiles.length === 0}
       >
@@ -149,14 +149,18 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
           setPackageVersion(event.currentTarget.value);
           const changed = prepared !== null;
           resetReview();
-          if (changed) setPackageMessage("Release version changed. Prepare and review the package again.");
+          if (changed) setPackageMessage("Prepare again");
         }}
         disabled={packageBusy}
       />
       <details>
         <summary>Package exclusions</summary>
-        <p>Saved/, other Main files, editor-only assets, test-only programs, and .tkr-history/ are excluded. Prepare to review the playable TPK and install descriptor.</p>
+        <ul><li>Saved games</li><li>Other main files</li><li>Editor-only files</li><li>Test-only programs</li><li>Editor history</li></ul>
       </details>
+      <ul class="tkr-files-package-facts">
+        <li>Saved files only</li>
+        <li>Exported as downloads</li>
+      </ul>
       <div class="tkr-files-package-actions">
         <CommandButton command="package.prepare">{packageBusy ? "Working…" : "Prepare package"}</CommandButton>
         <CommandButton command="package.close">Close</CommandButton>
@@ -164,17 +168,17 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
       {packageMessage.length === 0 ? null : <p class="tkr-files-package-status" role="status">{packageMessage}</p>}
       {prepared === null ? null : (
         <div class="tkr-files-package-result">
-          <p>{prepared.includedFiles.length} files included; {prepared.excludedFiles.length} excluded.</p>
-          <p>Package output: <code>{prepared.package.fileName}</code>; install descriptor: <code>{prepared.descriptor.fileName}</code>.</p>
-          <p>This preflight uses the saved project files from the time it completed. The setup is an unsigned ZIP, not an installer; it contains no executable or scripts. A browser editor can create and download it, but cannot install or sign it.</p>
-          <p>This page cannot tell whether a folder entry is a link to somewhere else on your computer. Every file that will be packaged is listed in the inventory below; do not use the setup if it lists files that do not belong to your game.</p>
+          <p>{prepared.includedFiles.length} included, {prepared.excludedFiles.length} excluded</p>
+          <p>Game package: <code>{prepared.package.fileName}</code></p>
+          <p>Install descriptor: <code>{prepared.descriptor.fileName}</code></p>
+          <p>Check every file</p>
           <details>
-            <summary>Included and excluded file inventory</summary>
+            <summary>File inventory</summary>
             <h4>Included</h4>
             <ul>{prepared.includedFiles.map((path) => <li key={`in-${path}`}>{path}</li>)}</ul>
             <h4>Excluded</h4>
             {prepared.excludedFiles.length === 0
-              ? <p>No excluded files were found.</p>
+              ? <p>None</p>
               : <ul>{prepared.excludedFiles.map((path) => <li key={`out-${path}`}>{path}</li>)}</ul>}
           </details>
           <label for={`${ids}-reviewed`}>
@@ -185,23 +189,24 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
               disabled={packageBusy}
               onChange={(event) => setInventoryReviewed(event.currentTarget.checked)}
             />
-            I reviewed the included and excluded files.
+            Files reviewed
           </label>
+          <p>Keep file names</p>
           <div class="tkr-files-package-downloads">
             <CommandButton command="package.downloadPackage">Download {prepared.package.fileName}</CommandButton>
             <CommandButton command="package.downloadDescriptor">Download {prepared.descriptor.fileName}</CommandButton>
           </div>
           {preparedSetup === null ? (
-            <CommandButton command="package.buildSetup">Build setup ZIP for review</CommandButton>
+            <CommandButton command="package.buildSetup">Build setup ZIP</CommandButton>
           ) : (
             <>
-              <p>Setup file: <code>{preparedSetup.artifact.fileName}</code>. The ZIP contains:</p>
+              <p>Setup ZIP: <code>{preparedSetup.artifact.fileName}</code></p>
+              <p>Unsigned, no installer</p>
               <ul>
-                <li>{preparedSetup.package.fileName} — the reviewed game package</li>
-                <li>{preparedSetup.descriptor.fileName} — its SHA-256 and install descriptor</li>
-                <li>{preparedSetup.instructions.fileName} — install, play and remove instructions</li>
+                <li>{preparedSetup.package.fileName} — game package</li>
+                <li>{preparedSetup.descriptor.fileName} — install descriptor</li>
+                <li>{preparedSetup.instructions.fileName} — player instructions</li>
               </ul>
-              <p>Dependencies: none outside these files. The browser uses its normal download destination; cancelling any download leaves the project and existing artifacts unchanged.</p>
               <label for={`${ids}-setup-reviewed`}>
                 <input
                   id={`${ids}-setup-reviewed`}
@@ -210,7 +215,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
                   disabled={packageBusy}
                   onChange={(event) => setSetupReviewed(event.currentTarget.checked)}
                 />
-                I reviewed the setup ZIP contents and dependencies.
+                Setup reviewed
               </label>
               <CommandButton command="package.downloadSetup">Download {preparedSetup.artifact.fileName}</CommandButton>
             </>

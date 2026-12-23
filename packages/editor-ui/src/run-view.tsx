@@ -333,13 +333,14 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     });
   };
   const base = { main: chosenMain, projectFolder: layout.projectFolder };
-  const noMain = chosenMain === "" ? "This project has no main (.gam) file." : null;
+  // Until the project is listed, nothing is known to be missing.
+  const noMain = choices === NO_CHOICES ? "Loading project files…" : chosenMain === "" ? "No main file" : null;
 
   const missing: Readonly<Record<LaunchKind, string | null>> = {
     game: null,
-    board: chosenBoard === "" ? "This project has no boards to test." : boardParty.length === 0 ? "Choose at least one character for the party."
-      : boardParty.length > 5 ? "Choose no more than five characters." : null,
-    program: chosenProgram === "" ? "This project has no programs to test." : fixtureBoard === "" ? "Choose a fixture board for the isolated scene runner." : null,
+    board: chosenBoard === "" ? "No boards" : boardParty.length === 0 ? "Choose party members"
+      : boardParty.length > 5 ? "Five members maximum" : null,
+    program: chosenProgram === "" ? "No programs" : fixtureBoard === "" ? "Choose start board" : null,
   };
   const reasonFor = (kind: LaunchKind): string | null => launcher.unavailable(kind) ?? noMain ?? missing[kind];
 
@@ -400,14 +401,14 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     else onDone?.({ kind: "deleted", setup: initial.name });
   };
 
-  const section = (kind: LaunchKind, description: string, body: ComponentChildren) => {
+  const section = (kind: LaunchKind, facts: readonly string[], body: ComponentChildren) => {
     const reason = reasonFor(kind);
     const id = `tkr-run-${kind}-reason`;
     return (
       <div id={`tkr-run-${kind}-panel`} class="tkr-run-tabpanel" role="tabpanel" aria-labelledby={`tkr-run-${kind}-tab`} hidden={activeTab !== kind}>
         <fieldset class="tkr-run-launch">
           <legend>{kind === "game" ? "Launch target" : LAUNCH_LABEL[kind]}</legend>
-          {description === "" ? null : <details><summary>Launch details</summary><p>{description}</p></details>}
+          {facts.length === 0 ? null : <ul class="tkr-run-facts">{facts.map((fact) => <li key={fact}>{fact}</li>)}</ul>}
           {body}
           <CommandButton command={`runView.launch.${kind}`} aria-describedby={reason === null ? undefined : id}>
             {kind === "game" ? "Run once" : LAUNCH_LABEL[kind]}
@@ -419,7 +420,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   };
 
   const saveReason = store === undefined ? null
-    : store.readOnly ?? (name.trim() === "" ? "Give the setup a name to save it." : null);
+    : store.readOnly ?? (name.trim() === "" ? "Name setup first" : null);
   const runReason = reasonFor(activeTab);
   const definitions = useMemo(() => [
     ...RUN_MODES.map((kind) => ({
@@ -436,7 +437,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
       enabled: (context: RunViewCommandContext) => context.saveReason ?? (context.canSave || "A save is already being prepared."), run: (context: RunViewCommandContext) => context.save() },
     { id: "runView.delete", label: "Delete", description: "Delete this saved run setup. The form closes when it is gone.", category: "Run" as const,
       enabled: (context: RunViewCommandContext) => context.canDelete || "There is no saved setup to delete.", run: (context: RunViewCommandContext) => context.deleteSetup() },
-    { id: "runView.cancel", label: "Cancel", description: "Close the run setup without running, saving or deleting anything.", category: "Run" as const,
+    { id: "runView.cancel", label: "Cancel", description: "Close the run setup without running anything. A save or deletion that has already started still finishes.", category: "Run" as const,
       run: (context: RunViewCommandContext) => context.cancel() },
   ], []);
   const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), {
@@ -486,10 +487,10 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
         ))}
       </div>
       {choices.mains.length > 1 ? <Select label="Game" value={chosenMain} options={choices.mains} onChange={setMain} /> : null}
-      {section("game", "", choices.mains.length === 1 ? <p>{chosenMain}</p> : null)}
+      {section("game", [], choices.mains.length === 1 ? <p>{chosenMain}</p> : null)}
       {section(
         "board",
-        "Starts fresh on the chosen board. Choose 1–5 characters in order; the first leads. Column and row are tile coordinates unless the board uses pixel coordinates (flag 4), where zero is allowed. The layer starts at 1.",
+        ["Starts fresh", "1–5 party members", "First member leads"],
         <>
           <Select label="Board" value={chosenBoard} options={choices.boards} onChange={setBoard} />
           <Position value={boardAt} onChange={setBoardAt} />
@@ -501,7 +502,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
       )}
       {section(
         "program",
-        "Runs one program in a fresh isolated board scene with the test settings below; game save data is unavailable.",
+        ["Isolated scene", "No saved games"],
         <>
           <Select label="Program" value={chosenProgram} options={choices.programs} onChange={setProgram} />
           <Select label="Start board" value={fixtureBoard} options={choices.boards} onChange={setFixtureBoard} none="No board" />
