@@ -26,7 +26,14 @@ export function useBoardSubmit(doc: BoardViewDocument, onEdited: (event: Documen
     setBusy(true);
     setMessage(null);
     try {
-      const result = await doc.apply(command);
+      // Only a command that failed left the board unchanged; what runs after it does not say so.
+      let result: Awaited<ReturnType<typeof doc.apply>>;
+      try {
+        result = await doc.apply(command);
+      } catch (error) {
+        setMessage(`Board unchanged · ${error instanceof Error ? error.message : String(error)}`);
+        return false;
+      }
       if (!result.ok) {
         setMessage(result.rejection.unchanged === true ? result.rejection.message : `Board unchanged · ${result.rejection.message}`);
         return false;
@@ -35,7 +42,7 @@ export function useBoardSubmit(doc: BoardViewDocument, onEdited: (event: Documen
       onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? fallbackLabel });
       return true;
     } catch (error) {
-      setMessage(`Board unchanged · ${error instanceof Error ? error.message : String(error)}`);
+      setMessage(error instanceof Error ? error.message : String(error));
       return false;
     } finally {
       finish();

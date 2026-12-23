@@ -42,11 +42,11 @@ function switching(saved: () => Promise<unknown>) {
   const output: Entry[] = [];
   let shownNow = true;
   const active = { kind: "main", identity: { path: "Main/game.gam" } };
-  const calls = { closed: 0, opened: 0, onClose: (): void => undefined };
-  const view = { document: active, close: async () => { calls.closed += 1; calls.onClose(); return { closed: true }; } };
+  const calls = { closed: 0, opened: 0, onClose: (): void => undefined, result: { closed: true } as unknown, openProblem: null as string | null };
+  const view = { document: active, close: async () => { calls.closed += 1; calls.onClose(); return calls.result; } };
   const shown = {
     project: { project: { name: "First" }, workspace: { saveAs: saved, saveAll: saved } },
-    workbench: { activeDocument: () => active, activeView: () => view, openDocument: async () => { calls.opened += 1; return null; } },
+    workbench: { activeDocument: () => active, activeView: () => view, openDocument: async () => { calls.opened += 1; return calls.openProblem; } },
   } as unknown as ShownWorkbench;
   const actions = createDocumentActions({
     current: () => shownNow ? shown : null,
@@ -56,6 +56,26 @@ function switching(saved: () => Promise<unknown>) {
   });
   return { actions, reports, output, calls, leave: () => { shownNow = false; } };
 }
+/** What a Close that fails says, before and after another project has taken the window. */
+test("a tab that could not close is reported, or logged once another project has opened (#5347)", async () => {
+  const STILL = { message: "Main/game.gam is still open: The disk is full.", severity: "warning" };
+  for (const leaves of [false, true]) {
+    const s = switching(async () => COPY);
+    s.calls.result = { closed: false, reason: "failed", failure: { message: "The disk is full." } };
+    if (leaves) s.calls.onClose = s.leave;
+    s.actions.close();
+    await settled();
+    deepEqual([s.output, s.reports], leaves ? [[STILL], []] : [[], [STILL]]);
+  }
+});
+
+test("a copy that is saved but does not open is named as saved (#5347)", async () => {
+  const s = switching(async () => COPY);
+  s.calls.openProblem = "The workbench is closed.";
+  s.actions.saveAs();
+  await settled();
+  deepEqual(s.reports, [{ message: `${COPIED.message} Not opened: The workbench is closed.`, severity: "error" }]);
+});
 const settled = async (): Promise<void> => { for (let turn = 0; turn < 10; turn += 1) await Promise.resolve(); };
 const COPY = { ok: true, document: { identity: { path: "Main/copy.gam" } } };
 const COPIED = { message: "First: Main/copy.gam (saved as a copy of Main/game.gam).", severity: "info" };

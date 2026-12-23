@@ -85,7 +85,7 @@ export function createDocumentActions(host: DocumentActionsHost): DocumentAction
       : await sourceView.close();
     if (!still(shown)) return info(copied);
     const openProblem = await shown.workbench.openDocument(saved.document);
-    if (openProblem !== null) return error(openProblem);
+    if (openProblem !== null) return error(`${copied} Not opened: ${openProblem}`);
     const sourceNotice = sourceClosed.closed ? "" : ` The source ${active.identity.path} remains open.`;
     return info(`${copied}${sourceNotice}`);
   });
@@ -129,11 +129,14 @@ export function createDocumentActions(host: DocumentActionsHost): DocumentAction
     if (shown === null || view === null) return;
     const active = view.document;
     void view.close().then((closed) => {
-      if (!still(shown)) return;
       if (!closed.closed) {
-        if (closed.reason !== "cancelled") host.report(`${active.identity.path} is still open: ${closed.failure.message}`, "warning");
+        if (closed.reason === "cancelled") return;
+        const message = `${active.identity.path} is still open: ${closed.failure.message}`;
+        if (still(shown)) host.report(message, "warning");
+        else host.recordOutput(message, "warning");
         return;
       }
+      if (!still(shown)) return;
       host.closed?.(shown);
       if (shown.workbench.activeDocument() === null) host.report("No document open.", "info");
     }).catch(failed(shown));
