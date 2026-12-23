@@ -244,7 +244,9 @@ export function WorkbenchCommandBar({
         event.preventDefault();
         event.stopPropagation();
         if (event.repeat) return;
-        if (paletteOpen) closePalette();
+        // `#` and `>` search something else than files, so there the keys go to the files instead of closing.
+        if (paletteOpen && goToFile && /^\s*[#>]/.test(query)) { setQuery(""); setSelectedIndex(0); }
+        else if (paletteOpen) closePalette();
         else if (goToFile) registry.execute("go.file");
         else openPalette("");
       } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing
@@ -453,7 +455,7 @@ export function WorkbenchCommandBar({
       registry.execute(id);
     });
   }, [nativeMenu, registry]);
-  useLayoutEffect(bindKeyboard, [paletteOpen, menuOpen, registry]);
+  useLayoutEffect(bindKeyboard, [paletteOpen, menuOpen, registry, query]);
   const contextSources: readonly CommandRegistry[] = contextCommands === undefined ? EMPTY_SOURCES
     : "getCommands" in contextCommands ? [contextCommands as CommandRegistry] : contextCommands as readonly CommandRegistry[];
   const contextKey = contextSources.length;

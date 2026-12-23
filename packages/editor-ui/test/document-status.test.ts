@@ -1,7 +1,7 @@
 // The shared document status markup (#2495): the same read-only note, save state and conflict group the settings, board
 // and tile-bitmap views used to copy, proved once for every state they render.
 import { after, afterEach, before, test } from "node:test";
-import { equal, ok } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { bindCommands, createCommandRegistry, defineCommands, type CommandSet } from "@tk-reawakened/editor-model";
 
@@ -139,4 +139,55 @@ test("a view that registers the conflict commands beside the group gets its own 
   ok(root.querySelector(".tkr-probe-conflict[data-tkr-command-scope]") !== null, "the group is the command scope");
   act(() => { root.querySelector<HTMLButtonElement>(".tkr-probe-reload")!.click(); });
   equal(calls.join(","), "reload");
+});
+
+const short = (reason: true | string): true | string => {
+  if (reason !== true) ok(reason.split(" ").length <= 4 && !reason.endsWith("."), `"${reason}" is short`);
+  return reason;
+};
+
+test("Save names what is in the way, and a disk conflict is not called an unchanged file (#5306)", () => {
+  const base = { readOnly: false, saving: false, conflict: false, dirty: true };
+  equal(status.saveReason(base), true);
+  deepEqual([{ dirty: false }, { conflict: true }, { conflict: true, dirty: false }, { saving: true }, { readOnly: true }].map((change) => short(status.saveReason({ ...base, ...change }))),
+    ["No unsaved changes", "Resolve conflict first", "Resolve conflict first", "Save in progress", "File read only"]);
+});
+
+test("Use the version on disk is called unavailable only on a host that cannot do it (#5306)", () => {
+  const base = { conflict: { kind: "changed" as const, externalTitle: "Theirs" }, dismissed: false, busy: false, canReload: true };
+  equal(status.reloadReason(base), true);
+  deepEqual([{ conflict: null }, { conflict: null, canReload: false }, { busy: true }, { dismissed: true }, { canReload: false }, { conflict: { kind: "deleted" as const, externalTitle: null } }, { conflict: { kind: "changed" as const, externalTitle: null } }]
+    .map((change) => short(status.reloadReason({ ...base, ...change }))),
+  ["No disk conflict", "No disk conflict", "Resolving conflict", "Review conflict first", "Reload unavailable here", "File missing on disk", "Disk version unreadable"]);
+});
+
+test("a tile's destination and a brush name what to do first (#5306)", async () => {
+  const { tileDestinationReason } = await import("../dist/tileset-art-view.js");
+  const { brushSaveReason } = await import("../dist/tileset-sheet-view.js");
+  const tile = { available: true, hasTiles: true, hasCanvas: true, saving: false, onTile: true, selected: true, previewing: false, choosingImage: false, conflict: false, readOnly: false, canPaint: true };
+  equal(tileDestinationReason(tile), true);
+  deepEqual([{ available: false }, { onTile: false }, { selected: false }, { previewing: true }, { choosingImage: true }, { conflict: true, canPaint: false }, { readOnly: true, onTile: false, canPaint: false }, { hasTiles: false, selected: false }, { hasCanvas: false, canPaint: false }, { saving: true, canPaint: false }, { canPaint: false }]
+    .map((change) => short(tileDestinationReason({ ...tile, ...change }))),
+  ["Saving unavailable here", "Open tile first", "Select tile first", "Finish preview first", "Choosing image", "Resolve conflict first", "Tileset not editable", "No tiles yet", "Pixel canvas unavailable", "Save in progress", "Edit in progress"]);
+  const brush = { enabled: true, saving: false, available: true, sheet: true, loaded: true, selected: true, named: true };
+  equal(brushSaveReason(brush), true);
+  deepEqual([{ enabled: false }, { saving: true }, { available: false }, { sheet: false, loaded: false }, { loaded: false }, { selected: false, named: false }, { named: false }]
+    .map((change) => short(brushSaveReason({ ...brush, ...change }))),
+  ["Tileset not editable", "Saving brush", "Brush saving unavailable", "Choose sheet layout", "Sheet not loaded", "Select cells first", "Name brush first"]);
+});
+
+test("Set as Initial Board blames the game only when there is none (#5306)", async () => {
+  const { setInitialReason } = await import("../dist/board-properties-view.js");
+  const base = { disabled: false, saving: false, hasGame: true, open: true };
+  equal(setInitialReason(base), true);
+  deepEqual([{ hasGame: false }, { disabled: true }, { saving: true }, { open: false }].map((change) => short(setInitialReason({ ...base, ...change }))),
+    ["No editable game", "Board not editable", "Save in progress", "Open settings first"]);
+});
+
+test("Reveal Selected Layer tells a missing selection from the current layer (#5306)", async () => {
+  const { boardOutlineCommandContext } = await import("../dist/board-scene-outline.js");
+  const reason = (selection: object | null, layer: number): true | string => short(boardOutlineCommandContext(
+    { vectors: [{ layer }], layers: 2 } as never, { objectSelection: selection, layer: 0, overlap: [] } as never, {} as never, () => null).canRevealSelectedLayer);
+  const first = { kind: "vectors", index: 0 };
+  deepEqual([reason(null, 1), reason(first, 1), reason(first, 3), reason(first, 2)], ["Select object first", "Layer already current", "Layer not found", true]);
 });

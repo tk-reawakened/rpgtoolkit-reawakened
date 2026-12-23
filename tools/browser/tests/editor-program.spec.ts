@@ -392,6 +392,17 @@ test("a program edits and saves in Monaco with colouring, bookmarks, call tips, 
   await expect(page.locator(".monaco-editor").evaluate((editor) => editor.contains(document.activeElement))).resolves.toBe(true);
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(async () => (await editorText(page)).match(/castint\(val\)/g)?.length ?? 0).toBe(1);
+  // Distraction-free mode has no toolbar; the Help command still opens the reference, and ends that mode (#5313).
+  await page.getByRole("button", { name: "Distraction-free", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Exit distraction-free/ })).toBeVisible();
+  await focusEnd(page);
+  await page.keyboard.press("F1");
+  await page.keyboard.type("Open RPGCode Quick Reference");
+  await expect(page.locator(".tkr-command-palette-option").first()).toContainText("Open RPGCode Quick Reference");
+  await page.keyboard.press("Enter");
+  await expect(referenceSearch).toBeFocused();
+  await expect(page.getByRole("button", { name: /^Exit distraction-free/ })).toHaveCount(0);
+  await focusEnd(page);
   // Header insertion changes the document without a Monaco edit; both context-menu actions must still use document history.
   await page.getByRole("button", { name: "Insert header" }).click();
   await expect.poll(() => editorText(page)).toMatch(/^\/\/ intro\.prg\s/);

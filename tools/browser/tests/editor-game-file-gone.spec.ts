@@ -43,3 +43,35 @@ test("an open game file is not renamed or deleted, and Game settings says when t
   await expect(told).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Game settings", exact: true })).toBeVisible();
 });
+
+test("deleting files one after another keeps the keyboard in Files (#5357)", async ({ page }) => {
+  await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.getByRole("button", { name: "New project…" }).press("Enter");
+  const wizard = page.getByRole("dialog", { name: "New project" });
+  await wizard.getByLabel("Game name").fill("Tidy");
+  await wizard.getByRole("button", { name: "Create project" }).press("Enter");
+  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  const rows = page.getByRole("tree", { name: "Project files" }).getByRole("treeitem");
+  await rows.first().focus();
+  const names = (): Promise<(string | null)[]> => rows.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")));
+  const remove = async (): Promise<void> => {
+    await page.keyboard.press("Delete");
+    await page.getByRole("dialog", { name: /^Delete / }).getByRole("button", { name: "Delete", exact: true }).press("Enter");
+  };
+  const listed = await names();
+  expect(listed.length).toBeGreaterThan(4);
+  await page.keyboard.press("ArrowDown");
+  await expect(rows.nth(1)).toBeFocused();
+  await remove();
+  await expect(rows).toHaveCount(listed.length - 1);
+  await expect(rows.nth(1)).toHaveAttribute("aria-label", listed[2]!);
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("End");
+  await remove();
+  await expect(rows).toHaveCount(listed.length - 2);
+  await expect(rows.last()).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(rows.nth(listed.length - 4)).toBeFocused();
+});

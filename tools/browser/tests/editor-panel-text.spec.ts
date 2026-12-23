@@ -10,7 +10,9 @@ async function shownText(panel: Locator): Promise<readonly string[]> {
 }
 /** A position is values, not prose. */
 const POSITION = /^Player start marker: column \d+, row \d+, layer \d+$/;
-const isShort = (text: string): boolean => POSITION.test(text) || text.split(" · ").every((phrase) => phrase.split(" ").length <= 5);
+/** A plugin that cannot load is named by its slot and file (#5321). */
+const NOT_LOADED = /^Not loaded \w+ plugin(?: slot \d+)? \("[^"]+"\) \?$/;
+const isShort = (text: string): boolean => POSITION.test(text) || NOT_LOADED.test(text) || text.split(" · ").every((phrase) => phrase.split(" ").length <= 5);
 
 test("Game settings, Board settings and Tests show short lines and keep explanations behind help (#4999)", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
@@ -27,10 +29,18 @@ test("Game settings, Board settings and Tests show short lines and keep explanat
   await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 60_000 });
 
   const settings = page.locator('[aria-label="All game settings"]');
-  for (const section of ["Project", "Startup", "Graphics", "Plugins"]) {
+  for (const section of ["Project", "Startup", "Fighting", "Graphics", "Plugins"]) {
     await settings.getByRole("tab", { name: new RegExp(`^${section}`) }).click();
     expect((await shownText(settings)).filter((text) => !isShort(text)), `Game settings, ${section}`).toEqual([]);
   }
+
+  await settings.getByRole("button", { name: "Add command plugin" }).click();
+  const slot = settings.getByLabel("Command plugin 1", { exact: true });
+  await slot.fill("foo.dll");
+  await slot.press("Enter");
+  await expect(settings.locator(".tkr-settings-sources li").filter({ hasText: "foo.dll" })).toContainText("Not loaded");
+  const withPlugin = await shownText(settings);
+  expect(withPlugin.filter((text) => !isShort(text)), `a plugin that cannot load: ${JSON.stringify(withPlugin)}`).toEqual([]);
 
   const drawer = page.locator(".tkr-dock-left");
   await drawer.getByRole("button", { name: /tests/i }).first().click();
@@ -43,6 +53,11 @@ test("Game settings, Board settings and Tests show short lines and keep explanat
   const edge = (await drawer.boundingBox())!;
   expect(help.x >= edge.x && help.x + help.width <= edge.x + edge.width, "the drawer does not cut the help off").toBe(true);
   await page.screenshot({ path: testInfo.outputPath("tests.png") });
+  await tests.getByRole("button", { name: "Run saved tests" }).click();
+  await expect(tests.getByText("Saved versions tested", { exact: true }).or(tests.getByRole("alert"))).toBeVisible({ timeout: 60_000 });
+  await expect(tests.getByRole("status")).toHaveText("No test files");
+  await tests.getByLabel("Help: Saved tests").click();
+  expect((await shownText(tests)).filter((text) => !isShort(text)), "Tests after a run").toEqual([]);
 
   await page.getByRole("button", { name: "Command palette", exact: true }).click();
   const palette = page.getByRole("dialog", { name: "Command palette" });
@@ -53,6 +68,13 @@ test("Game settings, Board settings and Tests show short lines and keep explanat
   await expect(inspector.getByText("Board size fixed", { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("board.png") });
   expect((await shownText(inspector)).filter((text) => !isShort(text)), "Board settings").toEqual([]);
-  await inspector.getByLabel("Help: Board size").click();
+  const mark = inspector.getByLabel("Help: Board size");
+  const closed = (await mark.boundingBox())!;
+  await mark.click();
   await expect(inspector.getByText(/create a new board at the wanted size/)).toBeVisible();
+  expect(await mark.boundingBox(), "the ? stays beside its line (#5321)").toEqual(closed);
+  const opened = (await inspector.getByText(/create a new board at the wanted size/).boundingBox())!;
+  const pane = (await inspector.boundingBox())!;
+  expect(opened.y, "the text is under the line").toBeGreaterThanOrEqual(closed.y + closed.height - 1);
+  expect(opened.x >= pane.x && opened.x + opened.width <= pane.x + pane.width, "the inspector does not cut the help off").toBe(true);
 });

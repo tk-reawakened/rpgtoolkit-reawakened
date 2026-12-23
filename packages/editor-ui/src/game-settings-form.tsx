@@ -680,7 +680,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
           {category.id === "plugins" ? (
             <div class="tkr-settings-sources">
               <h4>What the game starts with</h4>
-              <p>Loaded in order</p>
+              {snapshot.plugins.some((source) => source.package !== null) ? <p>Start order</p> : null}
               {snapshot.plugins.length === 0 ? <p>None.</p> : (
                 <ul>
                   {snapshot.plugins.map((source, index) => (

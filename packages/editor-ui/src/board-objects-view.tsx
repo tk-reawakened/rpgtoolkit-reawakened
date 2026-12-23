@@ -452,20 +452,21 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     const described = boardReferenceDescriptor(role, referenceValue(field));
     const kind = assetKindOf(role);
     const editable = !props.disabled && !saving;
-    const choose: true | string = !editable ? "Board not editable"
+    const closed = saving ? "Save in progress" : "Board not editable";
+    const choose: true | string = !editable ? closed
       : locked ? "Unlock group first"
-      : kind === null ? "This reference is chosen in Board settings."
-        : navigation?.pickAsset === undefined ? "This host has no asset picker; type the reference instead." : true;
-    const create: true | string = !editable ? "Board not editable"
-      : kind === null ? "This kind of file is not created from a placement."
-        : dirty ? "Apply or discard your changes before creating a new file."
-          : selectedIndex === null ? "Select a placement first."
+      : kind === null ? "Use board settings"
+        : navigation?.pickAsset === undefined ? "Type reference instead" : true;
+    const create: true | string = !editable ? closed
+      : kind === null ? "Cannot create here"
+        : dirty ? "Resolve draft first"
+          : selectedIndex === null ? "Select object first"
             : locked ? "Unlock group first"
               : navigation?.referenceCreation === undefined || !canCreateReference(navigation.referenceCreation, kind)
-                ? "This host cannot create that kind of file." : true;
-    const open: true | string = !editable ? "Board not editable"
-      : !described.ok ? described.message
-        : navigation?.open === undefined ? "This host cannot open referenced files." : true;
+                ? "Creation unavailable here" : true;
+    const open: true | string = !editable ? closed
+      : !described.ok ? described.reason === "empty" ? "Choose file first" : "Cannot open here"
+        : navigation?.open === undefined ? "Opening unavailable here" : true;
     return {
       choose: { enabled: choose, run: () => { void chooseReference(field, set); } },
       create: { enabled: create, run: () => { void createReference(field); } },
@@ -605,7 +606,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   };
   const ownerMatches = draftOwner.kind === mode && draftOwner.index === selectedIndex;
   const editable = !disabled && !saving;
-  const notEditable = locked && !props.disabled && !saving ? "Unlock group first" : "Board not editable";
+  const notEditable = locked && !props.disabled && !saving ? "Unlock group first" : saving ? "Save in progress" : "Board not editable";
   // The refusal stays only while the draft it was about is shown with a point to correct.
   const refusedPoint = pointRefused && ownerMatches && draft !== null && "points" in draft ? pointProblem(draft.points) : null;
   const refusalOver = pointRefused && refusedPoint === null;
@@ -615,9 +616,11 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     editable: !props.disabled && !saving,
     validDraft: editable && dirty && ownerMatches && source !== undefined,
     hasDraft: dirty && !saving,
-    canReturn: !props.disabled && !saving && !ownerMatches && draftOwner.index !== null && draftRevision.current === snapshot.revision,
+    saving,
+    canReturn: props.disabled ? "Board not editable" : saving ? "Save in progress" : draftOwner.index === null || !dirty ? "No object draft"
+      : ownerMatches ? "Draft already selected" : draftRevision.current === snapshot.revision || "Board has changed",
     locked,
-    draftSelected: ownerMatches && source !== undefined,
+    draftSelected: !ownerMatches ? "Select draft object" : source !== undefined || "Object no longer exists",
     canRemove,
     canMoveUp: canRemove && selectedIndex! > 0,
     canMoveDown: canRemove && selectedIndex! < records.length - 1,
@@ -645,11 +648,11 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         run: () => { void pickArrival(); },
       },
       applyArrival: {
-        enabled: arrivalActive && editable ? true : "No arrival picked",
+        enabled: !arrivalActive ? "No arrival picked" : editable ? true : notEditable,
         run: () => { void apply(); },
       },
       cancelArrival: {
-        enabled: arrivalActive && !saving ? true : "No arrival picked",
+        enabled: !arrivalActive ? "No arrival picked" : saving ? "Save in progress" : true,
         run: () => { setDirty(false); setDraft(source ?? null); setArrival(null); setMessage(null); },
       },
     },

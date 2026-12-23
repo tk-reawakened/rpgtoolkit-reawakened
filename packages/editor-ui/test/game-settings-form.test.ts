@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import { deepEqual, doesNotMatch, equal, match, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createDocumentIdentity, openMainDocument, type MainDocument } from "@tk-reawakened/editor-model";
+import { newProjectMainFile, writeMainFile } from "@tk-reawakened/editor-model/testing";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type * as EditorUi from "../src/index.ts";
 import { exampleMain, exampleTextMain } from "./fixtures.ts";
@@ -185,6 +186,18 @@ test("a Windows plugin the player cannot load is listed by name as not loaded (#
   const shownText = [...row!.children].filter((child) => child.tagName !== "DETAILS").map((child) => child.textContent);
   deepEqual(shownText, ["Not loaded", 'command plugin slot 1 ("foo.dll")']);
   ok(row!.querySelector('summary[aria-label=\'Help: command plugin slot 1 ("foo.dll")\']') !== null);
+});
+
+test("the start order is named only when something starts (#5321)", async () => {
+  const written = writeMainFile({ ...newProjectMainFile(), packagePlugins: [], menuPlugin: "", fightPlugin: "", plugins: [{ enabled: 0, pluginFile: "foo.dll" }] });
+  ok(written.ok);
+  const s = await shown(written.value);
+  equal(s.el.querySelector(".tkr-settings-sources strong")?.textContent, "Not loaded");
+  const lines = (): readonly (string | null)[] => [...s.el.querySelectorAll(".tkr-settings-sources > p")].map((line) => line.textContent);
+  deepEqual(lines(), [], "nothing loads, so no order is claimed");
+  await type(field(s.el, "Package to add"), "stock_menu");
+  await click(button(s.el, "Add package"));
+  deepEqual(lines(), ["Start order"]);
 });
 
 test("extended run-time keys and enemies are edited by slot: Add opens the first free slot, Remove empties it", async () => {

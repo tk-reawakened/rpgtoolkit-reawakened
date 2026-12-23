@@ -1171,6 +1171,11 @@ fieldset.tkr-web-project-controls {
   padding: 0;
 }
 
+@media (pointer: coarse) {
+  .tkr-dock-left[data-collapsed="true"], .tkr-dock-right[data-collapsed="true"] { inline-size: 3.125rem; }
+  .tkr-dock-rail button:not(.tkr-command-menu-item) { inline-size: 2.75rem; block-size: 2.75rem; }
+}
+
 /* The drawer would cut the tooltip off; the button's own title is shown instead. */
 .tkr-dock .tkr-dock-rail .tkr-icon-action > .tkr-action-tooltip { display: none; }
 .tkr-dock-rail .tkr-command-menu-button > button:not(:hover, :focus-visible, [aria-expanded="true"]) { background: transparent; border-color: transparent; }
@@ -1380,14 +1385,23 @@ fieldset.tkr-web-project-controls {
   position: fixed;
   position-anchor: --tkr-menu;
   position-area: block-end span-inline-end;
-  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
-  position-try-order: most-block-size;
+  /* Under its button while there is room, else above it, else beside it with a scroll bar (#5316). */
+  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline, --tkr-menu-beside, --tkr-menu-beside flip-inline;
   inset: auto;
   margin: 0;
-  max-block-size: 100%;
   overflow-y: auto;
   color: var(--tkr-fg-primary);
 }
+
+@position-try --tkr-menu-beside {
+  position-area: span-all inline-end;
+  max-block-size: 100%;
+}
+/* Without the top layer the menu is part of its drawer, so the drawer must not cut it off while it is open (#5316). */
+.tkr-dock:has(> .tkr-dock-rail .tkr-command-menu:not([popover])) { overflow: visible; z-index: 20; }
+/* An open drawer scrolls, so there the menu ends at the heading's edge and fits inside. */
+.tkr-panel-group-header .tkr-command-menu-button:has(> .tkr-command-menu:not([popover])) { position: static; }
+.tkr-panel-group-header .tkr-command-menu:not([popover]) { inset-inline: auto 0.375rem; min-inline-size: min(12rem, 100% - 0.75rem); }
 
 /* A Files row's right-click menu opens under the selected row where anchor positioning exists, otherwise under the list. */
 .tkr-files-tree-wrap {
@@ -1924,6 +1938,12 @@ fieldset.tkr-web-project-controls {
   block-size: 2px;
   background: var(--tkr-selection-border);
   pointer-events: none;
+}
+
+/* The bar is drawn over the tab, so it moves inside the focus ring (#5319). */
+.tkr-tab-active:focus-visible::after {
+  inset-inline: 2px;
+  inset-block-start: 2px;
 }
 
 .tkr-tab-dirty {
@@ -5841,19 +5861,22 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
 }
 /* Browser document split: independent editor slots share the available canvas space. */
 .tkr-workbench-tabs {
-  display: flex;
+  /* The tabs and the split button share the first row; a notice has the second to itself, so it stretches neither (#5319). */
+  display: grid;
+  grid-template: minmax(2.0625rem, auto) auto / minmax(0, 1fr) auto;
   min-inline-size: 0;
-  align-items: stretch;
+  background: var(--tkr-bg-panel);
+  border-block-end: 1px solid var(--tkr-border-subtle);
 }
 
-.tkr-primary-tab-strip { flex: 1 1 auto; min-inline-size: 0; }
+:is(.tkr-primary-tab-strip, .tkr-primary-tab-strip > .tkr-tabs) { display: contents; }
+.tkr-primary-tab-strip .tkr-tabs-strip { grid-area: 1 / 1; }
+.tkr-primary-tab-strip .tkr-tabs-notice { grid-area: 2 / 1 / auto / -1; }
 /* The split button sits inside the tab bar: same surface and bottom rule, and no taller than a tab (owner, 2026-12-16). */
 .tkr-split-commands {
   display: flex;
-  flex: 0 0 auto;
+  grid-area: 1 / 2;
   align-items: stretch;
-  background: var(--tkr-bg-panel);
-  border-block-end: 1px solid var(--tkr-border-subtle);
 }
 /* As tall as a tab (#4997). */
 .tkr-split-commands .tkr-icon-action > button { inline-size: 2rem; block-size: auto; min-block-size: 0; padding: 0.25rem; border-block: 0; border-radius: 0; }

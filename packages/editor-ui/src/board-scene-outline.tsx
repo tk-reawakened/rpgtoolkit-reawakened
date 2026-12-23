@@ -90,10 +90,9 @@ export function boardOutlineCommandContext(
   return {
     hiddenGuides: state.hiddenGuides,
     lockedGuides: state.lockedGuides,
-    canRevealSelectedLayer: selectedObject !== undefined
-      && selectedObject.layer >= 1
-      && selectedObject.layer <= board.layers
-      && selectedObject.layer - 1 !== state.layer,
+    canRevealSelectedLayer: selectedObject === undefined ? "Select object first"
+      : selectedObject.layer < 1 || selectedObject.layer > board.layers ? "Layer not found"
+      : selectedObject.layer - 1 !== state.layer || "Layer already current",
     hasOverlap: state.overlap.length > 0,
     setGuideVisible: editor.setGuideVisible,
     setGuideLocked: editor.setGuideLocked,

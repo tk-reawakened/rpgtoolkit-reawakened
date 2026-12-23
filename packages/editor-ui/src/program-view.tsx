@@ -33,6 +33,7 @@ import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.
 import { HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
 import { VisualEventPane, type VisualAssetPicker, type VisualEventAction } from "./visual-event-pane.tsx";
 import type { ViewDocument } from "./mount.ts";
+import { reloadReason } from "./document-status.tsx";
 
 /** The program document a view binds to. A host whose workbench owns history leaves `undo`/`redo` out. */
 export interface ProgramViewDocument extends ViewDocument<ProgramDocumentSnapshot, ProgramCommand> {
@@ -228,7 +229,7 @@ interface ProgramCommandContext {
   /** Distraction-free mode hides or covers an open reference, wherever it is. */
   readonly referenceOnScreen: boolean;
   readonly showVisualEvents: boolean;
-  readonly canUseDisk: boolean;
+  readonly canUseDisk: true | string;
   readonly hasChosen: boolean;
   save(): void;
   insertHeader(): void;
@@ -273,7 +274,7 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
   { id: "program.keepMine", label: "Keep my version", description: "Answer the disk conflict with the program in this editor. The version on disk is not read.", category: "File",
     run: (context) => context.keepMine() },
   { id: "program.useDisk", label: "Use the version on disk", description: "Replace the program in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canUseDisk || "Reload unavailable here", run: (context) => context.useDisk() },
+    enabled: (context) => context.canUseDisk, run: (context) => context.useDisk() },
   { id: "program.closeReference", label: "Close reference", description: "Hide the RPGCode quick reference. Nothing in the program changes.", category: "View",
     run: (context) => context.closeReference() },
   { id: "program.insertCommand", label: "Insert command", description: "Insert the chosen command at the cursor as one undoable edit. Nothing is saved until Save.", category: "Edit",
@@ -1044,7 +1045,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
     showBookmarks,
     referenceOnScreen,
     showVisualEvents,
-    canUseDisk: conflict !== null && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canUseDisk: reloadReason({ conflict: conflict, busy: false, canReload: capabilities.has("conflictReload") }),
     hasChosen: chosen !== null,
     save: () => { void save(); },
     insertHeader,
@@ -1099,9 +1100,8 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
                     type="button"
                     data-editor-commands="exclude"
                     aria-pressed={chosen?.name === entry.name}
-                    disabled={readOnly}
                     onClick={() => setChosen(entry)}
-                    onDblClick={() => insertCommand(entry)}
+                    onDblClick={() => { if (!readOnly) insertCommand(entry); }}
                   >
                     <code>{entry.syntax}</code>
                   </button>
@@ -1125,6 +1125,8 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
           invoker={helpInvoker} onClose={() => setCommandHelp(null)} />
       )}
       {focusMode ? <CommandButton command="program.save" data-editor-save="true" hidden>Save</CommandButton> : null}
+      {/* The toolbar is gone here, but the Help menu still opens the reference through this button. */}
+      {focusMode ? <CommandButton command="program.toggleReference" id={referenceToggleId} class="tkr-program-toggle-reference" aria-pressed={false} aria-controls={referenceId} hidden>Command reference</CommandButton> : null}
       {focusMode ? (
         <CommandButton command="program.exitFocus" class="tkr-program-exit-focus">
           Exit distraction-free mode (Esc)

@@ -103,7 +103,15 @@ test("a page read that met a save runs again within its bound, and no other erro
   await expect(evaluateStoredRead(stuck, read, "a.brd", { ...instant, busyAttempts: 3 })).rejects.toThrow("NotReadableError");
   expect(stuck.seen.length).toBe(3);
 
-  const absent = page("NotFoundError: A requested file could not be found", stale);
+  // A file that is being replaced can be called not found for a moment; one that stays absent is reported soon (#5360).
+  const gone = "NotFoundError: A requested file could not be found";
+  const replaced = page(gone, stale, gone);
+  expect(await evaluateStoredRead(replaced, read, "a.brd", instant)).toEqual(bytes);
+  const absent = page(gone, gone, gone, gone);
   await expect(evaluateStoredRead(absent, read, "a.brd", instant)).rejects.toThrow("NotFoundError");
-  expect(absent.seen.length).toBe(1);
+  expect(absent.seen.length).toBe(3);
+
+  const broken = page("TypeError: read is not a function");
+  await expect(evaluateStoredRead(broken, read, "a.brd", instant)).rejects.toThrow("TypeError");
+  expect(broken.seen.length).toBe(1);
 });

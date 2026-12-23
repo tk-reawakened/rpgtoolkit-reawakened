@@ -45,6 +45,16 @@ const selectedEdit = (context: SheetCommandContext): true | string => !context.e
   ? "Tileset not editable"
   : context.hasSelection || "Select sheet cells first";
 
+/** Why the selected cells cannot be saved as a brush now, or `true`; the first thing to do is named first. */
+export function brushSaveReason(state: {
+  readonly enabled: boolean; readonly saving: boolean; readonly available: boolean;
+  /** A sheet layout is chosen, instead of all tiles in order. */
+  readonly sheet: boolean; readonly loaded: boolean; readonly selected: boolean; readonly named: boolean;
+}): true | string {
+  return !state.enabled ? "Tileset not editable" : state.saving ? "Saving brush" : !state.available ? "Brush saving unavailable"
+    : !state.sheet ? "Choose sheet layout" : !state.loaded ? "Sheet not loaded" : !state.selected ? "Select cells first" : state.named || "Name brush first";
+}
+
 const SHEET_COMMANDS = defineCommands<SheetCommandContext>([
   { id: "tilesetSheet.moveCells", label: "Move selected cells", description: "Move selected tile pixels to existing sheet cells as one undoable artwork edit.", category: "Edit",
     enabled: selectedEdit, run: (context) => context.move(false) },
@@ -572,8 +582,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     editable: enabled && layout !== null,
     hasSelection: selection !== null,
     canGrow: enabled && !growing && layout !== null && source !== null && browser?.growSheet !== undefined,
-    canSaveBrush: !enabled ? "Tileset not editable" : savingBrush ? "Saving brush" : browser?.saveSheetBrush === undefined ? "Brush saving unavailable"
-      : layout === null || source === null ? "Choose sheet layout" : selection === null ? "Select cells first" : brushFileName.trim() === "" ? "Name brush first" : true,
+    canSaveBrush: brushSaveReason({ enabled, saving: savingBrush, available: browser?.saveSheetBrush !== undefined, sheet: source !== null, loaded: layout !== null, selected: selection !== null, named: brushFileName.trim() !== "" }),
     canUseOnBoard: layout !== null && browser !== undefined && (source !== null || selectedTile !== null),
     useOnBoard: () => {
       if (layout === null || browser === undefined) return;

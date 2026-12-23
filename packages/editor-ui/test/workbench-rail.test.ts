@@ -1,6 +1,6 @@
 // A side drawer collapsed to its icon rail (#5003). Rendered under the DOM shim.
 import { after, afterEach, before, test } from "node:test";
-import { equal, ok } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createLayoutModel, DEFAULT_WORKBENCH_PANELS } from "@tk-reawakened/editor-model";
 
@@ -54,4 +54,7 @@ test("a side that holds one tabbed group still collapses to a rail (#5003)", () 
   show(true, ["game", "files"]);
   act(() => button("Collapse left sidebar").click());
   equal([...root.querySelectorAll(".tkr-dock-rail button svg")].length, 2);
+  // Its buttons are reached with Tab and it can lie flat, so it is not a toolbar, which would promise arrow keys (#5316).
+  const rail = root.querySelector(".tkr-dock-rail")!;
+  deepEqual([rail.getAttribute("role"), rail.getAttribute("aria-label"), rail.hasAttribute("aria-orientation")], ["group", "Collapsed left sidebar", false]);
 });
