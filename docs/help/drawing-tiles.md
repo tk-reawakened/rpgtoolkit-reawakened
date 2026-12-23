@@ -32,3 +32,13 @@ An autotile set lets the board editor choose the edge and corner tiles for you a
 - If the set has fewer than 52 tiles, some shapes have no tile. The tileset browser then says how many are missing, and **Show missing** lists them by slot number and shape. To correct this, add the missing tiles to the set.
 - The original toolkit drew a missing shape as a blank tile and gave no warning.
 - The editor cannot tell whether the tiles are in the right order. Look at the shapes in the list: if the edges and corners do not line up, the set uses a different order.
+
+## Painting a board with autotiles
+
+Turn on **Autotiling** in the board editor, then paint with a tile from an autotile set. It works with Draw and Erase, Fill and Rectangle, on this board only.
+
+- Each edit reshapes the 3 × 3 cells around it on the current layer. On a stacked isometric board that is 5 rows by 3 columns. One **Undo** takes the whole edit back.
+- Hold Shift to reshape only the set you are painting. While Shift is held, erasing or painting an ordinary tile reshapes nothing.
+- **Not autotile set** means the chosen tileset's name does not start with `AUTOTILES_` and it is not marked. Draw paints an ordinary tile, and autotile sets beside it still reshape.
+- **Square set · Isometric board**, or the other way round, means the edges were drawn for the other tile shape. Painting still works, but the edges will not line up.
+- **Missing shapes** lists the shapes the set has no tile for. They are drawn as gaps.

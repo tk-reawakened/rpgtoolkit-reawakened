@@ -146,7 +146,7 @@ for (const [name, system] of LAYOUTS) {
     s.editor.setCursor(corner);
     s.editor.setLayer(1);
     equal(await s.editor.paste(), true, "the clip fits where it came from, so it is pasted there");
-    match(s.editor.getState().message!.text, /did not fit at the cursor/);
+    match(s.editor.getState().message!.text, / · Moved to source column/);
     equal(boardTileAt(s.doc.getSnapshot(), 1, a.x, a.y), GRASS);
     deepEqual(s.editor.getState().selection?.rect, { x0: a.x, y0: a.y, x1: a.x + 1, y1: a.y + 1 });
   });
@@ -178,7 +178,7 @@ test("a board with more than one shading layer copies tiles only, says so, and r
   ok((await s.doc.apply({ type: "set-tiles", gesture: "draw", cells: [{ layer: 0, x: 1, y: 1, tile: GRASS }] })).ok);
   s.editor.selectAll();
   ok(await s.editor.copy());
-  match(s.editor.getState().message!.text, /more than one shading layer/);
+  match(s.editor.getState().message!.text, / · Shading skipped$/);
   const clip = parseClip(s.host.clipboardText);
   ok(clip.ok && clip.value.kind === "region");
   equal(clip.value.shades, null);
@@ -191,7 +191,7 @@ test("a board with more than one shading layer copies tiles only, says so, and r
   const bytes = s.doc.serialize();
   s.editor.setCursor({ x: 0, y: 0 });
   equal(await s.editor.paste(), false);
-  match(s.editor.getState().message!.text, /more than one shading layer/);
+  match(s.editor.getState().message!.text, /Multiple shading layers · Board unchanged/);
   deepEqual(s.doc.serialize(), bytes);
 });
 
@@ -272,9 +272,9 @@ test("a partial set of a region's points is refused by copy and cut without touc
   const bytes = s.doc.serialize();
   const edits = s.doc.getSnapshot().edits.length;
   equal(await s.editor.copy(), false);
-  match(s.editor.getState().message!.text, /partial set of points/);
+  match(s.editor.getState().message!.text, /^Select every point · Board unchanged$/);
   equal(await s.editor.cut(s.confirm), false);
-  match(s.editor.getState().message!.text, /partial set of points/);
+  match(s.editor.getState().message!.text, /^Select every point · Board unchanged$/);
   equal(s.state.removals.length, 0, "the question is never asked for a refused selection");
   equal(s.host.clipboardText, "sentinel");
   deepEqual(s.doc.serialize(), bytes);
@@ -308,7 +308,7 @@ test("lights are refused by copy, cut and paste without touching board, history 
   s.state.lights = false;
   s.host.clipboardText = JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: BOARD_CLIPBOARD_VERSION, kind: "lights", lights: [] });
   equal(await s.editor.paste(), false);
-  match(s.editor.getState().message!.text, /Lights and partial sets of points are never copied/);
+  match(s.editor.getState().message!.text, /^Nothing pasted · Unknown board data$/);
   deepEqual(s.doc.serialize(), bytes);
   ok(parseClip(valid).ok);
 });
@@ -320,7 +320,7 @@ test("without a host clipboard, copy, cut and paste say so and change nothing", 
   const bytes = s.doc.serialize();
   for (const action of [() => s.editor.copy(), () => s.editor.cut(s.confirm), () => s.editor.paste()]) {
     equal(await action(), false);
-    match(s.editor.getState().message!.text, /cannot reach the system clipboard/);
+    match(s.editor.getState().message!.text, /^Clipboard unavailable · Board unchanged$/);
   }
   deepEqual(s.doc.serialize(), bytes);
 });
@@ -334,11 +334,11 @@ test("a clipboard that refuses a write stops a cut before anything is removed, a
   const denied: PlatformError = { code: "permission-denied", message: "no clipboard for you" };
   s.host.failClipboard(denied);
   equal(await s.editor.cut(s.confirm), false);
-  match(s.editor.getState().message!.text, /Nothing was cut: no clipboard for you/);
+  match(s.editor.getState().message!.text, /Nothing cut · no clipboard for you/);
   equal(await s.editor.copy(), false);
-  match(s.editor.getState().message!.text, /Nothing was copied/);
+  match(s.editor.getState().message!.text, /Nothing copied/);
   equal(await s.editor.paste(), false);
-  match(s.editor.getState().message!.text, /Nothing was pasted/);
+  match(s.editor.getState().message!.text, /^Nothing pasted · /);
   deepEqual(s.doc.serialize(), bytes);
 });
 
@@ -351,16 +351,16 @@ test("paste refuses foreign, newer and malformed clipboard text, a wrong mode an
     match(s.editor.getState().message!.text, expected);
     deepEqual(s.doc.serialize(), bytes);
   };
-  await refuse("just some words", /does not hold board data/);
-  await refuse(JSON.stringify({ format: "other", version: 1 }), /does not hold board data/);
-  await refuse(JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 2, kind: "region" }), /version 2/);
-  await refuse(JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "region", width: 2, height: 1, tiles: [GRASS], shades: null }), /does not hold one tile/);
-  await refuse(JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "objects", family: "vectors", objects: [{ nope: 1 }] }), /not stored vectors/);
+  await refuse("just some words", /^Nothing pasted · No board data$/);
+  await refuse(JSON.stringify({ format: "other", version: 1 }), /^Nothing pasted · No board data$/);
+  await refuse(JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 2, kind: "region" }), /^Nothing pasted · Unsupported version 2$/);
+  await refuse(JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "region", width: 2, height: 1, tiles: [GRASS], shades: null }), /^Nothing pasted · Tiles missing$/);
+  await refuse(JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "objects", family: "vectors", objects: [{ nope: 1 }] }), /^Nothing pasted · Unreadable vectors$/);
   const record = defaultBoardObject("images", 2, { x: 1, y: 1 }, []);
   const images = JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "objects", family: "images", objects: [record] });
-  await refuse(images, /Switch to Images \(5\)/);
+  await refuse(images, /Switch to Images/);
   s.editor.setMode("images");
-  await refuse(images, /belongs to layer 2, and this board has 1 layer/);
+  await refuse(images, /^Nothing pasted · Layer 2 missing$/);
   s.editor.setMode("vectors");
   s.host.clipboardText = JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "region", width: 1, height: 1, tiles: [GRASS], shades: null });
   equal(await s.editor.paste(), false);
@@ -441,7 +441,7 @@ test("clipboard text that is not a version number is refused, never thrown", asy
   }
   s.host.clipboardText = JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "region", width: { toString: null }, height: 1, tiles: [], shades: null });
   equal(await s.editor.paste(), false);
-  match(s.editor.getState().message!.text, /valid size/);
+  match(s.editor.getState().message!.text, /^Nothing pasted · Invalid region size$/);
 });
 
 test("pasting where the cells already show what was copied still selects the new destination", async () => {
@@ -477,11 +477,11 @@ test("select all with no visible object clears the earlier selection instead of 
   s.editor.selectAll();
   equal(s.editor.getState().objectSelection, null);
   deepEqual(s.editor.getState().objectGroup, []);
-  match(s.editor.getState().message!.text, /nothing was selected/);
+  match(s.editor.getState().message!.text, /^No visible vectors$/);
   const bytes = s.doc.serialize();
   s.host.clipboardText = "sentinel";
   equal(await s.editor.cut(s.confirm), false);
-  match(s.editor.getState().message!.text, /Select a whole vector first/);
+  match(s.editor.getState().message!.text, /^Select whole vector$/);
   equal(s.host.clipboardText, "sentinel");
   deepEqual(s.doc.serialize(), bytes);
 });
@@ -524,7 +524,7 @@ test("a cut whose slots changed while the clipboard was written removes nothing"
   const after = doc.serialize();
   release();
   equal(await cut, false);
-  match(editor.getState().message!.text, /changed while the cut was being written/);
+  match(editor.getState().message!.text, /Board changed · Nothing cut/);
   deepEqual(doc.serialize(), after, "no vector was removed");
 });
 
@@ -600,7 +600,7 @@ test("a region cut whose cells changed while the clipboard was written clears no
   const after = doc.serialize();
   release();
   equal(await cut, false);
-  match(editor.getState().message!.text, /changed while the cut was being written/);
+  match(editor.getState().message!.text, /Board changed · Nothing cut/);
   deepEqual(doc.serialize(), after, "the changed cell is still there");
   equal(boardTileAt(doc.getSnapshot(), 0, 1, 1), ROCK);
 });
@@ -623,7 +623,7 @@ test("a cut of an object whose slot was replaced during the question cuts nothin
     return true;
   });
   equal(await cut, false);
-  match(s.editor.getState().message!.text, /changed while the cut was being asked about/);
+  match(s.editor.getState().message!.text, /Board changed · Nothing cut/);
   equal(s.host.clipboardText, "sentinel", "nothing was written to the clipboard either");
   ok(reordered !== null);
   equal(s.doc.serialize().length, Number(reordered), "no third edit removed anything after the reorder");
@@ -770,7 +770,7 @@ test("a clipboard region whose origin is malformed is refused", async () => {
   for (const origin of ["here", { x: -1, y: 0 }, { x: 0.5, y: 1 }, { x: "0", y: 0 }]) {
     s.host.clipboardText = JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "region", origin, width: 1, height: 1, tiles: [GRASS], shades: null });
     equal(await s.editor.paste(), false);
-    match(s.editor.getState().message!.text, /does not say which cell it was copied from/);
+    match(s.editor.getState().message!.text, /^Nothing pasted · Source cell missing$/);
     deepEqual(s.doc.serialize(), bytes);
   }
 });
@@ -786,7 +786,7 @@ test("a sparse clip pasted onto a flat board does not select cells it never wrot
   equal(boardTileAt(s.doc.getSnapshot(), 0, a.x + 1, a.y), GRASS, "the clip's second cell is written");
   equal(boardTileAt(s.doc.getSnapshot(), 0, a.x, a.y), ROCK, "the clip's gap cell is not written, so what it held stays");
   equal(s.editor.getState().selection, null, "no rectangle is selected over an unwritten cell");
-  match(s.editor.getState().message!.text, /has gaps, so no cells are selected/);
+  match(s.editor.getState().message!.text, / · Gaps left unselected$/);
   // A cut of a rectangle the user selects later takes exactly that rectangle.
   const bytes = s.doc.serialize();
   s.editor.setTool("select");
@@ -812,7 +812,7 @@ test("a no-op paste that falls back reports where the destination is", async () 
   const bytes = s.doc.serialize();
   equal(await s.editor.paste(), false, "the cells at the origin already show it");
   deepEqual(s.doc.serialize(), bytes);
-  match(s.editor.getState().message!.text, new RegExp(`Nothing changed: those cells at column ${a.x + 1}, row ${a.y + 1} already show that`));
+  match(s.editor.getState().message!.text, new RegExp(`^No change · Source column ${a.x + 1}, row ${a.y + 1}$`));
 });
 
 test("a stale editor snapshot cannot paste objects over what another view added", async () => {
@@ -881,7 +881,7 @@ test("a sparse paste that changes nothing still clears the old selection", async
   s.host.clipboardText = JSON.stringify({ format: BOARD_CLIPBOARD_FORMAT, version: 1, kind: "region", origin: { x: a.x - 1, y: a.y }, width: 2, height: 1, tiles: [null, GRASS], shades: null });
   s.editor.setCursor({ x: a.x - 1, y: a.y });
   equal(await s.editor.paste(), false, "the only covered cell already shows the tile");
-  match(s.editor.getState().message!.text, /Nothing changed/);
+  match(s.editor.getState().message!.text, /^No change · Gaps left unselected$/);
   equal(s.editor.getState().selection, null, "the old selection is cleared, so a cut cannot take unrelated cells");
 });
 
@@ -897,7 +897,7 @@ test("an all-zero shade paste on a board without shading creates no layer, no ed
   const bytes = s.doc.serialize();
   const edits = s.doc.getSnapshot().edits.length;
   equal(await s.editor.paste(), false, "the second paste changes nothing");
-  match(s.editor.getState().message!.text, /already show that/);
+  match(s.editor.getState().message!.text, /^No change$/);
   deepEqual(s.doc.serialize(), bytes, "no layer, no dirty change and no undo step");
   equal(s.doc.getSnapshot().edits.length, edits);
   equal(s.reload().getSnapshot().shadeLayers.length, 0);
@@ -932,7 +932,7 @@ test("pasting the reference a cell already stores keeps its own lookup-table slo
   });
   editor.setCursor({ x: 0, y: 0 });
   equal(await editor.paste(), false, "the cell already stores that reference");
-  match(editor.getState().message!.text, /already show that/);
+  match(editor.getState().message!.text, /^No change$/);
   deepEqual(doc.serialize(), bytes, "the duplicate slot is not normalised, so nothing changed");
   equal(doc.getSnapshot().edits.length, edits);
   deepEqual(doc.getSnapshot().tileMatrix.slice(0, 1), [duplicate]);

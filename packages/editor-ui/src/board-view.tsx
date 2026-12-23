@@ -339,13 +339,13 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   };
   useEffect(() => {
     onArrivalPickReady?.(() => new Promise<BoardArrivalPickOutcome>((resolve) => {
-      arrivalResolve.current?.({ picked: false, message: "Another arrival pick started; the earlier one was cancelled." });
+      arrivalResolve.current?.({ picked: false, message: "Earlier pick cancelled" });
       arrivalResolve.current = resolve;
       setArrivalPicking(true);
     }));
     return () => {
       onArrivalPickReady?.(null);
-      arrivalResolve.current?.({ picked: false, message: "The destination board closed before an arrival was picked." });
+      arrivalResolve.current?.({ picked: false, message: "Destination board closed" });
       arrivalResolve.current = null;
     };
   }, [onArrivalPickReady]);
@@ -428,7 +428,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       || row < 1 || row > current.grid.height
       || layer < 1 || layer > current.layers || !cellOnBoard(current, column - 1, row - 1)
     ) {
-      setStartMessage("Start column, row and layer must name a cell and layer on this board.");
+      setStartMessage("Start outside board");
       return false;
     }
     const end = startEdit.begin();
@@ -512,7 +512,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     setColourPicker(null);
     startRevision.current = revision;
     setPickingStart(true);
-    setStartMessage("Click a board cell, or press Space, to set the player start.");
+    setStartMessage(null);
   };
   const chooseColour = (accept: (colour: Colorref) => void): void => {
     editor.pointerCancel();
@@ -553,9 +553,9 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     let current = true;
     void browser.fs.read(selection.path).then((read) => {
       if (!current) return;
-      if (!read.ok) return setStampError(`${selection.path} could not be read: ${read.error.message}`);
+      if (!read.ok) return setStampError(`Brush file unreadable · ${selection.path}`);
       const parsed = stampFromBitmap(read.value, selection.path, selection.label);
-      if (!parsed.ok) return setStampError(`${selection.path} is not a tile bitmap this editor reads: ${parsed.error.message}`);
+      if (!parsed.ok) return setStampError(`Unsupported tile bitmap · ${selection.path}`);
       setStamp({ path: selection.path, value: parsed.value });
     });
     return () => { current = false; };
@@ -696,7 +696,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     if (run === undefined) return;
     setHistoryNote(null);
     void Promise.resolve(run.call(doc)).then(
-      (result) => { if (!result.ok) setHistoryNote(`Nothing to ${which}.`); },
+      (result) => { if (!result.ok) setHistoryNote(`Nothing to ${which}`); },
       (error: unknown) => setHistoryNote(error instanceof Error ? error.message : String(error)),
     );
   };
@@ -765,7 +765,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const prepareBoardExport = async (): Promise<void> => {
     if (exportPending) return;
     if (imageExport === undefined) {
-      setExportMessage("This host does not support saving PNG exports.");
+      setExportMessage("PNG export unavailable");
       return;
     }
     const generation = exportGeneration.current;
@@ -814,7 +814,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         ? "PNG is ready to save."
         : `PNG is ready; some assets were omitted: ${picture.warnings.join(" ")}`);
     } catch (error) {
-      if (current()) setExportMessage(error instanceof Error ? error.message : "The board image could not be prepared.");
+      if (current()) setExportMessage(error instanceof Error ? error.message : "PNG not prepared");
     } finally {
       if (current()) setExportPending(false);
     }
@@ -822,7 +822,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const downloadBoardExport = async (): Promise<void> => {
     if (exportBytes === null || exportFileName === null) return;
     if (imageExport === undefined) {
-      setExportMessage("This host does not support saving PNG exports.");
+      setExportMessage("PNG export unavailable");
       return;
     }
     const generation = exportGeneration.current;
@@ -836,15 +836,15 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         return;
       }
       if (!result.value) {
-        setExportMessage("Saving the PNG was canceled.");
+        setExportMessage("PNG not saved");
         return;
       }
       setExportOpen(false);
       setExportBytes(null);
       setExportFileName(null);
-      setExportMessage(imageExport.completion === "saved" ? `${exportFileName} was saved.` : `The download for ${exportFileName} was started by the browser.`);
+      setExportMessage(imageExport.completion === "saved" ? `Saved · ${exportFileName}` : `Download started · ${exportFileName}`);
     } catch (error) {
-      if (exportGeneration.current === generation) setExportMessage(error instanceof Error ? error.message : "The PNG could not be saved.");
+      if (exportGeneration.current === generation) setExportMessage(error instanceof Error ? error.message : "PNG not saved");
     } finally {
       if (exportGeneration.current === generation) setExportPending(false);
     }
@@ -860,7 +860,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     setImportPending(true);
     void pendingEdits.settle().then(() => importAsScene.call(doc)).then((result) => {
       if (!result.ok) setImportError(result.error.message);
-    }).catch(() => setImportError(`Could not import ${doc.identity.path}.`))
+    }).catch(() => setImportError(`Import failed · ${doc.identity.path}`))
       .finally(() => setImportPending(false));
   };
   const sceneControls = useRef<HTMLDivElement>(null);
@@ -964,7 +964,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     cancel: () => {
       if (shadeCorner !== null) { setShadeCorner(null); shadeSubmit.clearMessage(); }
       else if (colourPicker !== null) setColourPicker(null);
-      else if (arrivalPicking) finishArrival({ picked: false, message: "Arrival picking was cancelled. Nothing was changed." });
+      else if (arrivalPicking) finishArrival({ picked: false, message: "Arrival pick cancelled" });
       else if (pickingStart) { setPickingStart(false); setStartMessage(null); }
       else editor.cancel();
     },
@@ -1112,7 +1112,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
             <label><input type="checkbox" checked={exportShading} onChange={(event) => { setExportShading(event.currentTarget.checked); setExportBytes(null); setExportFileName(null); }} />Shading</label>
             <label><input type="checkbox" checked={exportLighting} onChange={(event) => { setExportLighting(event.currentTarget.checked); setExportBytes(null); setExportFileName(null); }} />Lighting</label>
           </fieldset>
-          {imageExport === undefined ? <p role="note">This host cannot save a PNG export.</p> : null}
+          {imageExport === undefined ? <p role="note">PNG export unavailable</p> : null}
           {exportMessage === null ? null : <p class="tkr-board-export-message" role={exportBytes === null ? "alert" : "status"}>{exportMessage}</p>}
           <CommandButton command="board.preparePng">
             {exportPending && exportBytes === null ? "Preparing PNG…" : "Prepare PNG"}
@@ -1138,10 +1138,10 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           scope={conflictCommands}
         />
       )}
-      {pickingStart ? <p class="tkr-board-note" role="status">Choose a board cell for the player start, or press Escape to cancel.</p> : null}
-      {arrivalPicking ? <p class="tkr-board-note" role="status">Choose the arrival cell on this board, or press Escape to cancel. Nothing is written here; apply the picked arrival in the interaction that opened this pick.</p> : null}
+      {pickingStart ? <p class="tkr-board-note" role="status">Choose start cell · Escape cancels</p> : null}
+      {arrivalPicking ? <p class="tkr-board-note" role="status">Choose arrival cell · Escape cancels · Not applied yet</p> : null}
       {startMessage === null ? null : <p class="tkr-board-note" role="status">{startMessage}</p>}
-      {colourPicker === null ? null : <p class="tkr-board-note" role="status">Click a rendered colour to use it as this image's transparent colour, or press Escape to cancel. Apply in the inspector to keep it.</p>}
+      {colourPicker === null ? null : <p class="tkr-board-note" role="status">Choose transparent colour · Escape cancels · Not applied yet</p>}
       {/* Story 30.3: one compact wrapping strip above the canvas. Every control is a registered command. */}
       <div class="tkr-board-controls">
       <CommandMenuButton class="tkr-board-mode-menu" commands={modes.map(modeCommand)} checks={modeChecks}
@@ -1216,23 +1216,23 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       </div>
       {state.mode === "tiles" && autoTiling ? <div class="tkr-board-notes">
         <p role="status" class="tkr-board-note tkr-board-autotile-note">
-          Autotiling is on for Draw and Erase, Fill and Rectangle on this board only. Each edit reshapes the 3 × 3 cells around it on the current layer{(snapshot.coordType & 1) !== 0 ? " (5 rows × 3 columns on a stacked isometric board)" : ""}, and one Undo takes it all back.
-          {shiftHeld ? " Shift is held: only cells of the set you are painting reshape, and erasing or painting an ordinary tile reshapes nothing." : " Hold Shift to reshape only the set you are painting."}
+          {shiftHeld ? "Autotiling · This set only" : "Autotiling · Shift limits set"}
         </p>
         {brush?.kind === "tile" && autotileBrushSource === null
-          ? <p class="tkr-board-note tkr-board-autotile-note" role="note">Autotiling is on, but the chosen tileset is not an autotile set (its file name does not start with AUTOTILES_ and it is not marked in the tileset browser). Draw paints it as an ordinary tile; nearby autotile sets still reshape around it.</p>
+          ? <p class="tkr-board-note tkr-board-autotile-note" role="note">Not autotile set · Paints ordinary tile</p>
           : null}
         {brush?.kind === "tile" && autotileBrushSource !== null && (/\.iso\d+$/i.test(brush.tile) !== ((snapshot.coordType & 3) !== 0))
-          ? <p class="tkr-board-note tkr-board-autotile-note" role="note">This {/\.iso\d+$/i.test(brush.tile) ? "isometric" : "square"} autotile set is on a {(snapshot.coordType & 3) !== 0 ? "isometric" : "square"} board. Painting still works, but the set's edges were drawn for the other tile shape.</p>
+          ? <p class="tkr-board-note tkr-board-autotile-note" role="note">{/\.iso\d+$/i.test(brush.tile) ? "Isometric" : "Square"} set · {(snapshot.coordType & 3) !== 0 ? "Isometric" : "Square"} board</p>
           : null}
         {brush?.kind === "tile" && autotileBrushSource !== null && brushSelection?.autotileTileCount !== undefined && legacyAutotileGaps(brushSelection.autotileTileCount).length > 0
-          ? <p class="tkr-board-note tkr-board-autotile-note" role="note">This set has {brushSelection.autotileTileCount} tiles, fewer than 52, so shapes {legacyAutotileGaps(brushSelection.autotileTileCount).join(", ")} have no tile and will draw as gaps. The tileset browser shows which shapes are missing.</p>
+          ? <p class="tkr-board-note tkr-board-autotile-note" role="note">Gaps will show · Missing shapes {legacyAutotileGaps(brushSelection.autotileTileCount).join(", ")}</p>
           : null}
       </div> : null}
       {cutAsk === null ? null : (
         <dialog ref={cutDialog} aria-labelledby={`${ids}-cut-title`} onClose={() => { cutAsk.answer(false); setCutAsk(null); }}>
           <h2 id={`${ids}-cut-title`}>Cut {cutAsk.count} {cutAsk.family}?</h2>
-          <p>Cutting copies them to the clipboard, removes them from the board and renumbers every later stored {cutAsk.family.slice(0, -1)} index. Undo restores them and their order.</p>
+          <p>Later {cutAsk.family} renumber.</p>
+          <p>Undo reverses this.</p>
           <form method="dialog">
             <button type="submit" value="cancel" autofocus>Cancel</button>
             <CommandButton command="board.confirmCut" class="tkr-board-cut-confirm">Cut and renumber</CommandButton>
@@ -1325,7 +1325,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           colourPicking={colourPicker !== null} onColourPixel={(colour) => { colourPicker?.(colour); setColourPicker(null); }}
           shade={{ ui: shadeUi, onUi: setShadeUi, submit: shadeSubmit.submit, onMessage: shadeSubmit.setMessage, disabled: readOnly }} />
         {picture === null ? (
-          <p class="tkr-board-preview-state" role="status">Drawing the board…</p>
+          <p class="tkr-board-preview-state" role="status">Drawing board…</p>
         ) : picture.ok ? (
           picture.warnings.length === 0 ? null : (
             <ul class="tkr-board-warnings" aria-label="Files the picture could not use">
@@ -1333,7 +1333,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
             </ul>
           )
         ) : (
-          <p class="tkr-board-preview-state" role="status">No picture: {picture.message}</p>
+          <p class="tkr-board-preview-state" role="status">No picture · {picture.message}</p>
         )}
       </div>
       {state.mode === "tiles" ? <HelpTip label="Board keys">
@@ -1364,7 +1364,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       </HelpTip>}
       {pending !== null && pending.kind === "corner" && pending.keyboard ? (
         <p class="tkr-board-note" role="status">
-          First corner at column {pending.anchor.x + 1}, row {pending.anchor.y + 1}. Move to the other corner and press Space, or Escape to cancel.
+          First corner {pending.anchor.x + 1}, {pending.anchor.y + 1} · Space finishes · Escape cancels
         </p>
       ) : null}
       {state.message === null ? null : (
@@ -1448,15 +1448,15 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           }}
         />
       <CommandButton command="board.paintBrush" class="tkr-board-brush">
-        {brushSelection?.boardTile === null || brushSelection === null ? "No board brush selected" : `Paint ${brushSelection.label} here`}
+        {brushSelection?.boardTile === null || brushSelection === null ? "No brush" : `Paint ${brushSelection.label} here`}
       </CommandButton>
       <CommandButton command="board.editArtwork" class="tkr-board-edit-artwork" />
-      {artworkError === null ? null : <p role="alert">The artwork was not opened: {artworkError}</p>}
-      <HelpTip label="Painting from the keyboard"><p class="tkr-board-brush-note" role="note">Choosing a brush only changes the retained selection. This action paints one cell on this board only.</p></HelpTip>
+      {artworkError === null ? null : <p role="alert">Artwork not opened · {artworkError}</p>}
+      <HelpTip label="Painting from the keyboard"><p class="tkr-board-brush-note" role="note">Paints one cell</p></HelpTip>
       </div>
       {refusal === null ? null : (
         <p id={`${ids}-error`} class="tkr-board-error" role="alert">
-          The tile was not changed: {refusal}
+          Tile unchanged · {refusal}
         </p>
       )}
       <CommandButton command="board.save" data-editor-save="true" class="tkr-board-save">Save</CommandButton>

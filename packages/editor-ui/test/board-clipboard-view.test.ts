@@ -178,7 +178,7 @@ test("a partial set of points is refused with a message and the board and clipbo
   const bytes = s.doc.serialize();
   await act(() => button(s, ".tkr-board-clipboard-copy").click());
   await settle();
-  match(message(s), /partial set of points/);
+  match(message(s), /^Select every point · Board unchanged$/);
   equal(s.host.clipboardText, "sentinel");
   deepEqual(s.doc.serialize(), bytes);
   s.dispose();
@@ -208,10 +208,10 @@ test("a host without a clipboard says so instead of keeping a private copy", asy
   await act(() => button(s, ".tkr-board-select-all").click());
   await act(() => button(s, ".tkr-board-clipboard-copy").click());
   await settle();
-  match(message(s), /cannot reach the system clipboard/);
+  match(message(s), /^Clipboard unavailable · Board unchanged$/);
   await act(() => button(s, ".tkr-board-clipboard-paste").click());
   await settle();
-  match(message(s), /cannot reach the system clipboard/);
+  match(message(s), /^Clipboard unavailable · Board unchanged$/);
   deepEqual(s.doc.serialize(), bytes);
   s.dispose();
 });
@@ -231,7 +231,7 @@ test("the clipboard shortcuts work from a select-point checkbox, while a text fi
   await act(() => box.click());
   await settle();
   await press(s, { key: "c", ctrlKey: true }, box);
-  match(message(s), /partial set of points/);
+  match(message(s), /^Select every point · Board unchanged$/);
   // A field that takes typed text keeps Ctrl+V: the board does not paste behind it.
   await mode(s, "tiles");
   const field = s.el.querySelector<HTMLInputElement>('input[type="text"]');

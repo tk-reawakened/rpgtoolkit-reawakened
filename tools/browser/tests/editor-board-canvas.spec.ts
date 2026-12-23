@@ -477,7 +477,7 @@ test("production browser board export downloads the current view and full board 
   const viewPath = await viewDownload.path();
   if (viewPath === null) throw new Error("The browser did not provide the exported PNG file");
   const viewPng = readFileSync(viewPath);
-  await expect(page.locator(".tkr-board-export-message")).toHaveText("The download for export-proof.png was started by the browser.");
+  await expect(page.locator(".tkr-board-export-message")).toHaveText("Download started · export-proof.png");
   expect([...viewPng.subarray(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
   const viewHeader = new DataView(viewPng.buffer, viewPng.byteOffset, viewPng.byteLength);
   expect(viewHeader.getUint32(16)).toBe(canvasWidth);

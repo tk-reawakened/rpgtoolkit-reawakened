@@ -330,7 +330,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     pendingOverlapMoved = false;
     if (!overlapBoardIsCurrent()) {
       clearOverlap();
-      publish({ overlap: [], pending: null, message: { kind: "info", text: "The board changed while choosing an overlapping object. Choose it again." } });
+      publish({ overlap: [], pending: null, message: { kind: "info", text: "Board changed · Choose again" } });
       return;
     }
     publish({ overlap: [...candidates], pending: null });
@@ -342,7 +342,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     const object = options.board()[staged.target.kind][staged.target.index];
     if (!overlapBoardIsCurrent() || object === undefined) {
       clearOverlap();
-      publish({ overlap: [], pending: null, message: { kind: "info", text: "The board changed before the drag began. Select the object again." } });
+      publish({ overlap: [], pending: null, message: { kind: "info", text: "Board changed · Select again" } });
       return false;
     }
     if (guideLocked(staged.target.kind, object)) {
@@ -365,8 +365,8 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       return { ok: false, rejection: { reason: "invalid", message: outcome.message } };
     }
     if (outcome.cells.length === 0 && (outcome.shades === undefined || outcome.shades.length === 0) && (outcome.shadeCells === undefined || outcome.shadeCells.length === 0)) {
-      publish({ pending: null, message: { kind: "info", text: "Nothing changed: those cells already show that." } });
-      return { ok: false, rejection: { reason: "invalid", message: "Those cells already show that.", unchanged: true } };
+      publish({ pending: null, message: { kind: "info", text: "No change" } });
+      return { ok: false, rejection: { reason: "invalid", message: "No change", unchanged: true } };
     }
     publish({ pending: null, busy: true, message: null });
     let result: ApplyResult;
@@ -383,7 +383,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       result = { ok: false, rejection: { reason: "invalid", message: thrown instanceof Error ? thrown.message : String(thrown) } };
     }
     if (!result.ok) {
-      publish({ busy: false, message: result.rejection.unchanged === true ? { kind: "info", text: result.rejection.message } : { kind: "error", text: `Nothing was changed: ${result.rejection.message}` } });
+      publish({ busy: false, message: result.rejection.unchanged === true ? { kind: "info", text: result.rejection.message } : { kind: "error", text: `Board unchanged · ${result.rejection.message}` } });
       return result;
     }
     publish({ busy: false, message: null });
@@ -395,11 +395,11 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
   const needTile = (): string | null => {
     const brush = options.brush();
     if (brush === null) {
-      error("Choose a tile in the tileset browser first.");
+      error("Choose brush first");
       return null;
     }
     if (brush.kind !== "tile") {
-      error("This tool needs a single tile. Choose a tile or an animated tile in the tileset browser.");
+      error("Choose single tile");
       return null;
     }
     return brush.tile;
@@ -425,7 +425,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     const enabled = options.autotileEnabled?.() === true;
     if (tool === "draw") {
       const brush = options.brush();
-      if (brush === null) return error("Choose a tile in the tileset browser first.");
+      if (brush === null) return error("Choose brush first");
       if (brush.kind === "stamp") {
         await commit("stamp", stampCells(board, layer, brush.stamp, cell));
         return;
@@ -460,11 +460,11 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     } else if (tool === "dropper") {
       const tile = boardTileAt(board, layer, cell.x, cell.y);
       if (tile === null || tile === "") {
-        publish({ pending: null, message: { kind: "info", text: "That cell is empty, so there is no tile to pick." } });
+        publish({ pending: null, message: { kind: "info", text: "Empty cell" } });
       } else if (options.pickTile(tile)) {
-        publish({ pending: null, message: { kind: "info", text: `Picked ${tile} as the brush.` } });
+        publish({ pending: null, message: { kind: "info", text: `Brush picked · ${tile}` } });
       } else {
-        publish({ pending: null, message: { kind: "error", text: `${tile} is not in a tileset the browser can show, so it cannot be the brush.` } });
+        publish({ pending: null, message: { kind: "error", text: `Tile unavailable · ${tile}` } });
       }
     }
   };
@@ -491,7 +491,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
 
   const moveSelection = async (dx: number, dy: number, copy: boolean): Promise<void> => {
     const selection = state.selection;
-    if (selection === null) return error("Select some cells first.");
+    if (selection === null) return error("Select cells first");
     const changed = await commit(copy ? "copy" : "move", moveCells(options.board(), selection.layer, selection.rect, dx, dy, copy));
     if (changed) {
       const { x0, y0, x1, y1 } = selection.rect;
@@ -507,7 +507,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     ({ [kind]: records }) as SetBoardFieldsCommand["fields"];
   const guideLocked = (kind: BoardObjectKind, object: BoardObject): boolean => state.lockedGuides.includes(boardObjectGuide(kind, object));
   const refuseLockedEdit = (guide: BoardGuideGroup): false => {
-    publish({ pending: null, message: { kind: "error", text: `This ${guide} guide is locked in this view. Unlock it before editing, moving, removing, or reshaping it.` } });
+    publish({ pending: null, message: { kind: "error", text: "Unlock group first" } });
     return false;
   };
   const commitObjects = async (fields: SetBoardFieldsCommand["fields"], selection = state.objectSelection, group: readonly number[] = [], precondition?: BoardPrecondition): Promise<boolean> => {
@@ -523,7 +523,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     try {
       const result = await options.apply({ type: "set-board-fields", ...(precondition === undefined ? {} : { precondition }), fields });
       if (!result.ok) {
-        error(`Nothing was changed: ${result.rejection.message}`);
+        error(`Board unchanged · ${result.rejection.message}`);
         return false;
       }
       const kept = selection !== null && selection.kind === state.objectSelection?.kind && selection.index === state.objectSelection.index;
@@ -751,21 +751,21 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     const locked = lockedGuide !== null && state.lockedGuides.includes(lockedGuide);
     publish({ overlap: [], objectSelection: { kind: state.mode, index }, pointSelection: indices,
       pending: modifiers.shift === true || locked ? null : { kind: "object-move", anchor: pixel, delta: { x: 0, y: 0 } },
-      message: lockedGuide === null || !locked ? null : { kind: "error", text: `This ${lockedGuide} guide is locked in this view. Unlock it before editing, moving, removing, or reshaping it.` } });
+      message: lockedGuide === null || !locked ? null : { kind: "error", text: "Unlock group first" } });
   };
 
   // Board clipboard (T-28): the system clipboard holds one versioned JSON document; nothing here keeps a private copy.
   const singular = (kind: BoardObjectKind): string => kind.slice(0, -1);
   const hostClipboard = (): ClipboardService | null => {
     if (options.clipboard === undefined) {
-      error("This host cannot reach the system clipboard, so copy, cut and paste are not available here. The board is unchanged.");
+      error("Clipboard unavailable · Board unchanged");
       return null;
     }
     return options.clipboard;
   };
   const lightsRefused = (verb: string): boolean => {
     if (options.lightsActive?.() !== true) return false;
-    error(`Lights cannot be ${verb}. Add or remove them in the Lights list, or convert a light to shading and use the shaded cells. Nothing was changed.`);
+    error(`Lights cannot be ${verb} · Board unchanged`);
     return true;
   };
   type ClipSource = {
@@ -781,7 +781,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     const board = options.board();
     if (state.mode === "tiles") {
       const selection = state.selection;
-      if (selection === null) return { ok: false, message: "Select some cells first (the Select tool, or Select all)." };
+      if (selection === null) return { ok: false, message: "Select cells first" };
       const made = copyRegion(board, selection.layer, selection.rect);
       if (!made.ok) return made;
       const cells: { layer: number; x: number; y: number; tile: string }[] = [];
@@ -803,28 +803,28 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     const kind = state.mode;
     const selected = state.objectSelection;
     const indices = state.objectGroup.length > 0 ? state.objectGroup : selected === null ? [] : [selected.index];
-    if (indices.length === 0) return { ok: false, message: `Select a whole ${singular(kind)} first.` };
+    if (indices.length === 0) return { ok: false, message: `Select whole ${singular(kind)}` };
     if (verb === "cut" && state.lockedGuides.length > 0) {
       for (const index of indices) {
         const object = board[kind][index];
         if (object !== undefined && guideLocked(kind, object)) {
-          return { ok: false, message: `This ${boardObjectGuide(kind, object)} guide is locked in this view. Unlock it before cutting it.` };
+          return { ok: false, message: "Unlock group first" };
         }
       }
     }
     const primary = selectedObject();
     if (primary !== null && "points" in primary && state.pointSelection.length > 0 && state.pointSelection.length < primary.points.length) {
-      return { ok: false, message: `Only some of a ${singular(kind)}'s points are selected, and a partial set of points cannot be ${verb}. Select all of its points or none of them. Nothing was changed.` };
+      return { ok: false, message: "Select every point · Board unchanged" };
     }
     const made = copyObjects(board, kind, indices);
     if (!made.ok) return made;
     return { ok: true, clip: made.value, region: null, indices, precondition: { [kind]: board[kind] } as BoardPrecondition };
   };
   const describeClip = (clip: BoardClip, verb: string): string => {
-    if (clip.kind === "objects") return `${verb} ${clip.objects.length} ${clip.objects.length === 1 ? singular(clip.family) : clip.family}.`;
+    if (clip.kind === "objects") return `${verb} ${clip.objects.length} ${clip.objects.length === 1 ? singular(clip.family) : clip.family}`;
     const cells = clip.tiles.filter((tile) => tile !== null).length;
-    const shading = clip.shades !== null ? " with their shading" : options.board().shadeLayers.length > 1 ? " (this board has more than one shading layer, so only the tiles)" : "";
-    return `${verb} ${cells} ${cells === 1 ? "cell" : "cells"}${shading}.`;
+    const shading = clip.shades !== null ? " · With shading" : options.board().shadeLayers.length > 1 ? " · Shading skipped" : "";
+    return `${verb} ${cells} ${cells === 1 ? "cell" : "cells"}${shading}`;
   };
   const copyToClipboard = async (): Promise<boolean> => {
     if (lightsRefused("copied")) return false;
@@ -833,7 +833,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     const service = hostClipboard();
     if (service === null) return false;
     const wrote = await service.writeText(serializeClip(made.clip));
-    if (!wrote.ok) { error(`Nothing was copied: ${wrote.error.message}`); return false; }
+    if (!wrote.ok) { error(`Nothing copied · ${wrote.error.message}`); return false; }
     info(describeClip(made.clip, "Copied"));
     return true;
   };
@@ -858,16 +858,16 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     if (service === null) return false;
     if (source.clip.kind === "objects") {
       const removal = { family: source.clip.family, count: source.clip.objects.length };
-      if (!(await confirmRemoval(removal))) { info("Cut cancelled. Nothing was changed."); return false; }
+      if (!(await confirmRemoval(removal))) { info("Cut cancelled"); return false; }
       if (state.busy) return false;
       if (lightsRefused("cut")) return false;
-      if (!stillHolds(source)) { error("The board changed while the cut was being asked about, so the copied selection is not the same any more. Nothing was cut. Select it again."); return false; }
+      if (!stillHolds(source)) { error("Board changed · Nothing cut · Select again"); return false; }
     }
     const wrote = await service.writeText(serializeClip(source.clip));
-    if (!wrote.ok) { error(`Nothing was cut: ${wrote.error.message}`); return false; }
+    if (!wrote.ok) { error(`Nothing cut · ${wrote.error.message}`); return false; }
     if (state.busy) return false;
     if (lightsRefused("cut")) return false;
-    if (!stillHolds(source)) { error("The board changed while the cut was being written, so the copied selection is not the same any more. Nothing was cut. Select it again."); return false; }
+    if (!stillHolds(source)) { error("Board changed · Nothing cut · Select again"); return false; }
     const board = options.board();
     if (source.clip.kind === "region" && source.region !== null) {
       const edit = clearRegion(board, source.region.layer, source.region.rect);
@@ -881,7 +881,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       const changed = await commitObjects(objectFields(family, board[family].filter((_, index) => !taken.has(index))), null, [], source.precondition);
       if (changed) {
         publish({ pointSelection: [] });
-        info(`${describeClip(source.clip, "Cut")} Later ${family} were renumbered; undo restores them.`);
+        info(`${describeClip(source.clip, "Cut")} · Later ${family} renumbered`);
       }
       return changed;
     }
@@ -893,16 +893,16 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     const service = hostClipboard();
     if (service === null) return false;
     const read = await service.readText();
-    if (!read.ok) { error(`Nothing was pasted: ${read.error.message}`); return false; }
+    if (!read.ok) { error(`Nothing pasted · ${read.error.message}`); return false; }
     // Reading the clipboard awaited: the user may have started something else, or turned to the lights.
-    if (state.busy) { error("Another edit is being applied, so nothing was pasted."); return false; }
+    if (state.busy) { error("Edit in progress · Nothing pasted"); return false; }
     if (lightsRefused("pasted")) return false;
     const parsed = parseClip(read.value);
-    if (!parsed.ok) { error(`${parsed.message} Nothing was changed.`); return false; }
+    if (!parsed.ok) { error(`Nothing pasted · ${parsed.message}`); return false; }
     const clip = parsed.value;
     const board = options.board();
     if (clip.kind === "region") {
-      if (state.mode !== "tiles") { error("The clipboard holds a region of cells. Switch to Tiles (1) to paste it. Nothing was changed."); return false; }
+      if (state.mode !== "tiles") { error("Nothing pasted · Switch to Tiles"); return false; }
       const { layer, cursor } = state;
       // The cursor is the anchor; a clip that cannot fit there (a rotated-isometric selection whose bounding box starts on a
       // cell with no place on the picture, or the whole grid) pastes where it was copied from instead.
@@ -924,14 +924,14 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       if (settled) publish({ selection: sparse ? null : { layer, rect: { x0: anchor.x, y0: anchor.y, x1: anchor.x + clip.width - 1, y1: anchor.y + clip.height - 1 } } });
       const moved = anchor.x !== cursor.x || anchor.y !== cursor.y;
       const where = `column ${anchor.x + 1}, row ${anchor.y + 1}`;
-      const note = `${moved ? ` It did not fit at the cursor, so it went back where it was copied from (${where}).` : ""}${sparse ? " The copied region has gaps, so no cells are selected; select the cells you want to copy or cut." : ""}`;
+      const note = `${moved ? ` · Moved to source ${where}` : ""}${sparse ? " · Gaps left unselected" : ""}`;
       if (result.ok) info(`${describeClip(clip, "Pasted")}${note}`);
-      else if (settled) info(`${moved ? `Nothing changed: those cells at ${where} already show that.` : "Nothing changed: those cells already show that."}${sparse ? " The copied region has gaps, so no cells are selected; select the cells you want to copy or cut." : ""}`);
+      else if (settled) info(`${moved ? `No change · Source ${where}` : "No change"}${sparse ? " · Gaps left unselected" : ""}`);
       return result.ok;
     }
     if (state.mode !== clip.family) {
       const modes = ["tiles", "vectors", "programs", "sprites", "images"];
-      error(`The clipboard holds ${clip.family}. Switch to ${clip.family[0]!.toUpperCase()}${clip.family.slice(1)} (${modes.indexOf(clip.family) + 1}) to paste them. Nothing was changed.`);
+      error(`Nothing pasted · Switch to ${clip.family[0]!.toUpperCase()}${clip.family.slice(1)}`);
       return false;
     }
     const records = pasteObjects(board, clip);
@@ -940,7 +940,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     const group = clip.objects.length > 1 ? clip.objects.map((_, index) => first + index) : [];
     // Appending to the family this editor read only: a stale copy must not overwrite what another view added meanwhile.
     const changed = await commitObjects(objectFields(clip.family, records.value), { kind: clip.family, index: first }, group, { [clip.family]: board[clip.family] } as BoardPrecondition);
-    if (changed) info(`${describeClip(clip, "Pasted")} They keep their position and layer; use Select to move them.`);
+    if (changed) info(`${describeClip(clip, "Pasted")} · Original position kept`);
     return changed;
   };
 
@@ -986,7 +986,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     setTool(tool) {
       if (tool === state.tool && state.pending === null) return;
       if (state.mode !== "tiles" && (tool === "flood" || tool === "erase" || tool === "dropper")) {
-        return info("Flood fill, Erase and Dropper are tile tools. Use point actions or the object inspector in this mode.");
+        return info("Tiles mode only");
       }
       lastPixel = null;
       clearOverlap();
@@ -1014,7 +1014,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       if (!state.overlap.some((candidate) => candidate.kind === target.kind && candidate.index === target.index)) return;
       if (!overlapBoardIsCurrent()) {
         clearOverlap();
-        publish({ overlap: [], pending: null, message: { kind: "info", text: "The board changed while choosing an overlapping object. Choose it again." } });
+        publish({ overlap: [], pending: null, message: { kind: "info", text: "Board changed · Choose again" } });
         return;
       }
       editor.selectTarget(target);
@@ -1070,7 +1070,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     async finishObjectPath(open) {
       const pending = state.pending;
       if (pending?.kind !== "object-path" || !polygonMode()) return false;
-      if (pending.points.length < 2) { error("A region needs at least two points. Add another point or press Escape."); return false; }
+      if (pending.points.length < 2) { error("Two points minimum"); return false; }
       const kind = state.mode as "vectors" | "programs";
       if (pending.resume === null) return appendObject(kind, pending.points[0]!, pending.points, open ? 0 : -1);
       const object = options.board()[kind][pending.resume];
@@ -1097,7 +1097,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
         const next = object.points[nextIndex]!;
         points.push({ x: Math.round((point.x + next.x) / 2), y: Math.round((point.y + next.y) / 2) });
       }
-      if (points.length === object.points.length) { info("Select both ends of a segment to subdivide it."); return false; }
+      if (points.length === object.points.length) { info("Select segment ends"); return false; }
       const changed = await replaceObject({ ...object, points });
       if (changed) publish({ pointSelection: [] });
       return changed;
@@ -1105,12 +1105,12 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     async deletePoints() {
       const object = selectedObject();
       if (object === null || !("points" in object) || state.pointSelection.length === 0) {
-        info("Select region points. Or: Object storage → Remove slot.");
+        info("Select region points · Or Remove slot");
         return false;
       }
       const selected = new Set(state.pointSelection);
       const points = object.points.filter((_, index) => !selected.has(index));
-      if (points.length < 2) { error("Two points minimum. Or: Object storage → Remove slot."); return false; }
+      if (points.length < 2) { error("Two points minimum · Or Remove slot"); return false; }
       const changed = await replaceObject({ ...object, points });
       if (changed) publish({ pointSelection: [] });
       return changed;
@@ -1122,7 +1122,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
     },
     setLayerVisible(layer, visible) {
       if (!visible && layer === state.layer) {
-        error("The current layer cannot be hidden. Choose another layer first.");
+        error("Choose another layer");
         return false;
       }
       const hidden = visible ? state.hidden.filter((index) => index !== layer) : state.hidden.includes(layer) ? state.hidden : [...state.hidden, layer].sort((a, b) => a - b);
@@ -1188,11 +1188,11 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
       const tool = state.tool;
       if (tool === "scroll") return publish({ pending: { kind: "pan", from: screen }, message: null });
       if (tool === "zoom") return modifiers.shift === true || modifiers.alt === true ? editor.zoomOut(screen) : editor.zoomIn(screen);
-      if (cell === null) return publish({ message: { kind: "info", text: "That place is not on the board." } });
+      if (cell === null) return publish({ message: { kind: "info", text: "Outside board" } });
       publish({ cursor: cell, hover: cell });
       if (tool === "draw") {
         const brush = options.brush();
-        if (brush === null) return error("Choose a tile in the tileset browser first.");
+        if (brush === null) return error("Choose brush first");
         if (brush.kind === "stamp") return publish({ pending: { kind: "stamp", at: cell }, message: null });
         strokeKeys = new Set([key(cell)]);
         strokeVisits = [cell];
@@ -1360,7 +1360,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
         else startCorner(cursor, modifiers, true);
         return;
       }
-      if (tool === "scroll") return info("The Scroll tool moves the view with the pointer; use the arrow keys on the cell grid to move around.");
+      if (tool === "scroll") return info("Use arrow keys");
       if (tool === "zoom") return modifiers.shift === true || modifiers.alt === true ? editor.zoomOut() : editor.zoomIn();
       await place(tool, cursor, modifiers);
     },
@@ -1381,10 +1381,10 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
         const indices = board[kind].flatMap((object, index) => objectVisible(kind, object) ? [index] : []);
         // Nothing to select clears what was selected: a hidden earlier selection must never be copied or cut by accident.
         if (indices.length === 0) {
-          publish({ objectSelection: null, objectGroup: [], pointSelection: [], pending: null, message: { kind: "info", text: `There are no visible ${kind} on this layer, so nothing was selected.` } });
+          publish({ objectSelection: null, objectGroup: [], pointSelection: [], pending: null, message: { kind: "info", text: `No visible ${kind}` } });
           return;
         }
-        publish({ objectSelection: { kind, index: indices[0]! }, objectGroup: indices, pointSelection: [], pending: null, message: { kind: "info", text: `Selected ${indices.length} ${kind}.` } });
+        publish({ objectSelection: { kind, index: indices[0]! }, objectGroup: indices, pointSelection: [], pending: null, message: { kind: "info", text: `${indices.length} ${kind} selected` } });
         return;
       }
       if (board.grid.width === 0 || board.grid.height === 0) return;
@@ -1403,7 +1403,7 @@ export function createBoardEditor(options: BoardEditorOptions): BoardEditor {
         return;
       }
       const selection = state.selection;
-      if (selection === null) return error("Select some cells first.");
+      if (selection === null) return error("Select cells first");
       const board = options.board();
       const cells: Cell[] = [];
       for (let y = selection.rect.y0; y <= selection.rect.y1; y += 1) for (let x = selection.rect.x0; x <= selection.rect.x1; x += 1) cells.push({ x, y });

@@ -122,12 +122,11 @@ test("the Autotile toggle starts off, follows A, and says what it does while on"
   await keyboard(s, { key: "a" });
   equal(toggle(s).getAttribute("aria-pressed"), "true");
   match(toggle(s).textContent ?? "", /Autotile \(A\): on/);
-  match(text(s), /Autotiling is on for Draw and Erase, Fill and Rectangle on this board only/);
-  match(text(s), /Hold Shift to reshape only the set you are painting/);
+  match(text(s), /Autotiling · Shift limits set/);
   await act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", shiftKey: true })); });
-  match(text(s), /Shift is held: only cells of the set you are painting reshape/);
+  match(text(s), /Autotiling · This set only/);
   await act(() => { window.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", shiftKey: false })); });
-  match(text(s), /Hold Shift to reshape only/);
+  match(text(s), /Autotiling · Shift limits set/);
   s.dispose();
 });
 
@@ -135,11 +134,11 @@ test("a recognised set paints and reshapes through the view; an ordinary set is 
   const s = await setup();
   await keyboard(s, { key: "a" });
   await choose(s, "Tiles\\village.tst3");
-  ok(notes(s).some((note) => /not an autotile set/.test(note)), "the ordinary set is named as such");
+  ok(notes(s).some((note) => /Not autotile set/.test(note)), "the ordinary set is named as such");
   await click(s, s.centre);
   equal(tileAt(s, s.centre), "Tiles\\village.tst3");
   await choose(s, "Tiles\\AUTOTILES_village.tst3", undefined, { autotileTileCount: 52 });
-  equal(notes(s).filter((note) => /not an autotile set|fewer than 52/.test(note)).length, 0);
+  equal(notes(s).filter((note) => /Not autotile set|Missing shapes/.test(note)).length, 0);
   await click(s, { x: s.centre.x + 1, y: s.centre.y + 1 });
   await click(s, { x: s.centre.x + 2, y: s.centre.y + 1 });
   equal(tileAt(s, { x: s.centre.x + 1, y: s.centre.y + 1 }), "Tiles\\AUTOTILES_village.tst48");
@@ -153,8 +152,8 @@ test("a set in a sub-folder is recognised in any letter case, and a short set na
   await keyboard(s, { key: "a" });
   await choose(s, "Tiles\\nested\\autotiles_Marsh.tst1", undefined, { autotileTileCount: 9 });
   const shown = notes(s).join(" ");
-  match(shown, /fewer than 52, so shapes 10, 11, 12/);
-  ok(!/not an autotile set/.test(shown));
+  match(shown, /Gaps will show · Missing shapes 10, 11, 12/);
+  ok(!/Not autotile set/.test(shown));
   await click(s, s.centre);
   equal(tileAt(s, s.centre), "Tiles\\nested\\autotiles_Marsh.tst51");
   s.dispose();
@@ -172,7 +171,7 @@ for (const { name, system, source, extension } of [
     ok(firstTile, "the real source metadata is loaded into the tileset browser");
     await act(() => { firstTile.click(); });
     await settle();
-    match(notes(s).join(" "), new RegExp(`${extension === "iso" ? "isometric" : "square"} autotile set is on a ${system === "2d" ? "square" : "isometric"} board`));
+    match(notes(s).join(" "), new RegExp(`${extension === "iso" ? "Isometric" : "Square"} set · ${system === "2d" ? "Square" : "Isometric"} board`));
     await click(s, s.centre);
     ok(tileAt(s, s.centre).endsWith(`AUTOTILES_village.${extension}51`), "the warning does not disable paint");
     s.dispose();
@@ -298,7 +297,7 @@ test("dropping a tile from the selected short set retains same-source warning me
   await act(() => { s.el.querySelector<HTMLButtonElement>('[data-tool="dropper"]')!.click(); });
   await click(s, s.centre);
   equal(s.session.getSnapshot().selection?.autotileTileCount, 9);
-  match(notes(s).join(" "), /fewer than 52/);
+  match(notes(s).join(" "), /Missing shapes/);
   s.dispose();
 });
 
@@ -313,6 +312,6 @@ test("dropping from a different tileset reads its actual count instead of keepin
   await click(s, s.centre);
   equal(s.session.getSnapshot().selection?.reference, "Tiles\\village.tst1");
   equal(s.session.getSnapshot().selection?.autotileTileCount, 2);
-  match(notes(s).join(" "), /fewer than 52, so shapes 3, 4, 5/);
+  match(notes(s).join(" "), /Missing shapes 3, 4, 5/);
   s.dispose();
 });
