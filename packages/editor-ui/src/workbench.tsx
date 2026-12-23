@@ -291,7 +291,7 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
     if (side !== "bottom" && !sidePanels.some((panel) => panel.visible)) {
       const groups = [...new Set(sidePanels.flatMap((panel) => panel.group === undefined ? [] : [panel.group]))];
       return (
-        <CommandScope commands={commands} as="div" class="tkr-dock-rail" role="toolbar" aria-orientation="vertical" aria-label={`Collapsed ${SIDE_WORDS[side]}`}>
+        <CommandScope commands={commands} as="div" class="tkr-dock-rail" role="group" aria-label={`Collapsed ${SIDE_WORDS[side]}`}>
           {toShow.map((panel) => <CommandButton key={`show-${panel.id}`} command={`workbench.showPanel.${commandPart(panel.id)}`} display="icon" class="tkr-dock-show-btn" />)}
           {groups.map((group) => <Fragment key={group}>{railActions?.[group]}</Fragment>)}
           {collapseHere}

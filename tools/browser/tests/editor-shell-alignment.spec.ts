@@ -65,3 +65,60 @@ for (const deviceScaleFactor of [1, 2]) test.describe(`at ${deviceScaleFactor}x`
     expect(Math.abs(layer!.middle - zoom!.middle), "Layer is level with the icons beside it").toBeLessThanOrEqual(1);
   });
 });
+
+test.describe("with a notice and many tabs", () => {
+  test("the split button keeps a tab's height, every tab can be reached, and the current tab's ring is whole (#5319)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 880, height: 800 });
+    await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
+    await page.goto("/tools/browser/editor-web/index.html");
+    await page.getByRole("button", { name: "New project…" }).press("Enter");
+    const wizard = page.getByRole("dialog", { name: "New project" });
+    await wizard.getByLabel("Game name").fill("Notice");
+    await wizard.getByLabel("BASIC DEMO! adventure").check();
+    await wizard.getByRole("button", { name: "Create project" }).press("Enter");
+    const title = page.getByLabel("Game title");
+    await expect(title).toBeVisible({ timeout: 60_000 });
+    const files = page.getByRole("group", { name: "Boards" }).locator("button.tkr-game-file");
+    const count = Math.min(await files.count(), 12);
+    for (let index = 0; index < count; index += 1) {
+      await files.nth(index).click();
+      await expect(page.getByRole("tab", { selected: true })).toHaveCount(1);
+    }
+    const strip = page.locator(".tkr-tabs-strip");
+    await expect(page.locator(".tkr-tab")).toHaveCount(count + 1);
+    expect(await strip.evaluate((element) => element.scrollWidth > element.clientWidth), "the tabs do not all fit").toBe(true);
+    const heights = async (): Promise<void> => {
+      const [editor] = await edges(page, ".tkr-editor");
+      const tabs = await edges(page, ".tkr-tab");
+      const [split] = await edges(page, ".tkr-split-commands button");
+      expect(Math.abs(split!.top - tabs[0]!.top)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(split!.bottom - tabs[0]!.bottom), "the split button ends with the tabs").toBeLessThanOrEqual(0.5);
+      const notice = await page.locator(".tkr-tabs-notice").evaluateAll((items) => items.map((item) => item.getBoundingClientRect()).map(({ top, bottom }) => ({ top, bottom })));
+      if (notice[0] !== undefined) expect(Math.abs(notice[0].top - tabs[0]!.bottom)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(editor!.top - 1 - (notice[0]?.bottom ?? tabs[0]!.bottom))).toBeLessThanOrEqual(0.5);
+    };
+    await heights();
+    const [tall] = await edges(page, ".tkr-tab");
+
+    await page.getByRole("tab", { selected: true }).focus();
+    await page.keyboard.press("Home");
+    await expect(title).toBeVisible();
+    await title.fill("Changed");
+    await title.press("Tab");
+    await page.getByRole("button", { name: /^Close Main\/.*\.gam/ }).first().click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.locator(".tkr-tabs-notice")).toContainText("was not closed");
+    await heights();
+    const [same] = await edges(page, ".tkr-tab");
+    expect(Math.abs((same!.bottom - same!.top) - (tall!.bottom - tall!.top)), "the notice does not change the tabs").toBeLessThanOrEqual(0.5);
+
+    const active = page.locator(".tkr-tab-active");
+    const bar = (): Promise<{ top: string; left: string }> => active.evaluate((element) => { const style = getComputedStyle(element, "::after"); return { top: style.top, left: style.left }; });
+    await page.locator("body").click({ position: { x: 1, y: 1 } });
+    expect(await bar()).toEqual({ top: "0px", left: "0px" });
+    await active.focus();
+    await page.keyboard.press("Shift");
+    expect(await bar(), "the bar is inside the 2 px ring").toEqual({ top: "2px", left: "2px" });
+  });
+});
