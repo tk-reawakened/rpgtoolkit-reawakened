@@ -9,6 +9,7 @@ async function openFile(page: Page, name: string): Promise<void> {
 }
 
 test("the left drawer folds its Game list, marks the open file, uses its full width and keeps its size (#5001, #5002, #5007)", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "dark" });
   await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
@@ -18,7 +19,8 @@ test("the left drawer folds its Game list, marks the open file, uses its full wi
   await wizard.getByLabel("Game name").fill("Drawer");
   await wizard.getByLabel("BASIC DEMO! adventure").check();
   await wizard.getByRole("button", { name: "Create project" }).press("Enter");
-  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 20_000 });
+  // Copying the whole demo game into browser storage took over 20 s on a busy CI runner.
+  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 60_000 });
 
   const drawer = page.locator(".tkr-dock-left");
   const game = drawer.getByRole("region", { name: "Game", exact: true });
