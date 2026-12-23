@@ -44,17 +44,18 @@ async function readBoardFile(page: Page, folder: string): Promise<Result<Board>>
   return readBoard(new BinaryReader(Uint8Array.from(bytes)));
 }
 
-/** A cheap fingerprint of the canvas pixels, enough to prove the picture changed. */
+/**
+ * A cheap fingerprint of the canvas pixels, enough to prove the picture changed. It is worked out in the page: copying
+ * every pixel value to the test for each poll took longer than the poll's own timeout on a busy CI machine (#5276).
+ */
 async function canvasHash(canvas: Locator): Promise<number> {
-  const data = await canvas.evaluate((element) => {
-    const context = (element as HTMLCanvasElement).getContext("2d");
-    if (context === null) return [];
-    const { data } = context.getImageData(0, 0, (element as HTMLCanvasElement).width, (element as HTMLCanvasElement).height);
-    return Array.from(data);
+  return canvas.evaluate((element) => {
+    const { width, height } = element as HTMLCanvasElement;
+    const data = (element as HTMLCanvasElement).getContext("2d")?.getImageData(0, 0, width, height).data ?? [];
+    let hash = 2166136261;
+    for (let at = 0; at < data.length; at += 16) hash = Math.imul(hash ^ data[at]!, 16777619);
+    return hash >>> 0;
   });
-  let hash = 2166136261;
-  for (let at = 0; at < data.length; at += 16) hash = Math.imul(hash ^ data[at]!, 16777619);
-  return hash >>> 0;
 }
 
 async function hasColour(canvas: Locator, rgb: readonly [number, number, number]): Promise<boolean> {
