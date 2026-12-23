@@ -34,6 +34,8 @@ before(async () => {
 
 after(() => GlobalRegistrator.unregister());
 
+const VISITING = { canReturn: true, stack: [{ originPath: "Main/example.gam", targetPath: PATH, originViewKey: null }] };
+
 interface Setup {
   readonly doc: BoardDocument;
   readonly root: HTMLElement;
@@ -282,6 +284,20 @@ test("board links and thread programs open through commands with their current v
   thread.click();
   await act(async () => { await Promise.resolve(); });
   deepEqual(opened, ["second.brd", "second.prg", "idle.prg"]);
+});
+
+test("Return says why it was refused and can be pressed again (#5354)", async () => {
+  const answers = ["Main/example.gam could not be returned to (busy).", null];
+  let asked = 0;
+  const visits = { getSnapshot: () => VISITING, subscribe: () => () => {} };
+  const s = await setup(undefined, { visits, returnFromVisit: async () => answers[asked++]! });
+  const back = (): HTMLButtonElement => [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Return to board")!;
+  await act(async () => { back().click(); });
+  ok(s.root.textContent?.includes(answers[0]!), "the refusal is shown");
+  equal(back().disabled, false);
+  await act(async () => { back().click(); });
+  equal(asked, 2);
+  ok(!s.root.textContent?.includes("could not be returned to"), "the old refusal is gone");
 });
 
 test("board settings are grouped by task, the canvas stays beside the shelf, and a draft previews before Apply", async () => {

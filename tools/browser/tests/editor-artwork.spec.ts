@@ -355,6 +355,24 @@ test("the workbench tileset drawer follows the editor and preserves unsaved shee
   await expectPixel(page, canvas, 3, 7, pink);
 });
 
+test("the sheet says how to select, and how to draw with the chosen tool (#5309)", async ({ page }) => {
+  await installProject(page, [{ path: "Main/example.gam", bytes: mainBytes }, { path: "Tiles/art.tst", bytes: artBytes }]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrArtProjectReady)).toBe(true);
+  await page.getByRole("button", { name: "Open project folder" }).click();
+  await openFile(page, "Tiles/art.tst");
+  const main = primary(page);
+  await main.getByRole("button", { name: "Sheet", exact: true }).click();
+  await main.getByText("Sheet gestures", { exact: true }).click();
+  const gestures = main.locator("details", { hasText: "Sheet gestures" }).getByRole("listitem");
+  await expect(gestures).toHaveText(["Drag to select", "Drag selection", "Alt+drag copies", "Enter opens tile", "Double-click opens tile",
+    "Arrows navigate", "Shift+arrows extend", "Alt+arrows move"]);
+  await main.getByRole("button", { name: "Pencil", exact: true }).click();
+  await expect(gestures).toHaveText(["Arrows move", "Enter/Space applies", "Escape cancels"]);
+  await main.getByRole("button", { name: "Line", exact: true }).click();
+  await expect(gestures).toHaveText(["Arrows move", "Enter/Space starts shape", "Enter/Space ends shape", "Escape cancels"]);
+});
+
 test("the keys keep the chosen tile and the draw cursor visible in a scrolled tileset (#5232)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   const tiles = Array.from({ length: 600 }, (_, index) => ORIGINAL.value.tiles[index % ORIGINAL.value.tiles.length]!);

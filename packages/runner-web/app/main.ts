@@ -640,7 +640,7 @@ function startLiveLoop(
   // Counts `advance` calls, so a report's lazy state hash can tell that a later advance has started.
   let advanceGeneration = 0;
   let paused = false;
-  let lastLive: LiveReport | null = null;
+  let lastDrawn: ReturnType<LiveSession["draw"]> | null = null;
   let lastReportTextAt = Number.NEGATIVE_INFINITY;
   const viewSize = session.viewSize();
   const displayGeometry = createObservedHostGeometry(session.displayGeometry());
@@ -706,7 +706,8 @@ function startLiveLoop(
     pending.push({ tick: session.tick(), event: { kind: "focus", state }, pointerGeometry: null });
     paused = state === "lost";
     // A hidden player may get no more frames, so tell the editor now. An advance under way tells it when it ends.
-    if (!advancing && lastLive !== null) onLive?.(lastLive);
+    // The report is made anew: an advance can have ended without one, and then the last report is behind the session.
+    if (!advancing && lastDrawn !== null) onLive?.(liveReport(lastDrawn, overlay?.update() ?? false));
   };
   const onBlur = (): void => {
       fallbackControlKeys.clear();
@@ -752,6 +753,27 @@ function startLiveLoop(
     const hinted = state.stalls.filter((stall) => stall.hinted).length;
     return { count: state.stalls.length, hinted, unhinted: state.stalls.length - hinted, blocking: state.blocking?.key ?? null, spinner };
   };
+  /** The session as it stands between two advances. */
+  const liveReport = (drawn: ReturnType<LiveSession["draw"]>, spinner: boolean): LiveReport => {
+    const generation = advanceGeneration;
+    const state = loadState();
+    let stateHash: string | undefined;
+    return {
+      tick: session.tick(),
+      // Hashed on first read only, and only while no later advance has started, so the pair stays exact.
+      get stateHash(): string {
+        if (stateHash === undefined && !advancing && generation === advanceGeneration) stateHash = session.stateHash();
+        return stateHash ?? "";
+      },
+      get drawHash(): string { return drawn.drawHash; },
+      board: session.boardKey(),
+      player: session.playerPosition(),
+      load: { mode: state.mode, storage: state.storage },
+      stalls: summary(spinner),
+      diagnostics: session.diagnostics(),
+      get paused(): boolean { return paused; },
+    };
+  };
   const frame = (now: number): void => {
     frameId = null;
     if (disposed) return;
@@ -775,7 +797,6 @@ function startLiveLoop(
         pending = [];
         advancing = true;
         advanceGeneration += 1;
-        const generation = advanceGeneration;
         session.advance(wholeTicks, inputs).then(() => {
           if (disposed) return;
           if (session.tick() !== tickBeforeAdvance) touchControls.acknowledgeSubmittedBatch(submittedActionSequence);
@@ -784,25 +805,8 @@ function startLiveLoop(
           advancing = false;
           if (disposed || restoredGeometryNeedsTick) return;
           const drawn = session.draw(accumulator / stepMs);
-          const player = session.playerPosition();
-          const state = loadState();
-          let stateHash: string | undefined;
-          const live: LiveReport = {
-            tick: session.tick(),
-            // Hashed on first read only, and only while no later advance has started, so the pair stays exact.
-            get stateHash(): string {
-              if (stateHash === undefined && !advancing && generation === advanceGeneration) stateHash = session.stateHash();
-              return stateHash ?? "";
-            },
-            get drawHash(): string { return drawn.drawHash; },
-            board: session.boardKey(),
-            player,
-            load: { mode: state.mode, storage: state.storage },
-            stalls: summary(overlay?.update() ?? false),
-            diagnostics: session.diagnostics(),
-            get paused(): boolean { return paused; },
-          };
-          lastLive = live;
+          const live = liveReport(drawn, overlay?.update() ?? false);
+          lastDrawn = drawn;
           window.__live = live;
           window.__report = live;
           onLive?.(live);
@@ -839,8 +843,8 @@ function startLiveLoop(
             `live ${location.search.includes("package=") ? "package" : "game"} — tick ${live.tick}`,
             `state ${live.stateHash}`,
             `draw  ${live.drawHash} (${drawn.commands} commands; ${drawn.render.drawn} drawn, ${drawn.render.deferred} deferred)`,
-            player === null ? "player position unavailable" : `player ${player.x}, ${player.y}`,
-            `package ${state.mode ?? "?"}; storage ${state.storage.kept ? "kept" : "not kept"}; stalls ${live.stalls?.count ?? 0}`,
+            live.player === null ? "player position unavailable" : `player ${live.player.x}, ${live.player.y}`,
+            `package ${live.load?.mode ?? "?"}; storage ${live.load?.storage.kept === true ? "kept" : "not kept"}; stalls ${live.stalls?.count ?? 0}`,
             ...(report.dataset["reportErrorText"] === undefined ? [] : [report.dataset["reportErrorText"]]),
             ...(audioError === null ? [] : [`audio: ${audioError}`]),
           ].join("\n");

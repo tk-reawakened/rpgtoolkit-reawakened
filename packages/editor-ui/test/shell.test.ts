@@ -1327,6 +1327,21 @@ test("the application menu, command palette, collapsible Game accordion, and Emp
   await click(button(s.el, "Close help"));
   await settle();
   equal(document.activeElement, field, "field help returns focus to the exact setting control");
+  // A page opened from the menu after that returns to the menu, not to the field (#5309).
+  for (const [label, text] of [["Drawing tiles", /The first press changes nothing; the second draws the shape/], ["Drawing a bitmap font", /bitmap font/i]] as const) {
+    field.focus();
+    await act(() => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "F1", bubbles: true, cancelable: true })); });
+    await settle();
+    await click(button(s.el, "Close help"));
+    await settle();
+    await click(appMenuBtn);
+    await click([...s.el.querySelectorAll<HTMLButtonElement>(".tkr-app-menu-category")].find((node) => node.textContent?.includes("Help"))!);
+    await click(button(s.el, label));
+    match(s.el.querySelector("dialog.tkr-help-document")!.textContent ?? "", text);
+    await click(button(s.el, "Close help"));
+    await settle();
+    equal(document.activeElement?.getAttribute("aria-label"), appMenuBtn.getAttribute("aria-label"), `closing ${label} returns focus to the application menu`);
+  }
   // EmptyExplorerView renders "No Game Opened" state and invokes open/reopen callbacks
   const emptyEl = document.createElement("div");
   document.body.append(emptyEl);
