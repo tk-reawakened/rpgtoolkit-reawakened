@@ -11,13 +11,18 @@ A tileset is shared. When you save it, every board that uses a changed tile show
 - **Pencil and eraser:** drag to draw. The stroke is finished when you let go, and one **Undo** removes all of it.
 - **Lines, rectangles and ellipses with the mouse:** press where the shape starts, drag, and let go where it ends.
 - **Lines, rectangles and ellipses with the keyboard:** move to the start with the arrow keys and press Enter or Space. Move to the end and press Enter or Space again. The first press changes nothing; the second draws the shape.
-- **Fill, replace colour and the colour picker** work at once on the pixel you press.
+- In **Tile**, you can also click where the shape starts and click again where it ends.
+- **Flood Fill** recolours the joined area of one colour around the pixel you press. **Replace Color** recolours that colour everywhere in the tile, or in every selected tile of the sheet. **Eyedropper** takes the colour of the pixel.
 - An arrow key moves one pixel.
 - **Escape** drops a stroke or shape you have not finished. The tile stays as it was.
 
 ## Selecting and moving tiles in the sheet
 
-Drag to select tiles, or move with the arrow keys and hold Shift to select more. Drag the selection to move it. Hold Alt when you let go to copy it instead. Alt and an arrow key moves the selection by one tile. Enter or a double-click opens the tile in **Tile**.
+With **Select cells** on, drag to select tiles, or move with the arrow keys and hold Shift to select more. Drag the selection to move it. Hold Alt when you let go to copy it instead. Alt and an arrow key moves the selection by one tile.
+
+A move or a copy replaces the art of the tiles it lands on, and a move leaves the old places empty. Tile numbers do not change, so a board shows the new art in every cell that uses those tiles. **Undo** reverses it.
+
+Enter or a double-click opens the tile in **Tile**.
 
 ## Legacy autotiles
 
