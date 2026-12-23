@@ -242,6 +242,30 @@ test("a checkpoint that created a file says its restore removes it (#5271)", asy
   equal(fixture.el.querySelector("[data-history-consequence]")?.textContent, "Whole checkpoint: removes 1 file");
 });
 
+test("a restore's own checkpoint does not count a file it left alone (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  const [one, two] = ["Prg/one.prg", "Prg/two.prg"] as const;
+  const write = async (path: string, text: string): Promise<void> => { ok((await fixture.host.fs.write(path, new TextEncoder().encode(text))).ok); };
+  for (const path of [one, two]) await write(path, "first");
+  const named = await fixture.workspace.createNamedCheckpoint("Before the cave");
+  for (const path of [one, two]) await write(path, "second");
+  const first = await fixture.workspace.restoreHistoryGroup(named.id);
+  ok(first.restoreGroupId !== null);
+  await write(two, "third");
+  const undo = await fixture.workspace.restoreHistoryGroup(first.restoreGroupId);
+  deepEqual(undo.files.filter((file) => file.path.startsWith("Prg/")).map((file) => `${file.path} ${file.result}`), [`${one} restored`, `${two} kept-changed`], "one file had changed since, so it was kept");
+  show(fixture);
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Before the cave") !== null);
+  const said: (string | null | undefined)[] = [];
+  for (const row of fixture.el.querySelectorAll<HTMLButtonElement>("ol[aria-label='History entries'] button")) {
+    await act(() => { row.click(); });
+    said.push(fixture.el.querySelector("[data-history-consequence]")?.textContent);
+  }
+  deepEqual(said.sort(), ["Whole checkpoint: restores 1 file", "Whole checkpoint: restores 2 files", "Whole checkpoint: restores 3 files"],
+    "the undo wrote one file, the first restore two, and the named checkpoint holds all three");
+});
+
 test("creating a checkpoint does not carry the chosen document version into Checkpoints (#5271)", async (t) => {
   const fixture = await setUp();
   t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });

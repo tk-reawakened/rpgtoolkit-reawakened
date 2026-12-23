@@ -71,8 +71,10 @@ function entryLabel(entry: DocumentHistoryEntry, withPath: boolean): string {
 
 /** What restoring a checkpoint does: it covers every file listed, and a file that did not exist then is removed. */
 function groupConsequence(group: CheckpointGroup): string {
-  const removed = group.files.filter((file) => (group.reason === "named" ? file.after : file.before) === null).length;
-  const restored = group.files.length - removed;
+  // A restore's own group also lists the files it left alone, and restoring it leaves them alone again.
+  const files = group.reason === "before-restore" ? group.files.filter((file) => file.status === "written") : group.files;
+  const removed = files.filter((file) => (group.reason === "named" ? file.after : file.before) === null).length;
+  const restored = files.length - removed;
   const count = (files: number): string => `${files} file${files === 1 ? "" : "s"}`;
   const parts = [...(restored > 0 ? [`restores ${count(restored)}`] : []), ...(removed > 0 ? [`removes ${count(removed)}`] : [])];
   return `Whole checkpoint: ${parts.length === 0 ? "no files" : parts.join(", ")}`;
@@ -312,7 +314,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       }
       const finished = outcome.restoreGroupId === null ? "Nothing was restored." : "Restore finished. It was recorded as its own group, so it can be undone.";
       // Without the report on screen, the status is the only place a failure can be read.
-      const failures = started === turn.current ? [] : outcome.files.filter((file) => file.result === "failed").map((file) => `${file.path}: ${file.message ?? "failed"}`);
+      const failures = started === turn.current ? [] : new Set(outcome.files.flatMap((file) => file.result === "failed" ? [file.message ?? `${file.path} failed.`] : []));
       setStatus([finished, ...failures].join(" "));
       reload();
     } catch (error) { say(error); }
