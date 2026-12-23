@@ -48,8 +48,8 @@ test("without a folder picker a project is created, reopened after a reload, dow
   await openEditor(page);
   const tipPanel = page.locator("#first-board-tutorial");
   await page.locator("#welcome-help summary").press("Enter");
-  await page.getByRole("button", { name: "Tip of day", exact: true }).press("Enter");
-  const tipPreference = tipPanel.getByLabel("Show a tip when the editor opens");
+  await page.getByRole("button", { name: "Daily tip", exact: true }).press("Enter");
+  const tipPreference = tipPanel.getByLabel("Show startup tips");
   await expect(tipPreference).not.toBeChecked();
   await tipPreference.press("Space");
   await expect(tipPreference).toBeChecked();

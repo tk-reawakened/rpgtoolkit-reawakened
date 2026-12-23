@@ -179,7 +179,7 @@
       },
       {
         "command": "tkr.help.dailyTip",
-        "title": "RPG Toolkit: Tip of the day"
+        "title": "RPG Toolkit: Daily tip"
       },
       {
         "command": "tkr.help.firstBoard.back",
@@ -203,7 +203,7 @@
       },
       {
         "command": "tkr.help.dailyTip.toggle",
-        "title": "RPG Toolkit: Show a tip when the editor opens",
+        "title": "RPG Toolkit: Show startup tips",
         "enablement": "tkr.firstBoard.action.help.dailyTip.toggle"
       },
       {
@@ -417,7 +417,7 @@
           "default": true
         },
         "rpgToolkit.editor.showTips": {
-          "description": "Show a tip when the editor opens. Show one hint about the editor each time it opens.",
+          "description": "Show startup tips. Show one hint about the editor each time it opens.",
           "scope": "window",
           "type": "boolean",
           "default": true

@@ -1071,6 +1071,48 @@ test("browser folder open requires explicit selection when multiple nested games
   await expect(page.locator("#host-status")).toContainText("Nested/Second.gam");
 });
 
+test("a project folder opens from the keyboard and carries no browser storage warning (#5253)", async ({ page }) => {
+  await installFolderPicker(page, [
+    { path: "Games/First.gam", bytes: validMain },
+    { path: "Nested/Second.gam", bytes: validMain },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await waitForFolderPicker(page);
+  const warning = page.locator("#browser-storage-warning");
+  const open = page.getByRole("button", { name: "Open project folder" });
+  for (let step = 0; step < 20 && !await open.evaluate((element) => element === document.activeElement); step += 1) await page.keyboard.press("Tab");
+  await expect(open).toBeFocused();
+  await page.keyboard.press("Enter");
+  const selector = page.getByLabel("Game in project");
+  await expect(selector).toBeVisible();
+  // Tab reaches the choice and its button from where the folder was opened; no pointer is needed.
+  for (let step = 0; step < 6 && !await selector.evaluate((element) => element === document.activeElement); step += 1) await page.keyboard.press("Tab");
+  await expect(selector).toBeFocused();
+  // Typing the name chooses it on every system; the arrow keys open the native list on macOS.
+  await page.keyboard.type("Nested");
+  await expect(selector).toHaveValue("Nested/Second.gam");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Open selected game" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const title = page.getByLabel("Game title");
+  await expect(title).toBeVisible();
+  await expect(page.locator("#host-status")).toContainText("Nested/Second.gam");
+  // The files are on the creator's disk, so nothing here may be cleared by the browser.
+  await expect(warning).toBeHidden();
+  for (let step = 0; step < 60 && !await title.evaluate((element) => element === document.activeElement); step += 1) await page.keyboard.press("Tab");
+  await expect(title).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Folder title");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect.poll(async () => {
+    const stored = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path: "Nested/Second.gam" }, { missingAttempts: 10 });
+    const parsed = stored === null ? null : readMainFile(new BinaryReader(stored));
+    return parsed?.ok === true ? parsed.value.gameTitle : null;
+  }).toBe("Folder title");
+  await expect(warning).toBeHidden();
+});
+
 test("opening another session replaces only the old view and a failed open preserves the current view", async ({ page }) => {
   await page.goto("/tools/browser/editor-web/index.html");
   const fileInput = page.locator("#open-session");
