@@ -1,5 +1,5 @@
 import { FILES_COMMANDS, isSoundBankAssetPath, type FilesCommandContext, type ProjectTree, type TreeOpenResult, type TreeRow } from "@tk-reawakened/editor-model";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useCommandContextMenu, useEditorCommands } from "./command-scope.tsx";
 import { IconGlyph } from "./icon-action.tsx";
 import { FOLDER_KIND, navigatorKindForDocument, navigatorKindForPath } from "./navigator-kind.ts";
@@ -67,6 +67,16 @@ export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont 
     focusRow.current = false;
     list.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
   });
+
+  // Folding a folder removes its rows. When the row with the keyboard goes, the list's current row takes it over.
+  const focused = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (focused.current === null || focused.current.isConnected) return;
+    focused.current = null;
+    if (document.activeElement === null || document.activeElement === document.body) {
+      list.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+    }
+  }, [rows]);
 
   const select = (path: string): void => {
     focusRow.current = true;
@@ -207,7 +217,13 @@ export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont 
         </div>
       )}
       <div class="tkr-files-tree-wrap">
-        <div ref={list} class="tkr-files-tree" role="tree" aria-label="Project files">
+        <div ref={list} class="tkr-files-tree" role="tree" aria-label="Project files" onFocusIn={(event) => { focused.current = event.target as Element; }}
+          onFocusOut={(event) => {
+            // The user moved on from a row that is still listed; only a row that was removed under the keyboard hands it over.
+            // Switching to another window also sends this event, but the row is then still the active element.
+            const left = event.target as Element;
+            queueMicrotask(() => { if (left.isConnected && document.activeElement !== left && focused.current === left) focused.current = null; });
+          }}>
           {rows.map((row, index) => {
             const kind = row.kind === "directory"
               ? FOLDER_KIND

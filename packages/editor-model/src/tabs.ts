@@ -21,6 +21,8 @@ export interface TabState {
   readonly dirty: boolean;
   /** Whether the tab shows a host view rather than a document. */
   readonly view?: true;
+  /** The project file a view tab shows, when it shows one: its title need not be the path. */
+  readonly file?: string;
 }
 
 /** A tab that shows something other than a document. */
@@ -29,6 +31,8 @@ export interface TabView {
   readonly key: string;
   readonly title: string;
   readonly kind: string;
+  /** The project file the view shows, when it shows one. */
+  readonly file?: string;
   /** Called once when the tab is closed (by the user or the host), after the tab is gone. */
   close(): void;
 }
@@ -76,7 +80,7 @@ export function createTabs(workspace: DocumentWorkspace): Tabs {
 
   const build = (): TabsSnapshot => ({
     tabs: entries.map((entry): TabState => "view" in entry
-      ? { key: entry.key, path: entry.view.title, kind: entry.view.kind, dirty: false, view: true }
+      ? { key: entry.key, path: entry.view.title, kind: entry.view.kind, dirty: false, view: true, ...(entry.view.file === undefined ? {} : { file: entry.view.file }) }
       : { key: entry.key, path: entry.document.identity.path, kind: entry.document.kind, dirty: entry.document.getSnapshot().dirty }),
     active,
   });

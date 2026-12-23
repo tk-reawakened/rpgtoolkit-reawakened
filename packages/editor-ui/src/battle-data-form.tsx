@@ -245,7 +245,7 @@ export function useBattleDataForm<Snapshot extends DocumentSnapshot<Command> & H
       if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
         // Text the document holds would refuse the save after the choice was consumed: refuse first, keeping both versions.
         const held = Object.keys(doc.getSnapshot().heldText);
-        if (held.length > 0) { setMessage(`Not saved: fix ${held.join(", ")}`); return; }
+        if (held.length > 0) { setMessage(`Not saved: unapplied text in ${held.join(", ")}`); return; }
         // Check the fields before the choice is consumed: a refusal afterwards would leave the other version adopted as the
         // baseline, the conflict gone and nothing written. A refused choice keeps the conflict and both versions.
         const outcome = await pendingEdits.settle("explicit");
@@ -348,9 +348,20 @@ const SAVE_BAR_COMMANDS = defineCommands<SaveBarCommandContext>([
     enabled: (context) => context.canDiscard || "Editing unavailable", run: (context) => context.discard() },
 ]);
 
+/** What a link row says about a reference that names no file, as opposed to one that cannot be read. */
+const MISSING_FILE = "Missing file";
+
+/** Why a linked file cannot be used now, or null when it was found. */
+export function linkedFileProblem(linked: LinkedFile): string | null {
+  if (linked.state === "found") return null;
+  if (linked.state === "checking") return "Checking file";
+  return linked.state === "missing" && linked.message !== MISSING_FILE ? "File unreadable" : "No matching file";
+}
+
 interface LinkRowCommandContext {
   readonly canChoose: boolean;
-  readonly canOpen: boolean;
+  /** Why the file cannot be opened now, or null when it can. */
+  readonly openReason: string | null;
   choose(): void;
   open(): void;
 }
@@ -367,7 +378,8 @@ export function SaveBar<Command>({ form, capabilities }: {
     canSave: !form.disabled && !form.locked && !snapshot.saving,
     canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
     canReload: snapshot.conflict !== null && !resolving && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
-    canDiscard: !form.disabled,
+    // Also during a conflict: the fields are locked then, and text they hold stops "Save my version".
+    canDiscard: snapshot.readOnly === null && !resolving,
     save: () => { void save(); },
     keepMine: () => { void resolve("keep-local"); },
     useDisk: () => { void resolve("reload"); },
@@ -388,7 +400,7 @@ export function SaveBar<Command>({ form, capabilities }: {
       ? <> <CommandButton command="battleData.discardText">Discard unapplied text</CommandButton></>
       : null}</p>}
     {Object.keys(snapshot.heldText).length > 0 && <p>
-      Fix before saving.
+      {snapshot.conflict === null ? "Fix before saving." : "Discard before saving."}
       {" "}<CommandButton command="battleData.discardText">Discard unapplied text</CommandButton>
     </p>}
   </CommandScope>;
@@ -579,6 +591,8 @@ export function useLinkedFile(
     publish({ state: "checking" });
     void (async () => {
       let missing: { readonly path: string; readonly message: string } | null = null;
+      // A file that is there but cannot be read matters more than another spelling that is not there.
+      let unreadable: { readonly path: string; readonly message: string } | null = null;
       for (const candidate of linkedFileCandidates(folder, reference, wanted, lookup)) {
         let path = candidate;
         // The project stores one spelling of a name; a host that can list folders finds it, so `Burn.STE` on disk is
@@ -587,13 +601,17 @@ export function useLinkedFile(
           try {
             const resolved = await resolveDocumentPath({ list: (folderPath: string) => fs.list!(folderPath) }, candidate);
             if (!resolved.ok) {
+              if (resolved.kind === "read") {
+                unreadable ??= { path: candidate, message: resolved.error.message };
+                continue;
+              }
               // Two files differ only in case: the reference names neither, so the form says so instead of previewing
               // whichever spelling happens to read.
-              if (active) publish({ state: "collision", message: resolved.kind === "case-conflict" ? resolved.message : resolved.error.message });
+              if (active) publish({ state: "collision", message: resolved.message });
               return;
             }
             if (!resolved.exists) {
-              missing ??= { path: resolved.path, message: "Missing file" };
+              missing ??= { path: resolved.path, message: MISSING_FILE };
               continue;
             }
             path = resolved.path;
@@ -610,9 +628,10 @@ export function useLinkedFile(
         }
         if (!active) return;
         if (result.ok) { publish({ state: "found", bytes: result.value, path }); return; }
-        missing ??= { path, message: result.error.code === "not-found" ? "Missing file" : result.error.message };
+        if (result.error.code === "not-found") missing ??= { path, message: MISSING_FILE };
+        else unreadable ??= { path, message: result.error.message };
       }
-      if (active) publish({ state: "missing", path: missing!.path, message: missing!.message });
+      if (active) publish({ state: "missing", ...(unreadable ?? missing)! });
     })();
     return () => { active = false; };
   }, [fs, projectId, documentPath, kind, reference, extensionKey, lookup, layout, assetRevision, linkedKey]);
@@ -669,10 +688,10 @@ export function LinkRow<Command>({ form, id, label, value, hint, kind, extension
     { id: `battleData.chooseFile.${rowId}`, label: `Choose ${label.toLowerCase()}…`, description: `Pick the ${label.toLowerCase()} file from the project. A cancelled picker changes nothing.`, category: "Edit" as const,
       enabled: (context) => context.canChoose || "Choosing unavailable", run: (context) => context.choose() },
     { id: `battleData.openFile.${rowId}`, label: `Open ${label.toLowerCase()}`, description: `Open the ${label.toLowerCase()} file in its own editor. Nothing in this file changes.`, category: "Go" as const,
-      enabled: (context) => context.canOpen || "No matching file", run: (context) => context.open() },
+      enabled: (context) => context.openReason ?? true, run: (context) => context.open() },
   ]), [rowId, label]), {
     canChoose: navigation.pickAsset !== undefined && !busy && !form.locked,
-    canOpen: canOpen && linked.state === "found",
+    openReason: linkedFileProblem(linked) ?? (canOpen ? null : "No matching file"),
     choose: () => { void choose(); },
     open: () => { void openLinked(); },
   });

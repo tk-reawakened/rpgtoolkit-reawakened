@@ -8,6 +8,7 @@ import {
   type CommandReferenceEntry,
 } from "@tk-reawakened/editor-model";
 import { createVscodeServices } from "./services.ts";
+import { HELP_PAGES, type HelpPagePath } from "./help-pages.ts";
 import { runNewProgram } from "./new-program.ts";
 
 /**
@@ -138,7 +139,7 @@ async function newProgram(context: vscode.ExtensionContext, generation: () => nu
 
 const PROJECT_DOCS = "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/";
 
-async function openHelpDocument(relativePath: "docs/spec/engine/rpgcode-tooling.md#tool-10" | "CHANGELOG.md"): Promise<void> {
+async function openHelpDocument(relativePath: "docs/spec/engine/rpgcode-tooling.md#tool-10" | "CHANGELOG.md" | HelpPagePath): Promise<void> {
   const uri = vscode.Uri.parse(`${PROJECT_DOCS}${relativePath}`, true);
   if (uri.scheme !== "https" || uri.authority !== "github.com" || !uri.path.startsWith("/tk-reawakened/rpgtoolkit-reawakened/")) {
     void vscode.window.showErrorMessage("The help destination is not an approved project documentation URL.");
@@ -158,6 +159,7 @@ export function registerProgramCommands(context: vscode.ExtensionContext, genera
     vscode.commands.registerCommand("tkr.insertProgramCommand", (args?: InsertArguments) => insertCommand(entries, args)),
     vscode.commands.registerCommand("tkr.openProgramAuthoringGuide", () => openHelpDocument("docs/spec/engine/rpgcode-tooling.md#tool-10")),
     vscode.commands.registerCommand("tkr.openWhatsNew", () => openHelpDocument("CHANGELOG.md")),
+    ...HELP_PAGES.map(({ command, path }) => vscode.commands.registerCommand(command, () => openHelpDocument(path))),
     // VS Code's Zen mode is the distraction-free view: it hides the panels and bars and leaves the text.
     vscode.commands.registerCommand("tkr.distractionFree", () => vscode.commands.executeCommand("workbench.action.toggleZenMode")),
   );
