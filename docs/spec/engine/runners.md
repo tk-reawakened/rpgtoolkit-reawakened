@@ -280,7 +280,9 @@ press edge; `pointer` in logical integer pixels; `gamepad` with a **physical** s
 
 When a successful `blob.loaded` installs saved state, the runner MUST append fresh `host.features` and `host.gamepads`
 records after that reply. Core applies them before resumed script execution, even if the request pump performs several
-internal advances. The v2 snapshot lists connected devices sorted by normalized index; an omitted device is disconnected.
+internal advances. If the host has reported a focus change, the runner MUST also append a `focus` record with the
+window's present state, because the saved state always has focus: a game that lost focus while its save loaded stays
+paused. The v2 snapshot lists connected devices sorted by normalized index; an omitted device is disconnected.
 
 **A runner maps, it does not name.** `core` turns each key into its binding control (`key:<code>`,
 [ACT-3](display-input-audio.md#act-3)) and into its legacy queue name, so a script sees `LEFT` and `" "` on every host

@@ -375,6 +375,24 @@ test("a kept folder handle that stops working is replaced by a new one from the 
     stale.breakAll(name);
     ok((await fs.createFolder("A/B/C")).ok, name);
   }
+  // Only the folder above was reached before it stopped working, not the one that is listed.
+  {
+    const files = new FakeDirectory();
+    await createWebFileSystem(files as unknown as FileSystemDirectoryHandle, "project").write("A/B/one.bin", new Uint8Array([1]));
+    const counts = { lookups: 0 };
+    const stale = staleHandles(files, counts);
+    const fs = createWebFileSystem(stale.root, "project");
+    ok((await fs.list("A")).ok);
+    stale.breakAll("NotReadableError");
+    const listed = await fs.list("A/B");
+    ok(listed.ok, "under a stale folder");
+    deepEqual(listed.value, [{ name: "one.bin", kind: "file" }]);
+    // A folder that is really missing is looked for once more from the root, and then reported.
+    counts.lookups = 0;
+    const missing = await fs.list("A/none");
+    ok(!missing.ok && missing.error.code === "not-found");
+    equal(counts.lookups, 3);
+  }
   // A refused permission is not a stale handle: it is reported at once.
   const counts = { lookups: 0 };
   const stale = staleHandles(new FakeDirectory(), counts);

@@ -392,6 +392,16 @@ test("an audio row says the file opens the read-only audio player", async () => 
   equal(/cannot be opened here/.test(label), false, "an audio file is not described as unopenable");
 });
 
+test("a Files menu opened after a key that moved nowhere still has the keyboard (#5371)", async () => {
+  const s = await setup();
+  const rows = (): HTMLElement[] => [...s.el.querySelectorAll<HTMLElement>('.tkr-files-tree [role="treeitem"]')];
+  await click(rows().at(-1)!);
+  await key(rows().at(-1)!, "ArrowDown");
+  await act(() => { rows().at(-1)!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  const item = s.el.querySelector('.tkr-files-context [role^="menuitem"]');
+  ok(item !== null && document.activeElement === item, "the first menu item has the keyboard, not the row");
+});
+
 test("rename and delete work from F2 and Delete and from the row's right-click menu, refuse an open document, and delete asks", async () => {
   const s = await setup();
   await click(row(s.el, "Boards"));
@@ -1199,6 +1209,38 @@ test("updating one context command preserves an unrelated native-menu command", 
 
 
 
+test("the native Help menu's About links work while About is open, and nothing else does (#5154)", async () => {
+  const runs: string[] = [];
+  const registry = createCommandRegistry();
+  for (const id of ["help.about.openProjectLicense", "file.close"]) {
+    registry.register({ id, label: id, description: `Runs ${id}.`, category: "Help", run: () => { runs.push(id); } });
+  }
+  let revision = 0;
+  let invoke: ((invocation: { readonly id: string; readonly revision: number }) => void) | null = null;
+  const nativeMenu: NonNullable<CommandPaletteProps["nativeMenu"]> = {
+    publish: (snapshot) => { revision = snapshot.revision; },
+    onCommand: (listener) => { invoke = listener; return () => { invoke = null; }; },
+  };
+  const el = document.createElement("div");
+  const dialog = document.createElement("dialog");
+  document.body.append(el, dialog);
+  shellDisposers.push(() => { render(null, el); el.remove(); dialog.remove(); });
+  await act(() => { render(createElement(WorkbenchCommandBar, { layout: createLayoutModel(DEFAULT_WORKBENCH_PANELS), fs: createMemoryPlatformServices({ files: FILES }).fs,
+    projectLayout: { projectFolder: "" }, onOpenPath: () => {}, commands: registry, nativeMenu }), el); });
+  await settle();
+  const both = (): string[] => {
+    runs.length = 0;
+    for (const id of ["help.about.openProjectLicense", "file.close"]) invoke!({ id, revision });
+    return [...runs];
+  };
+  deepEqual(both(), ["help.about.openProjectLicense", "file.close"]);
+  dialog.className = "tkr-help-document tkr-about";
+  dialog.setAttribute("open", "");
+  deepEqual(both(), ["help.about.openProjectLicense"], "over About");
+  dialog.className = "tkr-help-document";
+  deepEqual(both(), [], "over another dialog");
+});
+
 test("removing an overlapping context command keeps the project command in the palette", async () => {
   const contextCommands = createCommandRegistry();
   const unregisterContextOverride = contextCommands.register({
@@ -1327,6 +1369,21 @@ test("the application menu, command palette, collapsible Game accordion, and Emp
   await click(button(s.el, "Close help"));
   await settle();
   equal(document.activeElement, field, "field help returns focus to the exact setting control");
+  // A page opened from the menu after that returns to the menu, not to the field (#5309).
+  for (const [label, text] of [["Drawing tiles", /The first press changes nothing; the second draws the shape/], ["Drawing a bitmap font", /bitmap font/i]] as const) {
+    field.focus();
+    await act(() => { field.dispatchEvent(new KeyboardEvent("keydown", { key: "F1", bubbles: true, cancelable: true })); });
+    await settle();
+    await click(button(s.el, "Close help"));
+    await settle();
+    await click(appMenuBtn);
+    await click([...s.el.querySelectorAll<HTMLButtonElement>(".tkr-app-menu-category")].find((node) => node.textContent?.includes("Help"))!);
+    await click(button(s.el, label));
+    match(s.el.querySelector("dialog.tkr-help-document")!.textContent ?? "", text);
+    await click(button(s.el, "Close help"));
+    await settle();
+    equal(document.activeElement?.getAttribute("aria-label"), appMenuBtn.getAttribute("aria-label"), `closing ${label} returns focus to the application menu`);
+  }
   // EmptyExplorerView renders "No Game Opened" state and invokes open/reopen callbacks
   const emptyEl = document.createElement("div");
   document.body.append(emptyEl);

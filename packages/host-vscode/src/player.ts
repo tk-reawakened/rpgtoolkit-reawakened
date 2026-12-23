@@ -8,6 +8,7 @@ import { createVscodeFileSystem } from "./filesystem.ts";
 import { saveBeforeRun, type RunGeneration } from "./saved-run.ts";
 import { createLaunchPrompts, pickWorkspace, projectFolderChoices, relativeToWorkspace, workspaceRoots } from "./launch-prompts.ts";
 import { resolveLaunch } from "./run-configuration.ts";
+import { runStatusText } from "./run-status-text.ts";
 
 
 function playerStatus(value: unknown): RunStatus | undefined {
@@ -184,12 +185,7 @@ export function createVscodeRunService(context: vscode.ExtensionContext, root: v
           return;
         }
         report?.(statusValue);
-        status.text = statusValue.state === "running" ? `$(play) ${launchLabel} tick ${statusValue.tick}`
-          : statusValue.state === "paused" ? "$(debug-pause) Paused · Click the game"
-            : statusValue.state === "stalled" ? `$(loading~spin) Waiting for ${statusValue.stalledOn ?? "an asset"}`
-              : statusValue.state === "ended" ? "$(check) Run ended"
-                : statusValue.state === "failed" ? "$(error) Run failed"
-                  : "$(play) Starting run";
+        status.text = runStatusText(statusValue, launchLabel);
         if (statusValue.state === "failed") void vscode.window.showErrorMessage(statusValue.message ?? "The run could not be started.");
       }
     }, undefined, context.subscriptions);

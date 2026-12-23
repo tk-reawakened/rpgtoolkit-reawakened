@@ -53,6 +53,8 @@ interface WriteHold {
 
 /** The files on disk, by absolute path, case-sensitive, with the desktop watcher's listeners. */
 class Disk {
+  /** A file that the next listing of its folder leaves out, as while another program replaces it. */
+  hiddenOnce: string | null = null;
   readonly files = new Map<string, Uint8Array>();
   readonly watchers = new Set<{ readonly root: string; readonly onChange: (change: FileChange) => void }>();
   refuse = false;
@@ -102,6 +104,10 @@ function fileSystemPort(disk: Disk): VscodeFileSystemPort<Uri> {
         if (!path.startsWith(prefix)) continue;
         const rest = path.slice(prefix.length);
         const slash = rest.indexOf("/");
+        if (slash === -1 && path === disk.hiddenOnce) {
+          disk.hiddenOnce = null;
+          continue;
+        }
         entries.set(slash === -1 ? rest : rest.slice(0, slash), slash === -1 ? 1 : 2);
       }
       if (entries.size === 0) throw missing(uri);
@@ -535,6 +541,10 @@ class Workbench {
           script.openFailure = null;
           throw new Error(message);
         }
+        if (script.openElsewhere) {
+          script.openElsewhere = false;
+          return;
+        }
         const held = script.openHold;
         if (held !== null) {
           script.openHold = null;
@@ -756,6 +766,8 @@ class ScriptedWorkbench {
   readonly pickLists: { readonly placeholder: string; readonly labels: readonly string[] }[] = [];
   /** Fail the next editor open after the provider asks the workbench to open it. */
   openFailure: string | null = null;
+  /** The next open shows the file in an editor that is not the toolkit's, as "Reopen Editor With…" can make VS Code do. */
+  openElsewhere = false;
   /** Hold the next editor open at the workbench boundary so a concurrent operation can be exercised deterministically. */
   openHold: { readonly wait: Promise<void>; start(): void } | null = null;
 
@@ -913,6 +925,10 @@ class VscodeHost implements ConformanceHost {
   }
 
 
+  forgetReturn(path: string): string {
+    return this.#workbench.provider.forgetLinkedVisit({ path: posix.join(ROOT.path, path) }).message;
+  }
+
   modelsOpen(): number {
     return this.#workbench.copies.size;
   }
@@ -1010,6 +1026,10 @@ export interface NavigationHost {
   modelsOpen(): number;
   openPaths(): readonly string[];
   settle(): Promise<void>;
+  /** Run "Forget return" while the file at `path` is active, and give the message it shows. */
+  forgetReturn(path: string): string;
+  /** Leave the file out of the next listing of its folder; the answer says whether that has happened. */
+  hideOnce(path: string): () => boolean;
 }
 
 /** The VS Code host holding `files` besides a `.gam`, for the navigation proof of story 11.4. */
@@ -1039,6 +1059,11 @@ export function createVscodeNavigationHost(desktop: boolean, gam: Uint8Array, fi
     modelsOpen: () => host.modelsOpen(),
     openPaths: () => host.openPaths(),
     settle: () => host.settle(),
+    forgetReturn: (path) => host.forgetReturn(path),
+    hideOnce(path) {
+      host.drive.hiddenOnce = posix.join(ROOT.path, path);
+      return () => host.drive.hiddenOnce === null;
+    },
   };
 }
 

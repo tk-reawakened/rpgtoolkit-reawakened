@@ -262,7 +262,8 @@ export function CommandMenu({ commands: ids, label, onClose, context = false, ch
       element.showPopover();
     }
   }, []);
-  useEffect(() => {
+  // Also before the first paint: a key pressed as soon as the menu shows must not reach another item, or the element behind it.
+  useLayoutEffect(() => {
     const items = menu.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not(:disabled)");
     // A choice menu opens on the current choice, like a native select.
     const current = [...(items ?? [])].find((item) => item.getAttribute("aria-checked") === "true" && checks?.role === "radio");
