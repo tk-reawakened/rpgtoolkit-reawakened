@@ -52,6 +52,8 @@ test("preflight creates a readable playable TPK and exact sibling install descri
     ...authoredFiles("start.prg", "start.brd", "Prg/Script-Spec/startup.prg"),
     "Prg/script-spec-extra/startup.prg": utf8Encode("ordinary sibling program"),
     "Media/Prg/script-spec/startup.prg": utf8Encode("ordinary media asset"),
+    ".tkr/launch.json": utf8Encode("{}"),
+    ".tkr/editor-settings.json": utf8Encode("{}"),
   });
   const groups = createCheckpointGroups({ fs: services.fs, projectId: "memory-project", hash: async (bytes) => createHash("sha256").update(bytes).digest("hex"), newId: () => "export-proof", time: () => "2026-11-15", guard: async () => null, consent: async () => true });
   const checkpoint = await groups.commit([{ path: "Prg/start.prg", bytes: utf8Encode("END\n") }]); ok(checkpoint.ok);
@@ -63,7 +65,7 @@ test("preflight creates a readable playable TPK and exact sibling install descri
   ok(prepared.excludedFiles.some((path) => path.startsWith(".tkr-history/progress/")));
 
   deepEqual([...prepared.includedFiles].sort(), ["Boards/start.brd", "Main/demo.gam", "Media/Prg/script-spec/startup.prg", "Prg/script-spec-extra/startup.prg", "Prg/start.prg"]);
-  for (const path of ["Main/other.gam", "Saved/save.sav", "Prg/smoke.spec.prg", "Prg/visual-fixtures.spec.prg", "Prg/Script-Spec/startup.prg", "Notes/editor.tkrscn", "Tiles/editor.tkrTst", "Packs/editor.tkrpack", ".TKR-Tests/Boards/wall.brd", ".TKR-Tests/Prg/helper.prg", ".TKR-Tests/Prg/visual-fixtures.spec.prg"]) {
+  for (const path of ["Main/other.gam", "Saved/save.sav", "Prg/smoke.spec.prg", "Prg/visual-fixtures.spec.prg", "Prg/Script-Spec/startup.prg", "Notes/editor.tkrscn", "Tiles/editor.tkrTst", "Packs/editor.tkrpack", ".tkr/launch.json", ".tkr/editor-settings.json", ".TKR-Tests/Boards/wall.brd", ".TKR-Tests/Prg/helper.prg", ".TKR-Tests/Prg/visual-fixtures.spec.prg"]) {
     ok(prepared.excludedFiles.includes(path), `${path} should be reported as excluded`);
   }
 

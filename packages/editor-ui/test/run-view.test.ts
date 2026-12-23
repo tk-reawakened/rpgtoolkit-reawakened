@@ -393,6 +393,53 @@ test("a setup save or deletion that finishes after Cancel still updates the setu
   await act(() => { control.dispose(); });
 });
 
+for (const [moment, begun] of [["before the game starts", false], ["at the moment the game starts", true]] as const) {
+  test(`Cancel ${moment} leaves no run without a Stop button (#5289)`, async () => {
+    document.body.replaceChildren();
+    const host = createMemoryPlatformServices({ files: FILES, capabilities: ["folderWrite", "runGame"] });
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    let asked = false;
+    const answers: unknown[] = [];
+    const service = host.run!;
+    const run: typeof service = {
+      ...service,
+      unavailable: service.unavailable,
+      startGame: async (...args) => {
+        const early = begun ? await service.startGame(...args) : null;
+        asked = true;
+        await held;
+        const result = early ?? await service.startGame(...args);
+        answers.push(result.ok);
+        return result;
+      },
+    };
+    const launcher = createLauncher({ services: { capabilities: host.capabilities, run }, workspace: createDocumentWorkspace({ projectId: "memory-project", services: host }) });
+    const el = document.createElement("div");
+    document.body.append(el);
+    let control!: ViewHandle;
+    await act(() => { control = mountRunControl(el, { launcher, fs: host.fs, layout: { projectFolder: "" }, main: MAIN, store: { fs: host.fs, readOnly: null } }); });
+    const press = async (label: string): Promise<void> => {
+      const button = [...el.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent) === label);
+      ok(button, `missing button: ${label}`);
+      await act(() => { button.click(); });
+    };
+    await press("New run setup");
+    await until(() => [...el.querySelectorAll<HTMLButtonElement>("button")].some((button) => button.textContent === "Run once" && !button.disabled));
+    await press("Run once");
+    await until(() => asked);
+    await press("Cancel");
+    release();
+    await until(() => answers.length === 1);
+    await until(() => true);
+    deepEqual(answers, [begun], "the host answered the launch");
+    equal(launcher.current(), null, "the editor holds no run it did not show");
+    ok(host.runs.every((started) => started.stopped()), "a run that had started is stopped");
+    equal(host.runs.length, begun ? 1 : 0);
+    await act(() => { control.dispose(); });
+  });
+}
+
 test("the run setup does not claim a file is missing before the project is listed (#5272)", async () => {
   document.body.replaceChildren();
   const host = createMemoryPlatformServices({ files: FILES, capabilities: ["folderWrite", "runGame"] });

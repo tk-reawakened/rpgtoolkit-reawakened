@@ -22,6 +22,7 @@ import { EDITOR_ONLY_EXTENSIONS, exporterExcludesPath } from "./packaging-exclus
 
 const RESERVED_HISTORY_FOLDER = ".tkr-history";
 const RESERVED_EXPORT_FOLDER = ".tkr-exports";
+const EDITOR_SETTINGS_FOLDER = ".tkr";
 const RESERVED_TESTS_FOLDER = ".tkr-tests";
 const RESERVED_SCRIPT_SPEC_PATH = "prg/script-spec";
 
@@ -36,7 +37,7 @@ export function producedArchiveViolations(paths: readonly string[], selectedMain
     const folded = foldPath(path.replaceAll(String.fromCharCode(92), "/"));
     const parts = folded.split("/");
     const name = parts.at(-1) ?? "";
-    if (["saved", ".tkr-history", ".tkr-exports", ".tkr-tests"].includes(parts[0] ?? "") && parts.length > 1) return true;
+    if (["saved", ".tkr", ".tkr-history", ".tkr-exports", ".tkr-tests"].includes(parts[0] ?? "") && parts.length > 1) return true;
     if (parts[0] === "prg" && parts[1] === "script-spec") return true;
     if (parts[0] === "main" && parts.length > 1 && folded !== selected) return true;
     if (name.endsWith(".spec.prg")) return true;
@@ -112,7 +113,7 @@ function failure(message: string): { readonly ok: false; readonly message: strin
 function isExcluded(path: string, mainPath: string, kind: "file" | "directory"): boolean {
   const folded = foldPath(path);
   const segments = folded.split("/");
-  if (segments[0] === RESERVED_HISTORY_FOLDER || segments[0] === RESERVED_EXPORT_FOLDER || segments[0] === RESERVED_TESTS_FOLDER) return true;
+  if (segments[0] === EDITOR_SETTINGS_FOLDER || segments[0] === RESERVED_HISTORY_FOLDER || segments[0] === RESERVED_EXPORT_FOLDER || segments[0] === RESERVED_TESTS_FOLDER) return true;
   if (folded === RESERVED_SCRIPT_SPEC_PATH || folded.startsWith(`${RESERVED_SCRIPT_SPEC_PATH}/`)) return true;
   if (segments[0] === "saved") return true;
   if (segments[0] === "main" && segments.length > 1 && folded !== foldPath(mainPath)) return true;
