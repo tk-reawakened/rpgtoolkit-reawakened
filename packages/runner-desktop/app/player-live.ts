@@ -406,7 +406,7 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
   const draw = (now: number): void => {
     if (disposed) return;
     hostObserver.poll();
-    touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared());
+    touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared() && session.engine.activeTextPrompt() === null);
     textPrompt.update();
     accumulator += Math.max(0, now - previous);
     previous = now;

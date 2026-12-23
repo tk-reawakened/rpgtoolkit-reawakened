@@ -72,10 +72,17 @@ async function saveWithName(page: Page): Promise<void> {
   for (const menuRow of [1, 2, 3]) await press(page, "ArrowDown", { ...LISTENING, menuRow });
   // The list of saves takes over the menu's cursor, so it starts again at the first row.
   await press(page, "Enter", { ...LISTENING, menuRow: 0 });
-  await press(page, "Enter", { prompt: "Save name" });
 
+  // Enter is still held, and repeating, when the field opens. That must not answer it, and the game must see the release.
+  await page.evaluate(() => { window.addEventListener("keyup", (event) => { document.body.dataset["released"] = event.key; }); });
+  await page.keyboard.down("Enter");
   const field = page.getByRole("dialog").getByRole("textbox", { name: "Save name" });
   await expect(field).toBeFocused();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  expect(await page.evaluate(() => document.body.dataset["released"])).toBe("Enter");
+  // The on-screen confirm button carries no text, so it would throw the name away.
+  await expect(page.getByRole("button", { name: "Confirm" })).toBeHidden();
   await page.keyboard.type("My save 1");
   await expect(field).toHaveValue("My save 1");
   await press(page, "Enter", { prompt: null, menuMessage: "Saved My save 1" });
@@ -94,7 +101,7 @@ async function continueSave(page: Page): Promise<void> {
 
 test.describe("browser player", () => {
   // The package is served by `page.route`, which cannot answer the player's service worker.
-  test.use({ serviceWorkers: "block" });
+  test.use({ serviceWorkers: "block", hasTouch: true });
 
   test("a player names a save, and Continue finds it after a reload", async ({ page }) => {
     const exported = await exportDemo();
@@ -102,6 +109,7 @@ test.describe("browser player", () => {
       archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
     }, "/packages/runner-web/app/index.html?mode=streaming");
     await saveWithName(page);
+    await expect(page.getByRole("button", { name: "Confirm" }), "the touch buttons come back").toBeVisible();
     await page.reload();
     await continueSave(page);
   });

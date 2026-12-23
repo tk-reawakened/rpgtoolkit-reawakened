@@ -707,7 +707,7 @@ function startLiveLoop(
   document.addEventListener("visibilitychange", onVisibility);
   canvas.addEventListener("contextmenu", onContextMenu);
   const syncTouchControls = (): void => {
-    touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared());
+    touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared() && session.engine.activeTextPrompt() === null);
   };
   // A script's `prompt(...)` has no text field in the draw list; the page shows its own (#5163).
   const textPrompt = createSessionTextPrompt(hostViewport.viewport, session, (input) => pending.push(input), dispatchFallbackAction);

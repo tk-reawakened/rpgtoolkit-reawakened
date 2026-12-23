@@ -368,7 +368,7 @@ function run(
     frameId = null;
     if (disposed || !isCurrent()) return;
     hostObserver.poll();
-    touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared());
+    touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared() && session.engine.activeTextPrompt() === null);
     textPrompt.update();
     accumulator += Math.max(0, now - previous);
     previous = now;

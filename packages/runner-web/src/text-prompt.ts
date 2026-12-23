@@ -4,7 +4,8 @@
  * own native field over the game, which gives it typing, editing, selection, paste, IME and screen-reader labelling,
  * and answers with the typed text as that `char`. Escape or Cancel answers with the engine's cancel action.
  *
- * The field's keys never reach the game: the form stops them before the page-level game listeners.
+ * Keys pressed in the field never reach the game: the form stops them before the page-level game listeners. Releases do
+ * reach it, so a key that was held when the field opened does not stay held in the game.
  *
  * Every player page uses `createSessionTextPrompt` (docs/spec/engine/runners.md#text-prompts).
  */
@@ -71,13 +72,14 @@ export function createTextPrompt(viewport: HTMLElement, hooks: TextPromptHooks):
     // Keys typed here belong to the field, not the game (whose key listeners are on `window`).
     const contain = (event: KeyboardEvent): void => {
       event.stopPropagation();
-      if (event.type === "keydown" && event.key === "Escape") {
+      // The Enter that opened the prompt may still be held down; its repeats must not answer the empty field.
+      if (event.key === "Enter" && event.repeat) event.preventDefault();
+      if (event.key === "Escape") {
         event.preventDefault();
         hooks.onCancel(modalId);
       }
     };
     element.addEventListener("keydown", contain);
-    element.addEventListener("keyup", contain);
     element.addEventListener("submit", (event) => {
       event.preventDefault();
       hooks.onSubmit(modalId, input.value);
