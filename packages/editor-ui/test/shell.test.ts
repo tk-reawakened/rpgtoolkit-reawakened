@@ -594,6 +594,15 @@ test("a Files row the user has left does not take the keyboard back when it disa
   await collapseFromPalette(s.el);
   ok(![...s.el.querySelectorAll('#tkr-panel-files [role="treeitem"]')].includes(left), "the row is gone");
   equal(document.activeElement?.tagName, "BODY", "and the keyboard stays where the user left it");
+
+  // Another window in front is not leaving the row: the list still hands the keyboard over.
+  await key(row(s.el, "Boards"), "ArrowRight");
+  const kept = row(s.el, "village.brd");
+  await act(async () => { kept.focus(); });
+  await act(async () => { kept.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
+  ok(document.activeElement === kept);
+  await act(async () => { s.tree.collapseAll(); });
+  equal(document.activeElement?.getAttribute("role"), "treeitem", "a row that is still listed has the keyboard");
 });
 
 test("a request to fold the Game list before its first listing arrives is kept (#5338)", async () => {

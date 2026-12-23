@@ -220,8 +220,9 @@ export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont 
         <div ref={list} class="tkr-files-tree" role="tree" aria-label="Project files" onFocusIn={(event) => { focused.current = event.target as Element; }}
           onFocusOut={(event) => {
             // The user moved on from a row that is still listed; only a row that was removed under the keyboard hands it over.
+            // Switching to another window also sends this event, but the row is then still the active element.
             const left = event.target as Element;
-            queueMicrotask(() => { if (left.isConnected && focused.current === left) focused.current = null; });
+            queueMicrotask(() => { if (left.isConnected && document.activeElement !== left && focused.current === left) focused.current = null; });
           }}>
           {rows.map((row, index) => {
             const kind = row.kind === "directory"
