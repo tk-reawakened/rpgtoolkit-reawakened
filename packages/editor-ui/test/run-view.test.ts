@@ -623,12 +623,15 @@ async function saveForm(c: Awaited<ReturnType<typeof heldControl>>): Promise<voi
   await until(() => c.el.querySelector('[role="dialog"]') === null);
 }
 
+/** A second game in the same project, for setups that name its folder. */
+const SECOND = { "Second/Prg/hello.prg": FILES["Prg/hello.prg"], "Second/Boards/far.brd": exampleBoard(), "Second/Chrs/hero.tem": new Uint8Array([1]) };
+
 for (const saved of [
   { name: "Kept", kind: "game", projectFolder: "Second", seed: 7 },
-  { name: "Kept", kind: "program", projectFolder: "Second", seed: 7, program: "Prg/hello.prg", fixture: { id: "own", party: [], start: { board: "Boards/village.brd", x: 1, y: 1, layer: 1 } } },
+  { name: "Kept", kind: "program", projectFolder: "Second", seed: 7, program: "Second/Prg/hello.prg", fixture: { id: "own", party: [], start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 } } },
 ]) {
   test(`saving a ${saved.kind} setup keeps the fields the form does not show (#5303)`, async () => {
-    const c = await heldControl(setupFile(saved));
+    const c = await heldControl({ ...setupFile(saved), ...SECOND });
     await editSetup(c, "Kept");
     await until(() => !c.button("Save and run").disabled);
     await saveForm(c);
@@ -638,7 +641,7 @@ for (const saved of [
 }
 
 test("Save and run starts what the saved setup says, its hidden fields too (#5303)", async () => {
-  const c = await heldControl(setupFile({ name: "Kept", kind: "program", projectFolder: "Second", seed: 7, program: "Prg/hello.prg", fixture: { id: "own", party: [], start: { board: "Boards/village.brd", x: 1, y: 1, layer: 1 } } }));
+  const c = await heldControl({ ...setupFile({ name: "Kept", kind: "program", projectFolder: "Second", seed: 7, program: "Second/Prg/hello.prg", fixture: { id: "own", party: [], start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 } } }), ...SECOND });
   await editSetup(c, "Kept");
   await until(() => !c.button("Save and run").disabled);
   await c.press("Save and run");
@@ -674,6 +677,57 @@ test("a folder that cannot be listed is not called empty, and the setup keeps wh
   await until(() => !c.button("Save and run").disabled);
   await saveForm(c);
   deepEqual(savedSetups(c.host), [saved]);
+  await c.dispose();
+});
+
+test("a setup for another game folder keeps the board it names there (#5303)", async () => {
+  const saved = { name: "Kept", kind: "board", projectFolder: "Second", start: { board: "Second/Boards/far.brd", x: 1, y: 1, layer: 1 }, party: ["Second/Chrs/hero.tem"] };
+  const c = await heldControl({ ...setupFile(saved), ...SECOND });
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [saved]);
+  await c.dispose();
+});
+
+test("a setup that names no game follows the open one, and saving it names none (#5303)", async () => {
+  const c = await heldControl({ ...setupFile({ name: "Kept", kind: "game" }), "Main/aaa.gam": exampleMain(9) });
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  equal(labelled<HTMLSelectElement>(c.el, "Game", "select").value, MAIN);
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "game" }]);
+  await c.dispose();
+});
+
+test("a setup whose game is gone does not keep that game's folder (#5303)", async () => {
+  const c = await heldControl(setupFile({ name: "Kept", kind: "game", main: "Main/gone.gam", projectFolder: "Second" }));
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "game" }]);
+  await c.dispose();
+});
+
+test("a setup keeps naming its game while another folder cannot be listed (#5303)", async () => {
+  const saved = { name: "Kept", kind: "game", main: MAIN };
+  const listing = createMemoryPlatformServices({ files: setupFile(saved) }).fs;
+  const c = await heldControl(setupFile(saved), (path) => path === "Boards" ? Promise.resolve({ ok: false, error: { code: "permission-denied", message: "no" } } as never) : listing.list(path));
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [saved]);
+  await c.dispose();
+});
+
+test("a seed cleared on the board tab stays cleared for the other launches (#5303)", async () => {
+  const c = await heldControl(setupFile({ name: "Kept", kind: "board", seed: 7, start: { board: "Boards/village.brd", x: 1, y: 1, layer: 1 }, party: ["Chrs/hero.tem"] }));
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  await type(labelled<HTMLInputElement>(c.el, "Seed", "input"), "");
+  await act(() => { c.el.querySelectorAll<HTMLButtonElement>('[role="tab"]')[0]!.click(); });
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "game" }]);
   await c.dispose();
 });
 
@@ -713,6 +767,23 @@ test("a saved setup does not clear the reason a run was refused (#5303)", async 
   await saveForm(c);
   await until(() => c.el.querySelectorAll('select[aria-label="Run setup"] option').length === 3);
   equal(c.el.querySelector('[role="alert"]')?.textContent, "The player is not available.");
+  await c.dispose();
+});
+
+test("a game started from the form clears why an earlier run was refused (#5303)", async () => {
+  const c = await heldControl();
+  let answer!: () => void;
+  c.refuseRun.message = "The player is not available.";
+  c.refuseRun.wait = new Promise<void>((resolve) => { answer = resolve; });
+  await c.press("Run");
+  await c.press("New run setup");
+  answer();
+  await until(() => c.el.querySelector('[role="alert"]') !== null);
+  c.refuseRun.message = null;
+  await until(() => !c.button("Run once").disabled);
+  await c.press("Run once");
+  await until(() => c.el.querySelector('[role="dialog"]') === null);
+  ok(c.el.querySelector('[role="alert"]') === null);
   await c.dispose();
 });
 

@@ -150,6 +150,8 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
 
   const started = (handle: RunHandle): void => {
     setRun(handle);
+    // A game is running now, so why an earlier run was refused no longer matters.
+    setRefusal(null);
     onRun?.(handle);
   };
   const runChosen = async (): Promise<void> => {
@@ -275,6 +277,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
               launcher={launcher}
               fs={fs}
               layout={layout}
+              {...(main === undefined ? {} : { main })}
               active={active}
               version={version}
               initial={editing.initial}

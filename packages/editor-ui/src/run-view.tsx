@@ -24,6 +24,8 @@ export interface RunViewProps {
   readonly launcher: Launcher;
   readonly fs: Pick<FileSystemService, "list">;
   readonly layout: ProjectLayout;
+  /** The main file of the game open in the editor; a setup that names none runs it (D8.7). */
+  readonly main?: string;
   /** The path of the document in front, offered first as the board or program to test. */
   readonly active?: string | null;
   /** Changes when the project's files may have, so the lists are read again. */
@@ -261,7 +263,7 @@ const startOf = (start: BoardStart | undefined) => start === undefined ? { x: 1,
  * cannot do is disabled with the host's reason. A launch saves the documents first. With a store, the setup can also be
  * named and saved in the project's `.tkr/launch.json`, run again later from the Run button.
  */
-export function RunView({ launcher, fs, layout, active = null, version, store, initial = null, focusOwner, onSave, onDelete, onDone }: RunViewProps) {
+export function RunView({ launcher, fs, layout, main: openMain, active = null, version, store, initial = null, focusOwner, onSave, onDelete, onDone }: RunViewProps) {
   const [activeTab, setActiveTab] = useState<LaunchKind>(initial?.kind ?? "game");
   const [choices, setChoices] = useState<Choices>(NO_CHOICES);
   const [name, setName] = useState(initial?.name ?? "");
@@ -291,9 +293,21 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     if (!focusIntentHandedOff.current) focusIntent.current?.dispose();
   }, []);
 
+  // A choice that is gone from the project falls back to the first that is there; the document in front is offered first.
+  // While a folder cannot be listed, nothing shows that the choice is gone, so it stays.
+  const withChosen = (value: string, options: readonly string[]): readonly string[] =>
+    value === "" || choices.complete || choices === NO_CHOICES || options.includes(value) ? options : [...options, value];
+  const pick = (value: string, options: readonly string[]): string => options.includes(value) ? value : options[0] ?? "";
+  const mains = withChosen(main, choices.mains);
+  const chosenMain = main === "" && openMain !== undefined && mains.includes(openMain) ? openMain : pick(main, mains);
+  // What a setup says that the form does not show is kept. Its folder belongs to its game, so another game drops it.
+  const gameReplaced = main !== (initial?.main ?? "") || (main !== "" && chosenMain !== "" && chosenMain !== main);
+  const keptFolder = gameReplaced ? undefined : initial?.projectFolder;
+  const folder = keptFolder ?? layout.projectFolder;
+
   useEffect(() => {
     let current = true;
-    void Promise.all([listMains(fs), listGame(fs, layout)]).then(([found, listed]) => {
+    void Promise.all([listMains(fs), listGame(fs, { ...layout, projectFolder: folder })]).then(([found, listed]) => {
       if (!current) return;
       setListFailed(found === null);
       if (found === null) return;
@@ -307,20 +321,13 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
       });
     }).catch(() => { if (current) setListFailed(true); });
     return () => { current = false; };
-  }, [fs, layout, version]);
+  }, [fs, layout, folder, version]);
 
-  // A choice that is gone from the project falls back to the first that is there; the document in front is offered first.
-  // While a folder cannot be listed, nothing shows that the choice is gone, so it stays.
-  const withChosen = (value: string, options: readonly string[]): readonly string[] =>
-    value === "" || choices.complete || choices === NO_CHOICES || options.includes(value) ? options : [...options, value];
-  const pick = (value: string, options: readonly string[]): string => options.includes(value) ? value : options[0] ?? "";
-  const mains = withChosen(main, choices.mains);
   const boards = withChosen(board, choices.boards);
   const programs = withChosen(program, choices.programs);
   const fixtureBoards = withChosen(fixtureBoard, choices.boards);
   const activeBoard = active !== null && choices.boards.includes(active) ? active : null;
   const activeProgram = active !== null && choices.programs.includes(active) ? active : null;
-  const chosenMain = pick(main, mains);
   const chosenBoard = board === "" && activeBoard !== null ? activeBoard : pick(board, boards);
   const chosenProgram = program === "" && activeProgram !== null ? activeProgram : pick(program, programs);
 
@@ -359,10 +366,8 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
       setRefusal(error instanceof Error ? error.message : String(error));
     });
   };
-  // What a setup says that the form does not show is kept. Its folder belongs to its game, so choosing another drops it.
-  const keptFolder = main === (initial?.main ?? "") ? initial?.projectFolder : undefined;
   const keptFixtureId = fixture?.id;
-  const base = { main: chosenMain, projectFolder: keptFolder ?? layout.projectFolder };
+  const base = { main: chosenMain, projectFolder: folder };
   /** Why a list is empty: a folder that could not be listed may hold what is missing. */
   const noneOf = (reason: string): string => choices.complete ? reason : "Project files unavailable";
   // Until the project is listed, nothing is known to be missing.
@@ -383,19 +388,18 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     ...(windowGraphic === "" ? {} : { windowGraphic }),
     ...(fixtureBoard === "" ? {} : { start: { board: fixtureBoard, ...fixtureAt } }),
   });
-  // The board tab shows the seed; the others keep the one the setup already has.
-  const seedFor = (kind: LaunchKind): { readonly seed?: number } =>
-    kind === "board" ? boardSeed === "" ? {} : { seed: Number(boardSeed) }
-      : initial?.seed === undefined ? {} : { seed: initial.seed };
+  // Only the board tab shows the seed, which starts as the setup's own; the other tabs keep it.
+  const seed = boardSeed === "" ? {} : { seed: Number(boardSeed) };
   const request = (kind: LaunchKind, fixtureId: string): Launch =>
-    kind === "game" ? { kind: "game", ...base, ...seedFor(kind) }
-      : kind === "board" ? { kind: "board", ...base, start: { board: chosenBoard, ...boardAt }, party: boardParty, expectedFiles: null, ...seedFor(kind) }
-        : { kind: "program", ...base, ...seedFor(kind), program: chosenProgram, fixture: { id: keptFixtureId ?? fixtureId, ...fixtureFields() } };
+    kind === "game" ? { kind: "game", ...base, ...seed }
+      : kind === "board" ? { kind: "board", ...base, start: { board: chosenBoard, ...boardAt }, party: boardParty, expectedFiles: null, ...seed }
+        : { kind: "program", ...base, ...seed, program: chosenProgram, fixture: { id: keptFixtureId ?? fixtureId, ...fixtureFields() } };
   /** The setup as saved: the main file only when the project has a choice of them, so the setup follows the open game (D8.7). */
   const setupOf = (setupName: string): LaunchSetup => {
     // With no game to choose, such as before the project is listed, the setup keeps the one it already names.
-    const keptMain = chosenMain === "" ? initial?.main : mains.length > 1 || !choices.mains.includes(chosenMain) ? chosenMain : undefined;
-    const own = { name: setupName, ...(keptMain === undefined ? {} : { main: keptMain }), ...(keptFolder === undefined ? {} : { projectFolder: keptFolder }), ...seedFor(activeTab) };
+    const keptMain = chosenMain === "" ? initial?.main : main === "" && chosenMain === openMain ? undefined
+      : mains.length > 1 || (main !== "" && !choices.complete) ? chosenMain : undefined;
+    const own = { name: setupName, ...(keptMain === undefined ? {} : { main: keptMain }), ...(keptFolder === undefined ? {} : { projectFolder: keptFolder }), ...seed };
     if (activeTab === "board") return { ...own, kind: "board", start: { board: chosenBoard, ...boardAt }, party: [...boardParty] };
     if (activeTab === "program") return { ...own, kind: "program", program: chosenProgram, fixture: { ...(keptFixtureId === undefined ? {} : { id: keptFixtureId }), ...fixtureFields() } };
     return { ...own, kind: "game" };
