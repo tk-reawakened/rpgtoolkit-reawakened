@@ -1,6 +1,27 @@
 import type { DirectoryEntry, FileChange, FileStat, FileSystemService, ReadSignal } from "@tk-reawakened/platform-services";
 import { bindProjectFileSystem, platformError, platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
 
+/** How many times a file is opened again when a save replaces it while it is being read. */
+const READ_ATTEMPTS = 5;
+
+/**
+ * Read an existing file's contents. A `File` is a snapshot: when a save replaces the file before the snapshot has been
+ * read, Chromium fails that read with "not found" or "not readable", although the file is there before and after (#5337).
+ * The file is then opened again. A file that is really gone fails in `getFile`, which is never retried.
+ */
+async function readContents<T>(handle: FileSystemFileHandle, read: (source: File) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    const source = await handle.getFile();
+    try {
+      return await read(source);
+    } catch (error) {
+      if (!(error instanceof DOMException && (error.name === "NotFoundError" || error.name === "NotReadableError"))) throw error;
+      // The file was just opened, so never report it as missing.
+      if (attempt === READ_ATTEMPTS) throw new DOMException(`The file kept changing while it was read. ${error.message}`, "NotReadableError");
+    }
+  }
+}
+
 /** Read a project file through its stream, refusing oversized files before and during the read. */
 export async function readBoundedWebProjectFile(root: FileSystemDirectoryHandle, path: string, maxBytes: number, signal?: ReadSignal): Promise<Uint8Array> {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new Error("The bounded project read limit must be a non-negative safe integer.");
@@ -12,7 +33,11 @@ export async function readBoundedWebProjectFile(root: FileSystemDirectoryHandle,
   let parent = root;
   for (const segment of parts.slice(0, -1)) parent = await parent.getDirectoryHandle(segment);
   const handle = await parent.getFileHandle(parts.at(-1)!);
-  const file = await handle.getFile();
+  return await readContents(handle, (file) => readBoundedFile(file, path, maxBytes, signal));
+}
+
+async function readBoundedFile(file: File, path: string, maxBytes: number, signal?: ReadSignal): Promise<Uint8Array> {
+  if (signal?.aborted) throw new Error(`Project read was cancelled: ${path}.`);
   if (file.size > maxBytes) throw new Error(`Project file exceeds the ${maxBytes}-byte bounded read limit: ${path}.`);
   const reader = file.stream().getReader();
   const chunks: Uint8Array[] = [];
@@ -113,16 +138,14 @@ export function createWebFileSystem(root: FileSystemDirectoryHandle, projectId: 
     },
     async read(path) {
       const parts = valid(path); if (!parts) return platformError("invalid-path", `Invalid project path: ${path}`);
-      try { const target = await file(parts); const source = await target.getFile(); return platformOk(new Uint8Array(await source.arrayBuffer())); }
+      try { return platformOk(new Uint8Array(await readContents(await file(parts), (source) => source.arrayBuffer()))); }
       catch (error) { return fail(error, path); }
     },
     async readPrefix(path, maxBytes) {
       const parts = valid(path); if (!parts) return platformError("invalid-path", `Invalid project path: ${path}`);
       if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) return platformError("invalid-request", "Prefix length must be a non-negative safe integer.");
       try {
-        const target = await file(parts);
-        const source = await target.getFile();
-        return platformOk(new Uint8Array(await source.slice(0, maxBytes).arrayBuffer()));
+        return platformOk(new Uint8Array(await readContents(await file(parts), (source) => source.slice(0, maxBytes).arrayBuffer())));
       } catch (error) { return fail(error, path); }
     },
     async readBounded(path, maxBytes, signal) {
