@@ -437,7 +437,10 @@
 /* A short line with its help beside it (#4999). Opened, the help pushes the panel down, so no narrow drawer can clip it. */
 .tkr-help-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .tkr-help-line > p { margin: 0; }
-.tkr-help-line > .tkr-help-tip[open] { flex-basis: 100%; }
+/* The "?" stays beside its line, and only the opened text takes a row of its own (#5321). */
+.tkr-help-line > .tkr-help-tip { display: contents; }
+.tkr-help-line > .tkr-help-tip::details-content { display: none; }
+.tkr-help-line > .tkr-help-tip[open]::details-content { display: block; flex: 1 0 100%; min-inline-size: 0; }
 .tkr-help-line > .tkr-help-tip > .tkr-help-tip-body {
   position: static;
   inline-size: auto;

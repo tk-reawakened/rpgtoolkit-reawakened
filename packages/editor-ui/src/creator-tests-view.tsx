@@ -50,7 +50,7 @@ export function CreatorTestsView({ controller }: CreatorTestsViewProps) {
     : state.phase === "closed" ? "This project's saved-test session is closed."
     : state.phase === "failed" ? "Saved tests could not complete."
     : state.report === null ? "Not run yet"
-    : state.report.files.length === 0 ? "No *.spec.prg files were found in this project."
+    : state.report.files.length === 0 ? "No test files"
     : `${state.report.failures.length > 0 ? "Failed" : "Passed"}: ${passed} passing cases, ${failed} failing cases, ${state.report.skipped.length} skipped cases.`;
   const definitions = useMemo(() => state.report === null ? [] : [
     ...state.report.files.map((file) => ({
