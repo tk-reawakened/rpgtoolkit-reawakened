@@ -39,6 +39,40 @@ async function listProjectFiles(page: Page): Promise<string[]> {
   });
 }
 
+/** Every name in the chosen folder, or in the whole of browser storage: history, hidden files and empty folders too. */
+async function everyEntry(page: Page, where: "folder" | "storage"): Promise<string[]> {
+  return page.evaluate(async (from) => {
+    const root = from === "folder" ? (window as ProofWindow).__tkrTestFolder : await navigator.storage.getDirectory();
+    if (root === undefined) throw new Error("test folder missing");
+    const found: string[] = [];
+    const walk = async (directory: FileSystemDirectoryHandle, prefix: string): Promise<void> => {
+      for await (const [name, handle] of directory.entries()) {
+        found.push(`${prefix}${name}${handle.kind === "directory" ? "/" : ""}`);
+        if (handle.kind === "directory") await walk(handle as FileSystemDirectoryHandle, `${prefix}${name}/`);
+      }
+    };
+    await walk(root, "");
+    return found.sort();
+  }, where);
+}
+
+/** The names in the editor's list of remembered projects, read from its database without creating it. */
+async function rememberedProjects(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    if (!(await indexedDB.databases()).some(({ name }) => name === "tkr-editor-projects")) return [];
+    return new Promise<string[]>((resolve, reject) => {
+      const opening = indexedDB.open("tkr-editor-projects");
+      opening.onerror = () => { reject(opening.error); };
+      opening.onsuccess = () => {
+        const database = opening.result;
+        const all = database.transaction("projects").objectStore("projects").getAll();
+        all.onerror = () => { database.close(); reject(all.error); };
+        all.onsuccess = () => { database.close(); resolve((all.result as { name: string }[]).map(({ name }) => name)); };
+      };
+    });
+  });
+}
+
 async function proof(wizard: Locator, testInfo: TestInfo, name: string): Promise<void> {
   const path = testInfo.outputPath(name);
   await wizard.screenshot({ path });
@@ -92,7 +126,34 @@ test("keyboard cancellation returns focus to New project without writing files",
   await wizard.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
   await expect(wizard).toBeHidden();
   await expect(opener).toBeFocused();
-  expect(await listProjectFiles(page)).toEqual([]);
+  expect(await everyEntry(page, "folder")).toEqual([]);
+  expect(await rememberedProjects(page)).toEqual([]);
+});
+
+test("cancelling without a folder picker leaves nothing in browser storage or the recent list (#5268)", async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: undefined }); });
+  await page.goto("/tools/browser/editor-web/index.html");
+  const opener = page.getByRole("button", { name: "New project…" });
+  const wizard = page.getByRole("dialog", { name: "New project" });
+  const name = wizard.getByLabel("Game name");
+  const before = await everyEntry(page, "storage");
+  for (const leave of [() => name.press("Escape"), () => wizard.getByRole("button", { name: "Cancel", exact: true }).press("Enter")]) {
+    await opener.press("Enter");
+    await expect(wizard.getByText("Browser storage", { exact: true })).toBeVisible();
+    await name.fill("Cancelled");
+    await leave();
+    await expect(wizard).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+  expect(await everyEntry(page, "storage")).toEqual(before);
+  expect(await rememberedProjects(page)).toEqual([]);
+
+  // The same readers do see a project that is made, so an empty answer above means that nothing was written.
+  await opener.press("Enter");
+  await name.fill("Kept");
+  await createProject(page, wizard);
+  expect(await rememberedProjects(page)).toEqual(["Kept"]);
+  expect((await everyEntry(page, "storage")).filter((path) => path.endsWith("/Main/Kept.gam"))).toHaveLength(1);
 });
 
 test("real browser wizard keeps extras unchecked and independent of Blank and Demo", async ({ browser }, testInfo) => {
