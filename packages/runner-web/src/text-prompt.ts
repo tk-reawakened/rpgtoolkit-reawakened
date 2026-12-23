@@ -24,16 +24,23 @@ export interface TextPromptHooks {
 export interface TextPrompt {
   /** Show the field for `prompt`, keep it if it is already showing, or remove it when `prompt` is null. */
   readonly update: (prompt: { readonly modalId: number; readonly question: string } | null) => void;
-  /** Confirm the field with its text, as its OK does; nothing when no field is showing. */
-  readonly confirm: () => void;
-  /** Cancel the field; nothing when no field is showing. */
-  readonly cancel: () => void;
+  /** Confirm the field for prompt `modalId` with its text, as its OK does; nothing when that field is not showing. */
+  readonly confirm: (modalId: number) => void;
+  /** Cancel the field for prompt `modalId`; nothing when that field is not showing. */
+  readonly cancel: (modalId: number) => void;
   readonly close: () => void;
 }
 
 export function createTextPrompt(viewport: HTMLElement, hooks: TextPromptHooks): TextPrompt {
   let shownId: number | null = null;
   let form: HTMLFormElement | null = null;
+  /** The prompt already answered. The game may take a moment to close it, and a second answer would reach whatever comes next. */
+  let answeredId: number | null = null;
+  const answer = (modalId: number, send: () => void): void => {
+    if (answeredId === modalId) return;
+    answeredId = modalId;
+    send();
+  };
 
   const remove = (): void => {
     const restore = form !== null && form.contains(document.activeElement);
@@ -85,15 +92,15 @@ export function createTextPrompt(viewport: HTMLElement, hooks: TextPromptHooks):
       if (event.repeat && (event.key === "Enter" || !pressedHere.has(event.code))) event.preventDefault();
       if (event.key === "Escape") {
         event.preventDefault();
-        hooks.onCancel(modalId);
+        answer(modalId, () => hooks.onCancel(modalId));
       }
     };
     element.addEventListener("keydown", contain);
     element.addEventListener("submit", (event) => {
       event.preventDefault();
-      hooks.onSubmit(modalId, input.value);
+      answer(modalId, () => hooks.onSubmit(modalId, input.value));
     });
-    cancel.addEventListener("click", () => hooks.onCancel(modalId));
+    cancel.addEventListener("click", () => answer(modalId, () => hooks.onCancel(modalId)));
     // This stops only listeners that wait for the press to bubble. The stage's own listener runs in the capture phase and
     // has already seen it; the core ignores that click, because the prompt is open.
     element.addEventListener("pointerdown", (event) => event.stopPropagation());
@@ -114,8 +121,8 @@ export function createTextPrompt(viewport: HTMLElement, hooks: TextPromptHooks):
       if (form !== null) remove();
       show(prompt.modalId, prompt.question);
     },
-    confirm: () => form?.requestSubmit(),
-    cancel: () => { if (shownId !== null) hooks.onCancel(shownId); },
+    confirm: (modalId) => { if (shownId === modalId) form?.requestSubmit(); },
+    cancel: (modalId) => { if (shownId === modalId) answer(modalId, () => hooks.onCancel(modalId)); },
     close: remove,
   };
 }
@@ -162,9 +169,11 @@ export function createSessionTextPrompt(
     // Asked of the engine, not of the field: the script can be waiting a frame before the field is drawn.
     active: () => session.engine.activeTextPrompt() !== null,
     press: (button) => {
-      if (session.engine.gamepadPolicy()?.enabled !== true) return;
-      if (button === CONTROLLER_A) field.confirm();
-      else if (button === CONTROLLER_B) field.cancel();
+      const prompt = session.engine.activeTextPrompt();
+      if (prompt === null || session.engine.gamepadPolicy()?.enabled !== true) return;
+      // The field on screen can still be the previous prompt's; that one must not answer this one.
+      if (button === CONTROLLER_A) field.confirm(prompt.modalId);
+      else if (button === CONTROLLER_B) field.cancel(prompt.modalId);
     },
   });
   return { update: () => field.update(session.engine.activeTextPrompt()), close: field.close };
