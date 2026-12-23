@@ -73,7 +73,7 @@ export function rectangleShade(board: ShadeBoard & Pick<ToolBoard, "layers" | "l
 export function floodShade(board: ShadeBoard, start: Cell, shade: Shade): ShadeOutcome {
   const values = gridOf(board);
   if (values === null) return refusal(unpaintable);
-  if (!cellOnBoard(board, start.x, start.y)) return refusal("That place is not on the board.");
+  if (!cellOnBoard(board, start.x, start.y)) return refusal("Outside board");
   const width = board.grid.width;
   const next = Int32Array.from(values);
   const wanted = [shade.r, shade.g, shade.b] as const;
@@ -137,7 +137,7 @@ export type ShadeKeyAction =
  * `corner` being the first one's cell while it waits.
  */
 export function shadeKeyAction(board: ShadeBoard & Pick<ToolBoard, "layers" | "lut" | "tileMatrix">, tool: ShadeTool, cell: Cell, brush: Shade, corner: Cell | null, filled: boolean): ShadeKeyAction {
-  if (!cellOnBoard(board, cell.x, cell.y)) return { kind: "refuse", message: "That place is not on the board." };
+  if (!cellOnBoard(board, cell.x, cell.y)) return { kind: "refuse", message: "Outside board" };
   if (tool === "dropper") return { kind: "brush", shade: shadeAt(board, cell) };
   if (tool === "rectangle" && corner === null) {
     return { kind: "corner", cell, message: `Rectangle started at column ${cell.x + 1}, row ${cell.y + 1}. Press Space on the opposite corner; hold Shift to fill it. Escape cancels.` };

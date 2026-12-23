@@ -51,9 +51,35 @@ test("a cell's tile field opens on request, whole and in view, and closes back t
     await expect(board.locator(".tkr-board-state")).toHaveText("All changes saved");
   }
 
+  // Enter paints once and closes; opened again, the field holds the new tile, and Enter then changes nothing (one undo).
+  const first = await board.locator(".tkr-board-cell-selected").getAttribute("aria-label");
+  await canvas.press("Enter");
+  await field.fill("demo-exteriors.tst2");
+  await field.press("Enter");
+  await expect(row).toBeHidden();
+  await expect(canvas).toBeFocused();
+  const painted = board.getByRole("button", { name: "Column 3, row 4: demo-exteriors.tst2", exact: true });
+  await expect(painted).toBeVisible();
+  await canvas.press("Enter");
+  await expect(field).toHaveValue("demo-exteriors.tst2");
+  await field.press("Enter");
+  await expect(row).toBeHidden();
+  await expect(painted).toBeVisible();
+  await canvas.press("Control+z");
+  await expect(board.locator(".tkr-board-cell-selected")).toHaveAttribute("aria-label", first!);
+  await expect(board.locator(".tkr-board-state")).toHaveText("All changes saved");
+
   // The same controls are in the board's menu, for the mouse.
   await board.getByRole("button", { name: "More board actions" }).click();
   await page.getByRole("menuitem", { name: "Edit Cell Tile" }).click();
   await expect(field).toBeFocused();
   await expect(row.getByRole("button", { name: "Edit Tile Artwork" })).toBeVisible();
+  await row.getByLabel("Help: Painting from the keyboard").click();
+  const help = row.locator(".tkr-help-tip-body");
+  await expect(help).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath("tile-entry-help.png") });
+  expect(await help.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return element.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 3));
+  }), "nothing covers the help").toBe(true);
 });

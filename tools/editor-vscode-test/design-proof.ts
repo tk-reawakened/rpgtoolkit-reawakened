@@ -183,12 +183,12 @@ export async function runVscodeDesignProof(page: Page, expect: Expect, options: 
             const shelf = await showVscodeBoardInspector(page, expect);
             const properties = shelf.locator(".tkr-board-properties");
             if (!await properties.getByLabel("Background music", { exact: true }).isVisible()) {
-              await properties.locator("summary").click();
+              await properties.locator("summary").first().click();
             }
             await expect(properties.getByLabel("Background music", { exact: true })).toBeVisible();
           }
           if (frame !== null && (item.id === "board" || item.id === "board-properties")) {
-            const loading = frame.locator(".tkr-board-preview-state").filter({ hasText: /^Drawing the board…$/ });
+            const loading = frame.locator(".tkr-board-preview-state").filter({ hasText: /^Drawing board…$/ });
             await expect.poll(() => loading.count(), { timeout: 2_000, intervals: [50, 100, 200] }).toBe(0);
           }
           const measurement = await measureDocument(page, expect, item, frame);

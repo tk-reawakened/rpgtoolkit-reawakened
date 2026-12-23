@@ -425,7 +425,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
       return;
     }
     const cell = pixelToCell(props.board, pixel.x, pixel.y);
-    if (cell === null || !cellOnBoard(props.board, cell.x, cell.y)) return shade.onMessage("That place is not on the board.");
+    if (cell === null || !cellOnBoard(props.board, cell.x, cell.y)) return shade.onMessage("Outside board");
     const tool = shade.ui.tool;
     const erase = tool === "erase" || (tool === "draw" && event.button === 2);
     if (tool === "dropper") {

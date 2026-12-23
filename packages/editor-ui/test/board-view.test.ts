@@ -438,7 +438,7 @@ test("a tile the document refuses is explained beside the field and changes noth
   await putTile(s.el, "bad\u0000name");
   const shown = alerts(s.el);
   equal(shown.length, 1);
-  match(shown[0] ?? "", /The tile was not changed/);
+  match(shown[0] ?? "", /Tile unchanged · /);
   equal(field(s.el).getAttribute("aria-invalid"), "true");
   equal(s.doc.getSnapshot().dirty, false);
 });
@@ -482,7 +482,7 @@ test("an isometric board and a missing tileset say why there is no picture, and 
   const s = await setup();
   await s.host.fs.delete("Tiles/village.tst");
   await show(s);
-  match(s.el.querySelector(".tkr-board-preview-state")?.textContent ?? "", /No picture: .*village\.tst/);
+  match(s.el.querySelector(".tkr-board-preview-state")?.textContent ?? "", /No picture · .*village\.tst/);
   await putTile(s.el, "village.tst2");
   equal(cell(s.el, 1, 1).textContent, "village.tst2");
 });
@@ -1125,7 +1125,7 @@ test("the board export dialog explains when the host cannot download PNG files",
     await act(() => { s.el.querySelector<HTMLButtonElement>('[data-command="board.exportPng"]')!.click(); });
     const dialog = s.el.querySelector<HTMLDialogElement>("dialog");
     ok(dialog);
-    match(dialog.textContent ?? "", /This host cannot save a PNG export/);
+    match(dialog.textContent ?? "", /PNG export unavailable/);
     equal([...dialog.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Prepare PNG")?.disabled, true);
   } finally {
     handle.dispose();
@@ -1363,10 +1363,10 @@ test("Edit Tile Artwork follows the layer and the selection, and a failure messa
 
   answer = async () => "the file is gone";
   await press(edit());
-  ok(alerts(s.el).includes("The artwork was not opened: the file is gone"));
+  ok(alerts(s.el).includes("Artwork not opened · the file is gone"));
   answer = async () => { throw new Error("the host failed"); };
   await press(edit());
-  ok(alerts(s.el).includes("The artwork was not opened: the host failed"));
+  ok(alerts(s.el).includes("Artwork not opened · the host failed"));
   await press(cell(s.el, 2, 1));
   deepEqual(alerts(s.el).filter((text) => text.startsWith("The artwork")), []);
 });

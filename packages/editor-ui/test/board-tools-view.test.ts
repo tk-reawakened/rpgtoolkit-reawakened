@@ -301,7 +301,7 @@ test("the rectangle tool is available on every layout, including iso-stacked, an
 test("Draw with no brush explains what to do and edits nothing", async () => {
   const s = await setup("2d");
   await click(s, s.centre);
-  match(alerts(s).join(" "), /Choose a tile in the tileset browser first/);
+  match(alerts(s).join(" "), /Choose brush first/);
   equal(s.doc.getSnapshot().dirty, false);
 });
 
@@ -367,7 +367,7 @@ test("a tile bitmap chosen in the browser is stamped whole in one edit, and a st
   await act(() => button(s, ".tkr-board-undo").click());
   equal(tileAt(s, 0, near(s, 1, 0)), "");
   await click(s, { x: 7, y: 7 });
-  match(alerts(s).join(" "), /does not fit/);
+  match(alerts(s).join(" "), /Doesn't fit here · house\.tbm · 2 × 1 cells/);
   equal(s.host.editedEvents.length, 1);
 });
 
@@ -375,7 +375,7 @@ test("a tile bitmap that cannot be read is explained and is no brush", async () 
   const s = await setup("2d", { files: { "Bitmap/bad.tbm": new Uint8Array([1, 2, 3]) } });
   s.session.update({ selection: { kind: "bitmaps", path: "Bitmap/bad.tbm", reference: "bad.tbm", label: "bad.tbm", boardTile: null } as never });
   await settle();
-  match(s.el.querySelector(".tkr-board-brush-state")?.textContent ?? "", /not a tile bitmap this editor reads/);
+  match(s.el.querySelector(".tkr-board-brush-state")?.textContent ?? "", /^Unsupported tile bitmap · /);
   await click(s, s.centre);
   equal(s.doc.getSnapshot().dirty, false);
 });
@@ -417,7 +417,7 @@ test("pointing at a place off an iso-rotated board's picture is explained and ed
   equal(off.getAttribute("aria-disabled"), "true");
   await act(() => { canvas(s).dispatchEvent(pointer("pointerdown", { x: 2, y: 2 })); });
   await act(async () => { canvas(s).dispatchEvent(pointer("pointerup", { x: 2, y: 2 })); await Promise.resolve(); });
-  match(s.el.querySelector(".tkr-board-message")?.textContent ?? "", /not on the board/);
+  match(s.el.querySelector(".tkr-board-message")?.textContent ?? "", /^Outside board$/);
   equal(s.doc.getSnapshot().dirty, false);
 });
 

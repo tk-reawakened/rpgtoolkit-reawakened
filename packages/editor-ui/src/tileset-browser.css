@@ -2706,6 +2706,16 @@ fieldset.tkr-web-project-controls {
   display: none;
 }
 
+/* This help sits in the bottom right corner, so it opens upwards and to the left. */
+.tkr-board-tile-entry .tkr-help-tip[open] {
+  flex-basis: auto;
+}
+
+.tkr-board-tile-entry .tkr-help-tip-body {
+  inset-block: auto calc(100% + 0.25rem);
+  inset-inline: auto 0;
+}
+
 /* Room for a whole tile name. */
 .tkr-board-cell-row input {
   flex: 1 1 16rem;

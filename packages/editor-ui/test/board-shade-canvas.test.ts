@@ -104,7 +104,7 @@ test("a click off the board explains itself and changes nothing", async () => {
   await s.pointer("pointerdown", 400, 400);
   await s.pointer("pointerup", 400, 400);
   equal(s.doc.getSnapshot().edits.length, 0);
-  ok(s.messages.some((text) => text !== null && text.includes("not on the board")));
+  ok(s.messages.some((text) => text !== null && text === "Outside board"));
 });
 
 test("dragging a light's node moves it in one edit; Escape drops the gesture", async () => {

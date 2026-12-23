@@ -445,13 +445,13 @@ test("guide locks preserve inspection, visibility and copy but refuse changes to
   const before = doc.serialize();
 
   ok(!(await editor.deletePoints()));
-  ok(editor.getState().message?.text.includes("locked"));
+  ok(editor.getState().message?.text === "Unlock group first");
   editor.setObjectTypeVisible(1, true);
   editor.setGuideVisible("walls", true);
   editor.pointerDown(screen({ x: 32, y: 32 }), {});
   editor.pointerMove(screen({ x: 64, y: 64 }), {});
   equal(editor.getState().pending, null, "a locked drag never leaves a translated pending preview");
-  ok(editor.getState().message?.text.includes("locked"), "dragging a locked wall is refused");
+  ok(editor.getState().message?.text === "Unlock group first", "dragging a locked wall is refused");
   await editor.pointerUp(screen({ x: 64, y: 64 }), {});
   editor.setGuideLocked("walls", false);
   editor.pointerDown(screen({ x: 32, y: 32 }), {});
@@ -460,7 +460,7 @@ test("guide locks preserve inspection, visibility and copy but refuse changes to
   editor.setGuideLocked("walls", true);
   await editor.pointerUp(screen({ x: 64, y: 64 }), {});
   equal(editor.getState().pending, null, "a refused commit clears its translated preview");
-  ok(editor.getState().message?.text.includes("locked"));
+  ok(editor.getState().message?.text === "Unlock group first");
   ok(!(await editor.subdivideObject()));
   ok(!(await editor.removeObject()));
   ok(!(await editor.reorderObject(1)));

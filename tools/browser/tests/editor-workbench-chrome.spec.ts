@@ -390,7 +390,7 @@ test("keyboard picking, the bottom panel's limit and hiding from a divider (#523
   expect(before).not.toContain("empty");
   await inspector.getByText("Board settings", { exact: true }).click();
   await inspector.getByRole("button", { name: "Set player start", exact: true }).click();
-  const waiting = page.getByText("Choose a board cell for the player start", { exact: false });
+  const waiting = page.getByText("Choose start cell", { exact: false });
   await expect(waiting).toBeVisible();
   await canvas.focus();
   await canvas.press("ArrowRight");
