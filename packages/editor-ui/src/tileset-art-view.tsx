@@ -1261,8 +1261,8 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
         </section> : null}
         {hasTiles && !readOnly && capabilities.has("folderWrite") ? <p class="tkr-tileset-art-note" role="note">
         <strong>Shared tileset</strong><br />
-        Affects every use<br />
-        More uses possible
+        Saving updates boards<br />
+        Other uses possible
       </p> : null}
         {visitContext === null ? null : <section class="tkr-tileset-art-note" aria-label="Board placement context">
         <p>{visitContext.boardPath} · layer {visitContext.layer + 1} · {visitContext.tileLabel}</p>
@@ -1440,7 +1440,9 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
           <details class="tkr-tile-more">
             <summary id={`${ids}-instructions`}>Tile gestures</summary>
             <ul><li>{isShapeTool(tool) ? "Drag a shape" : "Drag to draw"}</li>
-              <li>Arrows move</li><li>Enter/Space applies</li><li>Escape cancels</li></ul>
+              <li>Arrows move</li>{isShapeTool(tool)
+                ? <><li>Enter/Space starts shape</li><li>Enter/Space ends shape</li></>
+                : <li>Enter/Space applies</li>}<li>Escape cancels</li></ul>
           </details>
           <span>Pixel {cursor.x}, {cursor.y} · {active.width} px tiles</span>
         </div>

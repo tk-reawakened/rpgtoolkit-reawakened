@@ -537,7 +537,7 @@ test("the tileset dock keeps a mounted fight background's game after discovering
   await expect(source).toHaveValue("Game/Tiles/ground.tst");
   await openLegacy();
   await legacy.getByRole("checkbox").check();
-  await expect(legacy).toContainText("Marked as a legacy 52-slot autotile set");
+  await expect(legacy).toContainText("Marked as autotiles");
   await page.getByRole("tab", { name: unopened, exact: true }).click();
   await expect(source).toHaveValue("Game/Nested/Tiles/ground.tst");
   await openLegacy();

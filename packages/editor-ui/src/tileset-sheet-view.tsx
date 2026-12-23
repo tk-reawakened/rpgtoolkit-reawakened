@@ -760,7 +760,9 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
             <li>Enter opens tile</li><li>Double-click opens tile</li><li>Arrows navigate</li>
             <li>Shift+arrows extend</li><li>Alt+arrows move</li>
           </ul> : <ul>
-            <li>Arrows move</li><li>Enter/Space applies</li><li>Escape cancels</li>
+            <li>Arrows move</li>{isShape(tool)
+              ? <><li>Enter/Space starts shape</li><li>Enter/Space ends shape</li></>
+              : <li>Enter/Space applies</li>}<li>Escape cancels</li>
           </ul>}
         </details>
         <span>{selectionMode ? "" : `Pixel ${cursor.x}, ${cursor.y} · `}{snapshot.tileSize} px tiles</span>

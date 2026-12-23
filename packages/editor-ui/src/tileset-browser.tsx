@@ -19,6 +19,9 @@ interface BrowserCommandContext {
   readonly openable: true | string;
   readonly useAsBrush: () => void;
   readonly openArtwork: () => void;
+  /** `true` when the open set is used as an autotile set and has too few tiles for every shape, otherwise why not. */
+  readonly missingShapes: true | string;
+  readonly showMissingShapes: () => void;
   chooseReference(reference: string): void;
   editReference(reference: string): void;
   closeActions(): void;
@@ -40,6 +43,14 @@ const BROWSER_COMMANDS = defineCommands<BrowserCommandContext>([
     category: "View",
     enabled: (context) => context.openable,
     run: (context) => context.openArtwork(),
+  },
+  {
+    id: "tilesetBrowser.showMissingShapes",
+    label: "Show Missing Autotile Shapes",
+    description: "Opens the Legacy autotiles section of the tileset browser and moves to the list of shapes this set has no tile for. Shown for an autotile set with fewer than 52 tiles. Nothing is changed.",
+    category: "View",
+    enabled: (context) => context.missingShapes,
+    run: (context) => context.showMissingShapes(),
   },
 ]);
 
@@ -128,6 +139,16 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
   const activeSource = sources.find((source) => source.path === path) ?? null;
   const [curating, setCurating] = useState(false);
   const cursorItem = sheet ? items.find((item) => item.reference === cursor) ?? items.find((item) => item.reference === brush?.reference) ?? items[0] ?? null : null;
+  const tilesLoaded = loadedPath !== null && items.length > 0 && items.every((row) => row.kind === "tiles" && row.tile !== null);
+  const setReference = tilesLoaded ? items[0]!.reference.replace(/\d+$/, "") : null;
+  const markReference = setReference?.replaceAll("\\", "/") ?? null;
+  const markKey = markReference === null ? null : normalizeAutotileSource(markReference);
+  const recognizedByName = tilesLoaded && autotileSource(items[0]!.reference) !== null;
+  const markedHere = markKey !== null && autotileMarks.some((mark) => normalizeAutotileSource(mark) === markKey);
+  /** The shapes an autotile set has no tile for; an ordinary set has no shapes to miss. */
+  const missingShapes = recognizedByName || markedHere ? legacyAutotileGaps(items.length) : [];
+  const autotileDetails = useRef<HTMLDetailsElement>(null);
+  const missingList = useRef<HTMLParagraphElement>(null);
   const itemDefinitions = useMemo(() => items.flatMap((item) => {
     const editorId = context.openSource === undefined ? null : sourceEditorId(item.path);
     const editor = editorId === "tile-animation" && context.editsAnimatedTiles !== true ? null : editorId;
@@ -173,6 +194,13 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
           : "Animated tiles, single pictures and isometric tilesets have no artwork editor yet.",
     useAsBrush: () => { if (cursorItem !== null && (cursorItem.boardTile !== null || cursorItem.stamp !== null)) choose(cursorItem); },
     openArtwork: () => { if (cursorItem !== null) editSource(cursorItem); },
+    missingShapes: missingShapes.length > 0 ? true : "No missing shapes",
+    showMissingShapes: () => {
+      if (autotileDetails.current === null) return;
+      autotileDetails.current.open = true;
+      missingList.current?.focus();
+      missingList.current?.scrollIntoView({ block: "nearest" });
+    },
     chooseReference: (reference) => { const item = items.find((candidate) => candidate.reference === reference); if (item !== undefined) choose(item); },
     editReference: (reference) => { const item = items.find((candidate) => candidate.reference === reference); if (item !== undefined) editSource(item); },
     closeActions: () => closeMenu(),
@@ -450,12 +478,6 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
     </div>
   );
   const sheetMenu = (item: BrowserRow) => actionsMenu(item, sourceEditor(item));
-  const tilesLoaded = loadedPath !== null && items.length > 0 && items.every((row) => row.kind === "tiles" && row.tile !== null);
-  const setReference = tilesLoaded ? items[0]!.reference.replace(/\d+$/, "") : null;
-  const markReference = setReference?.replaceAll("\\", "/") ?? null;
-  const markKey = markReference === null ? null : normalizeAutotileSource(markReference);
-  const recognizedByName = tilesLoaded && autotileSource(items[0]!.reference) !== null;
-  const markedHere = markKey !== null && autotileMarks.some((mark) => normalizeAutotileSource(mark) === markKey);
 
   return (
     <CommandScope as="section" class="tkr-tileset-browser" aria-label="Tileset browser" onKeyDown={keyboard} commands={browserCommands}>
@@ -577,12 +599,16 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
         {menu !== null && cursorItem !== null && menu === cursorItem.reference ? sheetMenu(cursorItem) : null}
       </div> : null}
 
-      {setReference === null ? null : <details>
+      {missingShapes.length === 0 ? null : <p class="tkr-tileset-browser-autotile-warning" role="note">
+        <span>{missingShapes.length === 1 ? "1 missing shape" : `${missingShapes.length} missing shapes`}</span>
+        <CommandButton command="tilesetBrowser.showMissingShapes">Show missing</CommandButton>
+      </p>}
+      {setReference === null ? null : <details ref={autotileDetails}>
         <summary>Legacy autotiles</summary>
         <section class="tkr-tileset-browser-autotile" aria-label="Legacy autotile set" data-autotile-set={setReference}>
         <p role="status">{recognizedByName
-          ? "Original autotile set, recognised by its AUTOTILES_ file name. Tiles use the 52-slot shape table."
-          : markedHere ? "Marked as a legacy 52-slot autotile set. Tiles use the 52-slot shape table." : "Ordinary tileset."}</p>
+          ? "Recognised by name"
+          : markedHere ? "Marked as autotiles" : "Ordinary tileset."}</p>
           <label><input type="checkbox" checked={recognizedByName || markedHere} disabled={recognizedByName || items.length === 0}
             onChange={(event) => {
               if (markReference === null || markKey === null) return;
@@ -593,8 +619,9 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
             }} />
           Legacy slot order</label>
         {recognizedByName || markedHere ? <>
-          {legacyAutotileGaps(items.length).length > 0
-            ? <p role="note">This set has {items.length} tiles, fewer than 52. Missing shapes, drawn as gaps below: {legacyAutotileGaps(items.length).map((slot) => `${slot} (${legacyAutotileShape(slot)})`).join("; ")}. The original drew these as blank tiles without a warning.</p>
+          {missingShapes.length > 0
+            ? <p ref={missingList} tabIndex={-1} role="note"><strong>Missing shapes</strong> · <span>{items.length} of 52 tiles</span><br />
+              {missingShapes.map((slot) => `${slot} (${legacyAutotileShape(slot)})`).join("; ")}</p>
             : null}
           <ol class="tkr-tileset-browser-autotile-shapes" aria-label="The 47 autotile shapes drawn from this set">
             {LEGACY_AUTOTILE_SLOTS.map((slot) => <li key={slot} data-autotile-slot-item={slot}
@@ -603,7 +630,7 @@ export function TilesetBrowser({ context, onPublished = null, presentation = "li
               <span>{slot}</span>
             </li>)}
           </ol>
-          <p class="tkr-tileset-browser-note">Each tile is drawn in the slot the table gives it. If the art does not form edges and corners here, the set is in a different order; nothing can check this automatically.</p>
+          <p class="tkr-tileset-browser-note">Check edges visually</p>
         </> : null}
         </section>
       </details>}
