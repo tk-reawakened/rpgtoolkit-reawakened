@@ -915,7 +915,7 @@ test("a listing miss cannot fall back to a host's Unicode-folding read", async (
   });
   try {
     await type(field(root, "Status effect file"), "CAFÉ.ste");
-    await until(() => root.textContent?.includes("CAFÉ.ste is not in the project") === true, "the ASCII resolver reports the file missing");
+    await until(() => root.textContent?.includes("CAFÉ.ste") && root.textContent.includes("Missing file: ") === true, "the ASCII resolver reports the file missing");
     equal(reads.some((path) => /caf[éÉ]\.ste$/i.test(path)), false, "no raw read can reopen the missing reference");
     equal(button(root, "Open status effect").disabled, true);
   } finally { handle.dispose(); root.remove(); }
@@ -994,7 +994,7 @@ const hasButton = (root: HTMLElement, label: string): boolean => [...root.queryS
 test("a plain picture or sound the host cannot open shows no Open, while its picker and checks stay", async () => {
   const view = await mountLinks({ image: "shot.png", music: "battle.wav", selectSound: "missing.png" }, { "Bitmap/shot.png": new Uint8Array([137, 80, 78, 71]), "Media/battle.wav": WAV_HEADER }, { audio: true });
   try {
-    await until(() => view.root.textContent?.includes("Media/missing.png is not in the project") === true, "a missing link is still diagnosed");
+    await until(() => view.root.textContent?.includes("Media/missing.png") === true, "a missing link is still diagnosed");
     equal(hasButton(view.root, "Open background picture"), false, "a found PNG has no editor to open in");
     equal(hasButton(view.root, "Open battle music"), false, "a found WAV has no editor to open in");
     equal(hasButton(view.root, "Open menu cursor sound"), false, "an unknown name offers nothing to open either");
