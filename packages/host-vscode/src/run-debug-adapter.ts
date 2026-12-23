@@ -158,9 +158,10 @@ export class RunDebugSession {
     if (!changed) return;
     const line = status.state === "starting" ? "Starting the player."
       : status.state === "running" ? `Running at tick ${status.tick}${status.board === null ? "" : ` on ${status.board}`}.`
-        : status.state === "stalled" ? `Waiting for ${status.stalledOn ?? "an asset"}.`
-          : status.state === "ended" ? `Run ended at tick ${status.tick}${status.message === null ? "." : `: ${status.message}`}`
-            : `Run failed at tick ${status.tick}: ${status.message ?? "no reason given."}`;
+        : status.state === "paused" ? `Paused at tick ${status.tick}. Click the game to go on.`
+          : status.state === "stalled" ? `Waiting for ${status.stalledOn ?? "an asset"}.`
+            : status.state === "ended" ? `Run ended at tick ${status.tick}${status.message === null ? "." : `: ${status.message}`}`
+              : `Run failed at tick ${status.tick}: ${status.message ?? "no reason given."}`;
     const hash = (status.state === "ended" || status.state === "failed") && status.stateHash !== null ? ` State hash ${status.stateHash}.` : "";
     this.#output(`${line}${hash}\n`, status.state === "failed" ? "stderr" : "console");
   }

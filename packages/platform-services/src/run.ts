@@ -205,10 +205,11 @@ export interface RunDiagnostic {
 }
 
 /**
- * Where a run is. `stalled` means the engine is waiting on an asset (`stalledOn`); `ended` means the game quit or was
+ * Where a run is. `stalled` means the engine is waiting on an asset (`stalledOn`); `paused` means the game has lost
+ * keyboard focus, so no ticks pass until it is focused again; `ended` means the game quit or was
  * stopped; `failed` means it could not go on (`message` says why).
  */
-export type RunState = "starting" | "running" | "stalled" | "ended" | "failed";
+export type RunState = "starting" | "running" | "paused" | "stalled" | "ended" | "failed";
 
 export interface RunStatus {
   readonly state: RunState;

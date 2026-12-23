@@ -90,6 +90,7 @@ const RUN_MODES = ["game", "board", "program"] as const;
 const STATE_LABEL: Readonly<Record<RunStatus["state"], string>> = {
   starting: "Starting",
   running: "Running",
+  paused: "Paused · Click the game",
   stalled: "Waiting for a file",
   ended: "Ended",
   failed: "Failed",

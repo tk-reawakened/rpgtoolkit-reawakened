@@ -34,6 +34,8 @@ type LiveReport = {
   stalls?: { count: number; hinted: number; unhinted: number; blocking: string | null; spinner: boolean };
   /** The last advance's located diagnostics, so a probe can assert what the engine reported. */
   diagnostics?: readonly { code: string; file: string; line: number; message: string }[];
+  /** Whether the game has lost focus, so the core lets no ticks pass (docs/spec/engine/runners.md#input). */
+  readonly paused?: boolean;
 };
 
 /**
@@ -556,7 +558,7 @@ async function bootEditorGame(
   let lastStatusAt = Number.NEGATIVE_INFINITY;
   let lastStatusKey = "";
   dispose = startLiveLoop(session, screen, report, overlay, () => load, hostViewport, (live) => {
-    const state = live.error ? "failed" : live.stalls?.blocking ? "stalled" : "running";
+    const state = live.error ? "failed" : live.stalls?.blocking ? "stalled" : live.paused ? "paused" : "running";
     const stalledOn = live.stalls?.blocking ?? null;
     const diagnostics = live.diagnostics ?? [];
     const key = JSON.stringify([state, live.board, stalledOn, diagnostics.length, live.error ?? null]);
@@ -630,6 +632,8 @@ function startLiveLoop(
   let titleWindowStart = performance.now();
   // Counts `advance` calls, so a report's lazy state hash can tell that a later advance has started.
   let advanceGeneration = 0;
+  let paused = false;
+  let lastLive: LiveReport | null = null;
   let lastReportTextAt = Number.NEGATIVE_INFINITY;
   const viewSize = session.viewSize();
   const displayGeometry = createObservedHostGeometry(session.displayGeometry());
@@ -693,6 +697,9 @@ function startLiveLoop(
   const onKeyUp = (event: KeyboardEvent): void => key(event, false);
   const focus = (state: "lost" | "gained"): void => {
     pending.push({ tick: session.tick(), event: { kind: "focus", state }, pointerGeometry: null });
+    paused = state === "lost";
+    // A hidden player may get no more frames, so tell the editor now. An advance under way tells it when it ends.
+    if (!advancing && lastLive !== null) onLive?.(lastLive);
   };
   const onBlur = (): void => {
       fallbackControlKeys.clear();
@@ -786,7 +793,9 @@ function startLiveLoop(
             load: { mode: state.mode, storage: state.storage },
             stalls: summary(overlay?.update() ?? false),
             diagnostics: session.diagnostics(),
+            get paused(): boolean { return paused; },
           };
+          lastLive = live;
           window.__live = live;
           window.__report = live;
           onLive?.(live);
