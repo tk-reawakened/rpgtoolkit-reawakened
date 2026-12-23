@@ -476,9 +476,14 @@ async function heldControl(files: Readonly<Record<string, Uint8Array>> = FILES, 
   document.body.replaceChildren();
   const host = createMemoryPlatformServices({ files, capabilities: ["folderWrite", "runGame", "runBoard", "runProgram"] });
   const real = createLauncher({ services: host, workspace: createDocumentWorkspace({ projectId: "memory-project", services: host }) });
-  const refuseRun: { message: string | null } = { message: null };
-  const launcher: typeof real = { ...real, launch: async (...args) => refuseRun.message === null ? real.launch(...args) : { ok: false, message: refuseRun.message } as Awaited<ReturnType<typeof real.launch>> };
-  const state = { writes: 0, fail: false, release: (): void => undefined };
+  const refuseRun: { message: string | null; wait?: Promise<void> } = { message: null };
+  const launches: Parameters<typeof real.launch>[0][] = [];
+  const launcher: typeof real = { ...real, launch: async (...args) => {
+    launches.push(args[0]);
+    await refuseRun.wait;
+    return refuseRun.message === null ? real.launch(...args) : { ok: false, message: refuseRun.message } as Awaited<ReturnType<typeof real.launch>>;
+  } };
+  const state = { writes: 0, fail: false, throws: false, release: (): void => undefined };
   const fs = new Proxy(host.fs, {
     get(target, key) {
       const value: unknown = Reflect.get(target, key);
@@ -486,6 +491,7 @@ async function heldControl(files: Readonly<Record<string, Uint8Array>> = FILES, 
       const call = value.bind(target) as (...args: unknown[]) => unknown;
       return key !== "write" ? call : async (...args: unknown[]) => {
         await new Promise<void>((resolve) => { state.writes += 1; state.release = resolve; });
+        if (state.throws) throw new Error("The disk went away.");
         return state.fail ? { ok: false, error: { code: "io-error", message: "The disk is full." } } : call(...args);
       };
     },
@@ -500,7 +506,7 @@ async function heldControl(files: Readonly<Record<string, Uint8Array>> = FILES, 
     return found;
   };
   const press = async (label: string): Promise<void> => { await act(() => { button(label).click(); }); };
-  return { el, host, state, refuseRun, button, press, dispose: () => act(() => { control.dispose(); }) };
+  return { el, host, state, launches, refuseRun, button, press, dispose: () => act(() => { control.dispose(); }) };
 }
 const setupFile = (...configurations: readonly object[]): Readonly<Record<string, Uint8Array>> =>
   ({ ...FILES, [LAUNCH_SETUPS_PATH]: new TextEncoder().encode(JSON.stringify({ version: 1, configurations })) });
@@ -601,6 +607,112 @@ test("a setup saved by a refused Save and run can be saved again under a new nam
   c.state.release();
   await until(() => c.el.querySelector('[role="dialog"]') === null);
   deepEqual(JSON.parse(new TextDecoder().decode(c.host.bytesOf(LAUNCH_SETUPS_PATH)!)).configurations, [{ name: "Second", kind: "game" }]);
+  await c.dispose();
+});
+
+const savedSetups = (host: MemoryPlatformServices): unknown => (JSON.parse(new TextDecoder().decode(host.bytesOf(LAUNCH_SETUPS_PATH)!)) as { configurations: unknown }).configurations;
+async function editSetup(c: Awaited<ReturnType<typeof heldControl>>, name: string): Promise<void> {
+  await until(() => c.el.querySelectorAll('select[aria-label="Run setup"] option').length === 3);
+  await choose(c.el.querySelector<HTMLSelectElement>('select[aria-label="Run setup"]')!, name);
+  await c.press(`Edit ${name}`);
+}
+async function saveForm(c: Awaited<ReturnType<typeof heldControl>>): Promise<void> {
+  await c.press("Save");
+  await until(() => c.state.writes === 1);
+  c.state.release();
+  await until(() => c.el.querySelector('[role="dialog"]') === null);
+}
+
+for (const saved of [
+  { name: "Kept", kind: "game", projectFolder: "Second", seed: 7 },
+  { name: "Kept", kind: "program", projectFolder: "Second", seed: 7, program: "Prg/hello.prg", fixture: { id: "own", party: [], start: { board: "Boards/village.brd", x: 1, y: 1, layer: 1 } } },
+]) {
+  test(`saving a ${saved.kind} setup keeps the fields the form does not show (#5303)`, async () => {
+    const c = await heldControl(setupFile(saved));
+    await editSetup(c, "Kept");
+    await until(() => !c.button("Save and run").disabled);
+    await saveForm(c);
+    deepEqual(savedSetups(c.host), [saved]);
+    await c.dispose();
+  });
+}
+
+test("Save and run starts what the saved setup says, its hidden fields too (#5303)", async () => {
+  const c = await heldControl(setupFile({ name: "Kept", kind: "program", projectFolder: "Second", seed: 7, program: "Prg/hello.prg", fixture: { id: "own", party: [], start: { board: "Boards/village.brd", x: 1, y: 1, layer: 1 } } }));
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  await c.press("Save and run");
+  await until(() => c.state.writes === 1);
+  c.state.release();
+  await until(() => c.launches.length === 1);
+  const launch = c.launches[0]!;
+  ok(launch.kind === "program");
+  deepEqual([launch.projectFolder, launch.seed, launch.fixture.id], ["Second", 7, "own"]);
+  await c.dispose();
+});
+
+test("another game chosen for a setup does not keep the first game's folder (#5303)", async () => {
+  const c = await heldControl({ ...setupFile({ name: "Kept", kind: "game", main: MAIN, projectFolder: "Second" }), "Main/other.gam": exampleMain(9) });
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  await choose(labelled<HTMLSelectElement>(c.el, "Game", "select"), "Main/other.gam");
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "game", main: "Main/other.gam" }]);
+  await c.dispose();
+});
+
+test("a folder that cannot be listed is not called empty, and the setup keeps what it names there (#5303)", async () => {
+  const saved = { name: "Kept", kind: "board", main: "Main/other.gam", start: { board: "Boards/far.brd", x: 1, y: 1, layer: 1 }, party: ["Chrs/hero.tem"] };
+  const files = setupFile(saved);
+  const listing = createMemoryPlatformServices({ files }).fs;
+  const blocked = new Set(["Main", "Boards"]);
+  const c = await heldControl(files, (path) => blocked.has(path) ? Promise.resolve({ ok: false, error: { code: "permission-denied", message: "no" } } as never) : listing.list(path));
+  await c.press("New run setup");
+  await until(() => c.button("Run once").title === "Project files unavailable");
+  await c.press("Cancel");
+  await editSetup(c, "Kept");
+  await until(() => !c.button("Save and run").disabled);
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [saved]);
+  await c.dispose();
+});
+
+test("a setup keeps its game when the project has none now (#5303)", async () => {
+  const files = Object.fromEntries(Object.entries(setupFile({ name: "Kept", kind: "game", main: "Main/other.gam" })).filter(([path]) => path !== MAIN));
+  const c = await heldControl(files);
+  await editSetup(c, "Kept");
+  await until(() => c.button("Run once").title === "No main file");
+  await saveForm(c);
+  deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "game", main: "Main/other.gam" }]);
+  await c.dispose();
+});
+
+test("a write that throws after Cancel is reported in the header (#5303)", async () => {
+  const c = await heldControl();
+  await c.press("New run setup");
+  await type(labelled<HTMLInputElement>(c.el, "Setup name", "input"), "Late");
+  await c.press("Save");
+  await until(() => c.state.writes === 1);
+  await c.press("Cancel");
+  c.state.throws = true;
+  c.state.release();
+  await until(() => c.el.querySelector('[role="alert"]')?.textContent === "The disk went away.");
+  await c.dispose();
+});
+
+test("a saved setup does not clear the reason a run was refused (#5303)", async () => {
+  const c = await heldControl();
+  let answer!: () => void;
+  c.refuseRun.message = "The player is not available.";
+  c.refuseRun.wait = new Promise<void>((resolve) => { answer = resolve; });
+  await c.press("Run");
+  await c.press("New run setup");
+  await type(labelled<HTMLInputElement>(c.el, "Setup name", "input"), "Late");
+  answer();
+  await until(() => c.el.querySelector('[role="alert"]') !== null);
+  await saveForm(c);
+  await until(() => c.el.querySelectorAll('select[aria-label="Run setup"] option').length === 3);
+  equal(c.el.querySelector('[role="alert"]')?.textContent, "The player is not available.");
   await c.dispose();
 });
 

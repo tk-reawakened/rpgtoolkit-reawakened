@@ -73,9 +73,11 @@ interface Choices {
   readonly programs: readonly string[];
   readonly characters: readonly string[];
   readonly pictures: readonly string[];
+  /** Whether every folder could be listed; when one could not, a file that is not in the lists may still exist. */
+  readonly complete: boolean;
 }
 
-const NO_CHOICES: Choices = { mains: [], boards: [], programs: [], characters: [], pictures: [] };
+const NO_CHOICES: Choices = { mains: [], boards: [], programs: [], characters: [], pictures: [], complete: false };
 
 /** The three launches' names, the same in every host (ADR 0022 D8.1). */
 const LAUNCH_LABEL: Readonly<Record<LaunchKind, string>> = {
@@ -100,15 +102,20 @@ function filesOf(groups: readonly GameGroup[], kind: GameGroup["kind"], extensio
   return (groups.find((group) => group.kind === kind)?.files ?? []).map((file) => file.path).filter((path) => path.toLowerCase().endsWith(extension));
 }
 
-/** Every saved main (`.gam`) file in the project, sorted, skipping a folder that cannot be listed; `null` when the project folder itself cannot. */
-async function listMains(fs: Pick<FileSystemService, "list">): Promise<string[] | null> {
+/**
+ * Every saved main (`.gam`) file in the project, sorted, and whether every folder could be listed; `null` when the
+ * project folder itself could not.
+ */
+async function listMains(fs: Pick<FileSystemService, "list">): Promise<{ readonly mains: string[]; readonly complete: boolean } | null> {
   const mains: string[] = [];
+  let complete = true;
   const pending = [""];
   while (pending.length > 0) {
     const folder = pending.pop()!;
     const listed = await fs.list(folder);
     if (!listed.ok) {
       if (folder === "") return null;
+      if (listed.error.code !== "not-found") complete = false;
       continue;
     }
     for (const entry of listed.value) {
@@ -117,7 +124,7 @@ async function listMains(fs: Pick<FileSystemService, "list">): Promise<string[] 
       else if (entry.name.toLowerCase().endsWith(".gam")) mains.push(path);
     }
   }
-  return mains.sort();
+  return { mains: mains.sort(), complete };
 }
 
 /** The first 12 hex digits of a hash: enough to tell two snapshots apart at a glance; the full value is in the title. */
@@ -262,7 +269,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const [board, setBoard] = useState(initial?.kind === "board" ? initial.start.board : "");
   const [boardAt, setBoardAt] = useState(startOf(initial?.kind === "board" ? initial.start : undefined));
   const [boardParty, setBoardParty] = useState<string[]>(initial?.kind === "board" ? [...initial.party] : []);
-  const [boardSeed, setBoardSeed] = useState(initial?.kind === "board" && initial.seed !== undefined ? String(initial.seed) : "");
+  const [boardSeed, setBoardSeed] = useState(initial?.seed === undefined ? "" : String(initial.seed));
   const [program, setProgram] = useState(initial?.kind === "program" ? initial.program : "");
   const fixture = initial?.kind === "program" ? initial.fixture : null;
   const [fixtureBoard, setFixtureBoard] = useState(fixture?.start?.board ?? "");
@@ -286,12 +293,13 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
 
   useEffect(() => {
     let current = true;
-    void Promise.all([listMains(fs), listGame(fs, layout)]).then(([mains, listed]) => {
+    void Promise.all([listMains(fs), listGame(fs, layout)]).then(([found, listed]) => {
       if (!current) return;
-      setListFailed(mains === null);
-      if (mains === null) return;
+      setListFailed(found === null);
+      if (found === null) return;
       setChoices({
-        mains,
+        mains: found.mains,
+        complete: found.complete && listed.failures.length === 0,
         boards: filesOf(listed.groups, "boards", ".brd"),
         programs: filesOf(listed.groups, "programs", ".prg"),
         characters: filesOf(listed.groups, "characters", ".tem"),
@@ -302,12 +310,19 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   }, [fs, layout, version]);
 
   // A choice that is gone from the project falls back to the first that is there; the document in front is offered first.
+  // While a folder cannot be listed, nothing shows that the choice is gone, so it stays.
+  const withChosen = (value: string, options: readonly string[]): readonly string[] =>
+    value === "" || choices.complete || choices === NO_CHOICES || options.includes(value) ? options : [...options, value];
   const pick = (value: string, options: readonly string[]): string => options.includes(value) ? value : options[0] ?? "";
+  const mains = withChosen(main, choices.mains);
+  const boards = withChosen(board, choices.boards);
+  const programs = withChosen(program, choices.programs);
+  const fixtureBoards = withChosen(fixtureBoard, choices.boards);
   const activeBoard = active !== null && choices.boards.includes(active) ? active : null;
   const activeProgram = active !== null && choices.programs.includes(active) ? active : null;
-  const chosenMain = pick(main, choices.mains);
-  const chosenBoard = board === "" && activeBoard !== null ? activeBoard : pick(board, choices.boards);
-  const chosenProgram = program === "" && activeProgram !== null ? activeProgram : pick(program, choices.programs);
+  const chosenMain = pick(main, mains);
+  const chosenBoard = board === "" && activeBoard !== null ? activeBoard : pick(board, boards);
+  const chosenProgram = program === "" && activeProgram !== null ? activeProgram : pick(program, programs);
 
   const beginFocusIntent = (): RunFocusIntent => {
     focusIntent.current?.dispose();
@@ -344,15 +359,20 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
       setRefusal(error instanceof Error ? error.message : String(error));
     });
   };
-  const base = { main: chosenMain, projectFolder: layout.projectFolder };
+  // What a setup says that the form does not show is kept. Its folder belongs to its game, so choosing another drops it.
+  const keptFolder = main === (initial?.main ?? "") ? initial?.projectFolder : undefined;
+  const keptFixtureId = fixture?.id;
+  const base = { main: chosenMain, projectFolder: keptFolder ?? layout.projectFolder };
+  /** Why a list is empty: a folder that could not be listed may hold what is missing. */
+  const noneOf = (reason: string): string => choices.complete ? reason : "Project files unavailable";
   // Until the project is listed, nothing is known to be missing.
-  const noMain = listFailed ? "Project files unavailable" : choices === NO_CHOICES ? "Loading project files…" : chosenMain === "" ? "No main file" : null;
+  const noMain = listFailed ? "Project files unavailable" : choices === NO_CHOICES ? "Loading project files…" : chosenMain === "" ? noneOf("No main file") : null;
 
   const missing: Readonly<Record<LaunchKind, string | null>> = {
     game: null,
-    board: chosenBoard === "" ? "No boards" : boardParty.length === 0 ? "Choose party members"
+    board: chosenBoard === "" ? noneOf("No boards") : boardParty.length === 0 ? "Choose party members"
       : boardParty.length > 5 ? "Five members maximum" : null,
-    program: chosenProgram === "" ? "No programs" : fixtureBoard === "" ? "Choose start board" : null,
+    program: chosenProgram === "" ? noneOf("No programs") : fixtureBoard === "" ? "Choose start board" : null,
   };
   const reasonFor = (kind: LaunchKind): string | null => launcher.unavailable(kind) ?? noMain ?? missing[kind];
 
@@ -363,17 +383,21 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     ...(windowGraphic === "" ? {} : { windowGraphic }),
     ...(fixtureBoard === "" ? {} : { start: { board: fixtureBoard, ...fixtureAt } }),
   });
+  // The board tab shows the seed; the others keep the one the setup already has.
+  const seedFor = (kind: LaunchKind): { readonly seed?: number } =>
+    kind === "board" ? boardSeed === "" ? {} : { seed: Number(boardSeed) }
+      : initial?.seed === undefined ? {} : { seed: initial.seed };
   const request = (kind: LaunchKind, fixtureId: string): Launch =>
-    kind === "game" ? { kind: "game", ...base }
-      : kind === "board" ? { kind: "board", ...base, start: { board: chosenBoard, ...boardAt }, party: boardParty, expectedFiles: null, ...(boardSeed === "" ? {} : { seed: Number(boardSeed) }) }
-        : { kind: "program", ...base, program: chosenProgram, fixture: { id: fixtureId, ...fixtureFields() } };
+    kind === "game" ? { kind: "game", ...base, ...seedFor(kind) }
+      : kind === "board" ? { kind: "board", ...base, start: { board: chosenBoard, ...boardAt }, party: boardParty, expectedFiles: null, ...seedFor(kind) }
+        : { kind: "program", ...base, ...seedFor(kind), program: chosenProgram, fixture: { id: keptFixtureId ?? fixtureId, ...fixtureFields() } };
   /** The setup as saved: the main file only when the project has a choice of them, so the setup follows the open game (D8.7). */
   const setupOf = (setupName: string): LaunchSetup => {
-    // Until the project is listed, the setup keeps the game it already names.
-    const keptMain = choices === NO_CHOICES ? initial?.main : choices.mains.length > 1 ? chosenMain : undefined;
-    const own = { name: setupName, ...(keptMain === undefined ? {} : { main: keptMain }) };
-    if (activeTab === "board") return { ...own, kind: "board", start: { board: chosenBoard, ...boardAt }, party: [...boardParty], ...(boardSeed === "" ? {} : { seed: Number(boardSeed) }) };
-    if (activeTab === "program") return { ...own, kind: "program", program: chosenProgram, fixture: fixtureFields() };
+    // With no game to choose, such as before the project is listed, the setup keeps the one it already names.
+    const keptMain = chosenMain === "" ? initial?.main : mains.length > 1 || !choices.mains.includes(chosenMain) ? chosenMain : undefined;
+    const own = { name: setupName, ...(keptMain === undefined ? {} : { main: keptMain }), ...(keptFolder === undefined ? {} : { projectFolder: keptFolder }), ...seedFor(activeTab) };
+    if (activeTab === "board") return { ...own, kind: "board", start: { board: chosenBoard, ...boardAt }, party: [...boardParty] };
+    if (activeTab === "program") return { ...own, kind: "program", program: chosenProgram, fixture: { ...(keptFixtureId === undefined ? {} : { id: keptFixtureId }), ...fixtureFields() } };
     return { ...own, kind: "game" };
   };
 
@@ -505,13 +529,13 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
           </button>
         ))}
       </div>
-      {choices.mains.length > 1 ? <Select label="Game" value={chosenMain} options={choices.mains} onChange={setMain} /> : null}
-      {section("game", [], choices.mains.length === 1 ? <p>{chosenMain}</p> : null)}
+      {mains.length > 1 ? <Select label="Game" value={chosenMain} options={mains} onChange={setMain} /> : null}
+      {section("game", [], mains.length === 1 ? <p>{chosenMain}</p> : null)}
       {section(
         "board",
         ["Starts fresh", "1–5 party members", "First member leads"],
         <>
-          <Select label="Board" value={chosenBoard} options={choices.boards} onChange={setBoard} />
+          <Select label="Board" value={chosenBoard} options={boards} onChange={setBoard} />
           <Position value={boardAt} onChange={setBoardAt} />
           <PartySelect value={boardParty} options={choices.characters} onChange={setBoardParty} />
           <label class="tkr-run-field">Seed
@@ -523,8 +547,8 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
         "program",
         ["Isolated scene", "No saved games"],
         <>
-          <Select label="Program" value={chosenProgram} options={choices.programs} onChange={setProgram} />
-          <Select label="Start board" value={fixtureBoard} options={choices.boards} onChange={setFixtureBoard} none="No board" />
+          <Select label="Program" value={chosenProgram} options={programs} onChange={setProgram} />
+          <Select label="Start board" value={fixtureBoard} options={fixtureBoards} onChange={setFixtureBoard} none="No board" />
           {fixtureBoard === "" ? null : <Position value={fixtureAt} onChange={setFixtureAt} />}
           <PartySelect value={fixtureParty} options={choices.characters} onChange={setFixtureParty} />
           <label class="tkr-run-field">

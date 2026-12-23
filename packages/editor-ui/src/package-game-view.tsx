@@ -10,7 +10,7 @@ export type PackageActionOutcome =
   | { readonly ok: false; readonly message: string };
 
 export interface PackageGameViewProps {
-  readonly fs: Pick<FileSystemService, "list">;
+  readonly fs: Pick<FileSystemService, "list" | "readLink">;
   readonly onPackage: (mainPath: string, version: string) => Promise<PackageActionOutcome>;
   readonly onDownload: (artifact: PackageArtifact) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
   readonly onClose: () => void;
@@ -155,7 +155,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
       />
       <details>
         <summary>Package exclusions</summary>
-        <ul><li>Saved games</li><li>Other main files</li><li>Scene sources</li><li>Tile sources</li><li>Scene packs</li><li>Creator tests</li><li>Editor history</li><li>Editor settings</li><li>Run setups</li><li>Earlier packages</li></ul>
+        <ul><li>Saved games</li><li>Other main files</li><li>Scene sources</li><li>Tile sources</li><li>Scene packs</li><li>Creator tests</li><li>Editor history</li><li>Editor settings</li><li>Run setups</li><li>Export folder</li></ul>
       </details>
       <ul class="tkr-files-package-facts">
         <li>Saved files only</li>
@@ -172,7 +172,8 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
           <p>Game package: <code>{prepared.package.fileName}</code></p>
           <p>Install descriptor: <code>{prepared.descriptor.fileName}</code></p>
           <p>Check every file</p>
-          <p>May include links</p>
+          {/* A host that can read links reports them, and preparing refuses them. */}
+          {fs.readLink === undefined ? <p>May include links</p> : null}
           <details>
             <summary>File inventory</summary>
             <h4>Included</h4>

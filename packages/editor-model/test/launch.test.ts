@@ -148,6 +148,31 @@ test("the launcher owns one run: a new run stops the one before, and disposing s
   equal(host.runs.length, 3);
 });
 
+test("a launch cancelled while it saves never reaches the host, and one cancelled as it starts is stopped (#5303)", async () => {
+  const { host, launcher } = await setUp();
+  const start = host.run!.startGame.bind(host.run);
+  let asked = 0;
+  let cancelled = false;
+  Object.defineProperty(host.run, "startGame", { configurable: true, value: async (...args: Parameters<typeof start>) => {
+    asked += 1;
+    const result = await start(...args);
+    cancelled = true;
+    return result;
+  } });
+  const refused = await launcher.launch(game, { isCancelled: () => true });
+  ok(!refused.ok);
+  equal(refused.message, "The run was cancelled before it started.");
+  equal(asked, 0);
+  equal(launcher.current(), null);
+
+  const late = await launcher.launch(game, { isCancelled: () => cancelled });
+  ok(!late.ok);
+  equal(late.message, "The run was cancelled before it started.");
+  equal(host.runs.length, 1);
+  ok(host.runs[0]!.stopped());
+  equal(launcher.current(), null);
+});
+
 test("a start board's coordinate unit comes from its saved coordType flag 4, and unreadable bytes have none", () => {
   const read = readBoard(new BinaryReader(exampleBoard(4)));
   ok(read.ok);

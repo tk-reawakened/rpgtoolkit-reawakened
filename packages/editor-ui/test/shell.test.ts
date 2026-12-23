@@ -88,6 +88,8 @@ interface ShellOverrides {
   readonly mainForPath?: (path: string | null) => string | null;
   /** Route the browser's package action through the real model preflight for a draft-guard regression. */
   readonly useRealPackagePreflight?: boolean;
+  /** A host that can read links, as the desktop editor is. */
+  readonly readsLinks?: boolean;
   /** Hold or replace the package action so a progress message can be observed. */
   readonly onPackage?: ShellProps["onPackage"];
   readonly contextCommands?: ShellProps["contextCommands"];
@@ -180,7 +182,7 @@ async function setup(
       ...(overrides.browserCurationPortForPath === undefined ? {} : { browserCurationPortForPath: overrides.browserCurationPortForPath }),
       ...(overrides.navigator === true ? { projectName: "Example" } : {}),
       ...(overrides.menuIconUrl === undefined ? {} : { menuIconUrl: overrides.menuIconUrl }),
-      fs: host.fs,
+      fs: overrides.readsLinks === true ? { ...host.fs, readLink: async () => { throw new Error("nothing is read"); } } : host.fs,
       onOpened: (result) => {
         if (result.via === "document") {
           opened.push(result.document);
@@ -572,6 +574,20 @@ test("package progress says it checks unsaved work instead of claiming a save", 
   await settle();
   match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /refused for the test/);
 });
+
+for (const readsLinks of [false, true]) {
+  test(`the package review ${readsLinks ? "does not mention links where the host reports them" : "warns of links the host cannot see"} (#5303)`, async () => {
+    const s = await setup(["folderWrite", "openExternal"], FILES, { readsLinks });
+    await menuItem(s.el, "Application menu", "Package Game…");
+    const version = s.el.querySelector<HTMLInputElement>('input[type="text"][maxlength="128"]')!;
+    await act(() => { version.value = "1.0.0"; version.dispatchEvent(new Event("input", { bubbles: true })); });
+    await click(button(s.el, "Prepare package"));
+    await settle();
+    const review = s.el.querySelector(".tkr-files-package-result")?.textContent ?? "";
+    match(review, /Check every file/);
+    equal(review.includes("May include links"), !readsLinks);
+  });
+}
 
 test("reopening Package Game cannot review the previous main's pending archive", async () => {
   type Outcome = Awaited<ReturnType<NonNullable<ShellProps["onPackage"]>>>;

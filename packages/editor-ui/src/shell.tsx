@@ -75,7 +75,7 @@ export interface ShellProps {
   readonly projectLayoutForPath?: (path: string | null) => ProjectLayout;
   /** Resolve the active document's main game file for run controls. */
   readonly mainForPath?: (path: string | null) => string | null;
-  readonly fs: Pick<FileSystemService, "list" | "read">;
+  readonly fs: Pick<FileSystemService, "list" | "read" | "readLink">;
   /** The open project's name, shown in the application menu button's tooltip. */
   readonly projectName?: string;
   /** Optional document workspace for Undo/Redo/SaveAll/Revert commands in the application menu and command palette. */
@@ -197,7 +197,7 @@ function InspectorSlot({ id, label = "Board inspector", closed, onElement, onVis
  * (the release version); each opening lists the main files again. Escape or Close closes it, and focus returns where it
  * was.
  */
-function PackageDialog(props: { readonly open: boolean; readonly opened: number; readonly fs: Pick<FileSystemService, "list">; readonly onPackage: ShellProps["onPackage"]; readonly onDownload: ShellProps["onDownload"]; readonly onClose: () => void }) {
+function PackageDialog(props: { readonly open: boolean; readonly opened: number; readonly fs: Pick<FileSystemService, "list" | "readLink">; readonly onPackage: ShellProps["onPackage"]; readonly onDownload: ShellProps["onDownload"]; readonly onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const invoker = useRef<HTMLElement | null>(null);
   useEffect(() => {

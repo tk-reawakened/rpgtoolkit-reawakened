@@ -1,4 +1,4 @@
-import { defineCommands, deleteLaunchSetup, launchOfSetup, readLaunchSetups, saveLaunchSetup, type LaunchSetup, type LaunchSetupEntry, type Launcher, type ProjectLayout } from "@tk-reawakened/editor-model";
+import { defineCommands, deleteLaunchSetup, launchOfSetup, readLaunchSetups, saveLaunchSetup, type LaunchSetup, type LaunchSetupEntry, type LaunchSetupsWrite, type Launcher, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { FileSystemService, RunHandle, RunStatus } from "@tk-reawakened/platform-services";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { trapTab } from "./focus-trap.ts";
@@ -86,6 +86,8 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
   const [status, setStatus] = useState<RunStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+  /** Why a setup was not saved or deleted after its form closed. Kept apart from a run's refusal, which no write answers. */
+  const [setupRefusal, setSetupRefusal] = useState<string | null>(null);
   const [reads, setReads] = useState(0);
   const mounted = useRef(true);
   const opener = useRef<HTMLElement | null>(null);
@@ -124,14 +126,15 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
   }, [run]);
 
   /** A save or deletion can finish after its form was cancelled, so the write itself refreshes the list, not the form. */
-  const written = (form: typeof editing, result: { readonly ok: true } | { readonly ok: false; readonly message: string }): string | null => {
+  const written = async (form: typeof editing, writing: Promise<LaunchSetupsWrite>): Promise<string | null> => {
+    const result = await writing.catch((error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : String(error) }));
     if (!result.ok) {
       // The form shows its own refusal; once it is closed, the header has to.
-      if (mounted.current && openForms.current !== form) setRefusal(result.message);
+      if (mounted.current && openForms.current !== form) setSetupRefusal(result.message);
       return result.message;
     }
     if (mounted.current) {
-      setRefusal(null);
+      setSetupRefusal(null);
       setReads((count) => count + 1);
     }
     return null;
@@ -190,6 +193,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
   const openForm = (initial: LaunchSetup | null): void => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setRefusal(null);
+    setSetupRefusal(null);
     setEditing({ initial });
   };
   const closeForm = (outcome: RunSetupOutcome): void => {
@@ -250,6 +254,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
       {running ? <CommandButton command="runControl.stop" class="tkr-run-stop">Stop</CommandButton> : null}
       {busy ? <span class="tkr-run-busy" role="status">Saving and starting…</span> : null}
       {refusal === null ? null : <span class="tkr-run-refusal" role="alert">{refusal}</span>}
+      {setupRefusal === null ? null : <span class="tkr-run-refusal" role="alert">{setupRefusal}</span>}
       {fileProblem === null ? null : <span class="tkr-run-refusal" role="alert">{fileProblem}</span>}
       {editing === null ? null : (
         <div
@@ -277,13 +282,13 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
               {...(store === undefined ? {} : {
                 store,
                 onSave: async (saved: LaunchSetup, replacing: string | null) => {
-                  const problem = written(editing, await saveLaunchSetup(store.fs, saved, replacing ?? undefined));
+                  const problem = await written(editing, saveLaunchSetup(store.fs, saved, replacing ?? undefined));
                   // The chosen setup keeps being the chosen one under its new name, also when the form was cancelled.
                   if (problem === null && mounted.current && replacing !== null && selectedNow.current === replacing) choose(saved.name);
                   return problem;
                 },
                 onDelete: async (name: string) => {
-                  return written(editing, await deleteLaunchSetup(store.fs, name));
+                  return written(editing, deleteLaunchSetup(store.fs, name));
                 },
               })}
               onDone={closeForm}
