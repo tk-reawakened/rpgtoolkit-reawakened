@@ -1,6 +1,6 @@
 import { listGame, type GameGroup, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton } from "./command-scope.tsx";
 import { IconGlyph } from "./icon-action.tsx";
 import { navigatorKindForPath } from "./navigator-kind.ts";
@@ -18,6 +18,8 @@ export interface GameViewProps {
   readonly openPath?: string | null;
   /** Every group folds when this number changes. */
   readonly collapseRequests?: number;
+  /** The last of those requests the list has answered. The owner keeps it, because the list is gone while its panel is hidden. */
+  readonly collapseAnswered?: { current: number };
 }
 
 /**
@@ -25,7 +27,7 @@ export interface GameViewProps {
  * editor yet is shown as unavailable rather than offered. One file is the tab stop, the open one if the list has it, and
  * the arrow keys move through every file of the open groups.
  */
-export function GameView({ fs, layout, onOpen, version, openPath = null, collapseRequests = 0 }: GameViewProps) {
+export function GameView({ fs, layout, onOpen, version, openPath = null, collapseRequests = 0, collapseAnswered }: GameViewProps) {
   const [groups, setGroups] = useState<readonly GameGroup[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
@@ -52,12 +54,20 @@ export function GameView({ fs, layout, onOpen, version, openPath = null, collaps
     return () => { current = false; };
   }, [fs, layout, version]);
 
-  const answered = useRef(collapseRequests);
+  const ownAnswered = useRef(0);
+  const answered = collapseAnswered ?? ownAnswered;
   useEffect(() => {
-    if (answered.current === collapseRequests) return;
+    if (groups === null || answered.current === collapseRequests) return; // nothing to fold until the first listing arrives
     answered.current = collapseRequests;
-    setCollapsed(new Set((groups ?? []).map((group) => group.kind)));
-  }, [collapseRequests, groups]);
+    setCollapsed(new Set(groups.map((group) => group.kind)));
+  }, [collapseRequests, groups, answered]);
+
+  // A file that is folded away cannot keep the keyboard; its group can.
+  useLayoutEffect(() => {
+    const folded = document.activeElement?.closest("ul[hidden]") ?? null;
+    if (folded === null || root.current?.contains(folded) !== true) return;
+    folded.parentElement?.querySelector<HTMLElement>(".tkr-game-group-toggle")?.focus();
+  }, [collapsed]);
 
   useEffect(() => { if (openPath !== null) setActive(openPath); }, [openPath]);
 

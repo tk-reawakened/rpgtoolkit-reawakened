@@ -54,7 +54,7 @@ export function registerGameView(context: vscode.ExtensionContext): void {
   };
   context.subscriptions.push(
     changed,
-    vscode.window.registerTreeDataProvider("tkr.game", provider),
+    vscode.window.createTreeView("tkr.game", { treeDataProvider: provider, showCollapseAll: true }),
     vscode.commands.registerCommand(OPEN_GAME_FILE, async (uri: vscode.Uri) => { await vscode.commands.executeCommand("vscode.open", uri); }),
     vscode.commands.registerCommand("tkr.refreshGame", () => changed.fire()),
   );

@@ -5363,6 +5363,11 @@ fieldset.tkr-web-project-controls {
   .tkr-game-file[aria-current="true"] .tkr-nav-kind {
     color: HighlightText;
   }
+
+  /* The ring lies inside the row, on the row's own Highlight. */
+  .tkr-panel-group-body :is(.tkr-files-row-selected, .tkr-game-file[aria-current="true"]):focus-visible {
+    outline-color: HighlightText;
+  }
 }
 .tkr-help-document {
   inline-size: min(54rem, 92vw);

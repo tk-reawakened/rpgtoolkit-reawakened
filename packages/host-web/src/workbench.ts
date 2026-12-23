@@ -889,6 +889,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       key,
       title: path,
       kind: "image-viewer",
+      file: path,
       close: () => {
         imageViews.get(key)?.dispose();
         imageViews.delete(key);
@@ -948,6 +949,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       key,
       title: `Audio: ${audioPlayerName(path)}`,
       kind: "audio-player",
+      file: path,
       close: () => {
         playerPanes.delete(key);
         handle.dispose();
