@@ -141,6 +141,40 @@ test("a refused apply reports the refusal and keeps the edited draft", async () 
   equal(s.doc.getSnapshot().vectors[0]?.points[0]?.x, 1);
 });
 
+test("an error in the folded Vertices section shows on its heading, and Apply opens it at the field (#5275)", async () => {
+  const s = await setup();
+  const section = s.root.querySelector<HTMLDetailsElement>("details:has([aria-label='Point 1 X'])")!;
+  const heading = section.querySelector("summary")!;
+  equal(section.open, false);
+  equal(heading.textContent, "Vertices (board pixels)");
+  for (const [label, value, point] of [["Point 2 Y", "2147483648", 2], ["Point 1 X", "", 1]] as const) {
+    await act(() => { section.open = false; section.dispatchEvent(new Event("toggle")); });
+    await input(s.root, label, value);
+    ok(heading.textContent!.includes(`Fix point ${point}`), "the folded heading names the point");
+    await click(s.root, "Apply");
+    const field = s.root.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
+    equal(section.open, true, "Apply opens the section");
+    ok(document.activeElement === field, "and goes to the field to correct");
+    equal(field.getAttribute("aria-invalid"), "true");
+    equal([...s.root.querySelectorAll('[role="status"]')].some((status) => status.textContent === `Fix point ${point}`), true);
+    equal(s.doc.getSnapshot().vectors[0]?.points[0]?.x, 1, "nothing is stored");
+    await input(s.root, label, "9");
+    equal(heading.textContent, "Vertices (board pixels)", "a corrected point clears the heading");
+  }
+  await click(s.root, "Apply");
+  deepEqual(s.doc.getSnapshot().vectors[0]?.points, [{ x: 9, y: 2 }, { x: 3, y: 9 }]);
+});
+
+test("the slot removal dialog and its disabled reason are short and say what happens (#5275)", async () => {
+  const s = await setup();
+  const remove = [...s.root.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Remove slot")!;
+  await input(s.root, "Handle", "draft");
+  equal(remove.title, "Resolve draft first");
+  await click(s.root, "Discard draft");
+  await click(s.root, "Remove slot");
+  deepEqual([...s.root.querySelectorAll("dialog p")].map((line) => line.textContent), ["Later slots renumber.", "Undo reverses this."]);
+});
+
 test("cancelled asset choice leaves the image draft and document unchanged", async () => {
   const s = await setup("images");
   const before = s.doc.getSnapshot().images[0] as BoardImage;

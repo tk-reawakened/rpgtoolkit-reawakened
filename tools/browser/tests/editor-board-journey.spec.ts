@@ -256,6 +256,23 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   for (const [label, value] of [["Point 1 X", "32"], ["Point 1 Y", "32"], ["Point 2 X", "96"], ["Point 2 Y", "32"], ["Point 3 X", "96"], ["Point 3 Y", "96"], ["Point 4 X", "32"], ["Point 4 Y", "96"]] as const) {
     await inspector().getByLabel(label, { exact: true }).fill(value);
   }
+  // An error in the folded section shows on its heading, and Apply from the keyboard goes to the field (#5275).
+  const firstX = inspector().getByLabel("Point 1 X", { exact: true });
+  await firstX.fill("");
+  const heading = inspector().locator("summary", { hasText: "Vertices (board pixels)" });
+  await heading.press("Enter");
+  await expect(firstX).toBeHidden();
+  await expect(heading.getByText("Fix point 1", { exact: true })).toBeVisible();
+  // Only the point to fix is in the error colour, not the rest of the form.
+  const colour = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).color);
+  expect(await colour(heading.getByText("Fix point 1", { exact: true }))).not.toBe(await colour(heading));
+  expect(await colour(inspector().locator(".tkr-board-object-form"))).toBe(await colour(inspector().locator(".tkr-board-objects")));
+  await page.screenshot({ path: testInfo.outputPath("folded-vertices-error.png") });
+  await inspector().getByRole("button", { name: "Apply", exact: true }).press("Enter");
+  await expect(firstX).toBeFocused();
+  await expect(firstX).toBeInViewport();
+  await firstX.fill("32");
+  await expect(heading.getByText("Fix point 1", { exact: true })).toHaveCount(0);
   await inspector().getByLabel("Type", { exact: true }).selectOption("1");
   await inspector().getByRole("button", { name: "Apply", exact: true }).click();
   await inspector().getByRole("button", { name: "Add vector", exact: true }).click();

@@ -117,6 +117,8 @@
   margin: 0;
 }
 
+.tkr-board-object-vertex-error { color: var(--tkr-danger); white-space: pre-wrap; }
+
 .tkr-board-object-form,
 .tkr-board-object-field,
 .tkr-board-object-points {
