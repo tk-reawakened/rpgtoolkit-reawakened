@@ -28,14 +28,14 @@ export function useBoardSubmit(doc: BoardViewDocument, onEdited: (event: Documen
     try {
       const result = await doc.apply(command);
       if (!result.ok) {
-        setMessage(result.rejection.message);
+        setMessage(result.rejection.unchanged === true ? result.rejection.message : `Board unchanged · ${result.rejection.message}`);
         return false;
       }
       const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
       onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? fallbackLabel });
       return true;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
+      setMessage(`Board unchanged · ${error instanceof Error ? error.message : String(error)}`);
       return false;
     } finally {
       finish();

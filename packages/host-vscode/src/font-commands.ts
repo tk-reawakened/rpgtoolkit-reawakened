@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { runNewFont } from "./new-font.ts";
 import { createVscodeServices } from "./services.ts";
+import { openCreated } from "./open-created.ts";
 
 /** What a script or keybinding may pass to `tkr.newFont` to skip the question: the font's project path. */
 interface NewFontArguments {
@@ -47,7 +48,7 @@ export function registerFontCommands(context: vscode.ExtensionContext, generatio
       if (outcome.reason === "refused") void vscode.window.showErrorMessage(outcome.message);
       return;
     }
-    await vscode.commands.executeCommand("vscode.open", vscode.Uri.joinPath(folder.uri, ...outcome.path.split("/")));
+    await openCreated(outcome.path, () => vscode.commands.executeCommand("vscode.open", vscode.Uri.joinPath(folder.uri, ...outcome.path.split("/"))), (message) => vscode.window.showErrorMessage(message));
   };
   context.subscriptions.push(vscode.commands.registerCommand("tkr.newFont", (args?: NewFontArguments) => newFont(args)));
 }

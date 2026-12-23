@@ -1,4 +1,4 @@
-import { deepEqual } from "node:assert/strict";
+import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import { createDocumentActions, type ShownWorkbench } from "../src/document-actions.ts";
 
@@ -32,4 +32,67 @@ test("Save All logs each result and keeps a failure visible in the footer when a
     { message: "Saved Main/ready.gam.", severity: "info" },
   ]);
   deepEqual(reports, [{ message: "Save All: 1 failed, 1 saved.", severity: "error" }]);
+});
+
+type Entry = { readonly message: string; readonly severity: string };
+
+/** One project whose Save As answers `saved`; `leave` puts another project on screen. */
+function switching(saved: () => Promise<unknown>) {
+  const reports: Entry[] = [];
+  const output: Entry[] = [];
+  let shownNow = true;
+  const active = { kind: "main", identity: { path: "Main/game.gam" } };
+  const calls = { closed: 0, opened: 0, onClose: (): void => undefined };
+  const view = { document: active, close: async () => { calls.closed += 1; calls.onClose(); return { closed: true }; } };
+  const shown = {
+    project: { project: { name: "First" }, workspace: { saveAs: saved, saveAll: saved } },
+    workbench: { activeDocument: () => active, activeView: () => view, openDocument: async () => { calls.opened += 1; return null; } },
+  } as unknown as ShownWorkbench;
+  const actions = createDocumentActions({
+    current: () => shownNow ? shown : null,
+    report: (message, severity) => reports.push({ message, severity }),
+    recordOutput: (message, severity) => output.push({ message, severity }),
+    failed: (cause) => reports.push({ message: String(cause), severity: "failed" }),
+  });
+  return { actions, reports, output, calls, leave: () => { shownNow = false; } };
+}
+const settled = async (): Promise<void> => { for (let turn = 0; turn < 10; turn += 1) await Promise.resolve(); };
+const COPY = { ok: true, document: { identity: { path: "Main/copy.gam" } } };
+const COPIED = { message: "First: Main/copy.gam (saved as a copy of Main/game.gam).", severity: "info" };
+
+test("a Save As that ends after another project opened is recorded in the output log (#5347)", async () => {
+  const early = switching(async () => { early.leave(); return COPY; });
+  early.actions.saveAs();
+  await settled();
+  deepEqual([early.output, early.reports], [[COPIED], []]);
+  equal(early.calls.closed, 0, "the project that has gone is not touched");
+
+  const later = switching(async () => COPY);
+  later.calls.onClose = later.leave;
+  later.actions.saveAs();
+  await settled();
+  deepEqual([later.output, later.reports], [[COPIED], []]);
+  equal(later.calls.opened, 0);
+
+  const stays = switching(async () => COPY);
+  stays.actions.saveAs();
+  await settled();
+  deepEqual([stays.output, stays.reports], [[], [COPIED]]);
+});
+
+test("a save that fails after another project opened is recorded in the output log (#5347)", async () => {
+  const refused = switching(async () => { refused.leave(); return { ok: false, reason: "failed", failure: { message: "The disk is full." } }; });
+  refused.actions.saveAs();
+  await settled();
+  deepEqual([refused.output, refused.reports], [[{ message: "The disk is full.", severity: "error" }], []]);
+
+  const thrown = switching(async () => { thrown.leave(); throw new Error("The disk went away."); });
+  thrown.actions.saveAs();
+  await settled();
+  deepEqual([thrown.output, thrown.reports], [[{ message: "The disk went away.", severity: "error" }], []]);
+
+  const all = switching(async () => { all.leave(); return [{ document: "Main/game.gam", result: { ok: false, failure: { message: "It is read-only." } } }]; });
+  all.actions.saveAll();
+  await settled();
+  deepEqual([all.output, all.reports], [[{ message: "It is read-only.", severity: "error" }], []]);
 });

@@ -959,14 +959,14 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const result = await tree.open(path);
     if (result.ok && result.via === "document") {
       const problem = await show(result.document);
-      if (problem !== null) throw new Error(`Could not open ${path}: ${problem}`);
+      if (problem !== null) throw new Error(`Could not open ${path}: ${problem}`, { cause: problem });
     } else if (result.ok && result.via === "viewer") {
       showImageViewer(result.path);
     } else if (result.ok && result.via === "audio") {
       await showAudioPlayer(result.path);
     } else if (!result.ok) {
       const message = "message" in result.error ? result.error.message : result.error.error.message;
-      throw new Error(`Could not open ${path}: ${message}`);
+      throw new Error(`Could not open ${path}: ${message}`, { cause: message });
     }
   };
   /** What the tileset browser's "edit source" asks for: the file in a tab at its tile, or why it did not open. */
@@ -1006,8 +1006,10 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return reason === null ? platformOk(undefined) : platformError("io-error", `${imported.value} was created but could not be opened: ${reason}`);
   };
 
-  const tell = (message: string): Promise<unknown> =>
-    services.dialogs.ask({ message, detail: "Nothing else was changed.", choices: [{ id: "ok", label: "OK" }], cancel: "ok" });
+  /** Say why something did not happen. Once the project has closed there is nobody to tell: another project may be on screen. */
+  const tell = async (message: string): Promise<void> => {
+    if (!disposed) await services.dialogs.ask({ message, detail: "Nothing else was changed.", choices: [{ id: "ok", label: "OK" }], cancel: "ok" });
+  };
 
   let closeScripts: (() => void) | null = null;
   let scriptsBusy = false;
@@ -1290,13 +1292,18 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
 
   /** Opens a file that New has just written. The file stays when that fails, so say so: nothing was rolled back. */
   const openCreated = async (path: string): Promise<void> => {
+    // Opening does not need the list, so a list that cannot be read must not stop it.
+    await tree.refresh().catch(() => undefined);
+    if (disposed) return;
     try {
-      await tree.refresh();
       await openPath(path);
     } catch (error) {
+      if (disposed) return;
+      // The title already names the file, so give only the reason.
+      const reason = error instanceof Error ? typeof error.cause === "string" ? error.cause : error.message : String(error);
       await services.dialogs.ask({
         message: `${path} saved · Not opened`,
-        detail: `${error instanceof Error ? error.message : String(error)} Open it from Files.`,
+        detail: `Open it from Files. ${reason}`,
         choices: [{ id: "ok", label: "OK" }],
         cancel: "ok",
       });

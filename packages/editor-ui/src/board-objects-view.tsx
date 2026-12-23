@@ -327,6 +327,12 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     const capturedIndex = selectedIndex;
     const capturedRecord = source;
     const capturedRevision = doc.getSnapshot().revision;
+    // The file exists now, so "try again" would make a second one: the way on is to choose it.
+    const notAttached = (reference: string, reason: string): void => {
+      const text = `${reference} created · Not attached · ${reason.replace(/ · Try again$/, "")} · Choose that file`;
+      setMessage(text);
+      navigation?.reportNotice?.(text);
+    };
     try {
       const outcome = await creation.create({ kind, extensions: extensionsOf(role), field: `${boardReferenceKindLabel(role).toLowerCase()} reference` });
       if (!outcome.created) { if (outcome.message !== undefined) setMessage(outcome.message); return; }
@@ -340,18 +346,15 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         && currentSelection.current.mode === capturedMode && currentSelection.current.index === capturedIndex
         && !currentSelection.current.locked && latest[capturedMode][capturedIndex] === capturedRecord;
       if (!stillValid) {
-        const text = `${outcome.reference} was created, but the original placement changed, so it was not attached. The file remains in the project.`;
-        setMessage(text); navigation?.reportNotice?.(text); return;
+        notAttached(outcome.reference, "Placement changed"); return;
       }
       const edit = boardReferenceEdit(latest, capturedMode, capturedIndex, field, outcome.reference, boardReferenceAttachLabel(created));
       if (!edit.ok) {
-        const text = `${outcome.reference} was created but not attached: ${edit.message}`;
-        setMessage(text); navigation?.reportNotice?.(text); return;
+        notAttached(outcome.reference, edit.message); return;
       }
       const result = await doc.apply(edit.command);
       if (!result.ok) {
-        const text = `${outcome.reference} was created but not attached: ${result.rejection.message}`;
-        setMessage(text); navigation?.reportNotice?.(text); return;
+        notAttached(outcome.reference, result.rejection.message); return;
       }
       const record = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
       onEdited({ document: doc.identity.key, editId: result.editId, label: record?.label ?? boardReferenceAttachLabel(created) });

@@ -9,6 +9,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { createVscodeServices } from "./services.ts";
 import { runNewProgram } from "./new-program.ts";
+import { openCreated } from "./open-created.ts";
 
 /**
  * Program editing commands for the native VS Code TextDocument, plus safe repository help destinations. The quick
@@ -133,7 +134,7 @@ async function newProgram(context: vscode.ExtensionContext, generation: () => nu
     if (outcome.reason === "refused") void vscode.window.showErrorMessage(outcome.message);
     return;
   }
-  await vscode.commands.executeCommand("vscode.open", vscode.Uri.joinPath(folder.uri, ...outcome.path.split("/")));
+  await openCreated(outcome.path, () => vscode.commands.executeCommand("vscode.open", vscode.Uri.joinPath(folder.uri, ...outcome.path.split("/"))), (message) => vscode.window.showErrorMessage(message));
 }
 
 const PROJECT_DOCS = "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/";

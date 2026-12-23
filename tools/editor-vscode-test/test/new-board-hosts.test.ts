@@ -132,7 +132,7 @@ test("a new file that cannot be opened is reported as saved, for the board quest
   bench.tree.open = async () => { throw new Error("The folder went away."); };
   const reported = (path: string): void => {
     equal(dialogs.asked.at(-1), `${path} saved · Not opened`);
-    equal(dialogs.details.at(-1), "The folder went away. Open it from Files.");
+    equal(dialogs.details.at(-1), "Open it from Files. The folder went away.");
     ok(root.read(path) !== null, "the file is kept");
   };
 
@@ -156,6 +156,49 @@ test("a new file that cannot be opened is reported as saved, for the board quest
   bench.tree.open = open;
   ok((await bench.tree.open("Boards/meadow.brd")).ok, "it opens from Files");
   bench.dispose();
+});
+
+test("a new file opens without its list, names itself once when it does not, and says nothing after the project closed (#5332)", async () => {
+  const { web, element, dialogs } = project();
+  let bench!: ReturnType<typeof createWorkbench>;
+  await act(() => { bench = createWorkbench(web, element); });
+  await settle(act);
+  const refresh = bench.tree.refresh;
+  const open = bench.tree.open;
+  dialogs.savePath = "Prg/one.prg";
+  bench.tree.refresh = async () => { throw new Error("The list went away."); };
+  await act(async () => { await bench.newProgram(); });
+  ok(bench.tabs.getSnapshot().tabs.some((tab) => tab.path === "Prg/one.prg"), "the file opens although the list could not be read");
+  bench.tree.refresh = refresh;
+
+  dialogs.savePath = "Prg/two.prg";
+  bench.tree.open = async () => ({ ok: false, error: { code: "io-error", message: "It is locked." } }) as never;
+  await bench.newProgram();
+  equal(dialogs.asked.at(-1), "Prg/two.prg saved · Not opened");
+  equal(dialogs.details.at(-1), "Open it from Files. It is locked.");
+
+  dialogs.savePath = "Prg/three.prg";
+  let asked = 0;
+  bench.tree.open = async () => { bench.dispose(); asked = dialogs.asked.length; throw new Error("The project closed."); };
+  await bench.newProgram();
+  ok(asked > 0);
+  equal(dialogs.asked.length, asked, "nobody is told about a project that has closed");
+  bench.tree.open = open;
+});
+
+test("a refused New says nothing once its project has closed (#5332)", async () => {
+  const { web, element, dialogs } = project();
+  let bench!: ReturnType<typeof createWorkbench>;
+  await act(() => { bench = createWorkbench(web, element); });
+  await settle(act);
+  dialogs.savePath = "Prg/four.txt";
+  await bench.newProgram();
+  const refusal = dialogs.asked.at(-1)!;
+  dialogs.pickSavePath = async () => { bench.dispose(); return "Prg/four.txt"; };
+  const before = dialogs.asked.filter((message) => message === refusal).length;
+  ok(before > 0);
+  await bench.newProgram();
+  equal(dialogs.asked.filter((message) => message === refusal).length, before);
 });
 
 test("with the dialog switched off the next board is made from the remembered choices, with a free name", async () => {

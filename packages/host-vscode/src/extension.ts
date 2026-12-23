@@ -32,6 +32,7 @@ import { previewRecoveryCopy } from "./recovery-preview.ts";
 import { openVscodeTilesetCurationPanel } from "./tileset-curation-panel.ts";
 import { BOARD_INSPECTOR_VIEW, registerBoardInspector } from "./board-inspector-host.ts";
 import { relativeToWorkspace } from "./launch-prompts.ts";
+import { openCreated } from "./open-created.ts";
 /** A custom editor is active in the workbench without a TextEditor; its tab input still carries the project URI. */
 function activeCustomEditorUri(): vscode.Uri | undefined {
   const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
@@ -679,7 +680,7 @@ export function registerNewBoard(context: vscode.ExtensionContext, generation: (
       return;
     }
     if (outcome.warning !== null) void vscode.window.showWarningMessage(outcome.warning);
-    await vscode.commands.executeCommand("vscode.open", vscode.Uri.joinPath(folder.uri, ...outcome.path.split("/")));
+    await openCreated(outcome.path, () => vscode.commands.executeCommand("vscode.open", vscode.Uri.joinPath(folder.uri, ...outcome.path.split("/"))), (message) => vscode.window.showErrorMessage(message));
   }));
 }
 
