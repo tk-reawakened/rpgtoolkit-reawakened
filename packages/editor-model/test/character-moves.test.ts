@@ -57,11 +57,11 @@ test("zero minima are always met, and the summary still states the OR rule", () 
   equal(availability.variableRuleConfigured, false);
   equal(availability.unusedRequiredValue, null);
   deepEqual(availability.conditions.map((condition) => condition.kind), ["experience", "level"]);
-  ok(availability.summary.startsWith("Unlocked when any one of these is met:"), availability.summary);
+  ok(availability.summary.startsWith("Any one unlocks:"), availability.summary);
   ok(availability.summary.includes("experience at least 0 (always met)"), availability.summary);
   ok(availability.summary.includes("level at least 0 (always met)"), availability.summary);
   ok(availability.summary.includes("no variable rule (its name is empty)"), availability.summary);
-  ok(availability.summary.includes("available from the start"), availability.summary);
+  ok(availability.summary.includes("Available from start"), availability.summary);
 });
 
 test("all three rules are shown with their values, and the variable rule is only configured by a name", () => {
@@ -73,7 +73,7 @@ test("all three rules are shown with their values, and the variable rule is only
   ok(availability.summary.includes("level at least 9"), availability.summary);
   ok(availability.summary.includes('variable "Quest[meteor]!" equals "ready"'), availability.summary);
   ok(!availability.summary.includes("always met"), "a positive minimum is not always met");
-  ok(!availability.summary.includes("available from the start"), availability.summary);
+  ok(!availability.summary.includes("Available from start"), availability.summary);
 });
 
 test("a required value without a variable name is called out as not a rule", () => {
@@ -81,7 +81,7 @@ test("a required value without a variable name is called out as not a rule", () 
   equal(availability.variableRuleConfigured, false);
   equal(availability.unusedRequiredValue, "ready");
   ok(availability.summary.includes("no variable rule"), availability.summary);
-  ok(availability.summary.includes('"ready" is not a rule because no variable name is set'), availability.summary);
+  ok(availability.summary.includes('Unused value: "ready" (no variable name)'), availability.summary);
 });
 
 test("an empty required value matches an empty variable, and numeric values say they compare as numbers", () => {
