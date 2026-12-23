@@ -180,6 +180,7 @@ async function start(): Promise<void> {
     const cleanup = disposeRun;
     disposeRun = null;
     activeSession = null;
+    delete window.__session;
     if (cleanup !== null) cleanup();
     else session.close();
     audioWarning = null;

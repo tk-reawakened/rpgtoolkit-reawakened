@@ -206,7 +206,7 @@ test.describe("phone player", () => {
     });
     await page.goto("/packages/runner-mobile/app/player.html");
     await saveWithName(page, "Enter");
-    expect([...files.keys()].filter((path) => !path.startsWith("public/")), "the save is in the app's files").not.toEqual([]);
+    expect([...files.keys()].filter((path) => !path.startsWith("public/") && !path.endsWith("/slot-1.json")), "the save is in the app's files").not.toEqual([]);
     await page.reload();
     await continueSave(page);
   });
