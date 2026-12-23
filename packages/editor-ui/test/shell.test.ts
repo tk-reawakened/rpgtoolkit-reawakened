@@ -566,7 +566,7 @@ test("package progress says it checks unsaved work instead of claiming a save", 
   await click(button(s.el, "Prepare package"));
   await settle();
   const status = s.el.querySelector(".tkr-files-package-status")?.textContent ?? "";
-  match(status, /Checking for unsaved work and preparing the package/);
+  match(status, /Checking saved files/);
   ok(!/Saving/.test(status), "the progress message does not claim to save");
   release({ ok: false, message: "refused for the test" });
   await settle();
@@ -597,6 +597,32 @@ test("reopening Package Game cannot review the previous main's pending archive",
   await settle();
   equal(main.value, "Main/second.gam");
   ok(dialog.querySelector(".tkr-files-package-result") === null, "the prior archive cannot be reviewed or downloaded");
+});
+
+test("a second prepare started while the first is running is the only one that can be reviewed (#5272)", async () => {
+  type Outcome = Awaited<ReturnType<NonNullable<ShellProps["onPackage"]>>>;
+  const releases: ((outcome: Outcome) => void)[] = [];
+  const s = await setup(["folderWrite", "openExternal"], FILES, { onPackage: () => new Promise<Outcome>((resolve) => { releases.push(resolve); }) });
+  await menuItem(s.el, "Application menu", "Package Game…");
+  const dialog = s.el.querySelector<HTMLDialogElement>("dialog.tkr-package-dialog")!;
+  const version = dialog.querySelector<HTMLInputElement>('input[maxlength="128"]')!;
+  await act(() => { version.value = "1.0.0"; version.dispatchEvent(new Event("input", { bubbles: true })); });
+  await click(button(s.el, "Prepare package"));
+  await act(() => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); });
+  await menuItem(s.el, "Application menu", "Package Game…");
+  await settle();
+  await click(button(s.el, "Prepare package"));
+  equal(releases.length, 2);
+  const prepared = (name: string): Outcome => ({ ok: true, prepared: {
+    package: { fileName: name, bytes: new Uint8Array() }, descriptor: { fileName: `${name}.json`, bytes: new Uint8Array() }, includedFiles: ["Main/example.gam"], excludedFiles: [],
+  } });
+  releases[0]!(prepared("first.tpk"));
+  await settle();
+  ok(dialog.querySelector(".tkr-files-package-result") === null, "the first result is ignored");
+  ok(button(s.el, "Working…").disabled, "the second prepare is still running");
+  releases[1]!(prepared("second.tpk"));
+  await settle();
+  match(dialog.querySelector(".tkr-files-package-result")?.textContent ?? "", /second\.tpk/);
 });
 
 test("package preflight withholds review for a settings title the file cannot store and resumes after revert", async () => {
@@ -673,8 +699,8 @@ test("package preflight displays its inventory and requires review before any do
   equal(downloadPackage.disabled, true, "downloads wait for explicit inventory review");
   equal(downloadDescriptor.disabled, true, "downloads wait for explicit inventory review");
   const details = s.el.querySelector(".tkr-files-package-result details");
-  match(s.el.textContent ?? "", /Package output: game\.tpk; install descriptor: game\.tpk\.json/);
-  match(s.el.textContent ?? "", /saved project files from the time it completed/);
+  match(s.el.textContent ?? "", /Game package: game\.tpk\s*Install descriptor: game\.tpk\.json/);
+  match(s.el.textContent ?? "", /Saved files only/);
   ok(details);
   await click(details.querySelector("summary")!);
   match(details.textContent ?? "", /Main\/example\.gam/);
@@ -684,10 +710,10 @@ test("package preflight displays its inventory and requires review before any do
   await act(() => { reviewed.checked = true; reviewed.dispatchEvent(new Event("change", { bubbles: true })); });
   await click(downloadPackage);
   deepEqual(s.downloadCalls, ["game.tpk"]);
-  match(s.el.querySelector('[role="status"]')?.textContent ?? "", /Download started for game\.tpk/);
+  match(s.el.querySelector('[role="status"]')?.textContent ?? "", /Download started: game\.tpk/);
   await click(downloadDescriptor);
   deepEqual(s.downloadCalls, ["game.tpk", "game.tpk.json"]);
-  match(s.el.querySelector('[role="status"]')?.textContent ?? "", /Download started for game\.tpk\.json/);
+  match(s.el.querySelector('[role="status"]')?.textContent ?? "", /Download started: game\.tpk\.json/);
 });
 test("changing the release version invalidates the prepared inventory and its confirmation", async () => {
   const s = await setup();
@@ -698,7 +724,7 @@ test("changing the release version invalidates the prepared inventory and its co
   equal(s.el.querySelector(".tkr-files-package-result")?.textContent?.includes("game.tpk"), true);
   await act(() => { version.value = "2.0.0"; version.dispatchEvent(new Event("input", { bubbles: true })); });
   equal(s.el.querySelector(".tkr-files-package-result"), null);
-  match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /Release version changed\. Prepare and review the package again\./);
+  match(s.el.querySelector(".tkr-files-package-status")?.textContent ?? "", /Prepare again/);
 });
 
 test("preparing the package again clears the earlier inventory approval", async () => {
@@ -716,7 +742,7 @@ test("preparing the package again clears the earlier inventory approval", async 
   deepEqual(s.packageCalls, ["Main/example.gam@1.2.3", "Main/example.gam@1.2.3"]);
   equal(s.el.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked, false, "the earlier approval is cleared");
   equal(button(s.el, "Download game.tpk").disabled, true, "downloads wait for a fresh review");
-  equal([...s.el.querySelectorAll("button")].some((candidate) => candidate.textContent === "Build setup ZIP for review" && !candidate.hasAttribute("disabled")), false, "the setup build also waits for a fresh review");
+  equal([...s.el.querySelectorAll("button")].some((candidate) => candidate.textContent === "Build setup ZIP" && !candidate.hasAttribute("disabled")), false, "the setup build also waits for a fresh review");
 });
 
 test("package release version remains visible and actionable after closing and reopening the panel", async () => {

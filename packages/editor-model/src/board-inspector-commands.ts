@@ -176,7 +176,7 @@ export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions
   { id: "board.object.confirmRemove", label: "Remove and renumber", description: "Renumbers later slots",
     category: "Edit", enabled: (board) => board.confirming && board.canRemove || "No pending removal", run: (board) => board.confirmRemove() },
   { id: "board.object.remove", label: "Remove object slot", description: "Confirm before removing",
-    category: "Edit", enabled: (board) => board.canRemove || "Select an object. Resolve any draft.", run: (board) => board.remove() },
+    category: "Edit", enabled: (board) => board.canRemove || (board.hasDraft ? "Resolve draft first" : board.editable ? "Select object first" : "Board not editable"), run: (board) => board.remove() },
   { id: "board.object.moveUp", label: "Move slot up", description: "Stored order only",
     category: "Edit", enabled: (board) => board.canMoveUp || "Cannot move earlier", run: (board) => board.moveUp() },
   { id: "board.object.moveDown", label: "Move slot down", description: "Stored order only",

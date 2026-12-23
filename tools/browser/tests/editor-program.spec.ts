@@ -107,10 +107,15 @@ test("BASIC DEMO command reference inserts once and dismisses by keyboard", asyn
   await expect(paletteSearch).toBeFocused();
   await paletteSearch.fill(">Command help");
   await expect(page.locator(".tkr-command-palette-option").filter({ hasText: "Command help" })).toBeVisible();
-  await paletteSearch.press("Escape");
+  // From the palette, Help is for the selected command, and closing it returns to where the palette was opened (#5273).
+  await paletteSearch.press("Enter");
+  const help = page.getByRole("dialog", { name: "mwin", exact: true });
+  await expect(help).toBeVisible();
+  await help.getByRole("button", { name: "Close help" }).press("Enter");
+  await expect(help).toBeHidden();
+  await expect(result).toBeFocused();
   const helpButton = drawer.getByRole("button", { name: "Command help", exact: true });
   await helpButton.press("Enter");
-  const help = page.getByRole("dialog", { name: "mwin", exact: true });
   await expect(help).toBeVisible();
   await expect(help.locator("code").first()).toHaveText(signature);
   await expect(help.getByText("Show the message window.", { exact: true })).toBeVisible();
@@ -129,6 +134,8 @@ test("BASIC DEMO command reference inserts once and dismisses by keyboard", asyn
   await expect.poll(() => editorText(page)).toBe(`${before}${signature}`);
   await expect(page.locator(".monaco-editor").evaluate((editor) => editor.contains(document.activeElement))).resolves.toBe(true);
 
+  await search.fill("no such command");
+  await expect(drawer.locator(".tkr-program-reference-detail")).toHaveCount(0);
   await search.press("Escape");
   await expect(drawer).toBeHidden();
   await expect(toggle).toBeFocused();

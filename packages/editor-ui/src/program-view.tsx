@@ -272,7 +272,7 @@ const PROGRAM_COMMANDS = defineCommands<ProgramCommandContext>([
   { id: "program.closeReference", label: "Close reference", description: "Hide the RPGCode quick reference. Nothing in the program changes.", category: "View",
     run: (context) => context.closeReference() },
   { id: "program.insertCommand", label: "Insert command", description: "Insert the chosen command at the cursor as one undoable edit. Nothing is saved until Save.", category: "Edit",
-    enabled: (context) => context.canEdit && context.hasChosen || "Choose a command and make the program editable first.", run: (context) => context.insertChosen() },
+    enabled: (context) => context.canEdit && context.showReference && context.hasChosen || "Choose a command and make the program editable first.", run: (context) => context.insertChosen() },
   { id: "program.commandHelp", label: "Command help", description: "Read the selected RPGCode command's help.", category: "Help",
     enabled: (context) => context.showReference && context.hasChosen || "Select a command first", run: (context) => context.openChosenHelp() },
   // TOOL-14 navigation. Monaco binds the keys itself (F12, Alt+F12, Shift+F12, Ctrl/Cmd+Shift+O); these list them.
@@ -393,6 +393,11 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const [resolving, setResolving] = useState(false);
   const entries = useMemo(() => reference ?? commandReference(), [reference]);
   const visible = useMemo(() => filterCommandReference(entries, query), [entries, query]);
+  // A command the search has filtered out is no longer on screen, so Insert and Help must not still act on it.
+  const search = (next: string): void => {
+    setQuery(next);
+    if (chosen !== null && !filterCommandReference(entries, next).includes(chosen)) setChosen(null);
+  };
   // TOOL-14: where a definition, reference or built-in leads. The surface keeps one object; it reads the latest props.
   const navigationTargets = useRef({ entries, openLocation });
   navigationTargets.current = { entries, openLocation };
@@ -1077,7 +1082,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
             </div>
             <label>
               Find a command
-              <input ref={referenceSearch} type="search" value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
+              <input ref={referenceSearch} type="search" value={query} onInput={(event) => search(event.currentTarget.value)} />
             </label>
             <ul data-editor-commands="exclude" class="tkr-program-reference-list">
               {visible.map((entry) => (

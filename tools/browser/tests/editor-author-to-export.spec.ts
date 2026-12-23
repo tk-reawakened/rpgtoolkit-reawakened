@@ -646,7 +646,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await packagePanel.getByLabel("Release version").fill("1.0.0");
   await packagePanel.getByRole("button", { name: "Prepare package", exact: true }).click();
-  await expect(page.locator(".tkr-files-package-status")).toContainText("Preflight passed");
+  await expect(page.locator(".tkr-files-package-status")).toContainText("Ready to review");
   await packagePanel.getByRole("button", { name: "Close", exact: true }).click();
   await expect(packagePanel).toHaveCount(0);
   expect(downloads, "closing the review released no archive").toBe(0);
@@ -657,8 +657,8 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const acceptedPanel = page.getByRole("group", { name: "Package game" });
   await acceptedPanel.getByLabel("Release version").fill("1.0.0");
   await acceptedPanel.getByRole("button", { name: "Prepare package", exact: true }).click();
-  await expect(page.locator(".tkr-files-package-status")).toContainText("Preflight passed");
-  await acceptedPanel.getByLabel("I reviewed the included and excluded files.").check();
+  await expect(page.locator(".tkr-files-package-status")).toContainText("Ready to review");
+  await acceptedPanel.getByLabel("Files reviewed").check();
   const archiveWaiting = page.waitForEvent("download");
   await acceptedPanel.getByRole("button", { name: /^Download .+\.tpk$/ }).click();
   const archiveDownload = await archiveWaiting;

@@ -512,7 +512,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     setColourPicker(null);
     startRevision.current = revision;
     setPickingStart(true);
-    setStartMessage("Click a board cell to set the player start.");
+    setStartMessage("Click a board cell, or press Space, to set the player start.");
   };
   const chooseColour = (accept: (colour: Colorref) => void): void => {
     editor.pointerCancel();
@@ -970,6 +970,9 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     },
     erase: () => { void editor.eraseSelection(); },
   });
+  const chooseStartCell = (cell: Cell): void => { void setPlayerStart(cell.x + 1, cell.y + 1, state.layer + 1, startRevision.current ?? undefined); };
+  /** Whether the Space that is held down now has already answered a pick. */
+  const spaceAnswered = useRef(false);
   const onCellKeyDown = (event: KeyboardEvent, cell: Cell, followGrid: boolean): void => {
     if (event.defaultPrevented) return;
     switch (event.key) {
@@ -992,6 +995,17 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       case " ":
         event.preventDefault();
         editor.setCursor(cell);
+        // While a pick is waiting, Space answers it as a click would. It never reaches the tool behind the picker.
+        // Holding it down answers the pick once; the repeats that follow are not strokes.
+        if (!event.repeat) spaceAnswered.current = false;
+        if (spaceAnswered.current || colourPicker !== null) break;
+        if (pickingStart || arrivalPicking) {
+          spaceAnswered.current = true;
+          if (!cellOnBoard(snapshot, cell.x, cell.y)) break;
+          if (pickingStart) chooseStartCell(cell);
+          else chooseArrivalCell(cell);
+          break;
+        }
         if (shadeUi.mode === "shading") shadeKey(cell, event.shiftKey);
         else void editor.activate({ shift: event.shiftKey, ctrl: event.ctrlKey || event.metaKey, alt: event.altKey });
         break;
@@ -1307,7 +1321,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           preferences={boardPreferences} startPicking={pickingStart} startMarker={startMarker}
           onCellKeyDown={(event) => onCellKeyDown(event, editor.getState().cursor, false)}
           arrivalPicking={arrivalPicking} onArrivalCell={chooseArrivalCell}
-          onStartCell={(cell) => setPlayerStart(cell.x + 1, cell.y + 1, state.layer + 1, startRevision.current ?? undefined)}
+          onStartCell={chooseStartCell}
           colourPicking={colourPicker !== null} onColourPixel={(colour) => { colourPicker?.(colour); setColourPicker(null); }}
           shade={{ ui: shadeUi, onUi: setShadeUi, submit: shadeSubmit.submit, onMessage: shadeSubmit.setMessage, disabled: readOnly }} />
         {picture === null ? (

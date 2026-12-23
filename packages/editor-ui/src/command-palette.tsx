@@ -14,7 +14,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { FileSystemService, NativeMenuService, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { AUTHORING_GUIDE_MARKDOWN, BITMAP_FONT_HELP_MARKDOWN, LIGHTS_SHADING_HELP_MARKDOWN, SAVING_HELP_MARKDOWN, WHATS_NEW_MARKDOWN } from "./help-content.generated.ts";
+import { AUTHORING_GUIDE_MARKDOWN, BITMAP_FONT_HELP_MARKDOWN, LIGHTS_SHADING_HELP_MARKDOWN, SAVING_HELP_MARKDOWN, TESTING_PACKAGING_HELP_MARKDOWN, WHATS_NEW_MARKDOWN } from "./help-content.generated.ts";
 import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
 import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
@@ -386,6 +386,12 @@ export function WorkbenchCommandBar({
         run: () => setHelpDocument({ title: "Drawing a bitmap font", markdown: BITMAP_FONT_HELP_MARKDOWN }),
       },
       {
+        id: "help.testingPackaging",
+        category: "Help",
+        label: "Testing and packaging",
+        run: () => setHelpDocument({ title: "Testing and packaging your game", markdown: TESTING_PACKAGING_HELP_MARKDOWN }),
+      },
+      {
         id: "help.whatsNew",
         category: "Help",
         label: "What's New",
@@ -614,7 +620,7 @@ export function WorkbenchCommandBar({
   const runCommand = (item: WorkbenchCommand): void => {
     if (item.disabled === true) return;
     const fromPalette = paletteOpen;
-    if (item.id === "help.manual" || item.id === "help.whatsNew" || item.id === "help.saving") {
+    if (item.id === "help.manual" || item.id === "help.whatsNew" || item.id === "help.saving" || item.id === "help.testingPackaging") {
       helpInvokerRef.current = fromPalette ? invokerRef.current : menuButtonRef.current;
     }
     if (fromPalette) {
