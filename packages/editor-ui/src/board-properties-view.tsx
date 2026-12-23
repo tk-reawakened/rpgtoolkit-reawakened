@@ -28,6 +28,7 @@ import type { BoardViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import type { AuditionPanel } from "./board-audition.ts";
 import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { HelpTip } from "./help-tip.tsx";
 
 const EMPTY_VISIT_SNAPSHOT = { stack: [], canReturn: false } as const;
 const EMPTY_VISITS: Pick<Visits, "getSnapshot" | "subscribe"> = {
@@ -302,7 +303,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
       {gated ? <p class="tkr-board-settings-gate" role="status">{gate}</p> : null}
       <fieldset disabled={gated}><legend>Board</legend>
         <p role="status">{snapshot.sizeX} × {snapshot.sizeY} tiles · {snapshot.grid.width} × {snapshot.grid.height} stored cells · {snapshot.layers} {snapshot.layers === 1 ? "layer" : "layers"}{snapshot.coordType & 2 ? " · isometric (rotated)" : snapshot.coordType & 1 ? " · isometric (stacked)" : " · top-down"}{snapshot.coordType & 4 ? " · pixel coordinates" : ""}</p>
-        <p class="tkr-board-help">Size and coordinate layout are read-only here. This editor has no board-resize operation: create a new board at the wanted size, or use the reviewed coordinate or legacy upgrade. Resizing and conversions are never silent.</p>
+        <div class="tkr-help-line"><p class="tkr-board-help">Board size fixed</p><HelpTip label="Board size"><p class="tkr-board-help">Size and coordinate layout are read-only here. This editor has no board-resize operation: create a new board at the wanted size, or use the reviewed coordinate or legacy upgrade. Resizing and conversions are never silent.</p></HelpTip></div>
         {list("Layer titles", layerTitles, setLayerTitles)}
       </fieldset>
       <fieldset disabled={disabled || saving || gated}><legend>Appearance</legend>
@@ -319,7 +320,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
             <CommandButton command="board.settings.openBackground">Open image</CommandButton>
           </span>
           <p class="tkr-reference-kind" data-reference-kind="picture">{pictureKind === "empty"
-            ? "No background image; the board's background colour fills it."
+            ? "No background image"
             : pictureKind === "picture" ? `Image · ${boardReferenceName(picture)}` : "Not an image"}</p>
           {problemFor("backgroundImage") === null ? null : <p role="alert">{problemFor("backgroundImage")!.message}</p>}
         </div>
@@ -334,13 +335,13 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
           </select>
         </label>
         {problemFor("backgroundDrawType") === null ? null : <p role="alert">{problemFor("backgroundDrawType")!.message}</p>}
-        <p class="tkr-board-help">The image is drawn from the board's top-left (0, 0), and its own size sets its extent. It keeps no position, layer or transparent colour of its own.</p>
+        <div class="tkr-help-line"><p class="tkr-board-help">Starts top-left</p><HelpTip label="Background image"><p class="tkr-board-help">The image is drawn from the board's top-left (0, 0), and its own size sets its extent. It keeps no position, layer or transparent colour of its own.</p></HelpTip></div>
         {colour("Background colour", settings.backgroundColour, (value) => setProperty("backgroundColour", value), problemFor("backgroundColour") !== null)}
         {problemFor("backgroundColour") === null ? null : <p role="alert">{problemFor("backgroundColour")!.message}</p>}
         {text("Background music", settings.backgroundMusic, (value) => setProperty("backgroundMusic", value))}
         {colour("Ambient RGB", settings.ambient, (value) => setProperty("ambient", value), problemFor("ambient") !== null)}
         {problemFor("ambient") === null ? null : <p role="alert">{problemFor("ambient")!.message}</p>}
-        <p class="tkr-board-help">Ambient adds the same three values to every tile's colour, each from −255 to 255. It is not a light and not painted shading; lights and shading stay in their own section and preview through this same canvas.</p>
+        <div class="tkr-help-line"><p class="tkr-board-help">Tints every tile</p><HelpTip label="Ambient colour"><p class="tkr-board-help">Ambient adds the same three values to every tile's colour, each from −255 to 255. It is not a light and not painted shading; lights and shading stay in their own section and preview through this same canvas.</p></HelpTip></div>
       </fieldset>
       {audition === undefined ? <p>Audio audition is unavailable in this host.</p> : <BackgroundMusicAudition audition={audition} reference={settings.backgroundMusic.trim()} />}
       <fieldset disabled={disabled || saving || gated}><legend>Start and connections</legend>
@@ -355,7 +356,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
         {canReturn === true ? <CommandButton command="board.settings.return">Return to board</CommandButton> : null}
       </fieldset>
       <fieldset disabled={disabled || saving || gated}><legend>Programs and data</legend>
-        <p class="tkr-board-help">The entry program runs every time the board is entered. Background threads start when the board becomes active. They are separate stored fields.</p>
+        <div class="tkr-help-line"><p class="tkr-board-help">Runs every entry</p><HelpTip label="Board programs"><p class="tkr-board-help">The entry program runs every time the board is entered. Background threads start when the board becomes active. They are separate stored fields.</p></HelpTip></div>
         {text("Enter program", settings.enterPrg, (value) => setProperty("enterPrg", value))}
         {list("Board threads", threads, setThreads)}
         {threads.split(/\r?\n/).map((thread, index) => thread.trim().length === 0 ? null : (

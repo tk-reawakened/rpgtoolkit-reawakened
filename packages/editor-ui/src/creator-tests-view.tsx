@@ -2,6 +2,7 @@ import { defineCommands } from "@tk-reawakened/editor-model";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { HelpTip } from "./help-tip.tsx";
 import type { CreatorTestsController } from "./creator-tests-controller.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -48,7 +49,7 @@ export function CreatorTestsView({ controller }: CreatorTestsViewProps) {
     : state.phase === "running" ? "Running saved tests on the real engine…"
     : state.phase === "closed" ? "This project's saved-test session is closed."
     : state.phase === "failed" ? "Saved tests could not complete."
-    : state.report === null ? "No saved tests have run yet."
+    : state.report === null ? "Not run yet"
     : state.report.files.length === 0 ? "No *.spec.prg files were found in this project."
     : `${state.report.failures.length > 0 ? "Failed" : "Passed"}: ${passed} passing cases, ${failed} failing cases, ${state.report.skipped.length} skipped cases.`;
   const definitions = useMemo(() => state.report === null ? [] : [
@@ -74,8 +75,13 @@ export function CreatorTestsView({ controller }: CreatorTestsViewProps) {
   return (
     <CommandScope commands={commands} as="section" class="tkr-creator-tests" aria-label="Saved RPGCode tests">
       <h2>Saved tests</h2>
-      <p>Run this project's saved <code>*.spec.prg</code> files with the same framework as the command line. Accepted edits are saved first; a failed or racing save starts nothing.</p>
-      <p>Keep test-only boards, characters and graphics under <code>.tkr-tests/</code>. They are not included in game packages.</p>
+      <div class="tkr-help-line">
+        <p>Saves edits first</p>
+        <HelpTip label="Saved tests">
+          <p>Run this project's saved <code>*.spec.prg</code> files with the same framework as the command line. Accepted edits are saved first; a failed or racing save starts nothing.</p>
+          <p>Keep test-only boards, characters and graphics under <code>.tkr-tests/</code>. They are not included in game packages.</p>
+        </HelpTip>
+      </div>
       <form onSubmit={(event) => { event.preventDefault(); void controller.run({ seed: Number(seed), name }); }}>
         <label>Seed <input name="creator-test-seed" type="number" min="0" max="4294967295" step="1" required value={seed} disabled={busy} onInput={(event) => setSeed(event.currentTarget.value)} /></label>
         <label>Case name contains <input name="creator-test-name" value={name} disabled={busy} onInput={(event) => setName(event.currentTarget.value)} /></label>
@@ -87,12 +93,15 @@ export function CreatorTestsView({ controller }: CreatorTestsViewProps) {
       {state.frame === null ? null : (
         <figure>
           <canvas ref={canvas} width={state.frame.width} height={state.frame.height} aria-label="Last real fixture engine frame" />
-          <figcaption>Actual fixture engine frame at tick {state.frame.tick}. Drawing changes no input or state hash.</figcaption>
+          <figcaption>Engine frame · tick {state.frame.tick}</figcaption>
         </figure>
       )}
       {state.report === null ? null : (
         <>
-          <p>These results describe the saved revisions below. Later edits do not change this run; run saved tests again to test them.</p>
+          <div class="tkr-help-line">
+            <p>Saved versions tested</p>
+            <HelpTip label="Test results"><p>These results describe the saved revisions below. Later edits do not change this run; run saved tests again to test them.</p></HelpTip>
+          </div>
           {state.report.warnings.length === 0 ? null : <ul aria-label="Test warnings">{state.report.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>}
           {state.report.skipped.length === 0 ? null : <ul aria-label="Skipped tests">{state.report.skipped.map((skipped) => <li key={skipped}>{skipped}</li>)}</ul>}
           <ul class="tkr-creator-test-files" aria-label="Saved test files">

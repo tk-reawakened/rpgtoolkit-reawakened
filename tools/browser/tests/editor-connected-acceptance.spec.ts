@@ -394,7 +394,7 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   const board = page.locator(".tkr-board:visible");
   await expect(board).toBeVisible();
   const properties = page.locator(".tkr-board-inspector:visible .tkr-board-properties");
-  if (!await properties.getByLabel("Enter program", { exact: true }).isVisible()) await properties.locator("summary").click();
+  if (!await properties.getByLabel("Enter program", { exact: true }).isVisible()) await properties.locator("summary").first().click();
   await properties.getByLabel("Enter program", { exact: true }).fill("acceptance-fight.prg");
   await properties.getByRole("button", { name: "Apply", exact: true }).click();
   const boardTab = page.getByRole("tablist", { name: "Open documents" }).getByRole("tab", { name: new RegExp(`^${BOARD.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
