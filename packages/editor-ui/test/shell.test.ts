@@ -519,6 +519,90 @@ test("panels show, hide and resize from drawer collapse icons and the keyboard, 
   ok(s.editorSlot() !== null, "the editor slot is offered to the host");
 });
 
+test("the Game list marks the file a view tab shows, whatever the tab is called (#5338)", async () => {
+  const s = await setup(undefined, { ...FILES, "Media/theme.wav": new Uint8Array([1]) }, { navigator: true });
+  await settle();
+  const marked = (): (string | null)[] => [...s.el.querySelectorAll('.tkr-game-file[aria-current="true"]')].map((node) => node.getAttribute("aria-label"));
+  await act(() => { s.tabs.openView({ key: "audio:1", title: "Audio: theme", kind: "audio-player", file: "Media/theme.wav", close: () => {} }); });
+  await settle();
+  deepEqual(marked().map((label) => label?.split(",")[0]), ["Media/theme.wav"]);
+  await act(() => { s.tabs.openView({ key: "run:1", title: "Running game", kind: "run", close: () => {} }); });
+  await settle();
+  deepEqual(marked(), [], "a view of no file marks nothing");
+});
+
+test("Collapse All keeps the keyboard in the list it folds, and folds both lists when the sidebar is hidden (#5338)", async () => {
+  const s = await setup(undefined, FILES, { navigator: true });
+  await settle();
+  const openGroups = (): number => s.el.querySelectorAll('.tkr-game-group-toggle[aria-expanded="true"]').length;
+  const filesShown = (): boolean => [...s.el.querySelectorAll('#tkr-panel-files [role="treeitem"]')].some((node) => node.getAttribute("aria-label")!.startsWith("village.brd"));
+  const collapseFromPalette = async (): Promise<void> => {
+    await key(document.activeElement!, "P", { ctrlKey: true, shiftKey: true });
+    const search = s.el.ownerDocument.querySelector<HTMLInputElement>(".tkr-command-palette-overlay input")!;
+    await act(() => { search.value = "Collapse All"; search.dispatchEvent(new Event("input", { bubbles: true })); });
+    await key(search, "Enter");
+    await settle();
+  };
+  ok(openGroups() > 1);
+  button(s.el, "Boards/village.brd").focus();
+  await collapseFromPalette();
+  equal(openGroups(), 0);
+  ok(document.activeElement === s.el.querySelector('[role="group"][aria-label="Boards"] .tkr-game-group-toggle'), "the folded file's group has the keyboard");
+
+  await act(() => { s.layout.show("files"); });
+  await click(row(s.el, "Boards"));
+  await key(row(s.el, "Boards"), "ArrowRight");
+  await key(row(s.el, "Boards"), "ArrowDown");
+  await key(row(s.el, "caves"), "ArrowDown");
+  equal(document.activeElement, row(s.el, "village.brd"));
+  await collapseFromPalette();
+  equal(filesShown(), false);
+  equal(document.activeElement?.getAttribute("role"), "treeitem", "a row that is still listed has the keyboard");
+
+  await key(row(s.el, "Boards"), "ArrowRight");
+  await act(() => { s.layout.show("game"); });
+  for (const toggle of s.el.querySelectorAll<HTMLButtonElement>('.tkr-game-group-toggle[aria-expanded="false"]')) await click(toggle);
+  ok(openGroups() > 1, "the groups are open");
+  ok(filesShown(), "the folder is open");
+  await act(() => { s.layout.hide("game"); });
+  await collapseFromPalette();
+  await act(() => { s.layout.show("game"); });
+  await settle();
+  ok(s.el.querySelector(".tkr-game-group-toggle") !== null);
+  equal(openGroups(), 0, "Game comes back folded");
+  await act(() => { s.layout.show("files"); });
+  await settle();
+  equal(filesShown(), false, "and so does Files");
+  await act(() => { s.layout.hide("files"); });
+  await act(() => { s.layout.show("game"); });
+  await settle();
+  ok(openGroups() > 1, "a request already answered is not answered again");
+});
+
+test("a request to fold the Game list before its first listing arrives is kept (#5338)", async () => {
+  const [{ GameView }, { CommandScope }] = await Promise.all([import("../dist/game-view.js"), import("../dist/command-scope.js")]);
+  const commands = createCommandRegistry();
+  commands.register({ id: "game.openSettings", label: "Game settings", category: "View", run: () => {} });
+  const host = createMemoryPlatformServices({ files: FILES, capabilities: [] });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  const fs = { list: async (path: string) => { await held; return await host.fs.list(path); } };
+  const layout = { projectFolder: "" };
+  const show = async (collapseRequests: number): Promise<void> => {
+    await act(() => { render(createElement(CommandScope, { commands, children: createElement(GameView, { fs, layout, collapseRequests, onOpen: () => {} }) }), el); });
+  };
+  await show(0);
+  await show(1);
+  release();
+  await settle();
+  const toggles = [...el.querySelectorAll(".tkr-game-group-toggle")];
+  ok(toggles.length > 1);
+  ok(toggles.every((toggle) => toggle.getAttribute("aria-expanded") === "false"));
+  await act(() => { render(null, el); });
+});
+
 test("the navigator switches between Game and Files, keeping each one's state, and the New and application menus run their commands", async () => {
   let newBoards = 0;
   const s = await setup(["folderWrite", "openExternal"], FILES, { navigator: true, onNewBoard: () => { newBoards += 1; } });

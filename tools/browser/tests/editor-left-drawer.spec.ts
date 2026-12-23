@@ -8,7 +8,14 @@ async function openFile(page: Page, name: string): Promise<void> {
   await palette.getByRole("option", { name: new RegExp(name.replace(".", "\\.")) }).first().click();
 }
 
-test("the left drawer folds its Game list, marks the open file, uses its full width and keeps its size (#5001, #5002, #5007)", async ({ page }, testInfo) => {
+async function collapseFromPalette(page: Page): Promise<void> {
+  await page.keyboard.press("Control+Shift+P");
+  const search = page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox");
+  await search.fill("Collapse All");
+  await search.press("Enter");
+}
+
+test("the left drawer folds its Game list, marks the open file, uses its full width and keeps its size and the keyboard (#5001, #5002, #5007, #5338)", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ colorScheme: "dark" });
@@ -57,6 +64,49 @@ test("the left drawer folds its Game list, marks the open file, uses its full wi
   await page.screenshot({ path: testInfo.outputPath("files.png") });
   await drawer.getByRole("button", { name: "Collapse All", exact: true }).click();
   await expect(files.getByRole("treeitem", { name: /^town\.brd,/ })).toHaveCount(0);
+
+  // The palette's Collapse All leaves the keyboard in the list, not on the page (#5338).
+  await files.getByRole("treeitem", { name: /^Boards, folder/ }).dblclick();
+  await files.getByRole("treeitem", { name: /^town\.brd,/ }).click();
+  await collapseFromPalette(page);
+  await expect(files.getByRole("treeitem", { name: /^town\.brd,/ })).toHaveCount(0);
+  await expect(files.locator('[role="treeitem"]:focus')).toHaveCount(1);
+  await drawer.getByRole("button", { name: "Game", exact: true }).click();
+  await groups.first().focus();
+  if (await groups.first().getAttribute("aria-expanded") === "false") await groups.first().click();
+  await game.locator(".tkr-game-row button").first().focus();
+  await collapseFromPalette(page);
+  await expect(open).toHaveCount(0);
+  await expect(groups.first()).toBeFocused();
+
+  // In forced colours the ring on the open file stands out from the row's own highlight, and rows touch.
+  await page.emulateMedia({ forcedColors: "active" });
+  await openFile(page, "town.brd");
+  await game.getByRole("group", { name: "Boards", exact: true }).locator(".tkr-game-group-toggle").press("Enter");
+  await marked.focus();
+  await expect(marked).toBeFocused();
+  const ring = await marked.evaluate((node) => { const style = getComputedStyle(node); return { ring: style.outlineColor, text: style.color, row: style.backgroundColor, drawn: style.outlineStyle }; });
+  expect(ring.drawn).toBe("solid");
+  expect(ring.ring).toBe(ring.text);
+  expect(ring.ring).not.toBe(ring.row);
+  await page.emulateMedia({ forcedColors: null });
+  const session = await page.context().newCDPSession(page);
+  for (const scale of [1, 2]) {
+    await session.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: scale, mobile: false });
+    await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(scale);
+    const rows = await game.locator(".tkr-game-row:visible").evaluateAll((nodes) => nodes.map((node) => { const box = node.getBoundingClientRect(); return [box.top, box.bottom]; }));
+    expect(rows.length).toBeGreaterThan(1);
+    for (const [index, box] of rows.slice(1).entries()) expect(Math.abs(box[0]! - rows[index]![1]!), `no gap between rows at ${scale}x`).toBeLessThanOrEqual(1);
+  }
+  await session.send("Emulation.clearDeviceMetricsOverride");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // A sound opens in a player whose tab is not called by its path; the list still marks it (#5338).
+  await openFile(page, "demo-town.mid");
+  await expect(page.getByRole("tab", { name: "Audio: demo-town.mid" })).toBeVisible();
+  await expect(marked).toHaveCount(1);
+  await expect(marked, "marked even while its group is folded").toHaveAttribute("aria-label", /demo-town\.mid$/);
+  await page.screenshot({ path: testInfo.outputPath("sound.png") });
 
   const width = async (): Promise<number> => (await drawer.boundingBox())!.width;
   const drag = async (by: number): Promise<void> => {
