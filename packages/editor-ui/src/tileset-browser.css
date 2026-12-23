@@ -3059,6 +3059,16 @@ fieldset.tkr-web-project-controls {
   color: var(--tkr-fg-muted);
 }
 
+.tkr-tileset-browser-autotile-warning {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--tkr-text-xs);
+  border: 1px solid var(--tkr-warning);
+}
 .tkr-tileset-browser-message {
   margin: 0;
   padding: 0.25rem 0.5rem;
@@ -3711,6 +3721,21 @@ fieldset.tkr-web-project-controls {
 .tkr-character-move-rows button[aria-pressed="true"] {
   border-color: var(--tkr-accent);
   box-shadow: inset 3px 0 0 var(--tkr-accent);
+}
+
+/* The whole file name can be read at any width; it wraps instead of being cut off. */
+.tkr-character-move-row-title,
+.tkr-character-move-applied,
+.tkr-character-move-detail p[role="status"] {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.tkr-character-move-applied,
+.tkr-character-move-problem {
+  margin: 0;
 }
 
 .tkr-character-move-row-title {

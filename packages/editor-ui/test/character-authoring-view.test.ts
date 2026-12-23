@@ -855,7 +855,7 @@ test("configured moves keep their stored slot numbers, and adding or removing a 
     ok(list.textContent?.includes("Slot 1: fireball.spc"), list.textContent ?? "");
     equal(list.textContent?.includes("Slot 2"), false, "empty slots are not rows");
     const summary = view.el.querySelector('[aria-label="Special-move unlock summary"]')?.textContent ?? "";
-    ok(summary.includes("Unlocked when any one of these is met"), summary);
+    ok(summary.includes("Any one unlocks"), summary);
     ok(summary.includes("experience at least 0 (always met)"), summary);
     ok(summary.includes("level at least 1"), summary);
     ok(summary.includes("no variable rule"), summary);
@@ -864,7 +864,7 @@ test("configured moves keep their stored slot numbers, and adding or removing a 
     const slot = view.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]');
     ok(slot);
     equal(slot.value, "2", "the first empty slot is selected for adding");
-    ok((view.el.querySelector('[aria-label="Special-move unlock summary"]')?.textContent ?? "").includes("any one of these is met"));
+    ok((view.el.querySelector('[aria-label="Special-move unlock summary"]')?.textContent ?? "").includes("Any one unlocks"));
 
     await act(() => {
       slot.value = "1";
@@ -929,12 +929,57 @@ test("an invalid move number is identified beside its field and nothing in that 
   }
 });
 
+test("a typed move file is told apart from the applied one that Open follows (#5264)", async () => {
+  const opened: string[] = [];
+  const view = await setup(exampleCharacter(), { open: async (path) => { opened.push(path); return null; } });
+  try {
+    const note = (): string | null | undefined => view.el.querySelector(".tkr-character-move-applied")?.textContent;
+    equal(note(), undefined, "nothing to tell apart while the field shows the applied file");
+    await editInput(view.el, "Special-move file", "draft.spc");
+    equal(note(), "Opens applied file: fireball.spc");
+    await clickButton(view.el, "Open special-move file");
+    await settle();
+    deepEqual(opened, ["SpcMove/fireball.spc"]);
+    equal(view.el.querySelector<HTMLInputElement>('input[aria-label="Special-move file"]')?.value, "draft.spc", "the draft is kept");
+    equal(view.doc.getSnapshot().character?.specialMoves[1]?.file, "fireball.spc", "and not applied");
+  } finally {
+    view.unmount();
+    view.el.remove();
+  }
+});
+
+test("an invalid value in a move slot that is not shown can be reached with one command (#5264)", async () => {
+  const view = await setup();
+  try {
+    const slot = view.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]')!;
+    const show = (value: string): Promise<void> => act(() => { slot.value = value; slot.dispatchEvent(new Event("change", { bubbles: true })); }) as Promise<void>;
+    const fix = (): HTMLButtonElement | null => view.el.querySelector(".tkr-character-move-problem button");
+    await show("12");
+    await editInput(view.el, "Minimum level", "1.5");
+    equal(fix(), null, "the invalid field itself is on screen");
+    await show("1");
+    equal(fix()?.textContent, "Fix move slot 12");
+    await act(() => fix()!.click());
+    equal(slot.value, "12");
+    const level = view.el.querySelector<HTMLInputElement>('input[aria-label="Minimum level"]')!;
+    ok(document.activeElement === level, "the keyboard is in the field to correct");
+    equal(level.value, "1.5", "the text is kept");
+    equal(fix(), null);
+    await editInput(view.el, "Minimum level", "2");
+    await show("1");
+    equal(fix(), null, "a corrected slot needs no way back");
+  } finally {
+    view.unmount();
+    view.el.remove();
+  }
+});
+
 test("a move reference is checked against the project and a missing one is reported without being cleared", async () => {
   const missing = await setup();
   try {
     await settle();
     const status = missing.el.querySelector('[aria-label="Special-move reference status"]')?.textContent ?? "";
-    ok(status.includes("Not found in the project: SpcMove/fireball.spc."), status);
+    ok(status.includes("Missing file: SpcMove/fireball.spc"), status);
     equal(missing.doc.getSnapshot().character?.specialMoves[1]?.file, "fireball.spc");
   } finally {
     missing.unmount();
@@ -944,7 +989,7 @@ test("a move reference is checked against the project and a missing one is repor
   try {
     await settle();
     const status = found.el.querySelector('[aria-label="Special-move reference status"]')?.textContent ?? "";
-    ok(status.includes("Found in the project: SpcMove/fireball.spc."), status);
+    ok(status.includes("Found: SpcMove/fireball.spc"), status);
   } finally {
     found.unmount();
     found.el.remove();
@@ -983,7 +1028,7 @@ test("equipment groups position eligibility and accessory names, and every edit 
     const root = commandScopeRegistry(view.el.querySelector(".tkr-character-authoring")!);
     deepEqual(root?.getCommands().map((command) => command.id).sort(), [
       "character.chooseLevelUpProgram", "character.chooseProfileBitmap", "character.chooseProfileTile",
-      "character.openLevelUpProgram",
+      "character.openLevelUpProgram", "character.showMoveProblem",
     ]);
     const moves = commandScopeRegistry(view.el.querySelector(".tkr-character-moves")!);
     deepEqual(moves?.getCommands().map((command) => command.id).sort(), [

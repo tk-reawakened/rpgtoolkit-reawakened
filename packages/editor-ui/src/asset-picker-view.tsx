@@ -10,6 +10,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { trapTab } from "./focus-trap.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 /** What an inline sound preview returns: how to stop it, or why the host cannot play the selected file. */
@@ -104,9 +105,24 @@ export function AssetPickerView({ picker, title, onDone, readImage, previewAudio
     if (stop !== null) void stop();
   }, []);
 
+  // The keyboard starts in the dialog: the list while the folder is read, then its current file, or Cancel when there is
+  // none. It also comes back here after a question or the system's file dialog, whose busy state disables the buttons.
+  const [listed, setListed] = useState(false);
+  useLayoutEffect(() => { list.current?.focus(); }, []);
   useEffect(() => {
-    void picker.refresh();
+    let current = true;
+    const done = (): void => { if (current) setListed(true); };
+    void picker.refresh().then(done, done);
+    return () => { current = false; };
   }, [picker]);
+  useLayoutEffect(() => {
+    const options = list.current;
+    const dialog = options?.parentElement;
+    if (!listed || busy || options === null || dialog === null || dialog === undefined) return;
+    const focused = options.ownerDocument.activeElement;
+    if (focused !== options && dialog.contains(focused)) return;
+    (options.querySelector<HTMLElement>('[tabindex="0"]') ?? dialog.querySelector<HTMLElement>(".tkr-picker-cancel"))?.focus();
+  }, [listed, busy]);
   useEffect(() => {
     if (!focus.current) return;
     focus.current = false;
@@ -224,12 +240,12 @@ export function AssetPickerView({ picker, title, onDone, readImage, previewAudio
         if (event.key === "Escape" && !busy) {
           event.preventDefault();
           onDone(picker.cancel());
-        }
+        } else if (event.currentTarget instanceof Element) trapTab(event, event.currentTarget);
       }}
     >
       <h2 class="tkr-picker-heading">{title}</h2>
       <p class="tkr-picker-folder">Files in {snapshot.folder}, including its folders</p>
-      <div ref={list} class="tkr-picker-list" role="listbox" aria-label={`Files in ${snapshot.folder}`}>
+      <div ref={list} class="tkr-picker-list" role="listbox" tabIndex={-1} aria-label={`Files in ${snapshot.folder}`}>
         {candidates.map((candidate, index) => (
           <div
             key={candidate.reference}

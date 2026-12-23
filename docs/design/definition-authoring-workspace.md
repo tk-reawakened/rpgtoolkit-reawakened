@@ -148,7 +148,7 @@ The Moves section shows which special moves this character can use and how each 
 
 **Configured-move list.** Only slots whose move file is not empty are listed, in stored slot order. Each row shows its slot number, the stored file reference and its unlock summary. Rows are never renumbered or compacted: removing slot 12 leaves slot 13 as slot 13. An empty list shows one sentence explaining that no move is configured and how to add one. Choosing a row is view state: it selects that slot for editing, dirties nothing and survives leaving the section because the panel stays mounted. A *Special-move slot (1–200)* selector reaches every stored slot, including empty ones that can be used to add a move.
 
-**Unlock summary.** Every row, and the selected slot, states the documented **any-condition** rule in words rather than presenting an AND rule: *unlocked when any one of these is met* — current experience at least the minimum experience; current level at least the minimum level; or the named variable equals the required value. The summary carries the stored values:
+**Unlock summary.** Every row, and the selected slot, states the documented **any-condition** rule in words rather than presenting an AND rule: *any one unlocks* — current experience at least the minimum experience; current level at least the minimum level; or the named variable equals the required value. The summary carries the stored values:
 
 - Minimum experience and minimum level are always evaluated. A minimum of 0 (or any value the character already meets) is satisfied and is labelled *always met*; it is not a way to turn that rule off.
 - The variable rule is shown only when its variable name is non-empty. An empty required value means the variable must be empty. Values that both read as finite numbers compare as numbers; otherwise they compare as text ([special moves](../spec/engine/progression-and-levels.md#special-moves)).
@@ -157,7 +157,7 @@ The Moves section shows which special moves this character can use and how each 
 
 The summary is derived from the stored fields and never invents an enabled flag for an individual move.
 
-**Selected slot.** The detail shows the selected slot's number, the five stored fields and the *Choose special-move file…* action. Numbers accept whole 32-bit values; text cannot contain NUL. A value that cannot be stored is marked invalid beside its field (`aria-invalid`, a message linked with `aria-describedby`) and nothing is submitted, so other accepted edits are kept. The reference is checked against the project: an existing file says so, and a missing file is reported as *Not found in the project: `<path>`.* with the reference kept.
+**Selected slot.** The detail shows the selected slot's number, the five stored fields and the *Choose special-move file…* action. Numbers accept whole 32-bit values; text cannot contain NUL. A value that cannot be stored is marked invalid beside its field (`aria-invalid`, a message linked with `aria-describedby`) and nothing is submitted, so other accepted edits are kept. The reference is checked against the project: an existing file reads *Found: `<path>`*, and a missing one *Missing file: `<path>`* with the reference kept. Open follows the applied file; while a different file is typed, *Opens applied file: `<file>`* names it. When a slot that is not on screen holds a value that cannot be stored, *Fix move slot N* above the section shows that slot and focuses the field.
 
 **Apply, replace and remove.** *Apply special-move slot N* submits only the fields the author changed: adding a move sets its file, and replacing a move changes its file while the unlock fields keep their stored values unless the author also edits them. *Remove special-move slot N* clears only the move file in one edit command, which makes the slot unconfigured while leaving its stored unlock fields for Undo and later reuse; unsaved text for that slot is discarded. One Undo restores the file (and, for an applied edit, every field that edit changed). A slot that is not edited writes back unchanged.
 
@@ -168,6 +168,7 @@ The summary is derived from the stored fields and never invents an enabled flag 
 | `character.applyMove` | Adds or replaces the selected slot with its edited fields. |
 | `character.removeMove` | Clears the selected slot's move file only. |
 | `character.chooseMoveFile` | Opens the project's special-move picker for the selected slot; cancelling changes nothing. |
+| `character.showMoveProblem` | Shows the slot whose value stops a save and focuses the field. |
 
 Choosing a slot in the list or the selector is view state and is not a command.
 

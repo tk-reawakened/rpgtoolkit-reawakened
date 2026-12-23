@@ -15,7 +15,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { FileSystemService } from "@tk-reawakened/platform-services";
 import type { TargetedFocusEvent, TargetedInputEvent } from "preact";
-import { useContext, useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { CharacterDrafts, CharacterEditing } from "./character-editing.ts";
@@ -41,6 +41,11 @@ export interface CharacterMovesSectionProps {
   readonly character: CharacterAuthoringFields;
   readonly editing: CharacterEditing;
   readonly pickerAvailable: boolean;
+  /** The slot on screen, owned by the parent so a problem in another slot can be shown from anywhere in the editor. */
+  readonly slot: number;
+  readonly setSlot: (slot: number) => void;
+  /** Counts requests to put the keyboard in the shown slot's invalid field. */
+  readonly recovery: number;
   readonly fs: Pick<FileSystemService, "readProject">;
   readonly projectId: string;
   readonly documentPath: string;
@@ -55,8 +60,12 @@ const SLOTS = Array.from(
   (_, index) => index + CHARACTER_MOVE_FIRST_SLOT,
 );
 
-export function CharacterMovesSection({ character, editing, pickerAvailable, fs, projectId, documentPath, open, canOpen }: CharacterMovesSectionProps) {
-  const [slot, setSlot] = useState(CHARACTER_MOVE_FIRST_SLOT);
+export function CharacterMovesSection({ character, editing, pickerAvailable, slot, setSlot, recovery, fs, projectId, documentPath, open, canOpen }: CharacterMovesSectionProps) {
+  const detail = useRef<HTMLDivElement>(null);
+  // After layout: showing the section first puts the pane back at its top, and focusing then scrolls to the field.
+  useEffect(() => {
+    if (recovery > 0) detail.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [recovery]);
   const assetRevision = useContext(AssetRefreshContext);
   const rows = configuredCharacterMoves(character);
   const stored = character.specialMoves[slot];
@@ -65,22 +74,22 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
   const fieldKey = (field: MoveField): string => `move:${slot}:${field}`;
   const storedReference = current.file.trim();
   const referencePathInProject = storedReference === "" ? null : referencePath(projectLayoutForDocumentPath(documentPath), "specialMoves", storedReference);
-  const [referenceStatus, setReferenceStatus] = useState("No move file is set for this slot.");
+  const [referenceStatus, setReferenceStatus] = useState("No move file");
 
   useEffect(() => {
     let active = true;
     if (referencePathInProject === null) {
-      setReferenceStatus("No move file is set for this slot.");
+      setReferenceStatus("No move file");
       return () => { active = false; };
     }
-    setReferenceStatus("Checking the project…");
+    setReferenceStatus("Checking project…");
     void fs.readProject(projectId, referencePathInProject).then((result) => {
       if (!active) return;
-      if (result.ok) setReferenceStatus(`Found in the project: ${referencePathInProject}.`);
-      else if (result.error.code === "not-found") setReferenceStatus(`Not found in the project: ${referencePathInProject}.`);
-      else setReferenceStatus(`Could not read ${referencePathInProject}: ${result.error.message}`);
+      if (result.ok) setReferenceStatus(`Found: ${referencePathInProject}`);
+      else if (result.error.code === "not-found") setReferenceStatus(`Missing file: ${referencePathInProject}`);
+      else setReferenceStatus(`Unreadable file: ${referencePathInProject} (${result.error.message})`);
     }).catch((error: unknown) => {
-      if (active) setReferenceStatus(`Could not read ${referencePathInProject}: ${error instanceof Error ? error.message : "the project file could not be read"}`);
+      if (active) setReferenceStatus(`Unreadable file: ${referencePathInProject}${error instanceof Error ? ` (${error.message})` : ""}`);
     });
     return () => { active = false; };
   }, [referencePathInProject, fs, projectId, assetRevision]);
@@ -113,11 +122,11 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
       }
     }
     if (invalid) {
-      editing.feedback("Fix the highlighted special-move fields; nothing in this slot was written.");
+      editing.feedback(`Fix slot ${targetSlot}`);
       return;
     }
     if (clear.length === 0) {
-      if (!skipPending) editing.feedback("Change a field before applying this special-move slot.");
+      if (!skipPending) editing.feedback("No changes");
       return;
     }
     if (changes.every((change) => storedMove[change.field] === change.value) && !editing.isPending(`move:${targetSlot}:`)) {
@@ -152,9 +161,9 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
     && referencePathInProject !== null
     && (canOpen?.(referencePathInProject) ?? true);
   const openMoveFile = async (): Promise<void> => {
-    if (storedReference === "") { editing.feedback("This slot has no special-move file to open. Apply a file to the slot first."); return; }
-    if (!/\.spc$/i.test(storedReference)) { editing.feedback("The special-move reference must end in .spc to open it here."); return; }
-    if (open === undefined || referencePathInProject === null) { editing.feedback("This host cannot open a special-move file."); return; }
+    if (storedReference === "") { editing.feedback("No move file"); return; }
+    if (!/\.spc$/i.test(storedReference)) { editing.feedback("Enter .spc file"); return; }
+    if (open === undefined || referencePathInProject === null) { editing.feedback("Opening unavailable"); return; }
     const problem = await open(referencePathInProject);
     if (problem !== null) editing.feedback(problem);
   };
@@ -162,7 +171,7 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
   const addMove = (): void => {
     const empty = SLOTS.find((candidate) => (character.specialMoves[candidate]?.file ?? "") === "");
     if (empty === undefined) {
-      editing.feedback("All 200 special-move slots are in use; choose a slot to replace its move.");
+      editing.feedback("All slots used");
       return;
     }
     setSlot(empty);
@@ -204,7 +213,7 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
       <button type="button" data-editor-commands="exclude" aria-label="Add a special move" onClick={addMove}>Add a move…</button>
     </div>
 
-    <div class="tkr-character-move-detail">
+    <div ref={detail} class="tkr-character-move-detail">
       <label>Special-move slot (1–200)
         <select aria-label="Special-move slot" value={String(slot)} disabled={editing.disabled} onChange={(event) => setSlot(Number(event.currentTarget.value))}>
           {SLOTS.map((number) => <option value={String(number)} key={number}>{number}</option>)}
@@ -212,7 +221,7 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
       </label>
       <details>
         <summary>Slot details</summary>
-        <p class="tkr-character-section-help">Slot {slot} keeps its stored number. An empty slot adds a move; editing a configured slot replaces its file while unedited unlock fields stay as stored.</p>
+        <ul class="tkr-character-section-help"><li>Slot number stays</li><li>Empty slot adds</li><li>Used slot replaces</li><li>Other fields stay</li></ul>
       </details>
       <p role="status" aria-label="Special-move unlock summary">{availability.summary}</p>
       {MOVE_FIELDS.map(([field, label]) => {
@@ -240,6 +249,9 @@ export function CharacterMovesSection({ character, editing, pickerAvailable, fs,
             <CommandButton command="character.openMoveFile" aria-label="Open special-move file">Open special-move file</CommandButton>
           </>}>
             <p role="status" aria-label="Special-move reference status">{referenceStatus}</p>
+            {/* Open follows the applied file, so say which one that is while a different file is typed above it. */}
+            {storedReference !== "" && editing.text(key, value).trim() !== storedReference
+              && <p class="tkr-character-move-applied">Opens applied file: <code>{storedReference}</code></p>}
             {!pickerAvailable && <p>Type a reference</p>}
             {error !== undefined && <p id={errorId} class="tkr-field-error">{error}</p>}
           </CharacterReferenceRow>;
