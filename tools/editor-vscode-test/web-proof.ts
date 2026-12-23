@@ -1270,7 +1270,7 @@ async function verifyBoardHistoryPreview(page: Page, expect: Expect, sourcePath:
   await expect.poll(() => historyHost.readEvents().some((event) =>
     event.kind === "readFile" && event.path.replaceAll("\\", "/").endsWith("/Tiles/village.tst"),
   )).toBe(true);
-  await expect(preview.getByRole("status").filter({ hasText: "No picture:" })).toHaveCount(0);
+  await expect(preview.getByRole("status").filter({ hasText: "No picture" })).toHaveCount(0);
   const canvas = preview.getByRole("img", { name: "The board as the engine draws it", exact: true });
   await expect(canvas).toBeVisible();
   const readPicture = () => canvas.evaluate((element) => {

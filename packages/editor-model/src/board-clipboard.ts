@@ -65,7 +65,7 @@ export function parseClip(text: string): ClipResult<BoardClip> {
     return parseClipText(text);
   } catch {
     // No clipboard text may throw at a caller: whatever a page or another program put there is refused with a reason.
-    return fail("The clipboard does not hold board data. Copy a region of cells or whole vectors, programs, sprites or images from a board first.");
+    return fail("No board data");
   }
 }
 
@@ -80,29 +80,29 @@ function parseClipText(text: string): ClipResult<BoardClip> {
   try {
     parsed = JSON.parse(text);
   } catch {
-    return fail("The clipboard does not hold board data. Copy a region of cells or whole vectors, programs, sprites or images from a board first.");
+    return fail("No board data");
   }
   if (typeof parsed !== "object" || parsed === null || (parsed as Record<string, unknown>).format !== BOARD_CLIPBOARD_FORMAT) {
-    return fail("The clipboard does not hold board data. Copy a region of cells or whole vectors, programs, sprites or images from a board first.");
+    return fail("No board data");
   }
   const clip = parsed as Record<string, unknown>;
   if (clip.version !== BOARD_CLIPBOARD_VERSION) {
-    return fail(`The clipboard holds board data of version ${versionWords(clip.version)}, and this editor reads version ${BOARD_CLIPBOARD_VERSION}, so nothing was pasted.`);
+    return fail(`Unsupported version ${versionWords(clip.version)}`);
   }
   if (clip.kind === "region") {
     const { width, height, tiles, shades } = clip;
-    if (!isWhole(width, 1, BOARD_MAX_CELLS) || !isWhole(height, 1, BOARD_MAX_CELLS) || width * height > BOARD_MAX_CELLS) return fail("The clipboard's region does not have a valid size.");
+    if (!isWhole(width, 1, BOARD_MAX_CELLS) || !isWhole(height, 1, BOARD_MAX_CELLS) || width * height > BOARD_MAX_CELLS) return fail("Invalid region size");
     const cells = width * height;
-    if (!Array.isArray(tiles) || tiles.length !== cells || !tiles.every((tile) => tile === null || typeof tile === "string")) return fail("The clipboard's region does not hold one tile for each of its cells.");
+    if (!Array.isArray(tiles) || tiles.length !== cells || !tiles.every((tile) => tile === null || typeof tile === "string")) return fail("Tiles missing");
     if (shades !== null) {
       if (!Array.isArray(shades) || shades.length !== cells
         || !shades.every((shade) => shade === null || (Array.isArray(shade) && shade.length === 3 && shade.every((channel) => isWhole(channel, STORED_SHADE_MIN, STORED_SHADE_MAX))))) {
-        return fail("The clipboard's region does not hold one shade for each of its cells.");
+        return fail("Shades missing");
       }
     }
     const origin = clip.origin;
     if (origin !== undefined && origin !== null && !(typeof origin === "object" && isWhole((origin as Record<string, unknown>).x, 0, BOARD_MAX_CELLS) && isWhole((origin as Record<string, unknown>).y, 0, BOARD_MAX_CELLS))) {
-      return fail("The clipboard's region does not say which cell it was copied from.");
+      return fail("Source cell missing");
     }
     return {
       ok: true,
@@ -118,12 +118,12 @@ function parseClipText(text: string): ClipResult<BoardClip> {
   }
   if (clip.kind === "objects") {
     const family = clip.family;
-    if (typeof family !== "string" || !FAMILIES.includes(family)) return fail("The clipboard names a kind of board object this editor does not have.");
+    if (typeof family !== "string" || !FAMILIES.includes(family)) return fail("Unknown object type");
     const objects = clip.objects;
-    if (!Array.isArray(objects) || objects.length === 0 || !isBoardObjectRecords(objects, family as BoardObjectKind)) return fail(`The clipboard's ${family} are not stored ${family} this editor can read.`);
+    if (!Array.isArray(objects) || objects.length === 0 || !isBoardObjectRecords(objects, family as BoardObjectKind)) return fail(`Unreadable ${family}`);
     return { ok: true, value: { kind: "objects", family: family as BoardObjectKind, objects: objects as BoardObject[] } };
   }
-  return fail("The clipboard holds something this editor does not paste on a board. Lights and partial sets of points are never copied; copy whole objects or a region of cells.");
+  return fail("Unknown board data");
 }
 
 /** What region copy and paste read of a board. */
@@ -140,7 +140,7 @@ function singleShade(board: ClipBoard): Int32Array | null {
 export function copyRegion(board: ClipBoard, layer: number, rect: CellRect): ClipResult<RegionClip> {
   const width = rect.x1 - rect.x0 + 1;
   const height = rect.y1 - rect.y0 + 1;
-  if (width < 1 || height < 1 || rectCells(board, rect).length === 0) return fail("None of the selected cells are on the board, so there is nothing to copy.");
+  if (width < 1 || height < 1 || rectCells(board, rect).length === 0) return fail("Selection outside board");
   const shade = singleShade(board);
   const tiles: (string | null)[] = [];
   const shades: (ClipShade | null)[] = [];
@@ -187,10 +187,10 @@ export function regionStillHolds(board: ClipBoard, clip: RegionClip, layer: numb
 export function pasteRegion(board: ClipBoard, layer: number, clip: RegionClip, at: Cell): RegionOutcome {
   const carried = clip.shades !== null;
   if (carried && board.shadeLayers.length > 1) {
-    return fail("This board has more than one shading layer, so the shading that was copied cannot be pasted here. Nothing was changed.");
+    return fail("Multiple shading layers · Board unchanged");
   }
   const current = carried ? singleShade(board) ?? (board.shadeLayers.length === 0 ? new Int32Array(board.grid.width * board.grid.height * 3) : null) : null;
-  if (carried && current === null) return fail("This board's shading covers more cells than its grid, so shading cannot be pasted onto it. Nothing was changed.");
+  if (carried && current === null) return fail("Shading exceeds board · Board unchanged");
   const cells: TileAssignment[] = [];
   const shadeCells: ShadeCell[] = [];
   for (let row = 0; row < clip.height; row += 1) {
@@ -200,7 +200,7 @@ export function pasteRegion(board: ClipBoard, layer: number, clip: RegionClip, a
       const x = at.x + column;
       const y = at.y + row;
       if (!cellOnBoard(board, x, y)) {
-        return fail(`The copied region is ${clip.width} × ${clip.height} cells and does not fit with its corner at column ${at.x + 1}, row ${at.y + 1}. Nothing was changed.`);
+        return fail(`Doesn't fit here · ${clip.width} × ${clip.height} cells · Board unchanged`);
       }
       // Every covered cell is named, even where this view already shows it: the stored board decides what changed.
       cells.push({ layer, x, y, tile });
@@ -230,7 +230,7 @@ const cloneRecord = <T>(record: T): T => JSON.parse(JSON.stringify(record)) as T
 export function copyObjects(board: Pick<BoardDocumentFields, BoardObjectKind>, family: BoardObjectKind, indices: readonly number[]): ClipResult<ObjectsClip> {
   const records = board[family];
   const chosen = [...new Set(indices)].sort((a, b) => a - b).map((index) => records[index]);
-  if (chosen.length === 0 || chosen.some((record) => record === undefined)) return fail(`Select a whole ${family.slice(0, -1)} on the board first.`);
+  if (chosen.length === 0 || chosen.some((record) => record === undefined)) return fail(`Select whole ${family.slice(0, -1)}`);
   return { ok: true, value: { kind: "objects", family, objects: chosen.map((record) => cloneRecord(record!)) as BoardObject[] } };
 }
 
@@ -238,7 +238,7 @@ export function copyObjects(board: Pick<BoardDocumentFields, BoardObjectKind>, f
 export function pasteObjects(board: Pick<BoardDocumentFields, BoardObjectKind | "layers">, clip: ObjectsClip): ClipResult<readonly BoardObject[]> {
   const stray = clip.objects.find((object) => !Number.isInteger(object.layer) || object.layer < 1 || object.layer > board.layers);
   if (stray !== undefined) {
-    return fail(`A copied ${clip.family.slice(0, -1)} belongs to layer ${stray.layer}, and this board has ${board.layers} ${board.layers === 1 ? "layer" : "layers"}, so nothing was pasted.`);
+    return fail(`Nothing pasted · Layer ${stray.layer} missing`);
   }
   return { ok: true, value: [...board[clip.family], ...clip.objects.map((object) => cloneRecord(object))] };
 }

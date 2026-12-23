@@ -279,7 +279,7 @@ test("Apply is refused by the document when another editor changed the light or 
     await press(s.root, "Apply conversion of Light 1 to shading");
     equal(fingerprint(s.doc), afterOther, `a stale Apply after a ${name} edit stores nothing`);
     equal(s.doc.getSnapshot().lights.length, 1, "the other editor's light is still there");
-    ok(/board changed since this edit was prepared/.test(s.root.querySelector('[role="alert"]')?.textContent ?? ""), `${name}: the refusal is explained`);
+    ok(/Edit out of date · Try again/.test(s.root.querySelector('[role="alert"]')?.textContent ?? ""), `${name}: the refusal is explained`);
     equal(review(s.root), null);
   }
 });
