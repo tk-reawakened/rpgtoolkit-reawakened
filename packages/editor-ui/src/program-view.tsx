@@ -1100,9 +1100,8 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
                     type="button"
                     data-editor-commands="exclude"
                     aria-pressed={chosen?.name === entry.name}
-                    disabled={readOnly}
                     onClick={() => setChosen(entry)}
-                    onDblClick={() => insertCommand(entry)}
+                    onDblClick={() => { if (!readOnly) insertCommand(entry); }}
                   >
                     <code>{entry.syntax}</code>
                   </button>
@@ -1126,6 +1125,8 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
           invoker={helpInvoker} onClose={() => setCommandHelp(null)} />
       )}
       {focusMode ? <CommandButton command="program.save" data-editor-save="true" hidden>Save</CommandButton> : null}
+      {/* The toolbar is gone here, but the Help menu still opens the reference through this button. */}
+      {focusMode ? <CommandButton command="program.toggleReference" id={referenceToggleId} class="tkr-program-toggle-reference" aria-pressed={false} aria-controls={referenceId} hidden>Command reference</CommandButton> : null}
       {focusMode ? (
         <CommandButton command="program.exitFocus" class="tkr-program-exit-focus">
           Exit distraction-free mode (Esc)

@@ -88,23 +88,30 @@ export async function readStoredFile(
 
 /**
  * `page.evaluate` for a function that only reads stored files: when a file was replaced while it was read, the whole
- * function runs again, up to `busyAttempts` times. A function that also writes must not use this. Any other error,
- * `NotFoundError` included, is thrown at once, because the caller decides what an absent file means.
+ * function runs again, up to `busyAttempts` times. A function that also writes must not use this. Chromium can also call
+ * a file that is being replaced not found (#5360), so a `NotFoundError` is tried again too, but only for the first
+ * `missingAttempts` tries: then it is thrown, because the caller decides what an absent file means. Any other error is
+ * thrown at once.
  */
 export async function evaluateStoredRead<R, Arg = undefined>(
   page: Pick<Page, "evaluate">,
   read: (arg: Arg) => R | Promise<R>,
   arg?: Arg,
-  retry: Pick<StoredFileRetry, "busyAttempts" | "delayMs" | "sleep"> = {},
+  retry: Pick<StoredFileRetry, "missingAttempts" | "busyAttempts" | "delayMs" | "sleep"> = {},
 ): Promise<R> {
+  const missingAttempts = retry.missingAttempts ?? 3;
   const busyAttempts = retry.busyAttempts ?? 6;
   const delayMs = retry.delayMs ?? 50;
   const sleep = retry.sleep ?? ((milliseconds: number) => delay(milliseconds));
+  let missing = 0;
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await (page.evaluate as (read: (arg: Arg) => R | Promise<R>, arg?: Arg) => Promise<R>).call(page, read, arg);
     } catch (error) {
-      if (attempt >= busyAttempts || !(error instanceof Error) || !/\bNotReadableError: /.test(error.message)) throw error;
+      const text = error instanceof Error ? error.message : "";
+      if (/\bNotFoundError: /.test(text)) missing += 1;
+      else if (!/\bNotReadableError: /.test(text)) throw error;
+      if (attempt >= busyAttempts || missing >= missingAttempts) throw error;
     }
     await sleep(delayMs * attempt);
   }

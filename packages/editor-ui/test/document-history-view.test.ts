@@ -263,6 +263,93 @@ test("a restore that finishes after another version was chosen names the file th
   equal(statusOf(fixture), `Nothing was restored. ${PATH}: Disk full.`);
 });
 
+test("a restore or delete that fails after another version was chosen says which file it was (#5315)", async (t) => {
+  const fixture = await twoVersions(t);
+  const uncertain = hold(fixture.workspace, "restoreHistoryEntry",
+    () => ({ groupId: "g", restoreGroupId: null, files: [{ path: PATH, result: "kept-uncertain", message: "The file has changed." }, { path: OTHER, result: "restored", message: "Fine." }, { path: "Main/x.gam", result: "uncovered" }] }));
+  const restore = async (): Promise<void> => {
+    await click(fixture.el, "Restore this version", () => buttonWithOrNull(fixture.el, "Confirm restore") !== null);
+    await act(() => { buttonWith(fixture.el, "Confirm restore").click(); });
+  };
+  await restore();
+  await clickRow(fixture.el, "before a delete");
+  await uncertain.release();
+  equal(statusOf(fixture), `Nothing was restored. ${PATH}: The file has changed. Main/x.gam: uncovered.`);
+
+  await clickRow(fixture.el, "before a run");
+  equal(statusOf(fixture), "", "choosing a version clears the last result in Project");
+  const thrown = hold(fixture.workspace, "restoreHistoryEntry", () => { throw new Error("Disk full."); });
+  await restore();
+  await clickRow(fixture.el, "before a delete");
+  await thrown.release();
+  equal(statusOf(fixture), `${PATH}: Disk full.`);
+
+  await clickRow(fixture.el, "before a run");
+  const deleted = hold(fixture.workspace.history, "deleteEntry", () => { throw new Error("Not allowed."); });
+  await click(fixture.el, "Delete from history", () => buttonWithOrNull(fixture.el, "Confirm delete") !== null);
+  await act(() => { buttonWith(fixture.el, "Confirm delete").click(); });
+  await clickRow(fixture.el, "before a delete");
+  await deleted.release();
+  equal(statusOf(fixture), `${PATH}: Not allowed.`);
+});
+
+test("an error from one checkpoint goes when another is chosen, and late file previews are ignored (#5315)", async (t) => {
+  const fixture = await twoVersions(t);
+  await fixture.workspace.createNamedCheckpoint("Before the cave");
+  await fixture.workspace.createNamedCheckpoint("After the cave");
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "After the cave") !== null);
+  const checkpoints = fixture.workspace.checkpoints;
+  const preview = checkpoints.preview.bind(checkpoints);
+  const broken = hold(checkpoints, "preview", () => ({ ok: false, error: { message: "Copy unreadable" } }));
+  await clickRow(fixture.el, "Before the cave");
+  await broken.release();
+  equal(statusOf(fixture), "Copy unreadable");
+  checkpoints.preview = preview;
+  await clickRow(fixture.el, "After the cave");
+  await settleUntil(() => fixture.el.querySelector(".tkr-history-preview") !== null, "the checkpoint's file");
+  equal(statusOf(fixture), "");
+
+  for (const answer of [() => { throw new Error("Copy unreadable"); }, () => ({ ok: true, value: { bytes: exampleMain(9) } })]) {
+    const late = hold(checkpoints, "preview", answer);
+    await clickRow(fixture.el, "Before the cave");
+    checkpoints.preview = preview;
+    await click(fixture.el, "Project", () => fixture.el.querySelector(".tkr-history-preview") === null);
+    await late.release();
+    equal(statusOf(fixture), "");
+    ok(fixture.el.querySelector(".tkr-history-preview") === null, "nothing is shown for a checkpoint no longer chosen");
+    await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Before the cave") !== null);
+  }
+});
+
+test("a late comparison with a saved version, or its error, is ignored, and a new comparison clears the error (#5315)", async (t) => {
+  const fixture = await twoVersions(t);
+  await fixture.workspace.history.keep(PATH, exampleMain(8), "before-restore");
+  const select = (): HTMLSelectElement => fixture.el.querySelector<HTMLSelectElement>("select[aria-label='Compare with']")!;
+  await settleUntil(() => (select()?.options.length ?? 0) > 2, "the other saved version");
+  const saved = select().options[2]!.value;
+  const choose = async (value: string): Promise<void> => { await act(() => { select().value = value; select().dispatchEvent(new Event("change", { bubbles: true })); }); };
+  const store = fixture.workspace.history;
+  const preview = store.preview.bind(store);
+  const previews = (): number => fixture.el.querySelectorAll(".tkr-history-preview").length;
+  for (const answer of [undefined, () => { throw new Error("Old version unreadable"); }]) {
+    const late = hold(store, "preview", answer);
+    await choose(saved);
+    store.preview = preview;
+    await choose("none");
+    await late.release();
+    equal(previews(), 1);
+    equal(statusOf(fixture), "");
+  }
+  const broken = hold(store, "preview", () => { throw new Error("Old version unreadable"); });
+  await choose(saved);
+  await broken.release();
+  equal(statusOf(fixture), "Old version unreadable");
+  store.preview = preview;
+  await choose(saved);
+  await settleUntil(() => previews() === 2, "the comparison");
+  equal(statusOf(fixture), "");
+});
+
 test("a curator review that opens after another version was chosen leaves that version's report alone (#5284)", async (t) => {
   const fixture = await setUp();
   t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
