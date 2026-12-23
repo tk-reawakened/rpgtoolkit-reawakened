@@ -13,7 +13,15 @@ async function read(page: Page, path: string): Promise<Uint8Array> {
     if (directory === undefined) throw new Error("The authored proof folder is not open");
     const parts = path.split("/");
     for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
-    return [...new Uint8Array(await (await (await directory.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer())];
+    // Chromium replaces the file when a save closes, and a read that meets that moment fails with one of these two errors.
+    for (let attempt = 1; ; attempt += 1) {
+      try { return [...new Uint8Array(await (await (await directory.getFileHandle(parts.at(-1)!)).getFile()).arrayBuffer())]; }
+      catch (error) {
+        const replaced = error instanceof DOMException && (error.name === "NotFoundError" || error.name === "NotReadableError");
+        if (!replaced || attempt === 10) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
   }, path);
   return new Uint8Array(bytes);
 }
