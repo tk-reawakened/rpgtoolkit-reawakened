@@ -392,6 +392,16 @@ test("an audio row says the file opens the read-only audio player", async () => 
   equal(/cannot be opened here/.test(label), false, "an audio file is not described as unopenable");
 });
 
+test("a Files menu opened after a key that moved nowhere still has the keyboard (#5371)", async () => {
+  const s = await setup();
+  const rows = (): HTMLElement[] => [...s.el.querySelectorAll<HTMLElement>('.tkr-files-tree [role="treeitem"]')];
+  await click(rows().at(-1)!);
+  await key(rows().at(-1)!, "ArrowDown");
+  await act(() => { rows().at(-1)!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); });
+  const item = s.el.querySelector('.tkr-files-context [role^="menuitem"]');
+  ok(item !== null && document.activeElement === item, "the first menu item has the keyboard, not the row");
+});
+
 test("rename and delete work from F2 and Delete and from the row's right-click menu, refuse an open document, and delete asks", async () => {
   const s = await setup();
   await click(row(s.el, "Boards"));
