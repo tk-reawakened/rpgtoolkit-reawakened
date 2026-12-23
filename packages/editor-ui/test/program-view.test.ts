@@ -818,15 +818,28 @@ test("a command the search filters out is no longer selected, so Insert and Help
     equal(blocked("program.insertCommand"), undefined);
     await act(() => { registry.execute("program.closeReference"); });
     await settled();
-    ok(blocked("program.insertCommand") !== undefined, "Insert needs the reference on screen");
+    equal(blocked("program.insertCommand"), "Open command reference", "Insert needs the reference on screen");
     await act(() => { registry.execute("program.toggleReference"); });
     await settled();
     equal(blocked("program.insertCommand"), undefined, "opening it again shows the same command");
 
+    // Distraction-free mode hides the reference beside the program, so its selection cannot be seen (#5285).
+    await act(() => { registry.execute("program.focusMode"); });
+    await settled();
+    ok(s.el.querySelector(".tkr-program-reference") === null, "the reference is off screen");
+    for (const id of ["program.insertCommand", "program.commandHelp"]) equal(blocked(id), "Open command reference", id);
+    await act(() => { registry.execute("program.insertCommand"); });
+    await settled();
+    equal(textOf(s), "before\n", "nothing was inserted");
+    await act(() => { registry.execute("program.toggleReference"); });
+    await settled();
+    ok(s.el.querySelector(".tkr-program-reference") !== null, "opening the reference shows it, and ends distraction-free mode");
+    equal(blocked("program.insertCommand"), undefined);
+
     search = s.el.querySelector<HTMLInputElement>(".tkr-program-reference input[type=search]")!;
     await find("no such command");
     ok(s.el.querySelector(".tkr-program-reference-detail") === null, "its details are gone");
-    equal(blocked("program.commandHelp"), "Select a command first");
+    equal(blocked("program.commandHelp"), "Choose command first");
     await act(() => { registry.execute("program.insertCommand"); registry.execute("program.commandHelp"); });
     await settled();
     equal(textOf(s), "before\n", "nothing was inserted");
