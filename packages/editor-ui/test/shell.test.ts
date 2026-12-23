@@ -809,6 +809,27 @@ test("the picker lists the folder and its folders, confirms before it chooses, a
   deepEqual(second.done, [{ chosen: false }], "Escape closes without choosing");
 });
 
+test("the picker takes the keyboard when it opens and keeps Tab and Shift+Tab inside (#5264)", async () => {
+  const press = async (shiftKey: boolean): Promise<boolean> => {
+    const event = new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true });
+    await act(() => { document.activeElement!.dispatchEvent(event); });
+    return event.defaultPrevented;
+  };
+  const { el } = pickerSetup(createMemoryPlatformServices({ files: { "Bitmap/a.png": new Uint8Array([1]), "Bitmap/b.png": new Uint8Array([2]) } }));
+  equal(document.activeElement?.getAttribute("role"), "listbox", "focus is in the dialog while the folder is read");
+  await settle();
+  equal(document.activeElement?.textContent, "a.png", "then on the list's current file");
+  equal(await press(true), true, "Shift+Tab before the first control wraps");
+  equal(document.activeElement, button(el, "Cancel"));
+  equal(await press(false), true, "Tab after the last control wraps");
+  equal(document.activeElement?.textContent, "a.png");
+  equal(await press(false), false, "between the ends the browser moves focus itself");
+
+  const empty = pickerSetup(createMemoryPlatformServices({}));
+  await settle();
+  equal(document.activeElement, button(empty.el, "Cancel"), "an empty folder still leaves the keyboard in the dialog");
+});
+
 test("the picker copies a file in from outside after agreement, or explains why this host cannot", async () => {
   const host = createMemoryPlatformServices({ capabilities: ["folderWrite", "pickFile"] });
   const { el, done } = pickerSetup(host);

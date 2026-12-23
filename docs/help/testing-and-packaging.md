@@ -10,13 +10,13 @@ The run setup starts your game from its beginning, or goes straight to the board
 
 Open documents with unsaved changes are saved before a run starts. If one cannot be saved, nothing starts.
 
-**Cancel** closes the run setup. If a save or a deletion had already started, it still finishes, and the list then shows the result. If you cancel a **Save and run** while the setup is still being saved, the game does not start. Once the game itself is starting, **Cancel** does not stop it.
+**Cancel** closes the run setup. If a save or a deletion had already started, it still finishes, and the list then shows the result. If you cancel a **Save and run** while the setup is still being saved, the game does not start. If you cancel while the game is getting ready to start, it does not start either.
 
 ## Package a game
 
 **Package Game** makes the files that you give to players. It works from the files saved in your project, so save your work first. It never saves for you: if an open editor holds unsaved changes, packaging stops and names the documents. Save them, then choose **Prepare package** again.
 
-Preparing changes nothing in your project. It leaves out saved games, other main files, the editor's source files (scenes, tests, tile sources and packs), test-only programs and the editor's history, and lists every file it includes and leaves out. Your saved run setups (`.tkr/launch.json`) are included. Check that list before you continue. In a browser, the editor cannot tell whether a folder entry is a link to somewhere else on your computer, so a package can include linked files from outside your project. Do not share a package that lists files that are not part of your game. The desktop editor refuses to package a link. If you change a file afterwards, prepare the package again.
+Preparing changes nothing in your project. It leaves out saved games, other main files, the editor's source files (scenes, tests, tile sources and packs), test-only programs, and the editor's history, settings and saved run setups (the `.tkr` folder), and lists every file it includes and leaves out. Check that list before you continue. In a browser, the editor cannot tell whether a folder entry is a link to somewhere else on your computer, so a package can include linked files from outside your project. Do not share a package that lists files that are not part of your game. The desktop editor refuses to package a link. If you change a file afterwards, prepare the package again.
 
 The results are downloads. The editor does not write them into your project:
 

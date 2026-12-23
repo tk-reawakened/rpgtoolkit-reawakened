@@ -33,8 +33,11 @@ export type LaunchOutcome = { readonly ok: true; readonly handle: RunHandle } | 
 export interface Launcher {
   /** `null` when this host can do `kind`, otherwise the sentence that says why not (D8.6). */
   unavailable(kind: LaunchKind): string | null;
-  /** Save, then start the launch. The promise never rejects: a refusal is a value with its reason. */
-  launch(launch: Launch, options?: { readonly focusPlayer?: boolean; readonly focusOwner?: unknown; readonly isFocusIntentCurrent?: () => boolean }): Promise<LaunchOutcome>;
+  /**
+   * Save, then start the launch. The promise never rejects: a refusal is a value with its reason. `isCancelled` is asked
+   * only until the launch is accepted. While it answers true no run starts, and a run that was starting is stopped.
+   */
+  launch(launch: Launch, options?: { readonly focusPlayer?: boolean; readonly focusOwner?: unknown; readonly isFocusIntentCurrent?: () => boolean; readonly isCancelled?: () => boolean }): Promise<LaunchOutcome>;
   /** The latest run this launcher started, kept after it finishes, until a new run replaces it; `null` before the first. */
   current(): RunHandle | null;
   /** Stop the current run; a launch still preparing is stopped as it starts and is refused. Later launches are refused. */
@@ -73,6 +76,7 @@ export function createLauncher({ services, workspace }: LauncherOptions): Launch
   let latest: RunHandle | null = null;
   let disposed = false;
   const closed = "The project was closed, so nothing was run.";
+  const cancelled = "The run was cancelled before it started.";
   return {
     unavailable,
     current: () => latest,
@@ -100,9 +104,13 @@ export function createLauncher({ services, workspace }: LauncherOptions): Launch
         const document = dirty.identity.path;
         return { ok: false, reason: "unsaved", document, message: `${document} changed while it was being saved, so nothing was run. Save it and run again.` };
       }
+      if (options.isCancelled?.() === true) return { ok: false, reason: "unavailable", message: cancelled };
       const saved = workspace.documents().map((document) => ({ document, snapshot: document.getSnapshot() }));
       let changed: string | null = null;
+      // A host may check again after it has answered, while the player loads; the launch is no longer cancellable then.
+      let accepted = false;
       const guard = () => {
+        if (!accepted && options.isCancelled?.() === true) return platformError("unavailable", cancelled);
         const current = workspace.documents();
         const difference = saved.find(({ document, snapshot }) => !current.includes(document) || document.getSnapshot() !== snapshot);
         const newlyDirty = current.find((document) => document.getSnapshot().dirty);
@@ -131,6 +139,11 @@ export function createLauncher({ services, workspace }: LauncherOptions): Launch
         started.value.stop();
         return { ok: false, reason: "unavailable", message: closed };
       }
+      if (options.isCancelled?.() === true) {
+        started.value.stop();
+        return { ok: false, reason: "unavailable", message: cancelled };
+      }
+      accepted = true;
       const previous = latest;
       latest = started.value;
       previous?.stop();
