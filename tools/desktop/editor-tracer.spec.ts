@@ -1,4 +1,4 @@
-import { expect, test, type ElectronApplication } from "@playwright/test";
+import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -142,9 +142,7 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     await page.getByRole("button", { name: "Game", exact: true }).click();
 
     // A board opens from the palette, with its inspector, its tileset and a drawn picture.
-    await page.getByRole("button", { name: "Command palette" }).click();
-    await page.keyboard.type("home.brd");
-    await page.keyboard.press("Enter");
+    await runFromPalette(page, "home.brd");
     await expect(page.getByRole("tab", { name: "Boards/home.brd" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("20 × 15 cells · 2 layers")).toBeVisible();
     const source = page.getByRole("combobox", { name: "Source" });
@@ -164,11 +162,7 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     expect(problems).toEqual([]);
 
     // Save As moves the tab to the copy, so later edits belong to a document that Save All and the close guard see.
-    const command = async (name: string): Promise<void> => {
-      await page.getByRole("button", { name: "Command palette" }).click();
-      await page.keyboard.type(name);
-      await page.keyboard.press("Enter");
-    };
+    const command = (name: string): Promise<void> => runFromPalette(page, name);
     await page.getByRole("tab", { name: "Main/demo.gam" }).click();
     // The destination comes from the system's save window.
     await app.evaluate(({ dialog }, chosen) => {
@@ -277,9 +271,7 @@ test("a candidate removed during the dirty-work confirmation leaves the current 
     await app.evaluate(({ dialog }, folder) => {
       dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [folder] })) as typeof dialog.showOpenDialog;
     }, candidate);
-    await page.getByRole("button", { name: "Command palette" }).click();
-    await page.keyboard.type("Open Project");
-    await page.keyboard.press("Enter");
+    await runFromPalette(page, "Open Project");
     await expect(page.getByRole("button", { name: "Discard changes" })).toBeVisible();
     rmSync(candidateMain);
     await page.getByRole("button", { name: "Discard changes" }).click();
@@ -406,6 +398,34 @@ test("the connected board surface opens and edits a placement in the desktop edi
   }
 });
 
+/** Search the open palette and run the entry, once it is the listed one that Enter runs: files are listed after the palette opens (#5312). */
+async function chooseInPalette(page: Page, name: string): Promise<void> {
+  const search = page.getByLabel("Search commands and files");
+  await search.fill(name);
+  await expect(page.getByRole("option", { selected: true }).filter({ hasText: name })).toBeVisible();
+  await search.press("Enter");
+}
+
+async function runFromPalette(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "Command palette" }).click();
+  await chooseInPalette(page, name);
+}
+
+/**
+ * Complete a word that only Monaco's own worker can offer. Monaco asks that worker for words only when the language
+ * server has no suggestion, so a prefix that no command starts with needs it however fast the server answers (#5262).
+ */
+async function completeWordFromMonacoWorker(page: Page): Promise<void> {
+  await page.getByRole("textbox", { name: /^Program text/ }).first().focus();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
+  await page.keyboard.type("worksp");
+  await page.keyboard.press("Control+Space");
+  await expect(page.locator(".suggest-widget").getByRole("option", { name: /^workspace/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.locator(".monaco-editor .view-lines")).not.toContainText(/worksp(?!ace)/);
+}
+
 test("desktop workspace preferences and language services survive restart and share one program document", async () => {
   test.setTimeout(120_000);
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-desktop-workspace-")));
@@ -485,12 +505,11 @@ test("desktop workspace preferences and language services survive restart and sh
     await expect(page.locator(".tkr-program-state")).toContainText("1 problem");
     await page.keyboard.press("ControlOrMeta+z");
     await expect(page.locator(".tkr-program-state")).not.toContainText("problem");
+    await completeWordFromMonacoWorker(page);
 
     // This setting is user-scoped in the shared settings service; it must outlive the window and never touch game bytes.
     await page.keyboard.press("F1");
-    const search = page.getByLabel("Search commands and files");
-    await search.fill("Editor Preferences");
-    await page.keyboard.press("Enter");
+    await chooseInPalette(page, "Editor Preferences");
     const preferences = page.getByRole("dialog", { name: "Editor preferences" });
     await expect(preferences).toBeVisible();
     const italicComments = preferences.getByLabel("Italic comments");
@@ -523,8 +542,7 @@ test("desktop workspace preferences and language services survive restart and sh
     reopened.on("worker", (worker) => reopenedWorkers.add(worker.url()));
     await expect(reopened.getByLabel("Game title")).toHaveValue("Second game");
     await reopened.keyboard.press("F1");
-    await reopened.getByLabel("Search commands and files").fill("Editor Preferences");
-    await reopened.keyboard.press("Enter");
+    await chooseInPalette(reopened, "Editor Preferences");
     const reopenedPreferences = reopened.getByRole("dialog", { name: "Editor preferences" });
     await expect(reopenedPreferences.getByLabel("Italic comments")).not.toBeChecked();
     await reopenedPreferences.getByRole("button", { name: "Close", exact: true }).click();
@@ -542,6 +560,9 @@ test("desktop workspace preferences and language services survive restart and sh
     await reopened.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
     await reopened.keyboard.type("@");
     await expect(reopened.locator(".tkr-program-state")).toContainText("1 problem");
+    await reopened.keyboard.press("ControlOrMeta+z");
+    await expect(reopened.locator(".tkr-program-state")).not.toContainText("problem");
+    await completeWordFromMonacoWorker(reopened);
     // The restarted window must start its own workers, not inherit the first window's URLs.
     for (const worker of reopened.workers()) reopenedWorkers.add(worker.url());
     await expect.poll(() => [...reopenedWorkers]).toEqual(expect.arrayContaining([
@@ -549,8 +570,6 @@ test("desktop workspace preferences and language services survive restart and sh
       expect.stringMatching(/language-worker\.js$/),
     ]));
     expect(reopenedWarnings.filter((message) => /could not create web worker|falling back/i.test(message))).toEqual([]);
-    await reopened.keyboard.press("ControlOrMeta+z");
-    await expect(reopened.locator(".tkr-program-state")).not.toContainText("problem");
     expect(new Uint8Array(readFileSync(firstMain))).toEqual(firstBytes);
     expect(new Uint8Array(readFileSync(secondMain))).toEqual(secondBytes);
     expect(readFileSync(program, "utf8")).toBe(programSource);
