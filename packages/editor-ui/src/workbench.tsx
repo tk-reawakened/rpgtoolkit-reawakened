@@ -285,22 +285,23 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
   const dockHeader = (side: PanelState["side"]) => {
     const sidePanels = available(side);
     if (sidePanels.length === 0) return null;
-    // A side that is one tabbed group (the bottom panel) names its tabs in the group's own switch, and with the toggles in
-    // the header bar there is nothing else to put here.
-    const oneGroup = sidePanels.every((panel) => panel.group !== undefined && panel.group === sidePanels[0]!.group);
-    if (oneGroup && showPanelTogglesInHeader) return null;
     const toShow = sidePanels.filter((panel) => !panel.visible && (panel.group === undefined || !sidePanels.some((other) => other.group === panel.group && other.visible)));
+    // The last child of both the header and the rail: the same element stays in place, so it keeps the keyboard focus.
+    const collapseHere = showPanelTogglesInHeader ? null : collapseSideButton(side, true);
     if (side !== "bottom" && !sidePanels.some((panel) => panel.visible)) {
       const groups = [...new Set(sidePanels.flatMap((panel) => panel.group === undefined ? [] : [panel.group]))];
       return (
         <CommandScope commands={commands} as="div" class="tkr-dock-rail" role="toolbar" aria-orientation="vertical" aria-label={`Collapsed ${SIDE_WORDS[side]}`}>
-          {showPanelTogglesInHeader ? null : collapseSideButton(side, true)}
           {toShow.map((panel) => <CommandButton key={`show-${panel.id}`} command={`workbench.showPanel.${commandPart(panel.id)}`} display="icon" class="tkr-dock-show-btn" />)}
           {groups.map((group) => <Fragment key={group}>{railActions?.[group]}</Fragment>)}
+          {collapseHere}
         </CommandScope>
       );
     }
-    if (side !== "bottom" && toShow.length === 0 && showPanelTogglesInHeader) return null;
+    // A side that is one tabbed group (the bottom panel) names its tabs in the group's own switch, and with the toggles in
+    // the header bar there is nothing else to put here.
+    const oneGroup = sidePanels.every((panel) => panel.group !== undefined && panel.group === sidePanels[0]!.group);
+    if (showPanelTogglesInHeader && (oneGroup || (side !== "bottom" && toShow.length === 0))) return null;
     return (
       <CommandScope commands={commands} as="div" class={`tkr-dock-header tkr-dock-header-${side}`}>
         {side === "bottom" ? <span class="tkr-dock-header-title">{sidePanels.map((p) => p.title).join(" / ")}</span> : null}
@@ -310,7 +311,7 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
             {panel.title}
           </CommandButton>
         ))}
-        {showPanelTogglesInHeader ? null : collapseSideButton(side, true)}
+        {collapseHere}
       </CommandScope>
     );
   };

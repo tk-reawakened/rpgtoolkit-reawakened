@@ -1171,6 +1171,8 @@ fieldset.tkr-web-project-controls {
   padding: 0;
 }
 
+/* The drawer would cut the tooltip off; the button's own title is shown instead. */
+.tkr-dock-rail .tkr-icon-action > .tkr-action-tooltip { display: none; }
 .tkr-dock-rail .tkr-command-menu-button > button:not(:hover, :focus-visible, [aria-expanded="true"]) { background: transparent; border-color: transparent; }
 
 .tkr-editor-area {
@@ -1350,13 +1352,14 @@ fieldset.tkr-web-project-controls {
   display: inline-flex;
 }
 
-/* The open menu is in the top layer, so no pane can clip it (#5004). Only one menu is open at a time, so one name is enough. */
-.tkr-command-menu-button:has(> .tkr-command-menu:popover-open) { anchor-name: --tkr-menu; }
+/* The open menu is in the top layer, so no pane can clip it (#5004). The scope ties each menu to its own button. */
+.tkr-command-menu-button:has(> .tkr-command-menu:popover-open) { anchor-name: --tkr-menu; anchor-scope: --tkr-menu; }
 .tkr-command-menu-button > .tkr-command-menu:popover-open {
   position: fixed;
   position-anchor: --tkr-menu;
   position-area: block-end span-inline-end;
   position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  position-try-order: most-block-size;
   inset: auto;
   margin: 0;
   max-block-size: 100%;

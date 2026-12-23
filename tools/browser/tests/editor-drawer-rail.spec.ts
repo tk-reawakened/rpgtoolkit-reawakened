@@ -45,6 +45,10 @@ test("a collapsed drawer is a rail of whole icons, and the New menu opens above 
 
     await page.getByRole("button", { name: "Collapse left sidebar" }).click();
     await expect(leftRail.getByRole("button")).toHaveCount(5);
+    await expect(rightRail.getByRole("button", { name: "Show Tileset panel" })).toBeVisible();
+    // The drawer would cut a tooltip off, so the rail draws none over its icons.
+    await leftRail.getByRole("button", { name: "Show Game panel" }).hover();
+    await expect(leftRail.locator(".tkr-action-tooltip:visible")).toHaveCount(0);
     for (const rail of [leftRail, rightRail]) for (const button of await rail.getByRole("button").all()) {
       await expect(button.locator("svg")).toHaveCount(1);
       expect(await drawnWhole(button), `${await button.getAttribute("aria-label")} is drawn whole`).toBe(true);
