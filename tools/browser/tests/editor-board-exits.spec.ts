@@ -79,6 +79,32 @@ async function openFixture(page: Page): Promise<void> {
   await expect(page.getByLabel("Game title")).toBeVisible();
 }
 
+test("Return from a linked board goes to the pane it was opened from, in the split pane too (#5302)", async ({ page }) => {
+  page.setDefaultTimeout(8_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFixture(page);
+  await openFile(page, OBJECTS_BOARD);
+  await page.locator('[data-command="browser.splitView"]').click();
+  const inspector = page.locator(".tkr-board-inspector:visible");
+  const back = page.getByRole("button", { name: "Return to board", exact: true });
+  for (const side of ["split", "primary"]) {
+    const slot = page.locator(`.tkr-editor-slot-${side}`);
+    // Returning in the split pane leaves the primary pane on the destination.
+    if (side === "primary") await page.getByRole("tab", { name: OBJECTS_BOARD, exact: true }).click();
+    const board = slot.locator(".tkr-editor-pane:not([hidden]) .tkr-board, :scope > .tkr-board").first();
+    await board.locator(".tkr-board-mode-menu > button").click();
+    await board.locator('[role="menuitemradio"][data-board-mode="programs"]').click();
+    await openObjectStorage(inspector);
+    await inspector.getByLabel("Stored slot", { exact: true }).selectOption("1");
+    await inspector.getByRole("button", { name: "Open destination", exact: true }).press("Enter");
+    await expect(page.getByRole("tab", { name: DESTINATION, exact: true })).toHaveAttribute("aria-selected", "true");
+    await back.press("Enter");
+    await expect(back).toHaveCount(0);
+    await expect(slot, side).toBeFocused();
+    await expect(slot).toHaveAttribute("data-active-editor-pane", "true");
+  }
+});
+
 test("a recognised interaction exit is edited as fields and its picked arrival applies to the origin only", async ({ page }) => {
   test.setTimeout(180_000);
   page.setDefaultTimeout(10_000);

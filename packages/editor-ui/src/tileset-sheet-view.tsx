@@ -430,25 +430,27 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     return true;
   };
   // The keys can move the cursor outside the scrolled part of the sheet; the pointer cannot, so only the keys scroll it.
-  const keyed = useRef(false);
+  const keyed = useRef<"cursor" | "selection" | null>(null);
   useLayoutEffect(() => {
-    if (!keyed.current) return;
-    keyed.current = false;
+    const moved = keyed.current;
+    if (moved === null) return;
+    keyed.current = null;
     const size = selectionMode ? snapshot.tileSize : 1;
-    revealInScrollers(canvas.current,
-      { x: Math.floor(cursor.x / size) * size, y: Math.floor(cursor.y / size) * size, width: size, height: size });
+    revealInScrollers(canvas.current, moved === "selection" && selection !== null
+      ? { x: selection.x0 * size, y: selection.y0 * size, width: (selection.x1 - selection.x0 + 1) * size, height: (selection.y1 - selection.y0 + 1) * size }
+      : { x: Math.floor(cursor.x / size) * size, y: Math.floor(cursor.y / size) * size, width: size, height: size });
   }, [cursor]);
 
   /** Arrow keys while selecting: whole tiles; Shift extends the selection; Alt moves the selected artwork. */
   const stepCells = (dx: number, dy: number, extend: boolean, carry: boolean): void => {
     if (layout === null) return;
     // A move can be refused, and then the cursor stays where it is.
-    if (carry) { if (applyMove(false, dx, dy)) keyed.current = true; return; }
+    if (carry) { if (applyMove(false, dx, dy)) keyed.current = "selection"; return; }
     const size = snapshot.tileSize;
     const from = [Math.floor(cursor.x / size), Math.floor(cursor.y / size)] as const;
     const to = [Math.max(0, Math.min(layout.width - 1, from[0] + dx)), Math.max(0, Math.min(layout.height - 1, from[1] + dy))] as const;
     const point = [to[0] * size, to[1] * size] as const;
-    keyed.current = true;
+    keyed.current = "cursor";
     setCursor({ x: point[0], y: point[1] });
     if (extend) {
       keyboardAnchor.current ??= [from[0] * size, from[1] * size];
@@ -733,7 +735,7 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
               : null;
             if (next !== null) {
               event.preventDefault();
-              keyed.current = true;
+              keyed.current = "cursor";
               if (gesture.current?.pointerId === null) stage([next.x, next.y]);
               else setCursor(next);
               return;

@@ -1,6 +1,6 @@
 import { defineCommands, PANEL_SIZE_STEP, type LayoutModel, type PanelState } from "@tk-reawakened/editor-model";
 import { Fragment, type ComponentChildren } from "preact";
-import { useMemo, useRef } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useCommandAvailable, useEditorCommands } from "./command-scope.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -22,13 +22,30 @@ export function PanelResizeHandle({ layout, panel, controls, title = panel.title
   const sign = panel.side === "left" ? 1 : -1;
   // The stylesheet limits the bottom panel to part of the window, so the stored size can be larger than what is shown.
   // Resizing starts from what is shown; otherwise the first steps back would change nothing on screen.
-  const shownSize = (): number => {
-    const height = bottom ? document.getElementById(controls)?.closest(".tkr-panel")?.getBoundingClientRect().height ?? 0 : 0;
-    return height > 0 ? Math.min(panel.size, Math.floor((height + 0.5) / STEP) * STEP) : panel.size;
+  const shownPanel = (): Element | null => bottom ? document.getElementById(controls)?.closest(".tkr-panel") ?? null : null;
+  const limited = (): boolean => {
+    const height = shownPanel()?.getBoundingClientRect().height ?? 0;
+    return height > 0 && height < panel.size - 0.5;
   };
+  // The nearest whole step, so the first step back is seen and is never about two steps.
+  const shownSize = (): number => limited() ? Math.min(panel.size, Math.round(shownPanel()!.getBoundingClientRect().height / STEP) * STEP) : panel.size;
+  // What the divider tells a screen reader is the size on screen, which also changes with the window.
+  const [limit, setLimit] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const measure = (): void => setLimit(limited() ? shownSize() : null);
+    measure();
+    const element = shownPanel();
+    if (element === null || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [panel.size, controls, bottom]);
   const hide = (handle: HTMLElement): void => {
     // Hiding the panel removes this divider and the focus with it. The toggle that brings the panel back takes the focus.
-    const toggle = handle.closest(".tkr-workbench")?.querySelector<HTMLElement>(`[data-command="workbench.collapseSide.${panel.side}"]`);
+    // The desktop app draws no such toggle for an inspector; there the editor takes it.
+    const workbench = handle.closest(".tkr-workbench");
+    const toggle = workbench?.querySelector<HTMLElement>(`[data-command="workbench.collapseSide.${panel.side}"]`)
+      ?? workbench?.querySelector<HTMLElement>('[data-active-editor-pane="true"]') ?? workbench?.querySelector<HTMLElement>(".tkr-editor-slot");
     if (onHide !== undefined) {
       onHide();
       toggle?.focus();
@@ -41,7 +58,7 @@ export function PanelResizeHandle({ layout, panel, controls, title = panel.title
   const position = (event: PointerEvent) => bottom ? event.clientY : event.clientX;
   return <div class="tkr-separator" data-side={panel.side} role="separator" tabIndex={0}
     aria-orientation={bottom ? "horizontal" : "vertical"} aria-label={`Resize ${title}`}
-    aria-controls={controls} aria-valuemin={panel.minSize} aria-valuemax={panel.maxSize} aria-valuenow={panel.size}
+    aria-controls={controls} aria-valuemin={panel.minSize} aria-valuemax={limit ?? panel.maxSize} aria-valuenow={limit ?? panel.size}
     onPointerDown={(event) => {
       if (event.button !== 0 || drag.current !== null) return;
       event.preventDefault();
@@ -63,7 +80,7 @@ export function PanelResizeHandle({ layout, panel, controls, title = panel.title
         event.preventDefault();
         const from = shownSize();
         // At the visible limit there is nothing to grow into.
-        if (event.key === increase && from < panel.size) return;
+        if (event.key === increase && limited()) return;
         layout.resize(panel.id, from - panel.size + (event.key === increase ? 1 : -1) * (event.shiftKey ? BIG_STEP : STEP));
       } else if (event.key === "Enter" || event.key === "Escape") {
         event.preventDefault();

@@ -359,7 +359,9 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   /** What a problem with this checkpoint is about, in words the list shows. */
   const checkpointLabel = (id: string): string => {
     const group = groups.find((entry) => entry.id === id);
-    return group !== undefined && "files" in group && group.name !== null ? group.name : "Checkpoint";
+    if (group === undefined || !("files" in group)) return "Checkpoint";
+    if (group.name !== null) return `Checkpoint ${group.name}`;
+    return `${group.restores === null ? "Checkpoint" : "Restore"} ${new Date(group.time).toLocaleString()}`;
   };
   const restoreGroup = async (id: string, path: string | null, only: readonly string[] | null = null, deletePaths: readonly string[] | null = null): Promise<void> => {
     const started = turn.current;
@@ -445,7 +447,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     reload();
   };
 
-  const showTimeline = (next: Tab): void => { setTab(next); clearSelection(); };
+  const showTimeline = (next: Tab): void => { setTab(next); clearSelection(); clearProblem(); };
   // Cancel removes its own button, so focus goes back to the action that asked.
   const cancelConfirmation = (): void => {
     const asked = armed === "delete" ? "history.deleteSelected" : "history.restoreSelected";

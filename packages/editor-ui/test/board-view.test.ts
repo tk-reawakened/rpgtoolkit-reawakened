@@ -407,6 +407,28 @@ test("text typed in the tile field while a paint is pending is kept when the boa
   s.el.remove();
 });
 
+test("a tile painted back before a slow host has answered is painted, not lost (#5362)", async () => {
+  const s = await setup();
+  const first = boardTileAt(s.doc.getSnapshot(), 0, 0, 0)!;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  s.view.apply = async (command) => { await held; return s.doc.apply(command); };
+  await show(s);
+  const paint = (value: string): Promise<void> => act(() => {
+    field(s.el).value = value;
+    field(s.el).dispatchEvent(new Event("input", { bubbles: true }));
+    field(s.el).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  }) as Promise<void>;
+  await act(async () => { cell(s.el, 1, 1).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); await nextTurn(); });
+  await paint("village.tst2");
+  await paint(first);
+  const before = s.doc.getSnapshot().edits.length;
+  await act(async () => { release(); await nextTurn(); await nextTurn(); });
+  equal(boardTileAt(s.doc.getSnapshot(), 0, 0, 0), first);
+  equal(s.doc.getSnapshot().edits.length, before + 2, "both paints were sent");
+  s.el.remove();
+});
+
 test("Escape on the board closes the open tile field before it clears the selection (#5335)", async () => {
   const s = await setup();
   await show(s);
@@ -1203,6 +1225,21 @@ test("in the Shading mode, Space on a cell shades it from the keyboard, and Rect
   equal(s.doc.getSnapshot().edits.length, base + 1, "the first corner changes nothing");
   await press(cell(s.el, 3, 3), " ");
   equal(s.doc.getSnapshot().edits.length, base + 2, "the second corner is one edit");
+});
+
+test("a Space held down on another board does nothing here until it is pressed again (#5291)", async () => {
+  const s = await setup();
+  await show(s);
+  await act(() => { [...s.el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Paint shading on the board")!.click(); });
+  const base = s.doc.getSnapshot().edits.length;
+  const space = (repeat: boolean): Promise<void> => act(async () => {
+    cell(s.el, 2, 1).dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat, bubbles: true, cancelable: true }));
+    await nextTurn();
+  }) as Promise<void>;
+  await space(true);
+  equal(s.doc.getSnapshot().edits.length, base, "its press was not here");
+  await space(false);
+  equal(s.doc.getSnapshot().edits.length, base + 1);
 });
 
 test("the board export dialog explains when the host cannot download PNG files", async () => {

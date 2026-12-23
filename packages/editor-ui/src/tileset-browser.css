@@ -1389,6 +1389,8 @@ fieldset.tkr-web-project-controls {
   position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline, --tkr-menu-beside, --tkr-menu-beside flip-inline;
   inset: auto;
   margin: 0;
+  /* When no place fits, the browser moves the menu into view, where it scrolls if the window is lower than it (#5362). */
+  max-block-size: 100dvh;
   overflow-y: auto;
   color: var(--tkr-fg-primary);
 }

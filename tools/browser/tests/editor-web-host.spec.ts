@@ -446,6 +446,39 @@ test("move references work from the keyboard at a narrow width: names, picker, O
   await expect(open).toBeFocused();
   await expect(file).toHaveValue("heal.spc");
 
+  // Two links followed from one character: each Return goes back to the control its own link was opened with (#5302).
+  const moveTab = page.getByRole("tab", { name: /fireball\.spc/ });
+  const activePane = page.locator('[data-active-editor-pane="true"]');
+  const back = page.getByRole("button", { name: "Return to board", exact: true });
+  await sections.getByRole("tab", { name: "Progression" }).click();
+  const program = authoring.getByLabel("Level-up program", { exact: true });
+  await program.fill("fireball.prg");
+  await program.blur();
+  const openProgram = authoring.getByRole("button", { name: "Open level-up program", exact: true });
+  await expect(openProgram).toBeEnabled();
+  await sections.getByRole("tab", { name: "Moves" }).click();
+  await open.press("Enter");
+  await expect(moveTab).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: /ada\.tem/ }).click();
+  await sections.getByRole("tab", { name: "Progression" }).click();
+  await openProgram.press("Enter");
+  await expect(page.locator(".tkr-editor-pane:not([hidden]) .monaco-editor")).toBeVisible();
+  await back.press("Enter");
+  await expect(openProgram).toBeFocused();
+  await sections.getByRole("tab", { name: "Moves" }).click();
+  await back.press("Enter");
+  await expect(open).toBeFocused();
+
+  // Opened from the application menu, whose button is no place in the character, Return goes to the pane.
+  await open.focus();
+  await page.getByRole("button", { name: /Application menu$/ }).press("Enter");
+  await page.getByRole("menuitem", { name: "Go", exact: true }).hover();
+  await page.getByRole("menuitem", { name: /^Open Special-Move File/ }).click();
+  await expect(moveTab).toHaveAttribute("aria-selected", "true");
+  await back.press("Enter");
+  await expect(page.getByRole("tab", { name: /ada\.tem/ })).toHaveAttribute("aria-selected", "true");
+  await expect(activePane).toBeFocused();
+
   // An invalid value in another slot and section stops the save; one button leads to the field.
   await authoring.getByLabel("Minimum level", { exact: true }).fill("1.5");
   await slot.selectOption("2");
