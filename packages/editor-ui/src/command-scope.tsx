@@ -252,6 +252,16 @@ export function CommandMenu({ commands: ids, label, onClose, context = false, ch
   readonly checks?: CommandMenuChecks;
 }) {
   const menu = useRef<HTMLDivElement>(null);
+  // Before the first paint, so the menu is never drawn clipped.
+  useLayoutEffect(() => {
+    // The top layer draws the menu above every pane, so a drawer that hides its overflow cannot clip it. The stylesheet
+    // places it by its button; without anchor positioning it stays an ordinary dropdown.
+    const element = menu.current;
+    if (context && element !== null && typeof element.showPopover === "function" && typeof CSS !== "undefined" && CSS.supports("anchor-name", "--tkr-menu") && element.parentElement?.matches(".tkr-command-menu-button") === true) {
+      element.popover = "manual";
+      element.showPopover();
+    }
+  }, []);
   useEffect(() => {
     const items = menu.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not(:disabled)");
     // A choice menu opens on the current choice, like a native select.

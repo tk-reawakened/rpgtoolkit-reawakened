@@ -64,6 +64,8 @@ const PATHS = {
   person: "M12 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M5 21v-2a7 7 0 0 1 14 0v2Z",
   image: "M3 4h18v16H3Z M3 17l6-7 5 4 3-3 4 5 M15 8h.01",
   script: "m8 6-5 6 5 6 M16 6l5 6-5 6 M13 4l-2 16",
+  gamepad: "M7 7h10a5 5 0 0 1 4 8l-1 3-4-3H8l-4 3-1-3a5 5 0 0 1 4-8Z M8 9v4 M6 11h4 M15 10h.01 M17 12h.01",
+  checklist: "m3 6 2 2 3-4 M12 6h9 m-18 8 2 2 3-4 M12 14h9 M12 20h9",
   folder: "M3 6h6l2 2h10v12H3Z M3 6v14",
   file: "M6 3h8l4 4v14H6Z M14 3v5h5",
   music: "M9 18V5l10-2v13 M9 18a3 2 0 1 1-6 0 3 2 0 0 1 6 0Z M19 16a3 2 0 1 1-6 0 3 2 0 0 1 6 0Z",
