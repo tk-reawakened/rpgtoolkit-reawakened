@@ -439,17 +439,17 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     const described = boardReferenceDescriptor(role, referenceValue(field));
     const kind = assetKindOf(role);
     const editable = !props.disabled && !saving;
-    const choose: true | string = !editable ? "This board is not editable now."
+    const choose: true | string = !editable ? "Board not editable"
       : kind === null ? "This reference is chosen in Board settings."
         : navigation?.pickAsset === undefined ? "This host has no asset picker; type the reference instead." : true;
-    const create: true | string = !editable ? "This board is not editable now."
+    const create: true | string = !editable ? "Board not editable"
       : kind === null ? "This kind of file is not created from a placement."
         : dirty ? "Apply or discard your changes before creating a new file."
           : selectedIndex === null ? "Select a placement first."
             : locked ? "This placement is locked. Unlock its guide group first."
               : navigation?.referenceCreation === undefined || !canCreateReference(navigation.referenceCreation, kind)
                 ? "This host cannot create that kind of file." : true;
-    const open: true | string = !editable ? "This board is not editable now."
+    const open: true | string = !editable ? "Board not editable"
       : !described.ok ? described.message
         : navigation?.open === undefined ? "This host cannot open referenced files." : true;
     return {
@@ -610,13 +610,13 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     confirming: confirm,
     exit: {
       openDestination: {
-        enabled: !editable ? "This board is not editable now." : exitBoard === null
+        enabled: !editable ? "Board not editable" : exitBoard === null
           ? "This interaction is not one inline send(...) board exit with a .brd destination."
           : navigation?.open === undefined ? "This host cannot open boards." : true,
         run: () => { void openExitDestination(); },
       },
       pickArrival: {
-        enabled: !editable ? "This board is not editable now." : exitBoard === null
+        enabled: !editable ? "Board not editable" : exitBoard === null
           ? "This interaction is not one inline send(...) board exit with a .brd destination."
           : dirty ? "Apply or discard your changes before picking an arrival."
             : navigation?.pickArrival === undefined || navigation?.describeBoard === undefined
@@ -624,16 +624,16 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         run: () => { void pickArrival(); },
       },
       applyArrival: {
-        enabled: arrivalActive && editable ? true : "There is no picked arrival to apply",
+        enabled: arrivalActive && editable ? true : "No arrival picked",
         run: () => { void apply(); },
       },
       cancelArrival: {
-        enabled: arrivalActive && !saving ? true : "There is no picked arrival to cancel",
+        enabled: arrivalActive && !saving ? true : "No arrival picked",
         run: () => { setDirty(false); setDraft(source ?? null); setArrival(null); setMessage(null); },
       },
     },
-    runOnceReason: mode !== "programs" || draft === null || !("initialVar" in draft) ? "Only a program placement has conditional activation fields." : editable ? true : "This board is not editable now.",
-    pickColourReason: draft === null || !("transparent" in draft) ? "Only a board image has a transparency colour." : editable ? true : "This board is not editable now.",
+    runOnceReason: mode !== "programs" || draft === null || !("initialVar" in draft) ? "Select program first" : editable ? true : "Board not editable",
+    pickColourReason: draft === null || !("transparent" in draft) ? "Select image first" : editable ? true : "Board not editable",
     apply: () => { void apply(); },
     discard: () => { setDirty(false); setArrival(null); setMessage(null); },
     runOnce: () => {

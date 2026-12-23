@@ -64,13 +64,13 @@ interface FontCommandContext {
 
 const FONT_COMMANDS = defineCommands<FontCommandContext>([
   { id: "font.save", label: "Save", description: "Write this bitmap font as it is now. Nothing is written when there is nothing new to save.", category: "File",
-    enabled: (context) => context.canSave || "There is nothing new to save, or the font is read only.", run: (context) => context.save() },
+    enabled: (context) => context.canSave || "No saveable changes", run: (context) => context.save() },
   { id: "font.reviewConflict", label: "Review conflict", description: "Show the choices for a font that changed on disk while it had unsaved edits.", category: "File",
     enabled: (context) => context.canReviewConflict || "There is no dismissed conflict to review.", run: (context) => context.reviewConflict() },
   { id: "font.keepConflict", label: "Keep my version", description: "Answer the disk conflict with the font in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canKeepConflict || "This conflict cannot be answered now.", run: (context) => context.keepConflict() },
   { id: "font.reloadConflict", label: "Use the version on disk", description: "Replace the font in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReloadConflict || "This host cannot safely reload the file in place.", run: (context) => context.reloadConflict() },
+    enabled: (context) => context.canReloadConflict || "Reload unavailable here", run: (context) => context.reloadConflict() },
   { id: "font.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
     enabled: (context) => context.canCancelConflict || "The conflict is already being answered.", run: (context) => context.cancelConflict() },
   { id: "font.clearGlyph", label: "Clear glyph", description: "Erase every pixel of the selected character as one undoable edit. Nothing is saved until Save.", category: "Edit",

@@ -112,7 +112,7 @@ test("T-36 transform and scroll actions are stable shared commands", () => {
     exportIso: () => undefined,
   };
   equal(canScroll({ ...context, scrollEnabled: false }), "Enter a whole wrap-scroll amount between 1 and the tile width");
-  equal(canScroll({ ...context, transformEnabled: false }), "The tileset cannot be edited now");
+  equal(canScroll({ ...context, transformEnabled: false }), "Tileset not editable");
   clear.run(context);
   rotate.run(context);
   equal(clears, 1);

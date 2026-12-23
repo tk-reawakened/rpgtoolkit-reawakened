@@ -47,7 +47,7 @@ export const BOARD_OUTLINE_COMMANDS = defineCommands<BoardOutlineCommandContext>
     label: "Reveal Selected Layer",
     description: "Shows the selected object’s layer and makes it the current layer. The board document is unchanged.",
     category: "View",
-    enabled: (context) => context.canRevealSelectedLayer || "The selected object is already on the current layer",
+    enabled: (context) => context.canRevealSelectedLayer || "Layer already current",
     run: (context) => context.revealSelectedLayer(),
   },
   {

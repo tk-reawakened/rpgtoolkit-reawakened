@@ -22,11 +22,11 @@ interface SkinCommandContext {
 
 const SKIN_COMMANDS = defineCommands<SkinCommandContext>([
   { id: "skin.save", label: "Save", description: "Write this native skin as it is now. A refused save says why and keeps the edits.", category: "File",
-    enabled: (context) => context.canSave || "There is nothing new to save, or the file is read only.", run: (context) => context.save() },
+    enabled: (context) => context.canSave || "Cannot save now", run: (context) => context.save() },
   { id: "skin.keepMine", label: "Keep my version", description: "Answer the disk conflict with the skin in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
   { id: "skin.useDisk", label: "Use the version on disk", description: "Replace the skin in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.useDisk() },
+    enabled: (context) => context.canReload || "Reload unavailable here", run: (context) => context.useDisk() },
   { id: "skin.chooseWindow", label: "Choose window graphic image…", description: "Pick the project image drawn behind the skin's window. A cancelled picker changes nothing.", category: "Edit",
     enabled: (context) => context.canChoose ? true : context.picking ? "An image is already being chosen." : "This host cannot choose a project image.", run: (context) => context.chooseWindow() },
   { id: "skin.chooseButton", label: "Choose button graphic image…", description: "Pick the project image drawn on the skin's buttons. A cancelled picker changes nothing.", category: "Edit",

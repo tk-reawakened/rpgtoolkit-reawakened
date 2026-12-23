@@ -77,7 +77,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
   const properties = snapshot.properties;
   const canReturn = navigation?.returnFromVisit === undefined
     ? "This host does not offer linked returns here"
-    : visitSnapshot.canReturn ? true : "There is no linked-board visit to return from.";
+    : visitSnapshot.canReturn ? true : "No linked visit";
   const gate = boardSettingsEditable(snapshot.minor);
   const gated = gate !== true;
   const initialCell = pixelToCell(snapshot, properties.start.x, properties.start.y);
@@ -269,8 +269,8 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     confirming: confirmInitial,
     openReferenceEnabled: navigation?.open === undefined ? "This host cannot open referenced files." : true,
     backgroundPicker: navigation?.pickAsset === undefined ? "This host has no picture picker; type the reference instead."
-      : disabled || saving || open === false || gated ? "The board is not editable now." : true,
-    backgroundCreator: disabled || saving || open === false || gated ? "The board is not editable now."
+      : disabled || saving || open === false || gated ? "Board not editable" : true,
+    backgroundCreator: disabled || saving || open === false || gated ? "Board not editable"
       : navigation?.referenceCreation === undefined || !canCreateReference(navigation.referenceCreation, "bitmaps")
         ? "This host cannot create a new bitmap." : true,
     backgroundOpen: navigation?.open === undefined ? "This host cannot open referenced files."
