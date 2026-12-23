@@ -557,11 +557,17 @@ async function bootEditorGame(
   // LIVE_REPORT_INTERVAL_MS, so the editor does not re-render on every frame and the state is not hashed every frame.
   let lastStatusAt = Number.NEGATIVE_INFINITY;
   let lastStatusKey = "";
+  let failed = false;
   dispose = startLiveLoop(session, screen, report, overlay, () => load, hostViewport, (live) => {
-    const state = live.error ? "failed" : live.stalls?.blocking ? "stalled" : live.paused ? "paused" : "running";
+    if (failed) return;
+    // The core stops for good without throwing when the game cannot go on.
+    const failure = session.engine.failure();
+    const reason = live.error ?? (failure === null ? null : failure.file === "" ? failure.message : `${failure.message} · ${failure.file}`);
+    failed = reason !== null;
+    const state = failed ? "failed" : live.stalls?.blocking ? "stalled" : live.paused ? "paused" : "running";
     const stalledOn = live.stalls?.blocking ?? null;
     const diagnostics = live.diagnostics ?? [];
-    const key = JSON.stringify([state, live.board, stalledOn, diagnostics.length, live.error ?? null]);
+    const key = JSON.stringify([state, live.board, stalledOn, diagnostics.length, reason]);
     const now = performance.now();
     if (key === lastStatusKey && now - lastStatusAt < LIVE_REPORT_INTERVAL_MS) return;
     lastStatusKey = key;
@@ -570,7 +576,8 @@ async function bootEditorGame(
     updateSnapshotHash(stateHash);
     rememberLiveHash(live.tick, stateHash);
     channel.postMessage({ state, tick: live.tick, board: live.board, stateHash, stalledOn,
-      diagnostics, message: live.error ?? null });
+      diagnostics, message: reason });
+    if (failed) dispose?.();
   });
   const stop = (): void => {
     dispose?.();

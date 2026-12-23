@@ -297,6 +297,11 @@ A runner that reports its status to an editor MUST report `paused`, not `running
 until the next `focus.gained`. It sends the change at once, even if its host has stopped drawing frames. A failure or a
 wait for an asset is reported ahead of a pause. A game that waits for input while it has focus is `running`.
 
+When the engine can go no further, for example because the game has no first character
+([step 8](main-loop-and-startup.md)), it consumes no more ticks and `Engine.failure()` is the diagnostic that stopped it,
+which need not be the last one reported. The runner MUST then report `failed` once, with that diagnostic's message and
+file, and never `running`. It ends its session, so nothing goes on playing.
+
 <a id="text-prompts"></a>
 **A script's `prompt(question)` needs somewhere to type.** The core draws the question and an OK button and no text
 field; it waits for one confirm key and takes that key's `char` as the whole answer. While `Engine.activeTextPrompt()`

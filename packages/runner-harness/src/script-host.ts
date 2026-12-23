@@ -380,6 +380,7 @@ function createHost(
     resumeRecovery() {
       return false;
     },
+    failure: () => null,
     recoveryStatus() {
       return "none";
     },
