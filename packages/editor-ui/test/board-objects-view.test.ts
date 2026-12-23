@@ -1,7 +1,7 @@
 import { after, afterEach, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { buildNewBoard, createBoardDocument, createDocumentIdentity, createPendingEdits, type BoardCoordSystem, type BoardDocument, type ReferenceCreation, type SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
+import { type BoardGuideGroup, buildNewBoard, createBoardDocument, createDocumentIdentity, createPendingEdits, type BoardCoordSystem, type BoardDocument, type ReferenceCreation, type SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { BoardImage, BoardVector } from "@tk-reawakened/core";
 import type { BoardViewDocument } from "../src/mount.ts";
@@ -43,6 +43,7 @@ interface Setup {
   readonly edited: Array<{ readonly label: string | undefined }>;
   savedBytes(): Uint8Array | undefined;
   renderView(mode: "vectors" | "programs" | "sprites" | "images", selected: number | null, navigation?: Navigation): void;
+  lock(groups: readonly BoardGuideGroup[]): void;
 }
 
 async function setup(mode: "vectors" | "programs" | "sprites" | "images" = "vectors", selected: number | null = 0, coordSystem: BoardCoordSystem = "2d"): Promise<Setup> {
@@ -74,13 +75,14 @@ async function setup(mode: "vectors" | "programs" | "sprites" | "images" = "vect
   let activeMode = mode;
   let activeSelected = selected;
   let activeNavigation: Parameters<Setup["renderView"]>[2];
+  let lockedGuides: readonly BoardGuideGroup[] = [];
   const renderView = (nextMode: typeof mode, index: number | null, navigation?: Navigation): void => {
     activeMode = nextMode;
     activeSelected = index;
     activeNavigation = navigation;
     const snapshot = doc.getSnapshot();
     render(createElement(BoardObjectsView, {
-      doc: view, snapshot, mode: nextMode, selection: index === null ? null : { kind: nextMode, index }, pointSelection: [], disabled: false, pendingEdits,
+      doc: view, snapshot, mode: nextMode, selection: index === null ? null : { kind: nextMode, index }, pointSelection: [], disabled: false, lockedGuides, pendingEdits,
       onEdited: (event) => { const record = doc.getSnapshot().edits.find((entry) => entry.editId === event.editId); edited.push({ label: record?.label }); }, onSelect: (selected) => renderView(activeMode, selected, activeNavigation), onSelectPoints: () => undefined, onCreate: async () => true,
       onReturnToDraft: (selection) => renderView(selection.kind, selection.index, activeNavigation),
       onDelete: async () => {
@@ -96,7 +98,8 @@ async function setup(mode: "vectors" | "programs" | "sprites" | "images" = "vect
   const unsubscribe = doc.subscribe(() => renderView(activeMode, activeSelected, activeNavigation));
   cleanups.push(() => { unsubscribe(); render(null, root); root.remove(); });
   await act(() => renderView(mode, selected));
-  return { doc, root, renderView, view, pendingEdits, edited, savedBytes: () => host.bytesOf(PATH) };
+  const lock = (groups: readonly BoardGuideGroup[]): void => { lockedGuides = groups; renderView(activeMode, activeSelected, activeNavigation); };
+  return { doc, root, renderView, lock, view, pendingEdits, edited, savedBytes: () => host.bytesOf(PATH) };
 }
 
 async function input(root: HTMLElement, label: string, value: string): Promise<void> {
@@ -141,25 +144,74 @@ test("a refused apply reports the refusal and keeps the edited draft", async () 
   equal(s.doc.getSnapshot().vectors[0]?.points[0]?.x, 1);
 });
 
+const refusals = (root: HTMLElement): string[] => [...root.querySelectorAll('[role="status"]')].map((status) => status.textContent ?? "").filter((text) => text.startsWith("Fix point"));
+
+test("a program region's bad point is refused the same way (#5292)", async () => {
+  const s = await setup("programs");
+  await input(s.root, "Point 2 X", "");
+  await click(s.root, "Apply");
+  deepEqual(refusals(s.root), ["Fix point 2 · Number missing"]);
+  ok(document.activeElement === s.root.querySelector('[aria-label="Point 2 X"]'));
+  equal(s.doc.getSnapshot().programs[0]?.points[1]?.x, 3, "nothing is stored");
+});
+
+test("an object in a locked group says to unlock the group (#5292)", async () => {
+  const s = await setup();
+  const reason = (label: string): string => [...s.root.querySelectorAll("button")].find((button) => button.textContent?.trim() === label)!.title;
+  await act(() => { s.lock(["walk-behind"]); });
+  for (const label of ["Remove slot", "Move up", "Move down"]) equal(reason(label), "Unlock group first", label);
+  equal(reason("Apply"), "No object draft", "unlocking alone would not make Apply work");
+  await act(() => { s.lock([]); });
+  equal(reason("Move up"), "Cannot move earlier");
+  equal(reason("Apply"), "No object draft");
+  await input(s.root, "Handle", "draft");
+  for (const label of ["Remove slot", "Move up", "Move down"]) equal(reason(label), "Resolve draft first", label);
+  await act(() => { s.lock(["walk-behind"]); });
+  equal(reason("Apply"), "Unlock group first");
+});
+
+test("a refused point does not come back by itself after it was corrected (#5292)", async () => {
+  const s = await setup();
+  await input(s.root, "Point 1 X", "");
+  await click(s.root, "Apply");
+  deepEqual(refusals(s.root), ["Fix point 1 · Number missing"]);
+  await input(s.root, "Point 1 X", "9");
+  await input(s.root, "Point 1 X", "");
+  deepEqual(refusals(s.root), [], "only another Apply refuses again");
+});
+
+test("Discard and Undo show the stored number while the field still has focus (#5292)", async () => {
+  const s = await setup();
+  const field = (): string => s.root.querySelector<HTMLInputElement>('[aria-label="Point 1 X"]')!.value;
+  await input(s.root, "Point 1 X", "37");
+  await click(s.root, "Discard draft");
+  equal(field(), "1");
+  await input(s.root, "Point 1 X", "37");
+  await click(s.root, "Apply");
+  await act(() => { s.doc.undo(); });
+  equal(field(), "1");
+});
+
 test("an error in the folded Vertices section shows on its heading, and Apply opens it at the field (#5275)", async () => {
   const s = await setup();
   const section = s.root.querySelector<HTMLDetailsElement>("details:has([aria-label='Point 1 X'])")!;
   const heading = section.querySelector("summary")!;
   equal(section.open, false);
   equal(heading.textContent, "Vertices (board pixels)");
-  for (const [label, value, point] of [["Point 2 Y", "2147483648", 2], ["Point 1 X", "", 1]] as const) {
+  for (const [label, value, point, problem] of [["Point 2 Y", "2147483648", 2, "Outside allowed range"], ["Point 1 X", "", 1, "Number missing"], ["Point 1 X", "1.5", 1, "Whole numbers only"]] as const) {
     await act(() => { section.open = false; section.dispatchEvent(new Event("toggle")); });
     await input(s.root, label, value);
-    ok(heading.textContent!.includes(`Fix point ${point}`), "the folded heading names the point");
+    ok(heading.textContent!.includes(`Fix point ${point} · ${problem}`), "the folded heading names the point and what is wrong");
     await click(s.root, "Apply");
     const field = s.root.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
     equal(section.open, true, "Apply opens the section");
     ok(document.activeElement === field, "and goes to the field to correct");
     equal(field.getAttribute("aria-invalid"), "true");
-    equal([...s.root.querySelectorAll('[role="status"]')].some((status) => status.textContent === `Fix point ${point}`), true);
+    equal(refusals(s.root).join(), `Fix point ${point} · ${problem}`);
     equal(s.doc.getSnapshot().vectors[0]?.points[0]?.x, 1, "nothing is stored");
     await input(s.root, label, "9");
     equal(heading.textContent, "Vertices (board pixels)", "a corrected point clears the heading");
+    deepEqual(refusals(s.root), [], "and the status line (#5292)");
   }
   await click(s.root, "Apply");
   deepEqual(s.doc.getSnapshot().vectors[0]?.points, [{ x: 9, y: 2 }, { x: 3, y: 9 }]);
