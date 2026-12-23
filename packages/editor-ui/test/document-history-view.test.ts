@@ -154,6 +154,130 @@ test("compare shows two saved versions side by side, and the comparison is read-
   equal(fixture.el.querySelectorAll(".tkr-history-preview").length, 2, "two read-only editors side by side");
 });
 
+const OTHER = "Main/other.gam";
+
+// These compare DOM lookups with === null: a failing equal() on a node prints the whole tree, which takes over a minute.
+test("switching documents drops the chosen version, its confirmation and its rows, so nothing acts on the last document (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  ok((await fixture.host.fs.write(OTHER, exampleMain(9))).ok);
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  await fixture.workspace.history.keep(OTHER, exampleMain(9), "before-delete");
+  show(fixture);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a run") !== null, "the first document's entry");
+  await clickRow(fixture.el, "before a run");
+  await click(fixture.el, "Delete from history", () => buttonWithOrNull(fixture.el, "Confirm delete") !== null);
+
+  show({ ...fixture, activePath: OTHER });
+  ok(buttonWithOrNull(fixture.el, "before a run") === null, "the last document's rows cannot be chosen while the next timeline loads");
+  ok(fixture.el.querySelector(".tkr-history-actions") === null, "no restore or delete is offered");
+  ok(fixture.el.querySelector(".tkr-history-preview") === null, "the old preview is gone");
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a delete") !== null, "the second document's entry");
+  ok(fixture.el.querySelector("ol[aria-label='History entries'] [aria-pressed='true']") === null);
+  equal((await fixture.workspace.history.documentTimeline(PATH)).length, 1, "nothing was deleted");
+});
+
+test("a preview that arrives after the document changed is not shown (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  const store = fixture.workspace.history;
+  const preview = store.preview.bind(store);
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let answered = false;
+  store.preview = async (id) => { await held; const result = await preview(id); answered = true; return result; };
+  show(fixture);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a run") !== null, "the entry");
+  await clickRow(fixture.el, "before a run");
+  show({ ...fixture, activePath: OTHER });
+  release();
+  await settleUntil(() => answered, "the late preview");
+  await settle();
+  await act(async () => { await yieldTurn(); });
+  ok(fixture.el.querySelector(".tkr-history-preview") === null);
+  ok(fixture.el.querySelector("select[aria-label='Compare with']") === null);
+});
+
+test("Cancel returns focus to the action that asked, and restore sits above the preview (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  show(fixture);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a run") !== null, "the entry");
+  await clickRow(fixture.el, "before a run");
+  await settleUntil(() => fixture.el.querySelector(".tkr-history-preview") !== null, "the preview");
+  const actions = fixture.el.querySelector(".tkr-history-actions")!;
+  ok((actions.compareDocumentPosition(fixture.el.querySelector(".tkr-history-preview")!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+  for (const [ask, confirm] of [["Restore this version", "Confirm restore"], ["Delete from history", "Confirm delete"]] as const) {
+    await click(fixture.el, ask, () => buttonWithOrNull(fixture.el, confirm) !== null);
+    await act(() => { buttonWith(fixture.el, "Cancel").focus(); });
+    await click(fixture.el, "Cancel", () => buttonWithOrNull(fixture.el, "Cancel") === null);
+    ok(buttonWith(fixture.el, ask).isSameNode(document.activeElement), `focus is back on "${ask}"`);
+  }
+});
+
+test("a chosen checkpoint says how many files its restore replaces (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  ok((await fixture.host.fs.write(OTHER, exampleMain(9))).ok);
+  await fixture.workspace.createNamedCheckpoint("Before the cave");
+  show(fixture);
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Before the cave") !== null);
+  await clickRow(fixture.el, "Before the cave");
+  equal(fixture.el.querySelector("[data-history-consequence]")?.textContent, "Whole checkpoint: restores 2 files");
+});
+
+test("a checkpoint that created a file says its restore removes it (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  // Restoring a version of a file that is not on disk creates it, so undoing that group removes the file.
+  await fixture.workspace.history.keep(OTHER, exampleMain(9), "before-delete");
+  const [entry] = await fixture.workspace.history.documentTimeline(OTHER);
+  const restored = await fixture.workspace.restoreHistoryEntry(entry!.id);
+  ok(restored.restoreGroupId !== null);
+  show(fixture);
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "1 files") !== null);
+  await clickRow(fixture.el, "1 files");
+  equal(fixture.el.querySelector("[data-history-consequence]")?.textContent, "Whole checkpoint: removes 1 file");
+});
+
+test("a restore's own checkpoint does not count a file it left alone (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  const [one, two] = ["Prg/one.prg", "Prg/two.prg"] as const;
+  const write = async (path: string, text: string): Promise<void> => { ok((await fixture.host.fs.write(path, new TextEncoder().encode(text))).ok); };
+  for (const path of [one, two]) await write(path, "first");
+  const named = await fixture.workspace.createNamedCheckpoint("Before the cave");
+  for (const path of [one, two]) await write(path, "second");
+  const first = await fixture.workspace.restoreHistoryGroup(named.id);
+  ok(first.restoreGroupId !== null);
+  await write(two, "third");
+  const undo = await fixture.workspace.restoreHistoryGroup(first.restoreGroupId);
+  deepEqual(undo.files.filter((file) => file.path.startsWith("Prg/")).map((file) => `${file.path} ${file.result}`), [`${one} restored`, `${two} kept-changed`], "one file had changed since, so it was kept");
+  show(fixture);
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Before the cave") !== null);
+  const said: (string | null | undefined)[] = [];
+  for (const row of fixture.el.querySelectorAll<HTMLButtonElement>("ol[aria-label='History entries'] button")) {
+    await act(() => { row.click(); });
+    said.push(fixture.el.querySelector("[data-history-consequence]")?.textContent);
+  }
+  deepEqual(said.sort(), ["Whole checkpoint: restores 1 file", "Whole checkpoint: restores 2 files", "Whole checkpoint: restores 3 files"],
+    "the undo wrote one file, the first restore two, and the named checkpoint holds all three");
+});
+
+test("creating a checkpoint does not carry the chosen document version into Checkpoints (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  show(fixture);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a run") !== null, "the entry");
+  await clickRow(fixture.el, "before a run");
+  await click(fixture.el, "Restore this version", () => buttonWithOrNull(fixture.el, "Confirm restore") !== null);
+  await click(fixture.el, "Create project checkpoint", () => buttonWith(fixture.el, "Checkpoints").getAttribute("aria-pressed") === "true");
+  ok(fixture.el.querySelector(".tkr-history-actions") === null, "no restore or delete is offered for the old version");
+});
+
 test("an empty timeline is reported only after loading succeeds", async () => {
   const fixture = await setUp();
   let rejectLoad!: (error: Error) => void;
