@@ -81,6 +81,8 @@ interface Show {
   readonly history?: boolean;
   readonly document?: ProgramViewDocument;
   readonly element?: HTMLElement;
+  readonly inspector?: HTMLElement;
+  readonly inspectorDrawer?: import("../src/program-view.tsx").InspectorDrawer;
   readonly pickAsset?: VisualAssetPicker;
 }
 
@@ -99,7 +101,11 @@ function show(s: Setup, options: Show = {}) {
         ...(options.project === undefined ? {} : { project: options.project }),
         ...(options.preferences === undefined ? {} : { preferences: { get: () => options.preferences!, subscribe: () => () => {} } }),
       },
-      ...(options.pickAsset === undefined ? {} : { navigation: { pickAsset: options.pickAsset } }),
+      ...(options.pickAsset === undefined && options.inspectorDrawer === undefined ? {} : { navigation: {
+        ...(options.pickAsset === undefined ? {} : { pickAsset: options.pickAsset }),
+        ...(options.inspectorDrawer === undefined ? {} : { inspectorDrawer: options.inspectorDrawer }),
+      } }),
+      ...(options.inspector === undefined ? {} : { characterInspector: options.inspector }),
     });
   });
   if (handle === undefined) throw new Error("mount returned nothing");
@@ -848,6 +854,43 @@ test("a command the search filters out is no longer selected, so Insert and Help
     ok(s.el.querySelector(".tkr-program-reference-detail") === null, "clearing the search does not select it again");
   } finally { stop(); }
 });
+for (const withDrawer of [true, false]) {
+  test(`distraction-free mode covers a reference in the workbench inspector ${withDrawer ? "drawer" : "slot"}, so Insert is off until it is opened again (#5285)`, async () => {
+    const { createCommandRegistry } = await import("@tk-reawakened/editor-model");
+    const { connectEditorCommands } = await import("../dist/editor-commands.js");
+    const s = await setup({ content: "before\n" });
+    const inspector = document.createElement("div");
+    document.body.append(inspector);
+    let open = true;
+    const listeners = new Set<() => void>();
+    const move = (next: boolean): void => { open = next; for (const listener of listeners) listener(); };
+    const inspectorDrawer = { isOpen: () => open, show: () => move(true), hide: () => move(false), subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } };
+    show(s, { inspector, ...(withDrawer ? { inspectorDrawer } : {}) });
+    const registry = createCommandRegistry();
+    const stop = connectEditorCommands(s.el, registry);
+    try {
+      const blocked = (id: string): string | undefined => {
+        const command = registry.getCommands().find((candidate) => candidate.id === id);
+        ok(command !== undefined, `${id} is listed`);
+        return command.disabledReason;
+      };
+      await act(() => { area(s.el).focus(); });
+      if (inspector.querySelector(".tkr-program-reference-list") === null) { await act(() => { registry.execute("program.toggleReference"); }); await settled(); }
+      const row = [...inspector.querySelectorAll<HTMLButtonElement>(".tkr-program-reference-list button")].find((item) => /^mwin\(/i.test(item.textContent ?? ""))!;
+      await act(() => { row.click(); });
+      equal(blocked("program.insertCommand"), undefined);
+      await act(() => { registry.execute("program.focusMode"); });
+      await settled();
+      for (const id of ["program.insertCommand", "program.commandHelp"]) equal(blocked(id), "Open command reference", id);
+      await act(() => { registry.execute("program.toggleReference"); });
+      await settled();
+      ok(s.el.querySelector(".tkr-program--focus") === null, "opening the reference ends the mode that covers it");
+      ok(open, "one press opens it, not closes it");
+      equal(blocked("program.insertCommand"), undefined);
+      equal(textOf(s), "before\n");
+    } finally { stop(); inspector.remove(); }
+  });
+}
 test("command insertion still reaches the document when its tab is disposed before the queued command runs", async () => {
   const s = await setup({ content: "before\n" });
   const gate = deferred<void>();

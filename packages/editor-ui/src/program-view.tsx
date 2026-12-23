@@ -225,7 +225,7 @@ interface ProgramCommandContext {
   readonly canSave: boolean;
   readonly canEdit: boolean;
   readonly showBookmarks: boolean;
-  /** Distraction-free mode hides a reference that is open beside the program. */
+  /** Distraction-free mode hides or covers an open reference, wherever it is. */
   readonly referenceOnScreen: boolean;
   readonly showVisualEvents: boolean;
   readonly canUseDisk: boolean;
@@ -338,6 +338,8 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   const referenceToggleId = `${ids}-reference-toggle`;
   const drawer = inspector === undefined ? undefined : inspectorDrawer;
   const openReference = (): void => {
+    // Distraction-free mode covers the whole workbench, so opening the reference ends it: otherwise nothing would show.
+    setFocusMode(false);
     if (drawer === undefined) {
       setShowReference(true);
       queueMicrotask(() => referenceSearch.current?.focus());
@@ -1035,7 +1037,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
 
   const conflict = snapshot.conflict;
   const stateText = snapshot.saving ? "Saving…" : snapshot.dirty || typing ? "Unsaved changes" : "All changes saved";
-  const referenceOnScreen = showReference && (inspector !== undefined || !focusMode);
+  const referenceOnScreen = showReference && !focusMode;
   const commandContext: ProgramCommandContext = {
     canSave: !readOnly,
     canEdit: !readOnly,
@@ -1047,12 +1049,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
     save: () => { void save(); },
     insertHeader,
     toggleBookmarks: () => setShowBookmarks(!showBookmarks),
-    toggleReference: () => {
-      if (referenceOnScreen) { closeReference(); return; }
-      // Opening it has to show it, so distraction-free mode ends when that is what hides it.
-      if (inspector === undefined) setFocusMode(false);
-      openReference();
-    },
+    toggleReference: () => { if (referenceOnScreen) closeReference(); else openReference(); },
     toggleVisualEvents: () => setShowVisualEvents(!showVisualEvents),
     focusMode: () => { setFocusMode(true); control.current.surface?.focus(); },
     exitFocus: () => setFocusMode(false),

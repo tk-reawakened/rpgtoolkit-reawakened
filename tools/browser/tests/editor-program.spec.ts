@@ -124,6 +124,16 @@ test("BASIC DEMO command reference inserts once and dismisses by keyboard", asyn
   await help.getByRole("button", { name: "Close help" }).press("Enter");
   await expect(help).toBeHidden();
   await expect(helpButton).toBeFocused();
+  // Distraction-free mode covers the drawer, so the palette must not insert from it; opening the reference shows it again (#5285).
+  await page.getByRole("button", { name: "Distraction-free" }).press("Enter");
+  await expect(page.locator(".tkr-program--focus")).toBeVisible();
+  await page.keyboard.press("F1");
+  await paletteSearch.fill(">Insert command");
+  await expect(page.locator(".tkr-command-palette-option").filter({ hasText: "Insert command" })).toContainText("Open command reference");
+  await paletteSearch.fill(">Command reference");
+  await paletteSearch.press("Enter");
+  await expect(page.locator(".tkr-program--focus")).toHaveCount(0);
+  await expect(helpButton).toBeVisible();
   for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });
     await page.screenshot({ path: testInfo.outputPath(`reference-${width}.png`) });
