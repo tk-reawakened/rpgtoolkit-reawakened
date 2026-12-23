@@ -225,7 +225,33 @@ test("a chosen checkpoint says how many files its restore replaces (#5271)", asy
   show(fixture);
   await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Before the cave") !== null);
   await clickRow(fixture.el, "Before the cave");
-  equal(fixture.el.querySelector("[data-history-consequence]")?.textContent, "Restores all 2 files");
+  equal(fixture.el.querySelector("[data-history-consequence]")?.textContent, "Whole checkpoint: restores 2 files");
+});
+
+test("a checkpoint that created a file says its restore removes it (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  // Restoring a version of a file that is not on disk creates it, so undoing that group removes the file.
+  await fixture.workspace.history.keep(OTHER, exampleMain(9), "before-delete");
+  const [entry] = await fixture.workspace.history.documentTimeline(OTHER);
+  const restored = await fixture.workspace.restoreHistoryEntry(entry!.id);
+  ok(restored.restoreGroupId !== null);
+  show(fixture);
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "1 files") !== null);
+  await clickRow(fixture.el, "1 files");
+  equal(fixture.el.querySelector("[data-history-consequence]")?.textContent, "Whole checkpoint: removes 1 file");
+});
+
+test("creating a checkpoint does not carry the chosen document version into Checkpoints (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  show(fixture);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a run") !== null, "the entry");
+  await clickRow(fixture.el, "before a run");
+  await click(fixture.el, "Restore this version", () => buttonWithOrNull(fixture.el, "Confirm restore") !== null);
+  await click(fixture.el, "Create project checkpoint", () => buttonWith(fixture.el, "Checkpoints").getAttribute("aria-pressed") === "true");
+  ok(fixture.el.querySelector(".tkr-history-actions") === null, "no restore or delete is offered for the old version");
 });
 
 test("an empty timeline is reported only after loading succeeds", async () => {

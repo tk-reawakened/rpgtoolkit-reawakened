@@ -69,6 +69,15 @@ function entryLabel(entry: DocumentHistoryEntry, withPath: boolean): string {
   return `${new Date(entry.savedAt).toLocaleString()} · ${withPath ? `${entry.path} · ` : ""}${REASON_LABEL[entry.reason]} · ${sizeText(entry.size)}${merged}${entry.groupId === null ? "" : " · in a group"}`;
 }
 
+/** What restoring a checkpoint does: it covers every file listed, and a file that did not exist then is removed. */
+function groupConsequence(group: CheckpointGroup): string {
+  const removed = group.files.filter((file) => (group.reason === "named" ? file.after : file.before) === null).length;
+  const restored = group.files.length - removed;
+  const count = (files: number): string => `${files} file${files === 1 ? "" : "s"}`;
+  const parts = [...(restored > 0 ? [`restores ${count(restored)}`] : []), ...(removed > 0 ? [`removes ${count(removed)}`] : [])];
+  return `Whole checkpoint: ${parts.length === 0 ? "no files" : parts.join(", ")}`;
+}
+
 /** A read-only view of the same editor over saved bytes. It is mounted by the host and disposed with this pane. */
 function PreviewPane({ workspace, path, bytes, description, mountPreview, label }: {
   readonly workspace: DocumentWorkspace;
@@ -256,7 +265,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       if (!result.ok) throw new Error(result.error.message);
       const preview = result.value;
       setShown(preview === null ? null : { path, bytes: preview.bytes, description: `${group.name ?? group.reason}, ${new Date(group.time).toLocaleString()}` });
-    } catch (error) { say(error); }
+    } catch (error) { if (started === previewTurn.current) say(error); }
   };
   const compare = async (target: string): Promise<void> => {
     const started = ++previewTurn.current;
@@ -274,7 +283,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       const preview = await store.preview(target);
       if (started !== previewTurn.current) return;
       if (preview !== null) setOther({ path: preview.entry.path, bytes: preview.bytes, description: new Date(preview.entry.savedAt).toLocaleString() });
-    } catch (error) { say(error); }
+    } catch (error) { if (started === previewTurn.current) say(error); }
   };
 
   const openReview = async (...[owner, request]: Parameters<OpenCurationReview>): Promise<void> => {
@@ -301,10 +310,13 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
         }
         return;
       }
-      setStatus(outcome.restoreGroupId === null ? "Nothing was restored." : "Restore finished. It was recorded as its own group, so it can be undone.");
+      const finished = outcome.restoreGroupId === null ? "Nothing was restored." : "Restore finished. It was recorded as its own group, so it can be undone.";
+      // Without the report on screen, the status is the only place a failure can be read.
+      const failures = started === turn.current ? [] : outcome.files.filter((file) => file.result === "failed").map((file) => `${file.path}: ${file.message ?? "failed"}`);
+      setStatus([finished, ...failures].join(" "));
       reload();
     } catch (error) { say(error); }
-    finally { setArmed(null); }
+    finally { if (started === turn.current) setArmed(null); }
   };
   const restoreGroup = async (id: string, path: string | null, only: readonly string[] | null = null, deletePaths: readonly string[] | null = null): Promise<void> => {
     const started = turn.current;
@@ -331,7 +343,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
         ...(deletePaths === null ? {} : { deleteUncertain: deletePaths }),
       }), null, started);
     } catch (error) { say(error); }
-    finally { setArmed(null); }
+    finally { if (started === turn.current) setArmed(null); }
   };
   const restore = (): void => {
     if (selected === null) return;
@@ -354,7 +366,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       const skipped = group.uncovered.length;
       setStatus(`Checkpoint “${group.name ?? "Checkpoint"}” saved: ${group.files.length} file${group.files.length === 1 ? "" : "s"} kept${skipped === 0 ? "" : `, ${skipped} not kept by history (listed under the checkpoint)`}.`);
       setCheckpointName("");
-      setTab("checkpoints");
+      showTimeline("checkpoints");
       reload();
     } catch (error) { say(error); }
   };
@@ -496,7 +508,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       <CommandButton command="history.restoreSelected">{armed === "restore" ? "Confirm restore" : tab === "checkpoints" ? "Restore this group" : "Restore this version"}</CommandButton>
       <CommandButton command="history.deleteSelected">{armed === "delete" ? "Confirm delete" : "Delete from history"}</CommandButton>
       {armed !== null && <CommandButton command="history.cancelConfirmation">Cancel</CommandButton>}
-      {selectedGroup !== undefined && <span data-history-consequence>Restores {selectedGroup.files.length === 1 ? "1 file" : `all ${selectedGroup.files.length} files`}</span>}
+      {selectedGroup !== undefined && <span data-history-consequence>{groupConsequence(selectedGroup)}</span>}
     </div>}
     {shown !== null && mountPreview !== undefined && <div class="tkr-history-compare">
       <PreviewPane workspace={workspace} path={shown.path} bytes={shown.bytes} description={shown.description} mountPreview={mountPreview} label={`Saved version of ${shown.path}`} />

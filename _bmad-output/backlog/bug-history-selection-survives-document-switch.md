@@ -22,4 +22,4 @@ GitHub parent #5245. Follow-up from merged PR #5256.
 
 - [ ] After switching documents, no action applies to the previous document's version, including its rows while the next timeline loads and a preview that arrives late.
 - [ ] Cancel returns focus to the action that asked.
-- [ ] Restore and delete sit above the preview, and a checkpoint says how many files its restore replaces.
+- [ ] Restore and delete sit above the preview, and a checkpoint says what its restore does.
