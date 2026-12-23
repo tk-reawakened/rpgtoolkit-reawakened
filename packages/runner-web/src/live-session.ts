@@ -1,4 +1,4 @@
-import { createSafeAreaProbe, readHostFeatures, waitForHostDisplay, type HostRestoreSnapshot, type HostStateSnapshot, type HostViewport } from "./host-state.ts";
+import { createSafeAreaProbe, focusAfter, loadReplyInputs, readHostFeatures, waitForHostDisplay, type HostFocus, type HostRestoreSnapshot, type HostStateSnapshot, type HostViewport } from "./host-state.ts";
 import { fitCanvas } from "./viewport.ts";
 export { fitCanvas } from "./viewport.ts";
 import {
@@ -566,10 +566,12 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
     }
   }
   let hostRestoreSnapshotProvider: (() => HostRestoreSnapshot) | null = null;
+  let hostFocus: HostFocus | null = null;
   const pump = async (initialTicks: number, initialInputs: readonly InputRecord[]): Promise<void> => {
     let ticks = initialTicks;
     let inputs = [...initialInputs];
     for (let guard = 0; guard < 10_000 && !closed; guard += 1) {
+      hostFocus = focusAfter(inputs.map((input) => input.event), hostFocus);
       for (const input of inputs) {
         if (input.event.kind === "focus") {
           if (input.event.state === "lost") player.focusLost();
@@ -633,10 +635,8 @@ export async function createLiveSession(options: LiveSessionOptions): Promise<Li
       for (const reply of replies) {
         if (reply.event.kind === "blob.loaded" && hostRestoreSnapshotProvider !== null) {
           const snapshot = hostRestoreSnapshotProvider();
-          // Inputs observed while the reply was pending predate its timeline boundary.
-          for (const event of snapshot.pending) inputs.push({ tick: reply.tick, event });
-          inputs.push(reply);
-          for (const event of snapshot.observations) inputs.push({ tick: reply.tick, event });
+          hostFocus = focusAfter(snapshot.pending, hostFocus);
+          inputs.push(...loadReplyInputs(reply, snapshot, hostFocus));
         } else inputs.push(reply);
       }
       if (report.loading || replies.length > 0) continue;

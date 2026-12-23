@@ -1,7 +1,7 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { test } from "node:test";
 import { applyUiEffect, assetKey, createAssetIndex, createEmptyBoard, createEmptyMainFile, createEngine, createGameState, hydrateBoard, initCameraForBoard, PACKAGE_ROOT, rasterizePresentation, snapshotGameSave, writeBoard, writeMainFile, type GameState, type InputRecord, type NormalizedHostFeatures } from "@tk-reawakened/core";
-import { createObservedHostGeometry, createSafeAreaProbe, measureHostDisplay, observeHostState, readHostFeatures, reconcileObservedHostFeaturesAfterAdvance, stampPendingInputs, waitForHostDisplay, type HostStateObserver, type PendingInput } from "../src/host-state.ts";
+import { createObservedHostGeometry, createSafeAreaProbe, focusAfter, loadReplyInputs, measureHostDisplay, observeHostState, readHostFeatures, reconcileObservedHostFeaturesAfterAdvance, stampPendingInputs, waitForHostDisplay, type HostStateObserver, type PendingInput } from "../src/host-state.ts";
 import { pointerEventToLogical } from "../src/pointer.ts";
 
 const viewSize = { width: 640, height: 480 };
@@ -284,6 +284,58 @@ test("stalled successful load discards old margin taps and preserves geometry fo
   ]);
   equal(activatedItem, "margin-go", "the paused pointer activates using geometry A before final geometry B");
 
+});
+
+test("a game that loses focus while its save loads runs no tick until focus returns (#5330)", () => {
+  const board = writeBoard(createEmptyBoard());
+  const main = writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, startupPrg: "start.prg", initBoard: "start.brd" });
+  if (!board.ok || !main.ok) throw new Error("fixture");
+  const files = new Map([
+    [assetKey("main.gam"), main.value],
+    [assetKey("boards/start.brd"), board.value],
+    [assetKey("prg/start.prg"), new TextEncoder().encode('Save("slot")\nwait()\nLoad("slot")\nend()\n')],
+  ]);
+  const engine = createEngine({
+    seed: 7, assetIndex: createAssetIndex(["main.gam", "Boards/start.brd", "Prg/start.prg"]), assetRoot: PACKAGE_ROOT,
+    mainFile: "main.gam", gameIdentity: "focus-during-load-test", width: 2, height: 2, maxTicks: 100,
+    startup: { presence: { hasPlayer: () => true }, savedGame: { load: () => ({ kind: "missing" }), restored: () => false } },
+  });
+  let saved: Uint8Array | null = null;
+  let report = engine.advance(0, []);
+  const waiting = () => report.requests.find((request) => request.kind === "loadBlob");
+  for (let step = 0; step < 20 && waiting() === undefined; step += 1) {
+    const replies: InputRecord[] = [];
+    for (const request of report.requests) {
+      if (request.kind === "asset") replies.push({ tick: report.tickAfter, event: { kind: "asset", reqId: request.reqId, bytes: files.get(request.key) ?? null } });
+      if (request.kind === "saveBlob") {
+        saved = request.bytes;
+        replies.push({ tick: report.tickAfter, event: { kind: "blob.saved", reqId: request.reqId, ok: true } });
+      }
+    }
+    if (saved !== null && replies.length === 0) replies.push({ tick: report.tickAfter, event: { kind: "key", name: "A", code: "KeyA", char: "a", down: true } });
+    report = engine.advance(1, replies);
+  }
+  const request = waiting();
+  if (request === undefined || saved === null) throw new Error("the game did not reach its load");
+  const reply: InputRecord = { tick: report.tickAfter, event: { kind: "blob.loaded", reqId: request.reqId, bytes: saved } };
+  const pending = [{ kind: "focus", state: "lost" }] as const;
+  const snapshot = { pending, observations: [{ kind: "host.gamepads", devices: [] }] } as const;
+
+  const inputs = loadReplyInputs(reply, snapshot, focusAfter(pending, "gained"));
+  deepEqual(inputs.map(({ event }) => event.kind), ["focus", "blob.loaded", "host.gamepads", "focus"]);
+  report = engine.advance(10, inputs);
+  equal(report.consumed.some(({ event }) => event.kind === "blob.loaded"), true);
+  equal(report.ticksRun, 0, "the loaded game is still out of focus");
+  equal(engine.advance(10, []).ticksRun, 0);
+  equal(engine.advance(1, [{ tick: report.tickAfter, event: { kind: "focus", state: "gained" } }]).ticksRun, 1);
+});
+
+test("a load repeats the last focus the host reported, and none when it reported none (#5330)", () => {
+  equal(focusAfter([], null), null);
+  equal(focusAfter([], "lost"), "lost");
+  equal(focusAfter([{ kind: "focus", state: "lost" }, { kind: "focus", state: "gained" }], null), "gained");
+  const reply: InputRecord = { tick: 3, event: { kind: "blob.loaded", reqId: 1, bytes: null } };
+  deepEqual(loadReplyInputs(reply, { pending: [], observations: [] }, null), [reply]);
 });
 
 test("zero-sized host surfaces defer geometry instead of fitting or publishing invalid dimensions", () => {

@@ -984,6 +984,34 @@ test("focus loss pauses live ticks and focus gain resumes them", async ({ page }
 });
 
 
+test("a game that loses focus while a save loads stays paused until focus returns (#5330)", async ({ page }) => {
+  const script = ['Save("slot")', "wait()", 'Load("slot")', "end()"].join("\n");
+  const fixture = packageWithoutStartupProgram("focus-during-load.tpk", undefined, script);
+  await servePackage(page, fixture);
+  await page.goto(`/packages/runner-web/app/index.html?package=fixtures/packages/${fixture.name}`);
+  await page.waitForFunction(() => (window.__session?.tick() ?? 0) > 10 || window.__live?.error !== undefined, undefined, { timeout: 45_000 });
+  // The window loses focus while the save's bytes are on their way.
+  await page.evaluate(() => {
+    const host = window.__blobHost!;
+    const read = host.read.bind(host);
+    host.read = async (area, gameId, path) => {
+      const bytes = await read(area, gameId, path);
+      window.dispatchEvent(new Event("blur"));
+      Object.assign(window, { __loadedWhileBlurred: bytes !== null });
+      return bytes;
+    };
+  });
+  await page.locator("#screen").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => (window as Window & { __loadedWhileBlurred?: boolean }).__loadedWhileBlurred === true, undefined, { timeout: 45_000 });
+  await page.waitForTimeout(500);
+  const paused = await page.evaluate(() => window.__session!.tick());
+  await page.waitForTimeout(250);
+  expect(await page.evaluate(() => window.__session!.tick())).toBe(paused);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.waitForFunction((tick) => window.__session!.tick() > tick, paused, { timeout: 5_000 });
+});
+
 test("web live player cancels a departed primary pointer and suppresses it on re-entry", async ({ page }) => {
   await page.goto("/packages/runner-web/app/index.html?package=fixtures/packages/demo.tpk");
   await page.waitForFunction(() => window.__live !== undefined && window.__live.tick > 30, undefined, { timeout: 45_000 });

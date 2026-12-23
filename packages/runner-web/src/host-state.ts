@@ -7,6 +7,28 @@ export type HostRestoreSnapshot = {
   readonly observations: readonly InputRecord["event"][];
 };
 
+export type HostFocus = "lost" | "gained";
+
+/** The window's focus after `events`, or `current` when none of them reports it. `null` means the host has reported none yet. */
+export function focusAfter(events: readonly InputRecord["event"][], current: HostFocus | null): HostFocus | null {
+  for (const event of events) if (event.kind === "focus") current = event.state;
+  return current;
+}
+
+/**
+ * The records that deliver a `blob.loaded` reply (docs/spec/engine/runners.md#input): what the host saw while the reply
+ * was on its way, the reply, then the host's present state, because the saved state replaces what the core knew of it.
+ */
+export function loadReplyInputs(reply: InputRecord, snapshot: HostRestoreSnapshot, focus: HostFocus | null): InputRecord[] {
+  const at = (event: InputRecord["event"]): InputRecord => ({ tick: reply.tick, event });
+  return [
+    ...snapshot.pending.map(at),
+    reply,
+    ...snapshot.observations.map(at),
+    ...(focus === null ? [] : [at({ kind: "focus", state: focus })]),
+  ];
+}
+
 export type HostStateObserver = {
   readonly poll: () => void;
   readonly resampleGamepads: () => void;
