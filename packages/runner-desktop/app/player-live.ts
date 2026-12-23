@@ -4,6 +4,7 @@ import { formatTitleBar, type LaunchInfo } from "@tk-reawakened/runner-web";
 import type { DesktopHost } from "../src/preload.ts";
 import { createFallbackTouchControls, isFallbackTouchControlTarget, shouldSuppressGameplayKey } from "@tk-reawakened/runner-web/touch-controls";
 import { attachPointerInput } from "@tk-reawakened/runner-web/pointer";
+import { createSessionTextPrompt } from "@tk-reawakened/runner-web/text-prompt";
 import { createLiveSession, type LiveSession } from "@tk-reawakened/runner-web/live-session";
 import { createDiagnosticsMode, exposeDiagnosticsMode, isDiagnosticsToggle, type DiagnosticsHook, type DiagnosticsMode } from "@tk-reawakened/runner-web/diagnostics-mode";
 import { createObservedHostGeometry, observeHostState, reapplyObservedGeometryBeforePointer, reconcileObservedGeometryAfterAdvance, reconcileObservedHostFeaturesAfterAdvance, stampPendingInputs, type HostViewport, type PendingInput } from "@tk-reawakened/runner-web/host-state";
@@ -377,6 +378,8 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
     dispatchFallbackAction,
     () => session.engine.surfaceCacheEpoch(),
   );
+  // A script's `prompt(...)` has no text field in the draw list; the page shows its own (#5318).
+  const textPrompt = createSessionTextPrompt(stage, session, (input) => pending.push(input), dispatchFallbackAction);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", onBlur);
@@ -394,6 +397,7 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
     document.removeEventListener("visibilitychange", onVisibility);
     stopPointerInput();
     touchControls.close();
+    textPrompt.close();
     stopModeListener();
     stopModeHook();
     session.close();
@@ -403,6 +407,7 @@ function run(session: LiveSession, canvas: HTMLCanvasElement, status: HTMLElemen
     if (disposed) return;
     hostObserver.poll();
     touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared());
+    textPrompt.update();
     accumulator += Math.max(0, now - previous);
     previous = now;
     const ticks = Math.floor(accumulator / stepMs);

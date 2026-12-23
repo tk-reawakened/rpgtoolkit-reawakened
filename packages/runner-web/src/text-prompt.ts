@@ -5,7 +5,11 @@
  * and answers with the typed text as that `char`. Escape or Cancel answers with the engine's cancel action.
  *
  * The field's keys never reach the game: the form stops them before the page-level game listeners.
+ *
+ * Every player page uses `createSessionTextPrompt` (docs/spec/engine/runners.md#text-prompts).
  */
+
+import type { PendingInput } from "./host-state.ts";
 
 export interface TextPromptHooks {
   /** The visitor confirmed; `text` is the answer, possibly empty. */
@@ -100,4 +104,37 @@ export function createTextPrompt(viewport: HTMLElement, hooks: TextPromptHooks):
     },
     close: remove,
   };
+}
+
+/** The part of a live session the field needs. */
+export interface TextPromptSession {
+  readonly tick: () => number;
+  readonly engine: { activeTextPrompt(): { readonly modalId: number; readonly question: string } | null };
+}
+
+export interface SessionTextPrompt {
+  /** Call once a frame: shows, keeps or removes the field to match what the script is waiting for. */
+  readonly update: () => void;
+  readonly close: () => void;
+}
+
+/** The field wired to a live session: the answer goes to the engine as a confirm key, and Cancel as its cancel action. */
+export function createSessionTextPrompt(
+  viewport: HTMLElement,
+  session: TextPromptSession,
+  queue: (input: PendingInput) => void,
+  dispatchAction: (action: "cancel", down: boolean, modalId: number) => void,
+): SessionTextPrompt {
+  const field = createTextPrompt(viewport, {
+    onSubmit: (_modalId, text) => {
+      const base = { kind: "key" as const, name: "ENTER", code: "Enter" };
+      queue({ tick: session.tick(), event: { ...base, char: text, down: true }, pointerGeometry: null });
+      queue({ tick: session.tick(), event: { ...base, char: null, down: false }, pointerGeometry: null });
+    },
+    onCancel: (modalId) => {
+      dispatchAction("cancel", true, modalId);
+      dispatchAction("cancel", false, modalId);
+    },
+  });
+  return { update: () => field.update(session.engine.activeTextPrompt()), close: field.close };
 }

@@ -1,11 +1,21 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, _electron as electron, type Page } from "@playwright/test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { LiveSession } from "@tk-reawakened/runner-web/live-session";
 import { bootPublishedPackage } from "@tk-reawakened/editor-vscode-test/package-playback";
 import { createTitleProject, exportTitleProject } from "@tk-reawakened/editor-vscode-test/title-project";
+import { electronBinary } from "../../desktop/electron-binary.mjs";
 
-// #5163: a player names a save in the exported Demo with an ordinary keyboard, and finds it again after a reload. It
-// needs the shipping page: the engine's prompt draws no text field, so only the page's own field can take the name, and
-// only the page's storage can bring the save back.
+// #5163: a player names a save in the exported Demo with an ordinary keyboard, and finds it again after a restart. It
+// needs the shipping pages: the engine's prompt draws no text field, so only a page's own field can take the name, and
+// only the host's storage can bring the save back.
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+
+// Each test starts the real exported game twice, with up to 25 s allowed for each start.
+test.describe.configure({ timeout: 120_000 });
 
 type PlayerWindow = Window & { __session?: LiveSession; __live?: { readonly error?: string } };
 
@@ -24,6 +34,7 @@ function game(page: Page) {
       openingDone: globals.find((item) => item.name.toLowerCase() === "demo_opening_done")?.value === 1,
       titleFocus: engine.accessibilityTree().flatMap((surface) => surface.children.filter((item) => item.focused).map((item) => item.label)),
       scripts: threads.reduce((count, item) => count + item.frames.length, 0),
+      waitingFor: thread?.wait?.kind ?? null,
       menuScreens: read("stockMenu.context.menu.screens.length"),
       menuRow: read("stockMenu.context.menu.screens[0].selection"),
       menuMessage: read("stockMenu.message"),
@@ -34,6 +45,9 @@ function game(page: Page) {
   });
 }
 
+/** The menu drops a key that arrives before it listens, so each menu step also waits until it does. */
+const LISTENING = { waitingFor: "input.key" } as const;
+
 type Game = NonNullable<Awaited<ReturnType<typeof game>>>;
 
 /** Presses a key as a person does: long enough for a 60 Hz tick to see it. Then waits for what it should cause. */
@@ -42,26 +56,22 @@ async function press(page: Page, key: string, expected: Partial<Game>): Promise<
   await expect.poll(() => game(page), { message: `after ${key}` }).toMatchObject(expected);
 }
 
-// The package is served by `page.route`, which cannot answer the player's service worker.
-test.use({ serviceWorkers: "block" });
+const exportDemo = async () => exportTitleProject(await createTitleProject());
 
-test("a player names a save, and Continue finds it after a reload", async ({ page }) => {
-  const exported = await exportTitleProject(await createTitleProject());
-  await bootPublishedPackage(page, expect, {
-    archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
-  }, "/packages/runner-web/app/index.html?mode=streaming");
+/** New Game, then Save, New save, and a typed name. */
+async function saveWithName(page: Page): Promise<void> {
   await expect.poll(() => game(page), { timeout: 25_000 }).toMatchObject({ titleFocus: ["New Game"] });
   await press(page, "Enter", { board: "boards/home.brd" });
   // Read through the opening's messages until the player is free to act.
   await expect(async () => {
-    if ((await game(page))?.scripts !== 0) await page.keyboard.press("Enter", { delay: 60 });
+    if ((await game(page))?.openingDone !== true) await page.keyboard.press("Enter", { delay: 60 });
     expect(await game(page)).toMatchObject({ openingDone: true, scripts: 0 });
   }).toPass({ timeout: 20_000, intervals: [250] });
 
-  await press(page, "Enter", { menuScreens: 1, menuRow: 0 });
-  for (const menuRow of [1, 2, 3]) await press(page, "ArrowDown", { menuRow });
+  await press(page, "Enter", { ...LISTENING, menuScreens: 1, menuRow: 0 });
+  for (const menuRow of [1, 2, 3]) await press(page, "ArrowDown", { ...LISTENING, menuRow });
   // The list of saves takes over the menu's cursor, so it starts again at the first row.
-  await press(page, "Enter", { menuRow: 0 });
+  await press(page, "Enter", { ...LISTENING, menuRow: 0 });
   await press(page, "Enter", { prompt: "Save name" });
 
   const field = page.getByRole("dialog").getByRole("textbox", { name: "Save name" });
@@ -70,12 +80,59 @@ test("a player names a save, and Continue finds it after a reload", async ({ pag
   await expect(field).toHaveValue("My save 1");
   await press(page, "Enter", { prompt: null, menuMessage: "Saved My save 1" });
   await expect(field).toHaveCount(0);
+}
 
-  await page.reload();
+/** From a fresh title screen, Continue lists the save by name and loads it. */
+async function continueSave(page: Page): Promise<void> {
   await expect.poll(() => game(page), { timeout: 25_000 }).toMatchObject({ titleFocus: ["New Game"] });
   await press(page, "ArrowRight", { titleFocus: ["Continue"] });
-  await press(page, "Enter", { firstSave: "my save 1" });
+  await press(page, "Enter", { ...LISTENING, firstSave: "my save 1" });
   // The save was made inside the menu, so the menu comes back, without the answered prompt over it.
   await press(page, "Enter", { board: "boards/home.brd", openingDone: true, menuMessage: "Saved My save 1", prompt: null, drawnText: [] });
-  await expect(field).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+test.describe("browser player", () => {
+  // The package is served by `page.route`, which cannot answer the player's service worker.
+  test.use({ serviceWorkers: "block" });
+
+  test("a player names a save, and Continue finds it after a reload", async ({ page }) => {
+    const exported = await exportDemo();
+    await bootPublishedPackage(page, expect, {
+      archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
+    }, "/packages/runner-web/app/index.html?mode=streaming");
+    await saveWithName(page);
+    await page.reload();
+    await continueSave(page);
+  });
+});
+
+test("a desktop player names a save, and Continue finds it after a restart (#5318)", async () => {
+  const exported = await exportDemo();
+  const dataDir = mkdtempSync(join(tmpdir(), "tkr-save-name-"));
+  const packagePath = join(dataDir, exported.package.fileName);
+  writeFileSync(packagePath, exported.package.bytes);
+  writeFileSync(`${packagePath}.json`, exported.descriptor.bytes);
+  const play = async (steps: (page: Page) => Promise<void>): Promise<void> => {
+    const player = await electron.launch({
+      executablePath: electronBinary(),
+      args: [
+        join(root, "packages/runner-desktop/dist"),
+        ...(process.platform === "linux" ? ["--enable-unsafe-swiftshader"] : []),
+        "--serve", root, "--user-data-dir", join(dataDir, "user"), "--game", packagePath, "--page", "packages/runner-desktop/app/player.html",
+      ],
+      env: { ...process.env, ...(process.platform === "linux" ? { ELECTRON_DISABLE_SANDBOX: "1" } : {}) },
+    });
+    try {
+      await steps(await player.firstWindow());
+    } finally {
+      await player.close();
+    }
+  };
+  try {
+    await play(saveWithName);
+    await play(continueSave);
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+  }
 });

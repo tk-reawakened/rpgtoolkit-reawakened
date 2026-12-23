@@ -12,7 +12,7 @@ import { createDiagnosticsMode, diagnosticsRequested, exposeDiagnosticsMode, isD
 import { createObservedHostGeometry, observeHostState, reapplyObservedGeometryBeforePointer, reconcileObservedGeometryAfterAdvance, reconcileObservedHostFeaturesAfterAdvance, stampPendingInputs, type HostViewport, type PendingInput } from "../src/host-state.ts";
 import { registerPlayerWorker, type RegistrationResult } from "../src/register-worker.ts";
 import { createStallOverlay, type StallOverlay } from "../src/stall-overlay.ts";
-import { createTextPrompt } from "../src/text-prompt.ts";
+import { createSessionTextPrompt } from "../src/text-prompt.ts";
 import { createFallbackTouchControls, isFallbackTouchControlTarget, shouldSuppressGameplayKey } from "../src/touch-controls.ts";
 import { editorLaunchAssets } from "./editor-launch-assets.ts";
 import { editorParentOrigin } from "../src/editor-parent-origin.ts";
@@ -709,19 +709,8 @@ function startLiveLoop(
   const syncTouchControls = (): void => {
     touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared());
   };
-  // A script's `prompt(...)` has no text field in the draw list; the page shows its own (src/text-prompt.ts, #5163).
-  const textPrompt = createTextPrompt(hostViewport.viewport, {
-    onSubmit: (_modalId, text) => {
-      const base = { kind: "key" as const, name: "ENTER", code: "Enter", char: text };
-      pending.push({ tick: session.tick(), event: { ...base, down: true }, pointerGeometry: null });
-      pending.push({ tick: session.tick(), event: { ...base, char: null, down: false }, pointerGeometry: null });
-    },
-    onCancel: (modalId) => {
-      dispatchFallbackAction("cancel", true, modalId);
-      dispatchFallbackAction("cancel", false, modalId);
-    },
-  });
-  const syncTextPrompt = (): void => textPrompt.update(session.engine.activeTextPrompt());
+  // A script's `prompt(...)` has no text field in the draw list; the page shows its own (#5163).
+  const textPrompt = createSessionTextPrompt(hostViewport.viewport, session, (input) => pending.push(input), dispatchFallbackAction);
   // The spinner is driven by its own timer as well as by each frame, so it appears even if the browser throttles
   // animation frames, and never from the pending `advance`, which cannot resolve while the engine waits on an asset.
   const spinnerTimer = overlay === null ? null : window.setInterval(() => overlay.update(), 100);
@@ -756,7 +745,7 @@ function startLiveLoop(
     const spinner = overlay?.update() ?? false;
     hostObserver.poll();
     syncTouchControls();
-    syncTextPrompt();
+    textPrompt.update();
     // While the engine waits on an asset the simulation is frozen, so wall time is not banked: a long wait must not come
     // back as a burst of catch-up ticks. The last presented frame stays on the canvas and the loop keeps running.
     if (!advancing) {
