@@ -20,11 +20,11 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
 import type { ComponentChildren, JSX } from "preact";
-import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton } from "./command-scope.tsx";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
+import { IntegerField } from "./integer-field.tsx";
 
 /**
  * The item editor's four authoring sections (story 29.7, #1722;
@@ -334,12 +334,9 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
     command: (value: number) => SpriteCommand, extraDisabled = false): JSX.Element => {
     const error = errors[key];
     const errorId = `${ids}-error-${key.replace(/[^a-zA-Z0-9]/g, "-")}`;
-    return <Fragment key={key}><label>{label}<input aria-label={label} type="number" step="1" min={minimum} max={maximum}
-      value={text(key, String(value))} disabled={disabled || extraDisabled}
-      aria-invalid={error === undefined ? undefined : "true"} aria-describedby={error === undefined ? undefined : errorId}
-      onInput={(event) => editText(key, event.currentTarget.value)}
-      onBlur={(event) => commitInteger(event.currentTarget.value, minimum, maximum, value, command, key)} /></label>
-      {error !== undefined && <p class="tkr-field-error" id={errorId} role="alert">{error}</p>}</Fragment>;
+    return <IntegerField key={key} label={label} value={text(key, String(value))} minimum={minimum} maximum={maximum} disabled={disabled || extraDisabled} error={error} errorId={errorId} announceError
+      onInput={(raw) => editText(key, raw)}
+      onCommit={(raw) => commitInteger(raw, minimum, maximum, value, command, key)} />;
   };
 
   const referenceRow = (field: ItemReferenceField, disabledByCapability: boolean): JSX.Element => {

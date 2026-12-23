@@ -22,11 +22,11 @@ import {
 } from '@tk-reawakened/editor-model';
 import type { Capabilities, DocumentEdited, FileSystemService } from '@tk-reawakened/platform-services';
 import type { ComponentChildren, JSX } from 'preact';
-import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { CommandButton } from './command-scope.tsx';
 import type { SpriteViewDocument } from './sprite-view.tsx';
 import { useDocumentSnapshot } from './use-document.ts';
+import { IntegerField } from "./integer-field.tsx";
 
 /**
  * The enemy editor's four authoring sections (story 29.8, #1734;
@@ -329,12 +329,9 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
     const range = enemyNumberRange(field);
     const errorId = `${ids}-error-${key.replace(/[^a-zA-Z0-9]/g, '-')}`;
     const odds = field === 'criticalOn' || field === 'criticalBy' ? `${ids}-critical-odds` : undefined;
-    return <Fragment key={key}><label>{label}<input aria-label={label} type="number" step="1" min={range.minimum} max={range.maximum}
-      value={text(key, String(value))} disabled={disabled || extraDisabled}
-      aria-invalid={error === undefined ? undefined : 'true'} aria-describedby={error === undefined ? odds : odds === undefined ? errorId : `${errorId} ${odds}`}
-      onInput={(event) => editText(key, event.currentTarget.value)}
-      onBlur={(event) => commitInteger(event.currentTarget.value, field, value, key)} /></label>
-      {error !== undefined && <p class="tkr-field-error" id={errorId} role="alert">{error}</p>}</Fragment>;
+    return <IntegerField key={key} label={label} value={text(key, String(value))} minimum={range.minimum} maximum={range.maximum} disabled={disabled || extraDisabled} error={error} errorId={errorId} hintId={odds} announceError
+      onInput={(raw) => editText(key, raw)}
+      onCommit={(raw) => commitInteger(raw, field, value, key)} />;
   };
 
   const referenceRow = (field: 'aiProgram' | 'defeatProgram' | 'runAwayProgram', extraDisabled = false): JSX.Element => {
