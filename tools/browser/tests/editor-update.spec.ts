@@ -448,6 +448,8 @@ test("a clean source Save As blocks tab closing and project switching until its 
     await commandSearch.press("Enter");
     await expect.poll(() => page.evaluate(() =>
       (window as UpdateTestWindow).__tkrNextFolder === undefined), { timeout: 5_000 }).toBe(true);
+    // Release the write only after the switch is refused: once the copy is written, the other project may open (#5343).
+    await expect(page.getByText(`${programPath} is still open; Main/example.gam was not opened.`)).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("tab", { name: programPath, exact: true })).toBeVisible();
     expect(loadCount).toBe(loadsBeforeClose);
 

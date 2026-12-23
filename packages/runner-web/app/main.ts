@@ -557,11 +557,17 @@ async function bootEditorGame(
   // LIVE_REPORT_INTERVAL_MS, so the editor does not re-render on every frame and the state is not hashed every frame.
   let lastStatusAt = Number.NEGATIVE_INFINITY;
   let lastStatusKey = "";
+  let failed = false;
   dispose = startLiveLoop(session, screen, report, overlay, () => load, hostViewport, (live) => {
-    const state = live.error ? "failed" : live.stalls?.blocking ? "stalled" : live.paused ? "paused" : "running";
+    if (failed) return;
+    // The core stops for good without throwing when the game cannot go on.
+    const failure = session.engine.failure();
+    const reason = live.error ?? (failure === null ? null : failure.file === "" ? failure.message : `${failure.message} · ${failure.file}`);
+    failed = reason !== null;
+    const state = failed ? "failed" : live.stalls?.blocking ? "stalled" : live.paused ? "paused" : "running";
     const stalledOn = live.stalls?.blocking ?? null;
     const diagnostics = live.diagnostics ?? [];
-    const key = JSON.stringify([state, live.board, stalledOn, diagnostics.length, live.error ?? null]);
+    const key = JSON.stringify([state, live.board, stalledOn, diagnostics.length, reason]);
     const now = performance.now();
     if (key === lastStatusKey && now - lastStatusAt < LIVE_REPORT_INTERVAL_MS) return;
     lastStatusKey = key;
@@ -570,7 +576,8 @@ async function bootEditorGame(
     updateSnapshotHash(stateHash);
     rememberLiveHash(live.tick, stateHash);
     channel.postMessage({ state, tick: live.tick, board: live.board, stateHash, stalledOn,
-      diagnostics, message: live.error ?? null });
+      diagnostics, message: reason });
+    if (failed) dispose?.();
   });
   const stop = (): void => {
     dispose?.();
@@ -718,7 +725,7 @@ function startLiveLoop(
     touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared() && session.engine.activeTextPrompt() === null);
   };
   // A script's `prompt(...)` has no text field in the draw list; the page shows its own (#5163).
-  const textPrompt = createSessionTextPrompt(hostViewport.viewport, session, (input) => pending.push(input), dispatchFallbackAction);
+  const textPrompt = createSessionTextPrompt(hostViewport.viewport, session, (input) => pending.push(input), dispatchFallbackAction, hostObserver);
   // The spinner is driven by its own timer as well as by each frame, so it appears even if the browser throttles
   // animation frames, and never from the pending `advance`, which cannot resolve while the engine waits on an asset.
   const spinnerTimer = overlay === null ? null : window.setInterval(() => overlay.update(), 100);
