@@ -420,14 +420,9 @@ async function completeWordFromMonacoWorker(page: Page): Promise<void> {
   await page.getByRole("textbox", { name: /^Program text/ }).first().focus();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
   await page.keyboard.type("worksp");
-  // This first request also starts the worker, which can take several seconds on a busy machine, so ask again, up to a limit.
-  const widget = page.locator(".suggest-widget");
-  await expect(async () => {
-    await page.keyboard.press("Escape");
-    await page.keyboard.press("Control+Space");
-    const offered = await widget.getByRole("option", { name: /^workspace/ }).waitFor({ timeout: 5_000 }).then(() => true, () => false);
-    expect(offered, `the suggestions showed: ${JSON.stringify(await widget.allInnerTexts())}`).toBe(true);
-  }).toPass({ timeout: 30_000 });
+  await page.keyboard.press("Control+Space");
+  // Found by its row, not its role: Monaco calls a suggestion a list item on Windows and an option elsewhere.
+  await expect(page.locator(".suggest-widget .monaco-list-row").filter({ hasText: /^workspace/ })).toBeVisible();
   await page.keyboard.press("Escape");
   // A pause while typing splits the text into several edits, so undo until the program is as it was.
   await expect(async () => {
