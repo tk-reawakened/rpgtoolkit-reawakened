@@ -960,6 +960,13 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   }
   let nextRequestId = 1;
   let failed = false;
+  /** The diagnostic that first set `failed`. */
+  let failedBy: Diagnostic | null = null;
+  /** Stop for good because of `reason`: by default the diagnostic just reported. */
+  function stopFor(reason: Diagnostic | null = diagnostics.at(-1) ?? null): void {
+    if (!failed) failedBy = reason;
+    failed = true;
+  }
   let quitRequested = false;
   let backdrop: { readonly owner: number; readonly signature: string; readonly view: VideoBackdrop } | null = null;
   let breakpoints: readonly Breakpoint[] = [];
@@ -1123,7 +1130,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     const found = index.byKey.get(assetKey(init.mainFile));
     if (found === undefined) {
       diagnostics.push({ code: "asset.invalid", file: init.mainFile, line: 0, message: `main file "${init.mainFile}" is not in the asset index` });
-      failed = true;
+      stopFor();
       state.engine.boot = { stage: "stopped", main: "", fonts: [] };
     } else {
       mainKey = found;
@@ -1136,7 +1143,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         line: 0,
         message: "boot needs the host's AD-17 game identity; a scene engine has none (docs/spec/formats/save-game.md#reawakened-full-engine-save-and-load)",
       });
-      failed = true;
+      stopFor();
       state.engine.boot = { stage: "stopped", main: "", fonts: [] };
     }
   }
@@ -1574,6 +1581,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     const previousLayers = pluginLayers;
     const previousStartupServicesReady = startupServicesReady;
     const previousFailed = failed;
+    const previousFailedBy = failedBy;
     const previousNextRequestId = nextRequestId;
     const previousFrameHash = frameHash;
     const previousFrameFailure = frameFailure;
@@ -1597,6 +1605,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       pluginLayers = previousLayers;
       startupServicesReady = previousStartupServicesReady;
       failed = previousFailed;
+      failedBy = previousFailedBy;
 
       rebaseModalTimeline(candidate, modalIdFloor);
       reconcileItemPlacementIdentities(candidate);
@@ -1793,6 +1802,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       pluginLayers = previousLayers;
       startupServicesReady = previousStartupServicesReady;
       failed = previousFailed;
+      failedBy = previousFailedBy;
       frameHash = previousFrameHash;
       frameFailure = previousFrameFailure;
       settleFrame = null;
@@ -1837,7 +1847,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       beginSavedAssetRestore();
     } catch (error) {
       diagnostics.push(error instanceof ScriptError ? toDiagnostic(error) : { code: "restore.shape", file: "", line: 0, message: error instanceof Error ? error.message : String(error) });
-      failed = true;
+      stopFor();
     }
   }
   if (init.mainFile === undefined && init.resume === undefined && !failed && init.program !== undefined) {
@@ -1924,7 +1934,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     if (!decoded.ok) {
       if (!observingTick) {
         diagnostics.push({ code: "asset.invalid", file: key, line: decoded.error.offset, message: decoded.error.message });
-        failed = true;
+        stopFor();
       }
       return null;
     }
@@ -1950,7 +1960,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     if (!parsed.ok) {
       if (!observingTick) {
         diagnostics.push({ code: "asset.invalid", file: key, line: parsed.error.offset, message: parsed.error.message });
-        failed = true;
+        stopFor();
       }
       return null;
     }
@@ -1973,7 +1983,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       if (!observingTick) {
         diagnostics.push({ code: "asset.invalid", file: key, line: parsed.ok ? 0 : parsed.error.offset,
           message: parsed.ok ? "battle background has no tile grid" : parsed.error.message });
-        failed = true;
+        stopFor();
       }
       return null;
     }
@@ -2035,7 +2045,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         if (!tile.ok) {
           if (!observingTick) {
             diagnostics.push({ code: "asset.invalid", file: key, line: tile.error.offset, message: tile.error.message });
-            failed = true;
+            stopFor();
           }
           return null;
         }
@@ -2046,7 +2056,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     if (!composed.ok) {
       if (!observingTick) {
         diagnostics.push({ code: "asset.invalid", file: key, line: composed.error.offset, message: composed.error.message });
-        failed = true;
+        stopFor();
       }
       return null;
     }
@@ -2147,7 +2157,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       // A key that is not a tile file is not an error; a tile file the reader refused is, and says where.
       if (!observingTick && decoded.error !== null) {
         diagnostics.push({ code: "asset.invalid", file: key, line: decoded.error.offset, message: decoded.error.message });
-        failed = true;
+        stopFor();
       }
       return null;
     }
@@ -2203,7 +2213,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   function imageDiagnostic(file: unknown, message: string): void {
     const located = typeof file === "string" && file !== "" ? file : "<image>";
     diagnostics.push({ code: "asset.missing", file: located, line: 0, message });
-    failed = true;
+    stopFor();
     if (state.engine.boot !== undefined) state.engine.boot.stage = "stopped";
   }
   function appendAuthorMarginBlit(command: DrawCommand): void {
@@ -2597,7 +2607,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         pendingImageEffects.splice(0, pendingImageEffects.length, ...pendingImageEffects.filter((item) => item.key !== entry.key));
         return;
       }
-      failed = true;
+      stopFor();
       pendingImageEffects.splice(0, pendingImageEffects.length, ...pendingImageEffects.filter((item) => item.key !== entry.key));
       pendingBoardPreviews.splice(0, pendingBoardPreviews.length, ...pendingBoardPreviews.filter((item) => item.key !== entry.key));
       if (state.engine.boot !== undefined) state.engine.boot.stage = "stopped";
@@ -2948,6 +2958,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     missingLegacySpriteAssets.clear();
     legacyCharacterWalks.clear();
     failed = false;
+    failedBy = null;
     postQuitWriteFailures.length = 0;
     state.engine = mainKey === null ? { cacheKeys: [], claims: [] } : { cacheKeys: [], claims: [], boot: { stage: "assets", main: mainKey, fonts: [] } };
     for (const registration of [...(init.resetRegistrations ?? [])].sort((left, right) => (left.rank ?? 0) - (right.rank ?? 0))) {
@@ -2963,9 +2974,9 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     if (nextMain !== undefined) {
       const found = index.byKey.get(assetKey(nextMain));
       if (found === undefined) {
-        failed = true;
-        state.engine.boot = { stage: "stopped", main: "", fonts: [] };
         diagnostics.push({ code: "asset.invalid", file: nextMain, line: 0, message: `main file "${nextMain}" is not in the asset index` });
+        stopFor();
+        state.engine.boot = { stage: "stopped", main: "", fonts: [] };
       } else {
         mainKey = found;
         refreshGameId();
@@ -2995,7 +3006,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   }
   function fail(diagnostic: Diagnostic): void {
     diagnostics.push(diagnostic);
-    failed = true;
+    stopFor();
     if (state.engine.boot !== undefined) state.engine.boot.stage = "stopped";
   }
   function blockingAlive(): boolean {
@@ -3050,7 +3061,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         }
       }
     }
-    if (board === null) failed = true;
+    if (board === null) stopFor(null);
     return board;
   }
 
@@ -5744,6 +5755,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       preBattleRecoveryCandidate = null;
       return preBattle;
     },
+    failure: () => !failed ? null : failedBy ?? { code: "engine.stopped", file: "", line: 0, message: "the game cannot go on" },
     recoveryStatus(): RecoveryStatus {
       if (!recoveryLaunchRequested) return "none";
       if (recoveryResumed) return "resumed";
