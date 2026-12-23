@@ -3,7 +3,6 @@ import type { WebProject } from "./index.ts";
 import { createTerrainSceneAssets, mountTerrainScene, type NativeBrushStampSignal, type NativeSceneBrushPort, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { platformError, platformOk } from "@tk-reawakened/platform-services";
 import { createTerrainSceneMount } from "./terrain-scene-mount.ts";
-import { createTerrainSceneStatus } from "./terrain-scene-status.ts";
 import { webTilesetCurationPort } from "./tileset-curation.ts";
 
 /**
@@ -13,7 +12,7 @@ import { webTilesetCurationPort } from "./tileset-curation.ts";
 export function mountWebTerrainScene(container: HTMLElement, project: WebProject, document: TerrainSceneDocument, main: string | null, projectFolder: string, projectOwner: ProjectLayoutOwner | null, resolveOwner: ((path: string) => Promise<ProjectLayoutOwner | null>) | undefined, openSource?: (path: string) => Promise<string | null>): ViewHandle {
   const status = container.ownerDocument.createElement("p");
   status.setAttribute("role", "status");
-  const statusLine = createTerrainSceneStatus(status, "Loading terrain assets…");
+  status.textContent = "Loading terrain assets…";
   const retry = container.ownerDocument.createElement("button");
   retry.type = "button";
   retry.textContent = "Retry loading terrain assets";
@@ -30,7 +29,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
   let inventory: Awaited<ReturnType<typeof loadTerrainSceneProjectInventory>> | null = null;
   retry.addEventListener("click", () => {
     retry.hidden = true;
-    statusLine.reportAssets("Retrying terrain assets…");
+    status.textContent = "Retrying terrain assets…";
     refreshInventory();
   });
   const fs = project.services.fs;
@@ -38,7 +37,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
   let recoveryNotice: string | null = null;
   const report = (message: string): void => {
     if (disposed) return;
-    statusLine.report(message);
+    status.textContent = message;
     if (message.startsWith("Recovery scene written")) recoveryNotice = message;
   };
   const conflictDialogs: TerrainSceneConflictDialogs = {
@@ -100,11 +99,11 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
     assets.set(terrainSceneAssets(inventory));
     if (!inventory.ok) {
       retry.hidden = false;
-      statusLine.reportAssets(`Terrain asset inventory failed: ${inventory.problems.map(({ path, message }) => `${path}: ${message}`).join("; ")}`);
+      report(`Terrain asset inventory failed: ${inventory.problems.map(({ path, message }) => `${path}: ${message}`).join("; ")}`);
       return false;
     }
     retry.hidden = true;
-    statusLine.reportAssets(inventory.packProblems.map(({ path, message }) => `${path}: ${message}`).join("; "));
+    report(inventory.packProblems.map(({ path, message }) => `${path}: ${message}`).join("; "));
     owners = new Set([...inventory.tiles, ...inventory.packs.map((pack) => pack.path)]);
     return true;
   };
@@ -274,7 +273,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
   void lifecycle.start().catch((error: unknown) => {
     if (disposed) return;
     retry.hidden = false;
-    statusLine.reportAssets(`Terrain asset inventory failed: ${String(error)}`);
+    report(`Terrain asset inventory failed: ${String(error)}`);
   });
   return {
     dispose() { disposed = true; lifetime.abort(); inventoryRead?.abort(); previewRead?.abort(); lifecycle.dispose(); unregisterConflictReview(); mounted?.dispose(); status.remove(); retry.remove(); content.remove(); },
