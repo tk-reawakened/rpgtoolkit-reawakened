@@ -1172,7 +1172,7 @@ fieldset.tkr-web-project-controls {
 }
 
 /* The drawer would cut the tooltip off; the button's own title is shown instead. */
-.tkr-dock-rail .tkr-icon-action > .tkr-action-tooltip { display: none; }
+.tkr-dock .tkr-dock-rail .tkr-icon-action > .tkr-action-tooltip { display: none; }
 .tkr-dock-rail .tkr-command-menu-button > button:not(:hover, :focus-visible, [aria-expanded="true"]) { background: transparent; border-color: transparent; }
 
 .tkr-editor-area {
