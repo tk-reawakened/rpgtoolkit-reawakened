@@ -991,7 +991,8 @@ test("a project folder opens from the keyboard and carries no browser storage wa
   await waitForFolderPicker(page);
   const warning = page.locator("#browser-storage-warning");
   const open = page.getByRole("button", { name: "Open project folder" });
-  await open.focus();
+  for (let step = 0; step < 20 && !await open.evaluate((element) => element === document.activeElement); step += 1) await page.keyboard.press("Tab");
+  await expect(open).toBeFocused();
   await page.keyboard.press("Enter");
   const selector = page.getByLabel("Game in project");
   await expect(selector).toBeVisible();
@@ -1009,10 +1010,17 @@ test("a project folder opens from the keyboard and carries no browser storage wa
   await expect(page.locator("#host-status")).toContainText("Nested/Second.gam");
   // The files are on the creator's disk, so nothing here may be cleared by the browser.
   await expect(warning).toBeHidden();
-  await title.fill("Folder title");
-  await title.press("Tab");
+  for (let step = 0; step < 60 && !await title.evaluate((element) => element === document.activeElement); step += 1) await page.keyboard.press("Tab");
+  await expect(title).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Folder title");
+  await page.keyboard.press("Tab");
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expect.poll(async () => {
+    const stored = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path: "Nested/Second.gam" }, { missingAttempts: 10 });
+    const parsed = stored === null ? null : readMainFile(new BinaryReader(stored));
+    return parsed?.ok === true ? parsed.value.gameTitle : null;
+  }).toBe("Folder title");
   await expect(warning).toBeHidden();
 });
 

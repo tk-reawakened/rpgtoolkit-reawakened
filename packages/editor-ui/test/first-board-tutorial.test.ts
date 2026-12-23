@@ -173,7 +173,7 @@ test("unsupported launch and write providers are reported without claiming succe
   f.values.set(STEP, 9);
   await f.open();
   match(f.el.textContent ?? "", /Run and Debug/);
-  match(f.el.querySelector('[role="status"]')?.textContent ?? "", /^No player available$/);
+  match(f.el.querySelector('[role="status"]')?.textContent ?? "", /^Trusted project required$/);
   equal(button(f, "Next step").disabled, true);
   deepEqual(f.writes, []);
   await f.close();

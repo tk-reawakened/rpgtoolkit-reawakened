@@ -92,13 +92,13 @@ const STEPS: readonly Step[] = [
   {
     title: "Find Game and Files",
     browser: "In the workbench find Game and Files. The Game groups show assets by type; Files shows actual folders and file names.",
-    vscode: "In Explorer open the Toolkit Game view for asset groups. Use the regular Explorer folder tree for Files.",
+    vscode: "In Explorer open the Game view for asset groups. Use the regular Explorer folder tree for Files.",
     action: "Open the game’s .gam file to see its settings. Find Tiles/starter.tst and Chrs/start.tem in the file tree. These are shared files; browsing and selection do not edit them.",
     tip: "Game groups help find the asset type, and Files shows where it actually lives.",
   },
   {
     title: "Make a board",
-    browser: "In Files choose New board, or search for New Board in the command palette.",
+    browser: "Choose New above the file list, then New Board…, or search for New Board in the command palette.",
     vscode: "Press F1 and search for RPG Toolkit: New board.",
     action: "Name the board Meadow. Choose 20 by 15 tiles, two layers and a flat square board, and confirm. If you cancel, reopen the same action without advancing this guide.",
     tip: "A board is an area your player can visit. You can make another without changing where the game starts.",
@@ -122,7 +122,7 @@ const STEPS: readonly Step[] = [
   },
   {
     title: "Set the board and player start",
-    action: "Open Board settings. Under Player start set a valid Start column, Start row and Start layer (try 2, 2, 1), then choose Apply player start. Choose Set as initial board and confirm. The start marker belongs to this board; the initial board name belongs to the separate main game file.",
+    action: "Open Board settings in the board inspector (in VS Code, the Board Inspector view in Explorer). Under Start and connections set a valid Start column, Start row and Start layer (try 2, 2, 1), then choose Apply player start. Choose Set as initial board and confirm. The start marker belongs to this board; the initial board name belongs to the separate main game file.",
     tip: "A board’s player start is saved with the board. Which board opens first is saved with the game’s main file.",
     needs: "write",
   },
@@ -244,7 +244,7 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
       {guide ? <>
         <h2 id={headingId} tabIndex={-1} ref={heading}>Step {step} of {STEPS.length}: {info.title}</h2>
         {info.needs === "write" && !canWrite && !(browserStorage && step === 1) && <p role="status">Writable project required</p>}
-        {info.needs === "run" && !canRun && <p role="status">No player available</p>}
+        {info.needs === "run" && !canRun && <p role="status">{host === "browser" ? "Open project first" : "Trusted project required"}</p>}
         <nav aria-label="Tutorial steps">
           <CommandButton command={BACK.id}>{BACK.label}</CommandButton>
           <CommandButton command={NEXT.id}>{NEXT.label}</CommandButton>
