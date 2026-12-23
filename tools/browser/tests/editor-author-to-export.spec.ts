@@ -426,7 +426,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await page.keyboard.press("Enter");
   await expect(board.getByRole("button", { name: "Column 1, row 1: village.tst1", exact: true })).toBeVisible();
   await board.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
-  await moveBoardCursor(board, 2, 1);
+  await (await moveBoardCursor(board, 2, 1)).press("Enter"); // The cell's own controls open on request (#5024).
   await board.getByRole("button", { name: /^Paint village\.tst tile 2 here$/ }).click();
   await expect(board.getByRole("button", { name: "Column 2, row 1: village.tst2", exact: true })).toBeVisible();
   // The stamp is applied whole with the real board brush; the saved board carries all four authored cells.
@@ -516,7 +516,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await fieldBoard.locator('[role="menuitemradio"][data-board-mode="tiles"]').click();
   await fieldBoard.locator(".tkr-tileset-browser select").selectOption("Tiles/village.tst");
   await fieldBoard.locator('[data-browser-reference="village.tst1"] .tkr-tileset-browser-source').click();
-  await moveBoardCursor(fieldBoard, 1, 1);
+  await (await moveBoardCursor(fieldBoard, 1, 1)).press("Enter");
   await fieldBoard.getByRole("button", { name: /^Paint village\.tst tile 1 here$/ }).click();
   await fieldBoard.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
   await moveBoardCursor(fieldBoard, 2, 1);

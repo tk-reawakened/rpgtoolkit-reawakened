@@ -14,7 +14,7 @@ function playerStatus(value: unknown): RunStatus | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const item = value as Record<string, unknown>;
   const stateHash = item.stateHash === undefined && (item.state === "ended" || item.state === "failed") ? null : item.stateHash;
-  if (!(item.state === "starting" || item.state === "running" || item.state === "stalled" || item.state === "ended" || item.state === "failed")
+  if (!(item.state === "starting" || item.state === "running" || item.state === "paused" || item.state === "stalled" || item.state === "ended" || item.state === "failed")
     || typeof item.tick !== "number" || !(typeof item.board === "string" || item.board === null)
     || !(typeof stateHash === "string" || stateHash === null)
     || !(typeof item.stalledOn === "string" || item.stalledOn === null) || !Array.isArray(item.diagnostics)
@@ -185,10 +185,11 @@ export function createVscodeRunService(context: vscode.ExtensionContext, root: v
         }
         report?.(statusValue);
         status.text = statusValue.state === "running" ? `$(play) ${launchLabel} tick ${statusValue.tick}`
-          : statusValue.state === "stalled" ? `$(loading~spin) Waiting for ${statusValue.stalledOn ?? "an asset"}`
-            : statusValue.state === "ended" ? "$(check) Run ended"
-              : statusValue.state === "failed" ? "$(error) Run failed"
-                : "$(play) Starting run";
+          : statusValue.state === "paused" ? "$(debug-pause) Paused · Click the game"
+            : statusValue.state === "stalled" ? `$(loading~spin) Waiting for ${statusValue.stalledOn ?? "an asset"}`
+              : statusValue.state === "ended" ? "$(check) Run ended"
+                : statusValue.state === "failed" ? "$(error) Run failed"
+                  : "$(play) Starting run";
         if (statusValue.state === "failed") void vscode.window.showErrorMessage(statusValue.message ?? "The run could not be started.");
       }
     }, undefined, context.subscriptions);

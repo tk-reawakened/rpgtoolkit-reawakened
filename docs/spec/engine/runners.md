@@ -293,6 +293,10 @@ sends only the `focus` record on blur and never synthesises key-ups: on `focus.l
 keyboard key, because the host reports no key-up for a key released while its window is unfocused
 ([held direction movement](display-input-audio.md#reawakened-held-direction-movement), rule 4).
 
+A runner that reports its status to an editor MUST report `paused`, not `running`, from the `focus.lost` record it sent
+until the next `focus.gained`. It sends the change at once, even if its host has stopped drawing frames. A failure or a
+wait for an asset is reported ahead of a pause. A game that waits for input while it has focus is `running`.
+
 <a id="text-prompts"></a>
 **A script's `prompt(question)` needs somewhere to type.** The core draws the question and an OK button and no text
 field; it waits for one confirm key and takes that key's `char` as the whole answer. While `Engine.activeTextPrompt()`

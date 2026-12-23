@@ -2686,6 +2686,42 @@ fieldset.tkr-web-project-controls {
   border-radius: var(--tkr-radius-md);
 }
 
+/* The field for one cell's tile opens on request. It is pinned with the status bar, however long the scene outline is. */
+.tkr-board-foot {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 5;
+}
+
+.tkr-board-tile-entry {
+  background: var(--tkr-bg-panel);
+}
+
+.tkr-board-tile-entry .tkr-board-cell-row {
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+.tkr-board-tile-entry .tkr-board-cell-row[hidden] {
+  display: none;
+}
+
+/* This help sits in the bottom right corner, so it opens upwards and to the left. */
+.tkr-board-tile-entry .tkr-help-tip[open] {
+  flex-basis: auto;
+}
+
+.tkr-board-tile-entry .tkr-help-tip-body {
+  inset-block: auto calc(100% + 0.25rem);
+  inset-inline: auto 0;
+}
+
+/* Room for a whole tile name. */
+.tkr-board-cell-row input {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+
 .tkr-board-row label {
   font-size: var(--tkr-text-xs);
   font-weight: 600;

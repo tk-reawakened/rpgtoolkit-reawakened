@@ -38,11 +38,15 @@ after(() => GlobalRegistrator.unregister());
 
 class Dialogs implements DialogService {
   readonly asked: string[] = [];
+  readonly details: string[] = [];
+  /** The path the save picker answers with; null cancels it. */
+  savePath: string | null = null;
   async ask<Id extends string>(question: DialogQuestion<Id>): Promise<Id> {
     this.asked.push(question.message);
+    this.details.push(question.detail ?? "");
     return question.cancel;
   }
-  async pickSavePath(): Promise<string | null> { return null; }
+  async pickSavePath(): Promise<string | null> { return this.savePath; }
 }
 
 function userStorage() {
@@ -116,6 +120,41 @@ test("the browser workbench asks the questions, makes the board, opens it and re
   deepEqual(root.read("Boards/meadow.brd"), bytes, "the existing board is untouched");
   await act(() => { document.querySelector<HTMLButtonElement>(".tkr-new-board-cancel")!.click(); });
   equal(await again, null, "cancelling makes nothing");
+  bench.dispose();
+});
+
+test("a new file that cannot be opened is reported as saved, for the board questions and every other New (#5208)", async () => {
+  const { web, element, root, dialogs } = project();
+  let bench!: ReturnType<typeof createWorkbench>;
+  await act(() => { bench = createWorkbench(web, element); });
+  await settle(act);
+  const open = bench.tree.open;
+  bench.tree.open = async () => { throw new Error("The folder went away."); };
+  const reported = (path: string): void => {
+    equal(dialogs.asked.at(-1), `${path} saved · Not opened`);
+    equal(dialogs.details.at(-1), "The folder went away. Open it from Files.");
+    ok(root.read(path) !== null, "the file is kept");
+  };
+
+  const made = bench.newBoard();
+  await settle(act);
+  await type(field(document.body, "Name"), "meadow");
+  await act(() => { document.querySelector('[role="dialog"][aria-label="New board"] form')!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  await settle(act);
+  reported("Boards/meadow.brd");
+  equal(document.querySelector('[role="dialog"]'), null, "the questions close: asking again would make a second board");
+  equal(await made, "Boards/meadow.brd");
+
+  for (const [create, path] of [
+    [bench.newProgram, "Prg/made.prg"], [bench.newAnimation, "Misc/made.anm"], [bench.newFont, "Font/made.fnt"], [bench.newAnimatedTile, "Tiles/made.tan"],
+  ] as const) {
+    dialogs.savePath = path;
+    equal(await create(), path);
+    reported(path);
+  }
+
+  bench.tree.open = open;
+  ok((await bench.tree.open("Boards/meadow.brd")).ok, "it opens from Files");
   bench.dispose();
 });
 

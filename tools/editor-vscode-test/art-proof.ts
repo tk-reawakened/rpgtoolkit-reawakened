@@ -608,6 +608,7 @@ async function editSourceTileFromBoard(page: Page, expect: Expect, host: NativeA
   await board.locator('[data-browser-reference="art.tst2"] .tkr-tileset-browser-source').click();
   expect(await host.readBacking(host.artBoardPath)).toEqual(boardBefore);
   await board.getByRole("button", { name: "Column 2, row 1: empty", exact: true }).click();
+  await board.locator("canvas.tkr-board-canvas").press("Enter"); // The cell's own controls open on request (#5024).
   await board.getByRole("button", { name: "Paint art.tst tile 2 here", exact: true }).click();
   await expect(board.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await board.locator(".tkr-board-save").click();

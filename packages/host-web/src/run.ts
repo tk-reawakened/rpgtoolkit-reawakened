@@ -83,7 +83,7 @@ export function createWebRunService(
             || tab.getAttribute("aria-selected") !== "true") return;
           if (!(tab instanceof HTMLElement)) return;
           tab.focus({ preventScroll: true });
-          if (document.activeElement !== tab || (latestState !== "running" && latestState !== "stalled")) return;
+          if (document.activeElement !== tab || (latestState !== "running" && latestState !== "paused" && latestState !== "stalled")) return;
           if (focusFrameIfVisible?.()) {
             focusHandedOff = true;
             explicitRunTabActivation = null;
@@ -198,7 +198,7 @@ export function createWebRunService(
         const value = event.data;
         if (typeof value !== "object" || value === null || !("state" in value)) return;
         const state = value.state;
-        if (state !== "running" && state !== "stalled" && state !== "ended" && state !== "failed") return;
+        if (state !== "running" && state !== "paused" && state !== "stalled" && state !== "ended" && state !== "failed") return;
         clearStartTimeout();
         const next: Partial<RunStatus> = {
           state,
@@ -218,7 +218,7 @@ export function createWebRunService(
           || (focusOwner instanceof HTMLElement
             && (!focusOwner.isConnected || focusOwner.matches(":disabled") || focusOwner.getClientRects().length === 0)
             && runTabFor(document.activeElement) !== null);
-        if ((state === "running" || state === "stalled") && !focusHandedOff && focusOwner !== null
+        if ((state === "running" || state === "paused" || state === "stalled") && !focusHandedOff && focusOwner !== null
           && ((!focusAbandoned && focusIntentIsCurrent
               && (document.activeElement === focusOwner || ownerLostByRunTransition))
             || explicitTabIsCurrent)
