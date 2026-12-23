@@ -139,7 +139,7 @@ for (const [name, desktop] of [["VS Code desktop", true], ["VS Code for the Web"
         await held.started;
         await origin.close();
         host.script.openFailure = "the editor is still closing";
-        deepEqual(await target.remote().returnFromVisit(), { ok: false, message: `${GAME} could not be returned to (the editor is still closing). Nothing was changed; you can try again.` });
+        deepEqual(await target.remote().returnFromVisit(), { ok: false, message: `${GAME} could not be returned to (the editor is still closing). Nothing was changed; you can try again. To stop returning there, run “Forget return”.` });
       } finally {
         held.release();
       }
@@ -161,6 +161,54 @@ for (const [name, desktop] of [["VS Code desktop", true], ["VS Code for the Web"
       deepEqual([...host.openPaths()], before, "no other document is opened");
       equal(await host.disk(GAME), null, "the deleted file is not made again");
       deepEqual(await target.remote().returnFromVisit(), { ok: false, message: "There is no visit to return from." });
+    });
+
+    test("a return into an editor that is not the toolkit's says so, and the visit can be forgotten (#5354)", async () => {
+      const host = make(desktop);
+      const origin = await host.open("Boards/village.brd");
+      const target = await host.open("Boards/caves/mine.brd");
+      equal(host.forgetReturn(target.path), "No linked visit");
+      await origin.remote().visit(target.path);
+      await origin.close();
+      await host.settle();
+      host.script.openElsewhere = true;
+      const refused = await target.remote().returnFromVisit();
+      ok(!refused.ok);
+      match(refused.message, /^Boards\/village\.brd could not be returned to \(it did not open in an RPG Toolkit editor\)\. Nothing was changed; you can try again\. To stop returning there, run “Forget return”\.$/);
+
+      const hold = host.script.deferNextOpen();
+      const returning = target.remote().returnFromVisit();
+      try {
+        await hold.whenStarted;
+        equal(host.forgetReturn(target.path), "Return in progress");
+        host.script.openFailure = null;
+      } finally {
+        hold.release();
+      }
+      ok((await returning).ok, "forgetting did not take the visit from a return under way");
+
+      const again = await host.open("Boards/village.brd");
+      await again.remote().visit(target.path);
+      const opened = host.script.opened.length;
+      equal(host.forgetReturn(target.path), "Return forgotten · Boards/village.brd");
+      equal(host.script.opened.length, opened, "forgetting opens nothing");
+      deepEqual(await target.remote().returnFromVisit(), { ok: false, message: "There is no visit to return from." });
+    });
+
+    test("an origin missing from one listing only, while a save replaces it, is not given up (#5354)", async () => {
+      const host = make(desktop);
+      const origin = await host.open("Boards/village.brd");
+      const target = await host.open("Boards/caves/mine.brd");
+      await origin.remote().visit(target.path);
+      await origin.close();
+      await host.settle();
+      const listed = host.hideOnce("Boards/village.brd");
+      host.script.openFailure = "the editor is still closing";
+      const refused = await target.remote().returnFromVisit();
+      ok(!refused.ok);
+      match(refused.message, /you can try again/);
+      equal(listed(), true, "one listing left the file out");
+      ok((await target.remote().returnFromVisit()).ok, "the visit is still there");
     });
 
     test("an outside asset is copied into its reserved folder only after the user agrees; dismissing the list changes nothing", async () => {

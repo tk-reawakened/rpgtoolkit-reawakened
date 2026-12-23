@@ -1107,6 +1107,8 @@ export interface GameEditorProvider<Uri extends UriLike> {
   openDocument(uri: Uri): GameDocument<Uri> | undefined;
   /** The project workspace and files of a folder, for a host view outside a custom editor (the History command, #2833). */
   returnFromLinkedVisit(uri: Uri): Promise<ReturnOutcome>;
+  /** Drop the latest visit of the project without opening anything, for an origin that cannot be opened. */
+  forgetLinkedVisit(uri: Uri): { readonly message: string };
   /** The project workspace and files of a folder, for a host view outside a custom editor. */
   browserSessionFor(folder: WorkspaceFolderLike<Uri>, mainPath: string): BrowserSession;
   workspaceFor(folder: WorkspaceFolderLike<Uri>): { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace };
@@ -1124,13 +1126,17 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
   const pendingSourceTiles = new Map<string, number>();
   /**
    * Bring a visit's origin back through VS Code's own open. VS Code can refuse for a moment, for example while the origin
-   * is still being saved and closed, so the visit is given up only when the project no longer has the file.
+   * is still being saved and closed, so the visit is given up only when the project no longer has the file. A save can
+   * also replace the file, so a file that looks missing is looked for once more.
    */
   const openOrigin = (project: { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace }, folder: WorkspaceFolderLike<Uri>): VisitReturnOpener =>
     async (path, openDocument) => {
       const refused = async (message: string): Promise<VisitReturnOpenResult> => {
-        const resolved = await resolveDocumentPath(project.fs, path);
-        return { ok: false, message, originMissing: resolved.ok && !resolved.exists };
+        const missing = async (): Promise<boolean> => {
+          const resolved = await resolveDocumentPath(project.fs, path);
+          return resolved.ok && !resolved.exists;
+        };
+        return { ok: false, message, originMissing: await missing() && await missing() };
       };
       try {
         await port.openEditor(port.uriFor(folder, path));
@@ -1138,8 +1144,13 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
         return await refused(error instanceof Error ? error.message : String(error));
       }
       const document = openDocument ?? project.workspace.documents().find((candidate) => candidate.identity.path === path);
-      return document === undefined ? await refused("The workbench did not register the reopened document.") : { ok: true, document };
+      return document === undefined ? await refused("it did not open in an RPG Toolkit editor") : { ok: true, document };
     };
+  const returnToOrigin = async (project: Project, folder: WorkspaceFolderLike<Uri>): Promise<ReturnOutcome> => {
+    const returned = await project.visits.returnFromVisit(openOrigin(project, folder));
+    if (returned.ok) return { ok: true, path: returned.document.identity.path, message: returned.message };
+    return { ok: false, message: returned.reason === "origin-unavailable" ? `${returned.message} To stop returning there, run “Forget return”.` : returned.message };
+  };
   const createWorkspace = (folder: WorkspaceFolderLike<Uri>, fs: FileSystemService): DocumentWorkspace => {
     const policy = port.historyPolicy;
     const ownership = createSceneBuildOwnershipReader(fs);
@@ -1330,10 +1341,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     },
     async returnFromVisit(origin) {
       const folder = folderOfDocument(origin);
-      const project = projectIn(folder, origin.uri);
-      const returned = await project.visits.returnFromVisit(openOrigin(project, folder));
-      if (!returned.ok) return { ok: false, message: returned.message };
-      return { ok: true, path: returned.document.identity.path, message: returned.message };
+      return returnToOrigin(projectIn(folder, origin.uri), folder);
     },
     async setInitialBoard(origin, boardPath, refusal) {
       const folder = folderOfDocument(origin);
@@ -1863,10 +1871,15 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     async returnFromLinkedVisit(uri) {
       const folder = port.folderOf(uri);
       if (folder === undefined) return { ok: false, message: "The active file is outside an open project." };
-      const project = projectIn(folder, uri);
-      const returned = await project.visits.returnFromVisit(openOrigin(project, folder));
-      if (!returned.ok) return { ok: false, message: returned.message };
-      return { ok: true, path: returned.document.identity.path, message: returned.message };
+      return returnToOrigin(projectIn(folder, uri), folder);
+    },
+    forgetLinkedVisit(uri) {
+      const folder = port.folderOf(uri);
+      if (folder === undefined) return { message: "The active file is outside an open project." };
+      const { visits } = projectIn(folder, uri);
+      const forgotten = visits.end();
+      if (forgotten !== null) return { message: `Return forgotten · ${forgotten.originPath}` };
+      return { message: visits.getSnapshot().stack.length > 0 ? "Return in progress" : "No linked visit" };
     },
     workspaceFor,
     browserSessionFor(folder, mainPath) {

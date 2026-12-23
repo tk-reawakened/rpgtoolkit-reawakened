@@ -634,7 +634,8 @@ export function WorkbenchCommandBar({
   const runCommand = (item: WorkbenchCommand): void => {
     if (item.disabled === true) return;
     const fromPalette = paletteOpen;
-    if (item.id === "help.manual" || item.id === "help.whatsNew" || item.id === "help.saving" || item.id === "help.testingPackaging" || item.id === "help.drawingTiles" || item.id === "help.effects") {
+    // Closing a Help page returns the keyboard here.
+    if (item.id.startsWith("help.")) {
       helpInvokerRef.current = fromPalette ? invokerRef.current : menuButtonRef.current;
     }
     if (fromPalette) {

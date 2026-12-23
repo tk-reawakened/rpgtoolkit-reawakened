@@ -33,6 +33,7 @@
     "onCommand:tkr.packageGame",
     "onCommand:tkr.packageGameSetup",
     "onCommand:tkr.returnFromBoard",
+    "onCommand:tkr.forgetReturn",
     "onCommand:tkr.newProgram",
     "onCommand:tkr.insertProgramHeader",
     "onCommand:tkr.insertProgramCommand",
@@ -158,6 +159,10 @@
       {
         "command": "tkr.returnFromBoard",
         "title": "TK Reawakened: Return to board"
+      },
+      {
+        "command": "tkr.forgetReturn",
+        "title": "TK Reawakened: Forget return"
       },
       {
         "command": "tkr.newProgram",
