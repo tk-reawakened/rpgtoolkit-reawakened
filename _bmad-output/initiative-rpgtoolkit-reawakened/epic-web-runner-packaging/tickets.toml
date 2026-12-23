@@ -638,3 +638,17 @@ hitl = false
 risk = "medium"
 references = ["spec - docs/spec/engine/runners.md#surface-read-and-state-hash", "code - packages/core/src/engine/engine.ts (refreshFrame)", "code - packages/core/src/raster/surfaces.ts (surfaceTextures)"]
 notes = ["Reported by the owner 2026-12-14 with two DevTools traces of demo.tk-reawakened.com. #1873 and the base64 encoding of drawn surfaces are the largest costs left in a menu redraw."]
+
+[[entry]]
+id = 44
+tracker_id = "#5318"
+type = "bug"
+title = "Desktop and mobile players cannot name a save: the Save name prompt has no text field"
+description = "The fix for #5163 gave the browser page a native text field for a script's prompt(). The desktop and mobile player pages have their own input wiring and did not get it, so Enter still answers with nothing and the menu cancels the save."
+verify = "In the built desktop player, typing a name at the prompt saves under that name, and after a restart Continue lists and loads it. The mobile page uses the same code."
+covers = ["CAP-12"]
+after = [42]
+hitl = false
+risk = "medium"
+references = ["spec - docs/spec/engine/runners.md#text-prompts", "code - packages/runner-web/src/text-prompt.ts", "code - packages/runner-desktop/app/player-live.ts", "code - packages/runner-mobile/app/player.ts", "related - #5163"]
+notes = ["The VS Code player bundles the browser page, so it already has the field."]
