@@ -144,6 +144,8 @@ export interface DocumentWorkspace {
   adopt(document: AnyDocument, pending: CurationPendingState | null): boolean;
   /** The open documents, in the order they were opened. */
   documents(): readonly AnyDocument[];
+  /** The paths still being read by `open`: each becomes an open document unless its read fails. */
+  opening(): readonly string[];
   /**
    * What the views of `document` have submitted but not yet received results for (#2613). Views register their in-flight
    * work here; Save All, close, revert and Save As wait for those requests before acting on the whole document.
@@ -392,7 +394,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       checkOpenOutputs);
     documents.set(document.identity.key, document);
   };
-  const opening = new Map<string, Promise<WorkspaceOpenResult>>();
+  const opening = new Map<string, { readonly path: string; readonly reading: Promise<WorkspaceOpenResult> }>();
   const savingAs = new Map<string, Promise<void>>();
   const histories = new Map<string, HostHistory>();
   const views = new Map<AnyDocument, Set<DocumentViewLease>>();
@@ -488,7 +490,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     if (existing !== undefined) return { ok: true, document: existing };
     // Two opens of one document at once share one read and one model.
     const pending = opening.get(identity.key);
-    if (pending !== undefined) return pending;
+    if (pending !== undefined) return pending.reading;
     const kind = kindForPath(identity.path);
     if (kind === null) {
       return { ok: false, error: { kind: "unsupported", document: identity.path, message: `${identity.path} is not a file type the editor opens.` } };
@@ -499,10 +501,14 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       register(opened.document);
       startWatching();
       return opened;
+    }, (error: unknown) => {
+      // A read that throws must not leave the file listed as opening for good.
+      opening.delete(identity.key);
+      throw error;
     });
     // A tile destination write and its editor cannot both claim the same saved baseline.
     const reading = kind.id === "tileset" ? withTilesetProjectWriteLock(projectId, readAndRegister) : readAndRegister();
-    opening.set(identity.key, reading);
+    opening.set(identity.key, { path: identity.path, reading });
     return reading;
   };
 
@@ -1077,6 +1083,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       return true;
     },
     documents: () => [...documents.values()],
+    opening: () => [...opening.values()].map(({ path }) => path),
     pendingEdits: pendingEditsOf,
     hasPendingSaveAs(document) { return (pendingSaveAsByDocument.get(document) ?? 0) > 0; },
     curationPending(path) {

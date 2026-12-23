@@ -247,6 +247,17 @@ test('add to game opens the owning main file and the command is disabled without
   deepEqual(opened, ['Main/quest.gam']);
   withMain.close();
 
+  const answers: Array<() => Promise<string | null>> = [async () => 'The file is gone.', async () => { throw new Error('No access.'); }, async () => null];
+  const broken = await open(enemyBytes(), { mainPath: 'Main/quest.gam', openGameSettings: async () => await answers.shift()!() });
+  const told = () => [...broken.el.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent);
+  await runCommand(broken.el, 'enemy.addToGame');
+  deepEqual(told(), ['Game not opened · The file is gone.'], 'a game that cannot be opened is not silent (#5206)');
+  await runCommand(broken.el, 'enemy.addToGame');
+  deepEqual(told(), ['Game not opened · No access.']);
+  await runCommand(broken.el, 'enemy.addToGame');
+  deepEqual(told(), [], 'the message goes once the game opens');
+  broken.close();
+
   const without = await open(enemyBytes());
   const registry = commandScopeRegistry(without.el.querySelector('.tkr-definition-workspace')!);
   const command = registry!.getCommands().find((candidate) => candidate.id === 'enemy.addToGame');
