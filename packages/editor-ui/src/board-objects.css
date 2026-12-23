@@ -367,9 +367,6 @@
 
 /* Story 30.3: the board's status bar. One quiet line of facts about this view, pinned to the bottom of the editor pane. */
 .tkr-board-statusbar {
-  position: sticky;
-  inset-block-end: 0;
-  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

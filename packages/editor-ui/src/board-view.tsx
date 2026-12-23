@@ -367,6 +367,10 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const [canvasEdits] = useState(() => createEditTracker());
   useEffect(() => pendingEdits.register(canvasEdits), [pendingEdits]);
   const tileField = useRef<HTMLInputElement>(null);
+  /** The cell's tile field is closed until it is asked for: the canvas is where tiles are read and painted. */
+  const [tileEntry, setTileEntry] = useState(false);
+  const tileEntryOpener = useRef<HTMLElement | null>(null);
+  const focusTileField = useRef(false);
   const [startEdit] = useState(() => createEditTracker());
   useEffect(() => pendingEdits.register(startEdit), [pendingEdits]);
   const grid = useRef<HTMLDivElement>(null);
@@ -691,6 +695,33 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     );
   };
 
+  const openTileEntry = (): void => {
+    const from = document.activeElement;
+    tileEntryOpener.current = from instanceof HTMLElement && from.matches(".tkr-board-canvas, .tkr-board-cell") ? from : null;
+    focusTileField.current = true;
+    setTileEntry(true);
+    if (tileEntry) tileField.current?.focus();
+  };
+  /** Closes the field without painting what was typed, and gives the keyboard back to the board. */
+  const closeTileEntry = (): void => {
+    const field = tileField.current;
+    draftRef.current = tile ?? "";
+    // The value goes back first, so that losing the keyboard does not count as an edit.
+    if (field !== null) field.value = draftRef.current;
+    const opener = tileEntryOpener.current;
+    const back = opener?.isConnected === true ? opener : field?.closest(".tkr-board")?.querySelector<HTMLElement>(".tkr-board-canvas");
+    back?.focus();
+    setDraft(draftRef.current);
+    setRefusal(null);
+    setTileEntry(false);
+  };
+  useLayoutEffect(() => {
+    if (!tileEntry || !focusTileField.current) return;
+    focusTileField.current = false;
+    tileField.current?.focus();
+  }, [tileEntry]);
+  useEffect(() => { if (state.mode !== "tiles") setTileEntry(false); }, [state.mode]);
+
   const history = (which: "undo" | "redo"): void => {
     const run = which === "undo" ? doc.undo : doc.redo;
     if (run === undefined) return;
@@ -937,7 +968,13 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     clearSelection: () => editor.cancel(),
     paintBrush: () => { if (brushSelection !== null && brushSelection.boardTile !== null) void put(brushSelection.boardTile); },
     confirmCut: () => { if (cutAsk !== null) { setCutAsk(null); cutAsk.answer(true); } },
-    paintTile: () => { void put(); },
+    editTile: openTileEntry,
+    paintTile: () => {
+      void put().then((painted) => {
+        // Enter paints and goes back to the board; leaving the field also paints, and the keyboard is already elsewhere.
+        if (painted && document.activeElement === tileField.current) closeTileEntry();
+      });
+    },
     zoomIn: () => editor.zoomIn(),
     zoomOut: () => editor.zoomOut(),
     toggleGrid: () => editor.toggleGrid(),
@@ -990,7 +1027,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       case "Enter":
         if (state.mode !== "tiles") break;
         event.preventDefault();
-        tileField.current?.focus();
+        commands.execute("board.editTile");
         break;
       case " ":
         event.preventDefault();
@@ -1084,6 +1121,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     headingBefore: (id) => id === guideCommands[0]?.command ? "Guides" : id === BOARD_REGION_FILTERS[0]?.id ? "Regions" : undefined,
   };
   const moreCommands = [
+    ...(state.mode === "tiles" ? ["board.editTile", "board.editArtwork"] : []),
     ...(importAsScene === undefined ? [] : ["board.importScene"]),
     ...(doc.runUpgradeCommand === undefined ? [] : ["board.upgradeCoordinates", "board.upgradePixelCoordinates", "board.upgradePreVector"]),
     "board.exportPng",
@@ -1423,42 +1461,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           ))}
         </div>
       )}
-      <div class="tkr-board-row tkr-board-cell-row" hidden={state.mode !== "tiles"}>
-        <label for={`${ids}-tile`}>
-          Tile for column {x + 1}, row {y + 1}
-        </label>
-        <input
-          id={`${ids}-tile`}
-          ref={tileField}
-          type="text"
-          value={draftRef.current}
-          readOnly={readOnly || layers === 0}
-          aria-describedby={`${ids}-state${refusal === null ? "" : ` ${ids}-error`}`}
-          aria-invalid={refusal === null ? undefined : true}
-          onInput={(event) => {
-            draftRef.current = event.currentTarget.value;
-            setDraft(draftRef.current);
-          }}
-          onChange={(event) => {
-            draftRef.current = event.currentTarget.value;
-            commands.execute("board.paintTile");
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") commands.execute("board.paintTile");
-          }}
-        />
-      <CommandButton command="board.paintBrush" class="tkr-board-brush">
-        {brushSelection?.boardTile === null || brushSelection === null ? "No board brush selected" : `Paint ${brushSelection.label} here`}
-      </CommandButton>
-      <CommandButton command="board.editArtwork" class="tkr-board-edit-artwork" />
-      {artworkError === null ? null : <p role="alert">The artwork was not opened: {artworkError}</p>}
-      <HelpTip label="Painting from the keyboard"><p class="tkr-board-brush-note" role="note">Choosing a brush only changes the retained selection. This action paints one cell on this board only.</p></HelpTip>
-      </div>
-      {refusal === null ? null : (
-        <p id={`${ids}-error`} class="tkr-board-error" role="alert">
-          The tile was not changed: {refusal}
-        </p>
-      )}
       <CommandButton command="board.save" data-editor-save="true" class="tkr-board-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
         <p class="tkr-board-error" role="alert">{failure.message}</p>
@@ -1497,6 +1499,50 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       </div> : null}
       </div>
       {/* The board's status bar (story 30.3): facts about this board view, not a second workbench status bar. */}
+      <div class="tkr-board-foot">
+      <div class="tkr-board-tile-entry">
+      <div class="tkr-board-row tkr-board-cell-row" hidden={state.mode !== "tiles" || !tileEntry} onKeyDown={(event) => {
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        event.preventDefault();
+        event.stopPropagation();
+        closeTileEntry();
+      }}>
+        <label for={`${ids}-tile`}>
+          Tile for column {x + 1}, row {y + 1}
+        </label>
+        <input
+          id={`${ids}-tile`}
+          ref={tileField}
+          type="text"
+          value={draftRef.current}
+          readOnly={readOnly || layers === 0}
+          aria-describedby={`${ids}-state${refusal === null ? "" : ` ${ids}-error`}`}
+          aria-invalid={refusal === null ? undefined : true}
+          onInput={(event) => {
+            draftRef.current = event.currentTarget.value;
+            setDraft(draftRef.current);
+          }}
+          onChange={(event) => {
+            draftRef.current = event.currentTarget.value;
+            commands.execute("board.paintTile");
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") commands.execute("board.paintTile");
+          }}
+        />
+      <CommandButton command="board.paintBrush" class="tkr-board-brush">
+        {brushSelection?.boardTile === null || brushSelection === null ? "No board brush selected" : `Paint ${brushSelection.label} here`}
+      </CommandButton>
+      <CommandButton command="board.editArtwork" class="tkr-board-edit-artwork" />
+      <HelpTip label="Painting from the keyboard"><p class="tkr-board-brush-note" role="note">Choosing a brush only changes the retained selection. This action paints one cell on this board only.</p></HelpTip>
+      </div>
+      {refusal === null ? null : (
+        <p id={`${ids}-error`} class="tkr-board-error" role="alert">
+          The tile was not changed: {refusal}
+        </p>
+      )}
+      {artworkError === null ? null : <p class="tkr-board-error" role="alert">The artwork was not opened: {artworkError}</p>}
+      </div>
       <footer class="tkr-board-statusbar" aria-label="Board status">
         <span class="tkr-board-summary">
           {size.width} × {size.height} cells, {layers} {layers === 1 ? "layer" : "layers"}
@@ -1512,6 +1558,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           dirty={snapshot.dirty}
         />
       </footer>
+      </div>
       {workspace?.kind === "local" ? (
         <LocalBoardInspector shelf={workspace.inspector} doc={doc} state={inspector.projection} run={inspector.run} isLive={inspector.isLive}
           onEdited={onEdited} pendingEdits={pendingEdits} commands={commands} onKeyDown={onBoardKeyDown}

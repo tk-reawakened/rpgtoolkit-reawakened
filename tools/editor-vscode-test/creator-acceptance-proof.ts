@@ -297,6 +297,7 @@ export async function runVscodeCreatorAcceptanceProof(
   await stampCell.click();
   // The editor acknowledges the selected cell before any follow-up action is dispatched.
   await expect(stampCell).toHaveClass(/tkr-board-cell-selected/);
+  await stampCell.press("Enter"); // The cell's own controls open on request (#5024).
   const paint = boardEditor.getByRole("button", { name: /^Paint village\.tst tile 2 here$/ });
   await expect(paint).toBeVisible();
   await paint.click();

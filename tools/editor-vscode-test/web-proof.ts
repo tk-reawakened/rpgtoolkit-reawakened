@@ -1200,7 +1200,7 @@ async function verifyBoardHistoryPreview(page: Page, expect: Expect, sourcePath:
         if (await board.count() === 0 || !await board.isVisible()) return null;
         const note = frame.getByRole("note").filter({ hasText: "Read only:" });
         if (!(await note.count() > 0 && await note.isVisible())) return { readOnly: false, tile: null, readonlyAttribute: null, readOnlyText: null, brushDisabled: false };
-        const tile = frame.getByRole("textbox", { name: "Tile for column 1, row 1", exact: true });
+        const tile = frame.locator(".tkr-board-cell-row input");
         const tileValue = await tile.count() > 0 ? await tile.inputValue() : null;
         const readOnlyRegion = frame.locator(".tkr-board-readonly");
         const readOnlyText = await readOnlyRegion.count() > 0 ? await readOnlyRegion.textContent() : null;
@@ -1356,16 +1356,20 @@ async function proveNativeNewBoard(
   await proveWizardGroupFromBacking("__tkr_new_project", "New board", ["Boards/Native history board.brd"], tree, readBacking, expect);
   const boardPath = "__tkr_new_project/Boards/Native history board.brd";
   const generatedBytes = await readBacking(boardPath);
-  const boardEditor = await waitForWritableEditorFrame(page, "new board before saving history", "Tile for column 1, row 1");
-  const tileField = boardEditor.getByRole("textbox", { name: "Tile for column 1, row 1", exact: true });
+  const boardEditor = await openProjectFile(page, boardPath, expect, ".tkr-board");
+  const typeTile = async (tile: string): Promise<void> => {
+    await boardEditor.getByRole("img", { name: "The board as the engine draws it", exact: true }).press("Enter");
+    const tileField = boardEditor.getByRole("textbox", { name: "Tile for column 1, row 1", exact: true });
+    await tileField.fill(tile);
+    await tileField.press("Enter");
+  };
   const savedCellTile = (bytes: Uint8Array): string | null => {
     const parsed = readBoard(new BinaryReader(bytes, boardPath));
     if (!parsed.ok) return null;
     const index = parsed.value.tileMatrix[0];
     return index === undefined ? null : parsed.value.lut[index] ?? null;
   };
-  await tileField.fill("village.tst1");
-  await tileField.press("Enter");
+  await typeTile("village.tst1");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await boardEditor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("All changes saved");
@@ -1373,8 +1377,7 @@ async function proveNativeNewBoard(
   const firstSaved = await readBacking(boardPath);
   expect(firstSaved).not.toEqual(generatedBytes);
 
-  await tileField.fill("village.tst2");
-  await tileField.press("Enter");
+  await typeTile("village.tst2");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await boardEditor.getByRole("button", { name: "Save", exact: true }).click();
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("All changes saved");
@@ -1427,7 +1430,7 @@ async function proveNativeNewBoard(
   await expectNativeHistoryRestorePersisted(historyHost, undoEventsStart, boardPath, readBacking, secondSaved, expect);
   await confirmRecoveryGroupReport(page, expect, "Boards/Native history board.brd");
   const restoredBoard = await openProjectFile(page, boardPath, expect, ".tkr-board");
-  await expect(restoredBoard.getByRole("textbox", { name: "Tile for column 1, row 1", exact: true })).toHaveValue("village.tst2");
+  await expect(restoredBoard.locator(".tkr-board-cell-row input")).toHaveValue("village.tst2");
 }
 
 async function proveNativeBitmapHistory(
@@ -2312,6 +2315,7 @@ async function runBoardBrowserScenario(page: Page, expect: Expect, host: ProofHo
   await expect(first.getByRole("button", { name: "Column 1, row 1: village.tst1" })).toBeVisible();
   expect(await host.readBacking(firstPath)).toEqual(firstBefore);
   const paintFirst = first.getByRole("button", { name: "Paint village.tst tile 2 here" });
+  await first.locator("canvas.tkr-board-canvas").press("Enter"); // The cell's own controls open on request (#5024).
   await expect(paintFirst).toBeEnabled();
   await paintFirst.click();
   await expect(first.getByRole("button", { name: "Column 1, row 1: village.tst2" })).toBeVisible();
@@ -2327,6 +2331,7 @@ async function runBoardBrowserScenario(page: Page, expect: Expect, host: ProofHo
   const retained = second.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source');
   await expect(retained).toHaveAttribute("aria-pressed", "true");
   const paintSecond = second.getByRole("button", { name: "Paint village.tst tile 2 here" });
+  await second.locator("canvas.tkr-board-canvas").press("Enter");
   await expect(paintSecond).toBeEnabled();
   await paintSecond.click();
   await expect(second.getByRole("button", { name: "Column 1, row 1: village.tst2" })).toBeVisible();
