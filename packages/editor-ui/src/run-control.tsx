@@ -129,7 +129,10 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
       if (mounted.current && openForms.current !== form) setRefusal(result.message);
       return result.message;
     }
-    if (mounted.current) setReads((count) => count + 1);
+    if (mounted.current) {
+      setRefusal(null);
+      setReads((count) => count + 1);
+    }
     return null;
   };
   const choose = (name: string): void => {
@@ -185,6 +188,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
 
   const openForm = (initial: LaunchSetup | null): void => {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setRefusal(null);
     setEditing({ initial });
   };
   const closeForm = (outcome: RunSetupOutcome): void => {

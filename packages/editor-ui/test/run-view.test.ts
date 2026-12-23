@@ -469,10 +469,12 @@ test("a run started from the form still passes the host's check after the form h
 });
 
 /** A Run control over a project whose setup file writes wait for `release`, and can be made to fail. */
-async function heldControl(files: Readonly<Record<string, Uint8Array>> = FILES) {
+async function heldControl(files: Readonly<Record<string, Uint8Array>> = FILES, list?: ReturnType<typeof createMemoryPlatformServices>["fs"]["list"]) {
   document.body.replaceChildren();
   const host = createMemoryPlatformServices({ files, capabilities: ["folderWrite", "runGame", "runBoard", "runProgram"] });
-  const launcher = createLauncher({ services: host, workspace: createDocumentWorkspace({ projectId: "memory-project", services: host }) });
+  const real = createLauncher({ services: host, workspace: createDocumentWorkspace({ projectId: "memory-project", services: host }) });
+  const refuseRun: { message: string | null } = { message: null };
+  const launcher: typeof real = { ...real, launch: async (...args) => refuseRun.message === null ? real.launch(...args) : { ok: false, message: refuseRun.message } as Awaited<ReturnType<typeof real.launch>> };
   const state = { writes: 0, fail: false, release: (): void => undefined };
   const fs = new Proxy(host.fs, {
     get(target, key) {
@@ -488,14 +490,14 @@ async function heldControl(files: Readonly<Record<string, Uint8Array>> = FILES) 
   const el = document.createElement("div");
   document.body.append(el);
   let control!: ViewHandle;
-  await act(() => { control = mountRunControl(el, { launcher, fs: host.fs, layout: { projectFolder: "" }, main: MAIN, store: { fs, readOnly: null } }); });
+  await act(() => { control = mountRunControl(el, { launcher, fs: list === undefined ? host.fs : { ...host.fs, list }, layout: { projectFolder: "" }, main: MAIN, store: { fs, readOnly: null } }); });
   const button = (label: string): HTMLButtonElement => {
     const found = [...el.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent) === label);
     ok(found, `missing button: ${label}`);
     return found;
   };
   const press = async (label: string): Promise<void> => { await act(() => { button(label).click(); }); };
-  return { el, host, state, button, press, dispose: () => act(() => { control.dispose(); }) };
+  return { el, host, state, refuseRun, button, press, dispose: () => act(() => { control.dispose(); }) };
 }
 const setupFile = (...configurations: readonly object[]): Readonly<Record<string, Uint8Array>> =>
   ({ ...FILES, [LAUNCH_SETUPS_PATH]: new TextEncoder().encode(JSON.stringify({ version: 1, configurations })) });
@@ -512,12 +514,19 @@ test("each run setup action says the true reason it is off (#5293)", async () =>
   await c.press("Save");
   await until(() => c.state.writes === 1);
   for (const label of ["Save", "Save and run", "Run once", "Delete"]) equal(c.button(label).title, "Saving setup", label);
-  c.state.fail = true;
   c.state.release();
-  await until(() => c.button("Save").disabled === false);
-  c.state.fail = false;
+  await until(() => c.el.querySelector('[role="dialog"]') === null);
+  await c.dispose();
+});
+
+test("deleting a run setup is named as the reason the other actions wait (#5293)", async () => {
+  const c = await heldControl(setupFile({ name: "Start", kind: "game" }));
+  await until(() => c.el.querySelectorAll('select[aria-label="Run setup"] option').length === 3);
+  await choose(c.el.querySelector<HTMLSelectElement>('select[aria-label="Run setup"]')!, "Start");
+  await c.press("Edit Start");
+  await until(() => !c.button("Save and run").disabled);
   await c.press("Delete");
-  await until(() => c.state.writes === 2);
+  await until(() => c.state.writes === 1);
   for (const label of ["Save", "Save and run", "Run once", "Delete"]) equal(c.button(label).title, "Deleting setup", label);
   c.state.release();
   await until(() => c.el.querySelector('[role="dialog"]') === null);
@@ -549,11 +558,46 @@ test("a save that fails after Cancel is reported in the header (#5293)", async (
   await c.press("Save");
   await until(() => c.state.writes === 1);
   await c.press("Cancel");
-  equal(c.el.querySelector('[role="alert"]'), null);
+  ok(c.el.querySelector('[role="alert"]') === null);
   c.state.fail = true;
   c.state.release();
   await until(() => c.el.querySelector('[role="alert"]') !== null);
   match(c.el.querySelector('[role="alert"]')!.textContent ?? "", /The disk is full/);
+  await c.press("New run setup");
+  ok(c.el.querySelector('[role="alert"]') === null, "opening the form again answers the message");
+  await c.dispose();
+});
+
+test("a setup keeps its own game when it is saved before the project is listed (#5293)", async () => {
+  const c = await heldControl(setupFile({ name: "Second", kind: "game", main: "Main/other.gam" }), async () => ({ ok: false, error: { code: "io-error", message: "gone" } }) as never);
+  await until(() => c.el.querySelectorAll('select[aria-label="Run setup"] option').length === 3);
+  await choose(c.el.querySelector<HTMLSelectElement>('select[aria-label="Run setup"]')!, "Second");
+  await c.press("Edit Second");
+  await until(() => c.button("Run once").title === "Project files unavailable");
+  await c.press("Save");
+  await until(() => c.state.writes === 1);
+  c.state.release();
+  await until(() => c.el.querySelector('[role="dialog"]') === null);
+  deepEqual(JSON.parse(new TextDecoder().decode(c.host.bytesOf(LAUNCH_SETUPS_PATH)!)).configurations, [{ name: "Second", kind: "game", main: "Main/other.gam" }]);
+  await c.dispose();
+});
+
+test("a setup saved by a refused Save and run can be saved again under a new name (#5293)", async () => {
+  const c = await heldControl();
+  await c.press("New run setup");
+  await type(labelled<HTMLInputElement>(c.el, "Setup name", "input"), "First");
+  await until(() => !c.button("Save and run").disabled);
+  c.refuseRun.message = "The player is not available.";
+  await c.press("Save and run");
+  await until(() => c.state.writes === 1);
+  c.state.release();
+  await until(() => c.el.textContent!.includes("The player is not available."));
+  await type(labelled<HTMLInputElement>(c.el, "Setup name", "input"), "Second");
+  await c.press("Save");
+  await until(() => c.state.writes === 2);
+  c.state.release();
+  await until(() => c.el.querySelector('[role="dialog"]') === null);
+  deepEqual(JSON.parse(new TextDecoder().decode(c.host.bytesOf(LAUNCH_SETUPS_PATH)!)).configurations, [{ name: "Second", kind: "game" }]);
   await c.dispose();
 });
 

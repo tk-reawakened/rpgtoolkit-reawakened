@@ -99,8 +99,7 @@ function filesOf(groups: readonly GameGroup[], kind: GameGroup["kind"], extensio
   return (groups.find((group) => group.kind === kind)?.files ?? []).map((file) => file.path).filter((path) => path.toLowerCase().endsWith(extension));
 }
 
-/** Every saved main (`.gam`) file anywhere in the project, sorted; a folder that cannot be listed is skipped. */
-/** The project's main files, or `null` when the project folder itself cannot be listed. */
+/** Every saved main (`.gam`) file in the project, sorted, skipping a folder that cannot be listed; `null` when the project folder itself cannot. */
 async function listMains(fs: Pick<FileSystemService, "list">): Promise<string[] | null> {
   const mains: string[] = [];
   const pending = [""];
@@ -275,6 +274,8 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const [listFailed, setListFailed] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const mounted = useRef(true);
+  /** The name this form's setup has in the file now; a save that is followed by a refused run changes it while the form stays open. */
+  const savedName = useRef(initial?.name ?? null);
   const focusIntent = useRef<RunFocusIntent | null>(null);
   const focusIntentHandedOff = useRef(false);
   useEffect(() => () => {
@@ -367,7 +368,9 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
         : { kind: "program", ...base, program: chosenProgram, fixture: { id: fixtureId, ...fixtureFields() } };
   /** The setup as saved: the main file only when the project has a choice of them, so the setup follows the open game (D8.7). */
   const setupOf = (setupName: string): LaunchSetup => {
-    const own = { name: setupName, ...(choices.mains.length > 1 ? { main: chosenMain } : {}) };
+    // Until the project is listed, the setup keeps the game it already names.
+    const keptMain = choices === NO_CHOICES ? initial?.main : choices.mains.length > 1 ? chosenMain : undefined;
+    const own = { name: setupName, ...(keptMain === undefined ? {} : { main: keptMain }) };
     if (activeTab === "board") return { ...own, kind: "board", start: { board: chosenBoard, ...boardAt }, party: [...boardParty], ...(boardSeed === "" ? {} : { seed: Number(boardSeed) }) };
     if (activeTab === "program") return { ...own, kind: "program", program: chosenProgram, fixture: fixtureFields() };
     return { ...own, kind: "game" };
@@ -381,7 +384,8 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     setRefusal(null);
     let problem: string | null;
     try {
-      problem = await onSave(setupOf(trimmed), initial?.name ?? null);
+      problem = await onSave(setupOf(trimmed), savedName.current);
+      if (problem === null) savedName.current = trimmed;
     } catch (error) {
       intent?.dispose();
       if (mounted.current) {
@@ -404,11 +408,17 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     if (onDelete === undefined || initial === null) return;
     setBusy("deleting");
     setRefusal(null);
-    const problem = await onDelete(initial.name);
+    const removed = savedName.current ?? initial.name;
+    let problem: string | null;
+    try {
+      problem = await onDelete(removed);
+    } catch (error) {
+      problem = error instanceof Error ? error.message : String(error);
+    }
     if (!mounted.current) return;
     setBusy(null);
     if (problem !== null) setRefusal(problem);
-    else onDone?.({ kind: "deleted", setup: initial.name });
+    else onDone?.({ kind: "deleted", setup: removed });
   };
 
   const section = (kind: LaunchKind, facts: readonly string[], body: ComponentChildren) => {
