@@ -98,7 +98,10 @@ export function NewBoardView({ initial, templates, describeTemplate, onCreate, o
     if (problems.length > 0 || busy || describing) return;
     setBusy(true);
     setFailure(null);
-    void onCreate(typed).then((result) => { if (!result.ok) setFailure(result.message); }).finally(() => setBusy(false));
+    void onCreate(typed).then(
+      (result) => { if (!result.ok) setFailure(result.message); },
+      (error: unknown) => setFailure(error instanceof Error ? error.message : String(error)),
+    ).finally(() => setBusy(false));
   };
 
   const field = (id: string, label: string, field: keyof NewBoardSettings, control: preact.ComponentChildren) => (
