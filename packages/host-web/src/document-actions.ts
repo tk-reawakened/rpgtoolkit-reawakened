@@ -11,7 +11,7 @@ export interface ShownWorkbench {
 }
 
 export interface DocumentActionsHost {
-  /** The workbench on screen. An action that finishes after another has replaced it says nothing. */
+  /** The workbench on screen. What an action did after another has replaced it goes only to the output log. */
   current(): ShownWorkbench | null;
   report(message: string, severity: MessageSeverity): void;
   recordOutput(message: string, severity: MessageSeverity): void;
@@ -39,14 +39,21 @@ const error = (message: string): ActionMessage => ({ message, severity: "error" 
 
 export function createDocumentActions(host: DocumentActionsHost): DocumentActions {
   const still = (shown: ShownWorkbench): boolean => host.current() === shown;
-  const failed = (shown: ShownWorkbench) => (cause: unknown): void => { if (still(shown)) host.failed(cause); };
+  const failed = (shown: ShownWorkbench) => (cause: unknown): void => {
+    if (still(shown)) host.failed(cause);
+    else host.recordOutput(cause instanceof Error ? cause.message : String(cause), "error");
+  };
 
   const activeCommand = (action: (shown: ShownWorkbench, document: AnyDocument) => Promise<ActionMessage | null> | ActionMessage | null): () => void => () => {
     const shown = host.current();
     const active = shown?.workbench.activeDocument() ?? null;
     if (shown === null || active === null) return;
     void Promise.resolve(action(shown, active))
-      .then((result) => { if (result !== null && still(shown)) host.report(result.message, result.severity); })
+      .then((result) => {
+        if (result === null) return;
+        if (still(shown)) host.report(result.message, result.severity);
+        else host.recordOutput(result.message, result.severity);
+      })
       .catch(failed(shown));
   };
 
@@ -71,22 +78,24 @@ export function createDocumentActions(host: DocumentActionsHost): DocumentAction
     if (sourceView === null || sourceView.document !== active) return error("The active document view is no longer available.");
     const saved = await shown.project.workspace.saveAs(active);
     if (!saved.ok) return saved.reason === "cancelled" ? null : error(saved.failure.message);
-    if (!still(shown)) return null;
+    const copied = `${shown.project.project.name}: ${saved.document.identity.path} (saved as a copy of ${active.identity.path}).`;
+    if (!still(shown)) return info(copied);
     const sourceClosed = saved.document === active
       ? { closed: true }
       : await sourceView.close();
-    if (!still(shown)) return null;
+    if (!still(shown)) return info(copied);
     const openProblem = await shown.workbench.openDocument(saved.document);
-    if (openProblem !== null) return error(openProblem);
+    if (openProblem !== null) return error(`${copied} Not opened: ${openProblem}`);
     const sourceNotice = sourceClosed.closed ? "" : ` The source ${active.identity.path} remains open.`;
-    return info(`${shown.project.project.name}: ${saved.document.identity.path} (saved as a copy of ${active.identity.path}).${sourceNotice}`);
+    return info(`${copied}${sourceNotice}`);
   });
   const saveAll = (): void => {
     const shown = host.current();
     if (shown === null) return;
     void shown.project.workspace.saveAll().then((results) => {
-      if (!still(shown)) return;
+      const showing = still(shown);
       if (results.length === 0) {
+        if (!showing) return;
         host.report("Nothing to save.", "warning");
         return;
       }
@@ -99,6 +108,7 @@ export function createDocumentActions(host: DocumentActionsHost): DocumentAction
           host.recordOutput(result.failure.message, "error");
         }
       }
+      if (!showing) return;
       const savedCount = results.length - failedCount;
       host.report(
         failedCount === 0
@@ -119,11 +129,14 @@ export function createDocumentActions(host: DocumentActionsHost): DocumentAction
     if (shown === null || view === null) return;
     const active = view.document;
     void view.close().then((closed) => {
-      if (!still(shown)) return;
       if (!closed.closed) {
-        if (closed.reason !== "cancelled") host.report(`${active.identity.path} is still open: ${closed.failure.message}`, "warning");
+        if (closed.reason === "cancelled") return;
+        const message = `${active.identity.path} is still open: ${closed.failure.message}`;
+        if (still(shown)) host.report(message, "warning");
+        else host.recordOutput(message, "warning");
         return;
       }
+      if (!still(shown)) return;
       host.closed?.(shown);
       if (shown.workbench.activeDocument() === null) host.report("No document open.", "info");
     }).catch(failed(shown));

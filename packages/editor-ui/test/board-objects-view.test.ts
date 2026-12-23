@@ -554,9 +554,29 @@ test("a created file is named and kept when the placement changed before the hos
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
   equal(s.doc.getSnapshot().programs[0]?.program, "sample.prg");
   const status = s.root.querySelector('[role="status"]')?.textContent ?? "";
-  ok(status.includes("late-link.prg"));
-  ok(status.includes("was not attached"));
-  ok(status.includes("remains in the project"));
+  equal(status, "late-link.prg created · Not attached · Placement changed · Choose that file");
+});
+
+test("a created file the board refuses is to be chosen, not made again (#5322)", async () => {
+  const s = await setup("programs");
+  const notices: string[] = [];
+  const apply = s.doc.apply.bind(s.doc);
+  const navigation: Navigation = {
+    open: async () => null, pickAsset: async () => null, reportNotice: (text) => notices.push(text),
+    referenceCreation: {
+      kinds: ["programs"],
+      create: async () => {
+        s.doc.apply = () => ({ ok: false, rejection: { reason: "invalid", message: "Edit out of date · Try again" } });
+        return { created: true, reference: "late-link.prg" };
+      },
+    },
+  };
+  s.renderView("programs", 0, navigation);
+  await click(s.root, "New program");
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  s.doc.apply = apply;
+  deepEqual(notices, ["late-link.prg created · Not attached · Edit out of date · Choose that file"]);
+  equal(s.root.querySelector('[role="status"]')?.textContent, notices[0]);
 });
 
 test("a cancelled creation attaches nothing and reports the host's reason", async () => {

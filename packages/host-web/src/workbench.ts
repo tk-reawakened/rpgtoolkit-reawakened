@@ -961,14 +961,14 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const result = await tree.open(path);
     if (result.ok && result.via === "document") {
       const problem = await show(result.document);
-      if (problem !== null) throw new Error(`Could not open ${path}: ${problem}`);
+      if (problem !== null) throw new Error(`Could not open ${path}: ${problem}`, { cause: problem });
     } else if (result.ok && result.via === "viewer") {
       showImageViewer(result.path);
     } else if (result.ok && result.via === "audio") {
       await showAudioPlayer(result.path);
     } else if (!result.ok) {
       const message = "message" in result.error ? result.error.message : result.error.error.message;
-      throw new Error(`Could not open ${path}: ${message}`);
+      throw new Error(`Could not open ${path}: ${message}`, { cause: message });
     }
   };
   /** What the tileset browser's "edit source" asks for: the file in a tab at its tile, or why it did not open. */
@@ -1008,8 +1008,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     return reason === null ? platformOk(undefined) : platformError("io-error", `${imported.value} was created but could not be opened: ${reason}`);
   };
 
-  const tell = (message: string): Promise<unknown> =>
-    services.dialogs.ask({ message, detail: "Nothing else was changed.", choices: [{ id: "ok", label: "OK" }], cancel: "ok" });
+  /** Say why something did not happen. Another project may be on screen once this one has closed, so then it goes to the output log. */
+  const tell = async (message: string): Promise<void> => {
+    if (disposed) outputLog.append({ text: `${project.project.name}: ${message}`, severity: "warning", source: "Editor" });
+    else await services.dialogs.ask({ message, detail: "Nothing else was changed.", choices: [{ id: "ok", label: "OK" }], cancel: "ok" });
+  };
 
   let closeScripts: (() => void) | null = null;
   let scriptsBusy = false;
@@ -1292,13 +1295,18 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
 
   /** Opens a file that New has just written. The file stays when that fails, so say so: nothing was rolled back. */
   const openCreated = async (path: string): Promise<void> => {
+    // Opening does not need the list, so a list that cannot be read must not stop it.
+    await tree.refresh().catch(() => undefined);
+    if (disposed) return;
     try {
-      await tree.refresh();
       await openPath(path);
     } catch (error) {
+      if (disposed) return;
+      // The title already names the file, so give only the reason.
+      const reason = error instanceof Error ? typeof error.cause === "string" ? error.cause : error.message : String(error);
       await services.dialogs.ask({
         message: `${path} saved · Not opened`,
-        detail: `${error instanceof Error ? error.message : String(error)} Open it from Files.`,
+        detail: `Open it from Files. ${reason}`,
         choices: [{ id: "ok", label: "OK" }],
         cancel: "ok",
       });
@@ -1364,9 +1372,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
 
   const newProgram = async (): Promise<string | null> => {
+    if (disposed) return null;
     await tell("New program checks for an existing path before writing. If another application creates the same path after that check, the write may replace that file.");
+    if (disposed) return null;
     const chosen = await services.dialogs.pickSavePath({ document: "the new program", suggested: await suggestProgramPath(services.fs, projectLayout) });
-    if (chosen === null) return null;
+    if (chosen === null || disposed) return null;
     const preferences = createPreferences({ settings: services.settings, projectLayer: services.capabilities.has("folderWrite") });
     await preferences.refresh();
     const { headerTemplate } = programPreferencesFrom(preferences.getSnapshot());
@@ -1382,7 +1392,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
 
   const newAnimation = async (): Promise<string | null> => {
     const path = await services.dialogs.pickSavePath({ document: "the new animation", suggested: "Misc/new-animation.anm" });
-    if (path === null) return null;
+    if (path === null || disposed) return null;
     const result = await createAnimationFile(webCheckpointEnvironment(project), path);
     if (!result.ok) { await tell(result.error.message); return null; }
     if (result.value.files.some((file) => file.status !== "written")) { await tell("Animation creation stopped. Open Project recovery to review and retry."); return null; }
@@ -1391,9 +1401,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
   const newFont = async (): Promise<string | null> => {
     const ownerLayout = await activeAssetLayout();
+    if (disposed) return null;
     await tell("New font checks for an existing path before writing. If another application creates the same path after that check, the write may replace that file.");
+    if (disposed) return null;
     const chosen = await services.dialogs.pickSavePath({ document: "the new font", suggested: await suggestFontPath(services.fs, ownerLayout) });
-    if (chosen === null) return null;
+    if (chosen === null || disposed) return null;
     const result = await createFontFile(services.fs, chosen, ownerLayout);
     if (!result.ok) {
       await tell(result.message);
@@ -1405,9 +1417,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
 
   const newAnimatedTile = async (): Promise<string | null> => {
     const ownerLayout = await activeAssetLayout();
+    if (disposed) return null;
     await tell("New animated tile checks for an existing path before writing. If another application creates the same path after that check, the write may replace that file.");
+    if (disposed) return null;
     const chosen = await services.dialogs.pickSavePath({ document: "the new animated tile", suggested: await suggestTileAnimationPath(services.fs, ownerLayout) });
-    if (chosen === null) return null;
+    if (chosen === null || disposed) return null;
     const result = await createTileAnimationFile(services.fs, chosen, ownerLayout);
     if (!result.ok) {
       await tell(result.message);

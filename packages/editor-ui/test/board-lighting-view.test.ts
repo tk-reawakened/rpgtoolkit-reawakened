@@ -53,7 +53,7 @@ interface Setup {
 /** Every mounted pane, unmounted after each test so an open review in one test cannot answer another test's Escape. */
 const mounted: HTMLElement[] = [];
 
-async function setup(): Promise<Setup> {
+async function setup(onEdited: () => void = () => undefined): Promise<Setup> {
   const built = buildNewBoard({ name: "lighting", coordSystem: "2d", pixelCoordinates: false, width: 4, height: 3, layers: 2, backgroundImage: "", template: null });
   if (!built.ok) throw new Error(built.message);
   const host = createMemoryPlatformServices({ files: { [PATH]: built.bytes } });
@@ -82,7 +82,7 @@ async function setup(): Promise<Setup> {
   mounted.push(root);
   const Harness = (): preact.JSX.Element => {
     const [ui, setUi] = useState<ShadeUi>(INITIAL_SHADE_UI);
-    const board = useBoardSubmit(view, () => undefined, pendingEdits, "Edit lights and shading");
+    const board = useBoardSubmit(view, onEdited, pendingEdits, "Edit lights and shading");
     return createElement(BoardLightingView, { doc: view, disabled: false, ui, onUi: setUi, board }) as preact.JSX.Element;
   };
   const renderView = (): void => {
@@ -279,7 +279,7 @@ test("Apply is refused by the document when another editor changed the light or 
     await press(s.root, "Apply conversion of Light 1 to shading");
     equal(fingerprint(s.doc), afterOther, `a stale Apply after a ${name} edit stores nothing`);
     equal(s.doc.getSnapshot().lights.length, 1, "the other editor's light is still there");
-    ok(/Edit out of date · Try again/.test(s.root.querySelector('[role="alert"]')?.textContent ?? ""), `${name}: the refusal is explained`);
+    ok(/^Board unchanged · Edit out of date · Try again$/.test(s.root.querySelector('[role="alert"]')?.textContent ?? ""), `${name}: the refusal is explained`);
     equal(review(s.root), null);
   }
 });
@@ -392,4 +392,11 @@ test("two open reviews in two panes: Escape answers only the active one, and nev
   await act(() => { lightingB.open = true; });
   equal(review(b.root), null, "reopening the panel finds no review: Escape closed it");
   deepEqual([fingerprint(a.doc), fingerprint(b.doc)], fingerprints, "no pane stored anything");
+});
+
+test("a failure after an edit was applied does not say that the board is unchanged (#5322)", async () => {
+  const s = await setup(() => { throw new Error("The host went away."); });
+  await click(s.root, "Add spotlight");
+  equal(s.doc.getSnapshot().lights.length, 1);
+  equal(s.root.querySelector('[role="alert"]')?.textContent, "The host went away.");
 });

@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { BinaryReader, readBoard } from "@tk-reawakened/core";
-import { asksBeforeCreating, createPreferences, DEFAULT_EDITOR_PREFERENCES, newBoardSettingsFrom } from "@tk-reawakened/editor-model";
+import { asksBeforeCreating, createPreferences, createSessionMessageLog, DEFAULT_EDITOR_PREFERENCES, newBoardSettingsFrom } from "@tk-reawakened/editor-model";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { DialogQuestion, DialogService } from "@tk-reawakened/platform-services";
 import { MemoryDirectory, type WriteControl } from "../conformance/memory-directory.ts";
@@ -132,7 +132,7 @@ test("a new file that cannot be opened is reported as saved, for the board quest
   bench.tree.open = async () => { throw new Error("The folder went away."); };
   const reported = (path: string): void => {
     equal(dialogs.asked.at(-1), `${path} saved · Not opened`);
-    equal(dialogs.details.at(-1), "The folder went away. Open it from Files.");
+    equal(dialogs.details.at(-1), "Open it from Files. The folder went away.");
     ok(root.read(path) !== null, "the file is kept");
   };
 
@@ -156,6 +156,81 @@ test("a new file that cannot be opened is reported as saved, for the board quest
   bench.tree.open = open;
   ok((await bench.tree.open("Boards/meadow.brd")).ok, "it opens from Files");
   bench.dispose();
+});
+
+test("a new file opens without its list, names itself once when it does not, and says nothing after the project closed (#5332)", async () => {
+  const { web, element, dialogs } = project();
+  let bench!: ReturnType<typeof createWorkbench>;
+  await act(() => { bench = createWorkbench(web, element); });
+  await settle(act);
+  const refresh = bench.tree.refresh;
+  const open = bench.tree.open;
+  dialogs.savePath = "Prg/one.prg";
+  bench.tree.refresh = async () => { throw new Error("The list went away."); };
+  await act(async () => { await bench.newProgram(); });
+  ok(bench.tabs.getSnapshot().tabs.some((tab) => tab.path === "Prg/one.prg"), "the file opens although the list could not be read");
+  bench.tree.refresh = refresh;
+
+  dialogs.savePath = "Prg/two.prg";
+  bench.tree.open = async () => ({ ok: false, error: { code: "io-error", message: "It is locked." } }) as never;
+  await bench.newProgram();
+  equal(dialogs.asked.at(-1), "Prg/two.prg saved · Not opened");
+  equal(dialogs.details.at(-1), "Open it from Files. It is locked.");
+
+  dialogs.savePath = "Prg/three.prg";
+  let asked = 0;
+  bench.tree.open = async () => { bench.dispose(); asked = dialogs.asked.length; throw new Error("The project closed."); };
+  await bench.newProgram();
+  ok(asked > 0);
+  equal(dialogs.asked.length, asked, "nobody is told about a project that has closed");
+  bench.tree.open = open;
+});
+
+test("a New whose project has closed asks nothing, writes nothing, and logs a late refusal (#5332)", async () => {
+  const { web, element, dialogs, root } = project();
+  const outputLog = createSessionMessageLog();
+  let bench!: ReturnType<typeof createWorkbench>;
+  await act(() => { bench = createWorkbench(web, element, { outputLog }); });
+  await settle(act);
+  const logged = (): string[] => outputLog.getSnapshot().map((entry) => entry.text);
+  dialogs.savePath = "Prg/four.txt";
+  await bench.newProgram();
+  const refusal = dialogs.asked.at(-1)!;
+  deepEqual(logged(), []);
+
+  // It closes while the name is being asked: the answer is for a project that has gone.
+  let picks = 0;
+  dialogs.pickSavePath = async () => { picks += 1; bench.dispose(); return "Prg/four.prg"; };
+  equal(await bench.newProgram(), null);
+  equal(root.read("Prg/four.prg"), null);
+  const asked = dialogs.asked.length;
+  for (const create of [bench.newProgram, bench.newFont, bench.newAnimatedTile]) equal(await create(), null);
+  equal(picks, 1);
+  equal(dialogs.asked.length, asked);
+  deepEqual(logged(), []);
+
+  // It closes while the notice is read: no name is asked for.
+  const third = project();
+  await act(() => { bench = createWorkbench(third.web, third.element, { outputLog }); });
+  await settle(act);
+  third.dialogs.pickSavePath = async () => { picks += 1; return null; };
+  third.dialogs.ask = async (question) => { bench.dispose(); return question.cancel; };
+  equal(await bench.newProgram(), null);
+  equal(picks, 1);
+
+  // It closes while the file is being made: the refusal is logged with the project's name.
+  const second = project();
+  await act(() => { bench = createWorkbench(second.web, second.element, { outputLog }); });
+  await settle(act);
+  second.dialogs.savePath = "Prg/four.txt";
+  const get = second.web.services.settings.get;
+  second.dialogs.pickSavePath = async () => {
+    second.web.services.settings.get = (...args) => { bench.dispose(); return get(...args); };
+    return "Prg/four.txt";
+  };
+  equal(await bench.newProgram(), null);
+  ok(!second.dialogs.asked.includes(refusal));
+  deepEqual(logged(), [`New board: ${refusal}`]);
 });
 
 test("with the dialog switched off the next board is made from the remembered choices, with a free name", async () => {

@@ -4,6 +4,7 @@ import { vscodeSceneInputCheck } from "./scene-input-state.ts";
 import { createVscodeServices } from "./services.ts";
 import { revalidateVscodeNativeRegionBrushCreation } from "./native-region-brush-recovery.ts";
 import { checkpointCurationPaths, checkpointCurationRoute } from "./history-command.ts";
+import { openCreated } from "./open-created.ts";
 
 export function registerAnimationCommands(
   context: vscode.ExtensionContext,
@@ -47,7 +48,8 @@ export function registerAnimationCommands(
     const result = await createAnimationFile(selected.env, path);
     if (!result.ok) { await vscode.window.showErrorMessage(result.error.message); return; }
     if (result.value.files.some((file) => file.status !== "written")) { await vscode.window.showErrorMessage("Creation stopped. Run TK Reawakened: Project recovery to retry."); return; }
-    await vscode.commands.executeCommand("vscode.open", vscode.Uri.joinPath(selected.root, ...result.value.files[0]!.path.split("/")));
+    const created = result.value.files[0]!.path;
+    await openCreated(created, () => vscode.commands.executeCommand("vscode.open", vscode.Uri.joinPath(selected.root, ...created.split("/"))), (message) => vscode.window.showErrorMessage(message));
   }));
   context.subscriptions.push(vscode.commands.registerCommand("tkr.animationRecovery", async () => {
     const selected = await environment(); if (selected === null) return;
