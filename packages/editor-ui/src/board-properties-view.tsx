@@ -70,6 +70,11 @@ export interface BoardPropertiesViewProps {
   readonly onPreview?: (appearance: BoardSettingsAppearance | null) => void;
 }
 
+/** Why this board cannot be made the game's first one now, or `true`. */
+export function setInitialReason(state: { readonly disabled: boolean; readonly saving: boolean; readonly hasGame: boolean; readonly open: boolean }): true | string {
+  return !state.hasGame ? "No editable game" : state.disabled ? "Board not editable" : state.saving ? "Save in progress" : state.open || "Open settings first";
+}
+
 export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onChooseStart, onSetStart, pendingEdits, audition, isLive, open, onOpen, onPreview }: BoardPropertiesViewProps) {
   const submitted = useRef(createEditTracker());
   useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
@@ -266,7 +271,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     editable: !disabled && !saving && open !== false && !gated,
     canDiscard: dirtyDraft && !saving,
     canReturn,
-    canSetInitial: !disabled && !saving && navigation?.setInitialBoard !== undefined && open !== false,
+    canSetInitial: setInitialReason({ disabled, saving, hasGame: navigation?.setInitialBoard !== undefined, open: open !== false }),
     confirming: confirmInitial,
     openReferenceEnabled: navigation?.open === undefined ? "This host cannot open referenced files." : true,
     backgroundPicker: navigation?.pickAsset === undefined ? "This host has no picture picker; type the reference instead."

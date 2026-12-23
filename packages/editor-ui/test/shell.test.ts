@@ -1331,6 +1331,18 @@ test("Ctrl+P opens file search, closes it again and returns the focus (#5266)", 
     equal(palette() === null, true, "the same keys close it");
     ok(document.activeElement === invoker, "and the focus goes back");
   }
+  // A search for symbols or commands goes to the files instead of closing (#5306).
+  for (const prefix of ["#", ">"]) {
+    await key(invoker, "p", { ctrlKey: true });
+    const search = palette()!.querySelector("input")!;
+    await act(() => { search.value = `${prefix}x`; search.dispatchEvent(new Event("input", { bubbles: true })); });
+    await key(search, "p", { ctrlKey: true });
+    equal(palette()?.querySelector("input")?.value, "", prefix);
+    ok(palette()!.textContent!.includes("Boards/village.brd"));
+    await key(search, "p", { ctrlKey: true });
+    equal(palette() === null, true);
+    ok(document.activeElement === invoker);
+  }
   await key(invoker, "p", { ctrlKey: true, altKey: true });
   equal(palette() === null, true, "AltGr combinations are typing, not shortcuts");
 });

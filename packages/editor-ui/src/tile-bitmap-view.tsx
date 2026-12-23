@@ -19,7 +19,7 @@ import {
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
-import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands } from "./document-status.tsx";
+import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands, reloadReason, saveReason } from "./document-status.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
 import type { TileBitmapViewDocument } from "./mount.ts";
@@ -59,10 +59,10 @@ function shadeText(shade: TileShade): string {
  * arrow keys. Only classes and ARIA attributes are used, never a `style` attribute (ADR 0025 decision 6).
  */
 interface TileBitmapCommandContext {
-  readonly canSave: boolean;
+  readonly canSave: true | string;
   readonly canReviewConflict: boolean;
   readonly canKeepConflict: boolean;
-  readonly canReloadConflict: boolean;
+  readonly canReloadConflict: true | string;
   readonly canCancelConflict: boolean;
   readonly canRemoveShade: boolean;
   save(): void;
@@ -76,13 +76,13 @@ interface TileBitmapCommandContext {
 
 const TILE_BITMAP_COMMANDS = defineCommands<TileBitmapCommandContext>([
   { id: "tileBitmap.save", label: "Save", description: "Write this tile bitmap as it is now. Typed size and shade text is applied first; nothing is written when there is nothing new.", category: "File",
-    enabled: (context) => context.canSave || "No saveable changes", run: (context) => context.save() },
+    enabled: (context) => context.canSave, run: (context) => context.save() },
   { id: "tileBitmap.reviewConflict", label: "Review conflict", description: "Show the choices for a tile bitmap that changed on disk while it had unsaved edits.", category: "File",
     enabled: (context) => context.canReviewConflict || "There is no dismissed conflict to review.", run: (context) => context.reviewConflict() },
   { id: "tileBitmap.keepConflict", label: "Keep my version", description: "Answer the disk conflict with the bitmap in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canKeepConflict || "This conflict cannot be answered now.", run: (context) => context.keepConflict() },
   { id: "tileBitmap.reloadConflict", label: "Use the version on disk", description: "Replace the bitmap in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReloadConflict || "Reload unavailable here", run: (context) => context.reloadConflict() },
+    enabled: (context) => context.canReloadConflict, run: (context) => context.reloadConflict() },
   { id: "tileBitmap.cancelConflict", label: "Cancel", description: "Hide the conflict choices. Both versions stay as they are.", category: "File",
     enabled: (context) => context.canCancelConflict || "The conflict is already being answered.", run: (context) => context.cancelConflict() },
   { id: "tileBitmap.removeShade", label: "Remove shade", description: "Clear the selected tile's shade colour as one undoable edit. Nothing is saved until Save.", category: "Edit",
@@ -382,10 +382,10 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
         : `${brush.label} is chosen, but it is not a single tile.`;
 
   const commands = useEditorCommands(TILE_BITMAP_COMMANDS, {
-    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null && (snapshot.dirty || unsentSize || unsentTile || unsentShade),
+    canSave: saveReason({ readOnly, saving: savePending || snapshot.saving, conflict: conflict !== null, dirty: snapshot.dirty || unsentSize || unsentTile || unsentShade }),
     canReviewConflict: conflict !== null && dismissed,
     canKeepConflict: conflict !== null && !dismissed && !resolving && !readOnly,
-    canReloadConflict: conflict !== null && !dismissed && !resolving && capabilities.has("conflictReload") && conflict.externalTitle !== null,
+    canReloadConflict: reloadReason({ conflict: conflict, dismissed: dismissed, busy: resolving, canReload: capabilities.has("conflictReload") }),
     canCancelConflict: conflict !== null && !dismissed && !resolving,
     canRemoveShade: !(shade.r === 0 && shade.g === 0 && shade.b === 0),
     save: () => {
