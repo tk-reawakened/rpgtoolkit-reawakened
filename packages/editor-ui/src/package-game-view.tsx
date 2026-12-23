@@ -155,7 +155,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
       />
       <details>
         <summary>Package exclusions</summary>
-        <ul><li>Saved games</li><li>Other main files</li><li>Editor-only files</li><li>Test-only programs</li><li>Editor history</li></ul>
+        <ul><li>Saved games</li><li>Other main files</li><li>Editor source files</li><li>Test-only programs</li><li>Editor history</li></ul>
       </details>
       <ul class="tkr-files-package-facts">
         <li>Saved files only</li>
@@ -172,6 +172,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
           <p>Game package: <code>{prepared.package.fileName}</code></p>
           <p>Install descriptor: <code>{prepared.descriptor.fileName}</code></p>
           <p>Check every file</p>
+          <p>May include links</p>
           <details>
             <summary>File inventory</summary>
             <h4>Included</h4>

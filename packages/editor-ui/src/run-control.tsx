@@ -37,7 +37,7 @@ interface RunControlCommandContext {
 
 const RUN_CONTROL_COMMANDS = defineCommands<RunControlCommandContext>([
   { id: "runControl.run", label: "Run", description: "Save accepted edits, then start what the chooser names: the game from its start-up, or the chosen run setup.", category: "Run",
-    enabled: (context) => context.runReason ?? (context.canRun || "A run is already being prepared."), run: (context) => context.run() },
+    enabled: (context) => context.runReason ?? (context.canRun || "Run in progress"), run: (context) => context.run() },
   { id: "runControl.editSetup", label: "Edit run setup…", description: "Open the run-setup form for the chosen setup, or for a new one when the game start-up is chosen.", category: "Run",
     run: (context) => context.editSetup() },
   { id: "runControl.stop", label: "Stop", description: "End the run in progress.", category: "Run",
