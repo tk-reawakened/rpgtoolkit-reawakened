@@ -37,7 +37,7 @@ interface RunControlCommandContext {
 
 const RUN_CONTROL_COMMANDS = defineCommands<RunControlCommandContext>([
   { id: "runControl.run", label: "Run", description: "Save accepted edits, then start what the chooser names: the game from its start-up, or the chosen run setup.", category: "Run",
-    enabled: (context) => context.runReason ?? (context.canRun || "A run is already being prepared."), run: (context) => context.run() },
+    enabled: (context) => context.runReason ?? (context.canRun || "Run in progress"), run: (context) => context.run() },
   { id: "runControl.editSetup", label: "Edit run setup…", description: "Open the run-setup form for the chosen setup, or for a new one when the game start-up is chosen.", category: "Run",
     run: (context) => context.editSetup() },
   { id: "runControl.stop", label: "Stop", description: "End the run in progress.", category: "Run",
@@ -118,6 +118,12 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
     return () => listener.dispose();
   }, [run]);
 
+  /** A save or deletion can finish after its form was cancelled, so the write itself refreshes the list, not the form. */
+  const written = (result: { readonly ok: true } | { readonly ok: false; readonly message: string }): string | null => {
+    if (!result.ok) return result.message;
+    if (mounted.current) setReads((count) => count + 1);
+    return null;
+  };
   const choose = (name: string): void => {
     setSelected(name);
     memory?.set(name === GAME ? null : name);
@@ -141,7 +147,7 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
       const open = main ?? await firstMain(fs);
       if (open === null) {
         intent.dispose();
-        if (mounted.current) { setBusy(false); setRefusal("This project has no main (.gam) file."); }
+        if (mounted.current) { setBusy(false); setRefusal("No main file"); }
         return;
       }
       const outcome = await launcher.launch(setup === null
@@ -182,7 +188,6 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
       if (outcome.setup !== null) choose(outcome.setup);
       started(outcome.handle);
     }
-    if (outcome.kind !== "cancelled") setReads((count) => count + 1);
   };
 
   const running = run !== null && status !== null && status.state !== "ended" && status.state !== "failed";
@@ -269,12 +274,10 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
               {...(store === undefined ? {} : {
                 store,
                 onSave: async (saved: LaunchSetup, replacing: string | null) => {
-                  const result = await saveLaunchSetup(store.fs, saved, replacing ?? undefined);
-                  return result.ok ? null : result.message;
+                  return written(await saveLaunchSetup(store.fs, saved, replacing ?? undefined));
                 },
                 onDelete: async (name: string) => {
-                  const result = await deleteLaunchSetup(store.fs, name);
-                  return result.ok ? null : result.message;
+                  return written(await deleteLaunchSetup(store.fs, name));
                 },
               })}
               onDone={closeForm}

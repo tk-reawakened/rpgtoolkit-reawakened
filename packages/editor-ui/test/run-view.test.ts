@@ -232,7 +232,7 @@ test("Test board requires a party and preserves selection order with the first m
   equal(labelled<HTMLSelectElement>(section, "Board", "select").value, "Boards/village.brd");
   const runButton = launchButton(el, "Test board");
   equal(runButton.disabled, true);
-  equal(section.querySelector(".tkr-run-unavailable")?.textContent, "Choose at least one character for the party.");
+  equal(section.querySelector(".tkr-run-unavailable")?.textContent, "Choose party members");
   await type(labelled<HTMLInputElement>(section, "Column", "input"), "4");
   await type(labelled<HTMLInputElement>(section, "Row", "input"), "7");
   const party = labelled<HTMLSelectElement>(section, "Party", "select");
@@ -270,7 +270,7 @@ test("a named setup is saved in .tkr/launch.json and Save and run runs it with i
   await act(() => { [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "Test program")!.click(); });
   const save = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Save")!;
   equal(save.disabled, true, "a setup needs a name");
-  equal(el.querySelector(".tkr-run-save .tkr-run-unavailable")?.textContent, "Give the setup a name to save it.");
+  equal(el.querySelector(".tkr-run-save .tkr-run-unavailable")?.textContent, "Name setup first");
   await type(labelled<HTMLInputElement>(el, "Setup name", "input"), "Shop test");
   await choose(labelled<HTMLSelectElement>(fieldset(el, "Test program"), "Start board", "select"), "Boards/caves.brd");
   const saveAndRun = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Save and run")!;
@@ -341,4 +341,69 @@ test("the Run control runs the game by default, lists saved setups, marks a bad 
   deepEqual(shown, [host.runs[0]!.handle, host.runs[1]!.handle], "each run is handed to the host to show");
   // Unmount inside act so no effect is left scheduled after the DOM shim is removed.
   await act(() => { control!.dispose(); });
+});
+
+test("a setup save or deletion that finishes after Cancel still updates the setup list (#5272)", async () => {
+  document.body.replaceChildren();
+  const host = createMemoryPlatformServices({ files: FILES, capabilities: ["folderWrite", "runGame"] });
+  const launcher = createLauncher({ services: host, workspace: createDocumentWorkspace({ projectId: "memory-project", services: host }) });
+  let release!: () => void;
+  let writes = 0;
+  const hold = (): Promise<void> => { writes += 1; return new Promise((resolve) => { release = resolve; }); };
+  const fs = new Proxy(host.fs, {
+    get(target, key) {
+      const value: unknown = Reflect.get(target, key);
+      if (typeof value !== "function") return value;
+      const call = value.bind(target) as (...args: unknown[]) => unknown;
+      return key === "write" ? async (...args: unknown[]) => { await hold(); return call(...args); } : call;
+    },
+  });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let control!: ViewHandle;
+  await act(() => { control = mountRunControl(el, { launcher, fs: host.fs, layout: { projectFolder: "" }, main: MAIN, store: { fs, readOnly: null } }); });
+  const names = (): (string | null)[] => [...el.querySelectorAll('select[aria-label="Run setup"] option')].map((option) => option.textContent);
+  const press = async (label: string): Promise<void> => {
+    const button = [...el.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent) === label);
+    ok(button, `missing button: ${label}`);
+    await act(() => { button.click(); });
+  };
+  await press("New run setup");
+  await type(labelled<HTMLInputElement>(el, "Setup name", "input"), "Late");
+  await press("Save");
+  await until(() => writes === 1);
+  await press("Cancel");
+  equal(el.querySelector('[role="dialog"]'), null);
+  deepEqual(names(), ["Game start-up", "Add setup…"], "nothing is listed before the save finishes");
+  release();
+  // Two steps: effects started by a render only run once the first wait is over.
+  const saved = (): boolean => new TextDecoder().decode(host.bytesOf(LAUNCH_SETUPS_PATH) ?? new Uint8Array()).includes("Late");
+  await until(saved);
+  await until(() => names().includes("Late"));
+  equal(el.querySelector<HTMLSelectElement>('select[aria-label="Run setup"]')!.value === "Late", false, "a cancelled form does not choose the setup");
+
+  await choose(el.querySelector<HTMLSelectElement>('select[aria-label="Run setup"]')!, "Late");
+  await press("Edit Late");
+  await press("Delete");
+  await until(() => writes === 2);
+  await press("Cancel");
+  release();
+  await until(() => !saved());
+  await until(() => !names().includes("Late"));
+  await act(() => { control.dispose(); });
+});
+
+test("the run setup does not claim a file is missing before the project is listed (#5272)", async () => {
+  document.body.replaceChildren();
+  const host = createMemoryPlatformServices({ files: FILES, capabilities: ["folderWrite", "runGame"] });
+  const launcher = createLauncher({ services: host, workspace: createDocumentWorkspace({ projectId: "memory-project", services: host }) });
+  const list = (() => new Promise(() => undefined)) as unknown as typeof host.fs.list;
+  const fs = new Proxy(host.fs, { get: (target, key) => key === "list" ? list : Reflect.get(target, key) as unknown });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let view!: ViewHandle;
+  await act(() => { view = mountRun(el, { launcher, fs, layout: { projectFolder: "" }, active: null }); });
+  equal(launchButton(el, "Run once").disabled, true);
+  equal(fieldset(el, "Launch target").querySelector(".tkr-run-unavailable")?.textContent, "Loading project files…");
+  await act(() => { view.dispose(); });
 });

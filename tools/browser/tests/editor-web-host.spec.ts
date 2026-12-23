@@ -732,7 +732,7 @@ test("browser workbench opens registered assets and packages a project through t
   const packagePanel = page.getByRole("group", { name: "Package game" });
   await page.getByLabel("Release version").fill("1.0.0");
   const exclusions = packagePanel.getByText("Package exclusions", { exact: true });
-  const exclusionText = packagePanel.getByText(/Saved\/, other Main files/);
+  const exclusionText = packagePanel.getByText("Other main files", { exact: true });
   for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
     await page.setViewportSize({ width, height });
     await page.screenshot({ path: testInfo.outputPath(`package-${width}.png`) });
@@ -741,7 +741,7 @@ test("browser workbench opens registered assets and packages a project through t
   await exclusions.press("Enter");
   await expect(exclusionText).toBeVisible();
   await packagePanel.getByRole("button", { name: "Prepare package", exact: true }).press("Enter");
-  await expect(packagePanel.getByRole("status")).toContainText("Preflight passed");
+  await expect(packagePanel.getByRole("status")).toContainText("Ready to review");
   await packagePanel.getByRole("button", { name: "Close", exact: true }).press("Enter");
   await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
@@ -749,15 +749,15 @@ test("browser workbench opens registered assets and packages a project through t
   await expect(page.getByLabel("Release version")).toHaveValue("1.0.0");
   await page.getByRole("button", { name: "Prepare package", exact: true }).click();
   const packageStatus = page.locator(".tkr-files-package-status");
-  await expect(packageStatus).toContainText("Preflight passed");
-  await page.getByText("Included and excluded file inventory", { exact: true }).click();
+  await expect(packageStatus).toContainText("Ready to review");
+  await page.getByText("File inventory", { exact: true }).click();
   const inventory = page.locator(".tkr-files-package-result");
   await expect(inventory).toContainText("Main/example.gam");
   await expect(inventory).toContainText("Chrs/ada.tem");
   await expect(page.getByRole("button", { name: "Save package and descriptor…" })).toHaveCount(0);
   const packageName = "Example-Game.tpk";
   await expect(page.getByRole("button", { name: `Download ${packageName}`, exact: true })).toBeDisabled();
-  await page.getByLabel("I reviewed the included and excluded files.").check();
+  await page.getByLabel("Files reviewed").check();
   const archiveDownloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: `Download ${packageName}`, exact: true }).click();
   const archiveDownload = await archiveDownloadPromise;
@@ -792,6 +792,94 @@ test("browser workbench opens registered assets and packages a project through t
     return false;
   });
   expect(outputWasCreated).toBe(false);
+});
+
+test("BASIC DEMO run setup and packaging recover from Cancel and unsaved work (#5272)", async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(window, "showDirectoryPicker");
+    // Hold the write of the setup file until the test releases it.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    Reflect.set(window, "__releaseSetup", () => release());
+    const create = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = async function (options) {
+      if (this.name.includes("launch.json")) { Reflect.set(window, "__setupHeld", true); await held; }
+      return create.call(this, options);
+    };
+  });
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.getByRole("button", { name: "New project…" }).press("Enter");
+  const wizard = page.getByRole("dialog", { name: "New project" });
+  await wizard.getByLabel("Game name").fill("Brookvale");
+  await wizard.getByLabel("BASIC DEMO! adventure").check();
+  await wizard.getByRole("button", { name: "Create project" }).press("Enter");
+  const title = page.getByLabel("Game title");
+  await expect(title).toBeVisible({ timeout: 20_000 });
+  const capture = async (name: string): Promise<void> => {
+    for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`) });
+    }
+  };
+
+  // Escape returns focus to the button that opened the form.
+  const edit = page.getByRole("button", { name: "New run setup", exact: true });
+  const form = page.getByRole("dialog", { name: "New run setup" });
+  await edit.press("Enter");
+  await form.getByRole("tab", { name: "Test board" }).click();
+  await expect(form.getByText("Starts fresh", { exact: true })).toBeVisible();
+  await expect(form.getByText("Choose party members", { exact: true })).toBeVisible();
+  await capture("demo-run");
+  await page.keyboard.press("Escape");
+  await expect(form).toHaveCount(0);
+  await expect(edit).toBeFocused();
+
+  // A save that finishes after Cancel shows up in the list.
+  const picker = page.getByRole("combobox", { name: "Run setup" });
+  await edit.press("Enter");
+  await form.getByRole("textbox", { name: "Setup name" }).fill("Late");
+  await form.getByRole("button", { name: "Save", exact: true }).press("Enter");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__setupHeld"))).toBe(true);
+  await form.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(form).toHaveCount(0);
+  await expect(picker.getByRole("option", { name: "Late", exact: true })).toHaveCount(0);
+  await page.evaluate(() => { (Reflect.get(window, "__releaseSetup") as () => void)(); });
+  await expect(picker.getByRole("option", { name: "Late", exact: true })).toHaveCount(1);
+
+  // Packaging refuses unsaved work, names the document, saves nothing itself, and works after a save.
+  const open = async (): Promise<void> => {
+    await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
+    await page.getByRole("menuitem", { name: "File", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Package Game…" }).click();
+  };
+  await title.fill("Brookvale Two");
+  await title.press("Tab");
+  await open();
+  const panel = page.getByRole("group", { name: "Package game" });
+  await expect(panel.getByText("Exported as downloads", { exact: true })).toBeVisible();
+  await panel.getByLabel("Release version").fill("1.0.0");
+  await panel.getByRole("button", { name: "Prepare package", exact: true }).press("Enter");
+  await expect(panel.getByRole("status")).toContainText(/\.gam/);
+  await expect(panel.getByRole("status")).toContainText(/save/i);
+  await expect(panel.locator(".tkr-files-package-result")).toHaveCount(0);
+  await capture("demo-refused");
+  await panel.getByRole("button", { name: "Close", exact: true }).press("Enter");
+  await title.press("ControlOrMeta+s");
+  await expect(page.getByRole("tab", { name: /\.gam/ })).not.toContainText("•");
+  await open();
+  await panel.getByRole("button", { name: "Prepare package", exact: true }).press("Enter");
+  await expect(panel.getByRole("status")).toHaveText("Ready to review", { timeout: 20_000 });
+  await capture("demo-package");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+
+  // The longer explanation is one command away.
+  await page.keyboard.press("ControlOrMeta+Shift+P");
+  await page.getByLabel("Search commands and files").fill(">Testing and packaging");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Testing and packaging your game" })).toBeVisible();
+  await capture("demo-help");
 });
 
 test("browser folder handle and identity survive reload and re-selection", async ({ page }) => {
