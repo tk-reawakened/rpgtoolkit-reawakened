@@ -10,10 +10,20 @@ export type HostRestoreSnapshot = {
 export type HostStateObserver = {
   readonly poll: () => void;
   readonly resampleGamepads: () => void;
+  /** Let the host's own text field take controller buttons while it is needed (docs/spec/engine/runners.md#text-prompts). */
+  readonly claimGamepadButtons: (claim: GamepadButtonClaim) => void;
   readonly currentFeatures: () => NormalizedHostFeatures;
   readonly snapshotForRestore: (pending?: PendingInput[]) => HostRestoreSnapshot;
   readonly dispose: () => void;
 };
+
+/** Something other than the game that wants controller buttons for a while. */
+export interface GamepadButtonClaim {
+  /** Read at every sample: while true, a newly pressed button is kept from the game until it is released. */
+  readonly active: () => boolean;
+  /** A button that was newly pressed while the claim was active, by its standard index. */
+  readonly press: (button: number) => void;
+}
 
 type GamepadSample = { readonly x: number; readonly y: number; readonly buttons: number };
 
@@ -266,6 +276,22 @@ export function observeHostState(
   let keyboardObserved = false;
   const previousGamepads: (GamepadSample | null)[] = [null, null, null, null];
   const currentGamepads: (Gamepad | null)[] = [null, null, null, null];
+  let buttonClaim: GamepadButtonClaim | null = null;
+  /** The physical buttons of each device at its last sample, and those of them that are being kept from the game. */
+  const physical = [0, 0, 0, 0];
+  const withheld = [0, 0, 0, 0];
+  const gameButtons = (device: number, pad: Gamepad): number => {
+    const buttons = physicalButtons(pad);
+    const pressed = buttons & ~physical[device]!;
+    physical[device] = buttons;
+    withheld[device]! &= buttons;
+    if (pressed !== 0 && buttonClaim?.active() === true) {
+      withheld[device]! |= pressed;
+      for (let button = 0; button <= 16; button += 1) if ((pressed & (1 << button)) !== 0) buttonClaim.press(button);
+    }
+    return buttons & ~withheld[device]!;
+  };
+  const forgetButtons = (device: number): void => { physical[device] = 0; withheld[device] = 0; };
   const updateDisplay = (): void => {
     const next = measureHostDisplay(host, view, safeArea.read());
     if (next === null) return;
@@ -298,6 +324,7 @@ export function observeHostState(
       const pad = currentGamepads[device];
       const prior = previousGamepads[device];
       if (pad == null) {
+        forgetButtons(device);
         if (prior != null) {
           send({ kind: "gamepad", device, connected: false, axes: { x: 0, y: 0 }, buttons: 0 });
           previousGamepads[device] = null;
@@ -307,7 +334,7 @@ export function observeHostState(
       }
       const x = normalizedAxis(pad.axes[0]);
       const y = normalizedAxis(pad.axes[1]);
-      const buttons = physicalButtons(pad);
+      const buttons = gameButtons(device, pad);
       if (prior == null || prior.x !== x || prior.y !== y || prior.buttons !== buttons) {
         send({ kind: "gamepad", device, connected: true, axes: { x, y }, buttons });
         previousGamepads[device] = { x, y, buttons };
@@ -340,12 +367,13 @@ export function observeHostState(
     for (let device = 0; device <= 3; device += 1) {
       const pad = currentGamepads[device];
       if (pad == null) {
+        forgetButtons(device);
         previousGamepads[device] = null;
         continue;
       }
       const x = normalizedAxis(pad.axes[0]);
       const y = normalizedAxis(pad.axes[1]);
-      const buttons = physicalButtons(pad);
+      const buttons = gameButtons(device, pad);
       devices.push({ device, axes: { x, y }, buttons });
       previousGamepads[device] = { x, y, buttons };
     }
@@ -378,6 +406,7 @@ export function observeHostState(
       send(gamepadSnapshot());
       updateFeatures();
     },
+    claimGamepadButtons(claim) { buttonClaim = claim; },
     snapshotForRestore,
     currentFeatures: () => ({ ...latestFeatures }),
     dispose() {

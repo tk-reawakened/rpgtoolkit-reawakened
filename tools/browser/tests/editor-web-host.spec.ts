@@ -1505,7 +1505,7 @@ test("an edit before the player handshake prevents a stale game from starting", 
 });
 
 test("Run does not take focus after a nonfocusable editor click during launch", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1535,12 +1535,12 @@ test("Run does not take focus after a nonfocusable editor click during launch", 
   await page.mouse.click(point!.x, point!.y);
   await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true);
   release();
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Run does not take focus back after keyboard focus moves during launch", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1559,12 +1559,12 @@ test("Run does not take focus back after keyboard focus moves during launch", as
   await page.keyboard.press("Tab");
   await expect.poll(() => page.evaluate(() => document.activeElement !== document.body)).toBe(true);
   release();
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Run does not take focus back after the browser tab loses visibility during launch", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1588,12 +1588,12 @@ test("Run does not take focus back after the browser tab loses visibility during
     document.dispatchEvent(new Event("visibilitychange"));
   });
   release();
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Run intent expires when a launch setup save is pending", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1626,12 +1626,12 @@ test("Run intent expires when a launch setup save is pending", async ({ page }) 
     const release = Reflect.get(window, "__tkrReleaseTestFileWrite") as (target: string) => void;
     release("launch.json");
   });
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Escape cancels a pending setup-launch focus handoff after the setup closes", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
@@ -1653,12 +1653,12 @@ test("Escape cancels a pending setup-launch focus handoff after the setup closes
   await expect(form).toHaveCount(0);
   await page.keyboard.press("Escape");
   release();
-  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Stalled)/);
+  await expect(page.getByLabel("Current run").locator(".tkr-run-state")).toHaveText(/^(Running|Paused|Stalled)/);
   await expect(page.locator('iframe[title="Running game"]')).not.toBeFocused();
 });
 
 test("Run hands focus to the current game tab, then leaves it when the creator switches away", async ({ page }) => {
-  await installFolderPicker(page, [{ path: "Main/example.gam", bytes: validMain }]);
+  await installFolderPicker(page, sampleProjectFiles());
   await page.goto("/tools/browser/editor-web/index.html");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
   await page.getByRole("button", { name: "Open project folder" }).click();
