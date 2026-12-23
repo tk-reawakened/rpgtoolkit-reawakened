@@ -437,6 +437,17 @@
 @media (pointer: coarse) {
   .tkr-help-tip > summary { inline-size: 2.75rem; block-size: 2.75rem; }
 }
+/* A short line with its help beside it (#4999). Opened, the help pushes the panel down, so no narrow drawer can clip it. */
+.tkr-help-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.tkr-help-line > p { margin: 0; }
+.tkr-help-line > .tkr-help-tip[open] { flex-basis: 100%; }
+.tkr-help-line > .tkr-help-tip > .tkr-help-tip-body {
+  position: static;
+  inline-size: auto;
+  max-inline-size: 40rem;
+  margin-block: 0.25rem;
+  box-shadow: none;
+}
 /* In the shelf the outline's help sits beside its heading. */
 .tkr-board-shelf .tkr-board-outline { position: relative; }
 .tkr-board-shelf .tkr-board-outline > .tkr-help-tip {

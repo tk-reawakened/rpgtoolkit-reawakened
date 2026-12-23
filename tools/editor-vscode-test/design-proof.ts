@@ -183,7 +183,7 @@ export async function runVscodeDesignProof(page: Page, expect: Expect, options: 
             const shelf = await showVscodeBoardInspector(page, expect);
             const properties = shelf.locator(".tkr-board-properties");
             if (!await properties.getByLabel("Background music", { exact: true }).isVisible()) {
-              await properties.locator("summary").click();
+              await properties.locator("summary").first().click();
             }
             await expect(properties.getByLabel("Background music", { exact: true })).toBeVisible();
           }

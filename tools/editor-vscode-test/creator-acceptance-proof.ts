@@ -323,7 +323,7 @@ export async function runVscodeCreatorAcceptanceProof(
   // Board links and the authored player start. The start is applied and confirmed first: the general Apply writes the
   // document's current start, so dispatching both back-to-back lets that older value race over the new one.
   const properties = host.inspector().locator(".tkr-board-properties");
-  await properties.locator("summary").click();
+  await properties.locator("summary").first().click();
   await expect(properties).toHaveAttribute("open", "");
   await properties.getByLabel("Start column", { exact: true }).fill("2");
   await properties.getByLabel("Start row", { exact: true }).fill("2");

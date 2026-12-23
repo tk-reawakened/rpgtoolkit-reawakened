@@ -33,6 +33,7 @@ import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { HelpTip } from "./help-tip.tsx";
 import type { ViewDocument } from "./mount.ts";
 
 /**
@@ -392,7 +393,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     return (
       <fieldset class="tkr-settings-keys" key="movementScanCodes" aria-describedby={info.describedBy}>
         <legend>{MAIN_SETTINGS.movementScanCodes.label}</legend>
-        <p class="tkr-settings-hint">Select a direction's box and press the physical key that moves the player that way.</p>
+        <p class="tkr-settings-hint">Select box · Press key</p>
         {MOVEMENT_DIRECTION_LABELS.map((direction, slot) => {
           const code = codes[slot] ?? 0;
           return (
@@ -676,13 +677,13 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
           {category.id === "plugins" ? (
             <div class="tkr-settings-sources">
               <h4>What the game starts with</h4>
-              <p>Besides the engine's own commands, the game loads these packages, in this order:</p>
+              <p>Loaded in order</p>
               {snapshot.plugins.length === 0 ? <p>None.</p> : (
                 <ul>
                   {snapshot.plugins.map((source, index) => (
-                    <li key={index}>
+                    <li key={index} class="tkr-help-line">
                       <strong>{source.package ?? "Nothing"}</strong>
-                      {` — from ${source.owner}. ${source.detail}`}
+                      <HelpTip label={source.package ?? "Nothing"}>{`From ${source.owner}. ${source.detail}`}</HelpTip>
                     </li>
                   ))}
                 </ul>

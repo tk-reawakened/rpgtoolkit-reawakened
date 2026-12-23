@@ -174,7 +174,7 @@ test("adding a package shows its description, an unknown one says it is kept as 
   match(s.el.querySelector(".tkr-settings-added")?.textContent ?? "", /does not know that package: it is kept as written, nothing is enabled by the editor/);
   match(s.el.textContent ?? "", /Warning: "mystery_pack" is not a package this editor knows/);
   deepEqual(s.doc.getSnapshot().settings.packages, ["stock_menu", "mystery_pack"]);
-  match(s.el.querySelector(".tkr-settings-sources")?.textContent ?? "", /mystery_pack — from the TKR package list\./);
+  match(s.el.querySelector(".tkr-settings-sources")?.textContent ?? "", /mystery_pack\?From the TKR package list\./);
 });
 
 test("extended run-time keys and enemies are edited by slot: Add opens the first free slot, Remove empties it", async () => {
