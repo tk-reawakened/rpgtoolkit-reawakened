@@ -1,8 +1,8 @@
 // Unit proof for #4872's retry helper (`support/stored-file.ts`): the OPFS read classifies "not written yet"
 // and "snapshot stale" as data, and the Node retry bounds them. Pure and deterministic: no page, no browser,
 // no real timers (the backoff seam is a no-op), so it finishes in milliseconds.
-import { expect, test } from "@playwright/test";
-import { readStoredFile, storedReadAttempt, type StoredReadResult } from "./support/stored-file.ts";
+import { expect, test, type Page } from "@playwright/test";
+import { evaluateStoredRead, readStoredFile, storedReadAttempt, type StoredReadResult } from "./support/stored-file.ts";
 
 type Failure = "NotFoundError" | "NotReadableError" | null;
 const bytes = [1, 2, 3, 4];
@@ -80,4 +80,30 @@ test("a stale snapshot is retried up to its own, older bound and then surfaces",
   await expect(readStoredFile(stuck.read, { ...instant, busyAttempts: 3 }))
     .rejects.toThrow("could not be read after 3 attempts");
   expect(stuck.calls()).toBe(3);
+});
+
+test("a page read that met a save runs again within its bound, and no other error is retried (#5345)", async () => {
+  const page = (...failures: string[]) => {
+    const seen: unknown[] = [];
+    return { seen, evaluate: (async (_read: unknown, arg: unknown) => {
+      seen.push(arg);
+      const failure = failures[seen.length - 1];
+      if (failure !== undefined) throw new Error(`page.evaluate: ${failure}`);
+      return bytes;
+    }) as unknown as Page["evaluate"] };
+  };
+  const read = async (_path: string): Promise<number[]> => bytes;
+  const stale = "NotReadableError: The requested file could not be read";
+
+  const recovered = page(stale, stale);
+  expect(await evaluateStoredRead(recovered, read, "a.brd", instant)).toEqual(bytes);
+  expect(recovered.seen).toEqual(["a.brd", "a.brd", "a.brd"]);
+
+  const stuck = page(stale, stale, stale, stale);
+  await expect(evaluateStoredRead(stuck, read, "a.brd", { ...instant, busyAttempts: 3 })).rejects.toThrow("NotReadableError");
+  expect(stuck.seen.length).toBe(3);
+
+  const absent = page("NotFoundError: A requested file could not be found", stale);
+  await expect(evaluateStoredRead(absent, read, "a.brd", instant)).rejects.toThrow("NotFoundError");
+  expect(absent.seen.length).toBe(1);
 });

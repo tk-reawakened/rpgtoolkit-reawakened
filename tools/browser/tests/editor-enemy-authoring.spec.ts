@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { BinaryReader, newProjectMainFile, readEnemy, writeEnemy, writeMainFile, type Enemy } from '@tk-reawakened/core';
 import { expect, test, type Page } from '@playwright/test';
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 29.8 (#1734) in the shipped browser host: an enemy document edits its combat behaviour, moves, tactics,
 // rewards and battle stances, saves, reopens and undoes through the real workbench.
@@ -74,7 +75,7 @@ async function openFile(page: Page, path: string): Promise<void> {
 }
 
 async function readProjectFile(page: Page, path: string): Promise<number[]> {
-  return page.evaluate(async (file) => {
+  return evaluateStoredRead(page, async (file) => {
     let handle = (window as ProofWindow).__tkrTestFolder!;
     const parts = file.split('/');
     for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);

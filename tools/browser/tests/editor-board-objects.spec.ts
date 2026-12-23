@@ -4,13 +4,14 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BinaryReader, readBoard } from "@tk-reawakened/core";
 import { boardObjectsProofFiles, OBJECTS_BOARD, OBJECTS_ITEM, openObjectStorage, runBoardObjectsProof } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
 import { boardOutlineProofFiles, OUTLINE_BOARD, runBoardOutlineProof, runSplitBoardOutlineProof } from "@tk-reawakened/editor-vscode-test/board-outline-proof";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 const SECOND_BOARD = "Game/Example/Boards/second-objects-proof.brd";
 
 test.use({ screenshot: "only-on-failure" });
 interface ProofWindow extends Window { __objectsFolder?: FileSystemDirectoryHandle }
 async function read(page: Page, path: string): Promise<Uint8Array> {
-  return new Uint8Array(await page.evaluate(async (path) => {
+  return new Uint8Array(await evaluateStoredRead(page, async (path) => {
     let directory = (window as ProofWindow).__objectsFolder;
     if (directory === undefined) throw new Error("The authored object folder is not open");
     const parts = path.split("/");

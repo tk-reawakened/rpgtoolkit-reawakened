@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 const validMain = Array.from(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
 /** A pre-vector board the legacy writable board view refuses; the shared board reader still converts it. */
@@ -37,7 +38,7 @@ async function installFolder(page: Page, files: readonly FolderFile[]): Promise<
 }
 
 async function readFolderFile(page: Page, folder: string, path: string): Promise<number[]> {
-  return page.evaluate(async ({ name, file }: { readonly name: string; readonly file: string }) => {
+  return evaluateStoredRead(page, async ({ name, file }: { readonly name: string; readonly file: string }) => {
     let directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
     const parts = file.split("/");
     for (const part of parts.slice(0, -1)) directory = await directory.getDirectoryHandle(part);
@@ -57,7 +58,7 @@ async function listFolder(page: Page, folder: string, path: string): Promise<rea
 }
 
 async function readBoardHistory(page: Page, folder: string): Promise<readonly { readonly path: string; readonly reason: string; readonly bytes: number[] }[]> {
-  return page.evaluate(async (name: string) => {
+  return evaluateStoredRead(page, async (name: string) => {
     const project = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
     const history = await project.getDirectoryHandle(".tkr-history");
     const entries = await history.getDirectoryHandle("entries");

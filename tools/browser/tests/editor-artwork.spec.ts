@@ -9,7 +9,7 @@ import { BinaryReader, createEmptyBoard, createEmptyCharacter, expandTileToRgba,
 import { readScene as readNativeScene, readTileset as readNativeTileset, writeTileset as writeNativeTileset } from "@tk-reawakened/native-data";
 import { runTracerScene } from "@tk-reawakened/runner-harness";
 import { drawNativeShape } from "@tk-reawakened/editor-vscode-test/native-geometry-fixture";
-import { readStoredFile, storedReadAttempt } from "./support/stored-file.ts";
+import { evaluateStoredRead, readStoredFile, storedReadAttempt } from "./support/stored-file.ts";
 
 type ProofWindow = Window & typeof globalThis & {
   __tkrCspViolations: string[];
@@ -1779,7 +1779,7 @@ async function writeProjectFile(page: Page, folder: string, path: string, bytes:
 }
 
 async function savedCheckpointGroups(page: Page, folder: string): Promise<readonly { id: string; reason: string; files: readonly { path: string; after: string | null; status: string }[] }[]> {
-  return page.evaluate(async (name) => {
+  return evaluateStoredRead(page, async (name) => {
     const project = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
     let groups: FileSystemDirectoryHandle;
     try {
