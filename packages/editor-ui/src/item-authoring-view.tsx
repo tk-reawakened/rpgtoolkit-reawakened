@@ -165,7 +165,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
         draftVersions.current.clear();
         setDrafts({});
         setErrors({});
-        setFeedback("Item fields were reloaded from disk.");
+        setFeedback("Reloaded from disk");
       }
     });
   }, [doc]);
@@ -182,7 +182,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       try {
         if (generation !== mutationGeneration.current) return;
         if (doc.getSnapshot().conflict !== null) {
-          setFeedback("Resolve the external-change conflict before applying item edits.");
+          setFeedback("Resolve conflict first");
           return;
         }
         const result = await doc.apply(command);
@@ -191,7 +191,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
           setFeedback(result.rejection.message);
           return;
         }
-        setFeedback("Item change recorded. Save the document to keep it.");
+        setFeedback("Unsaved item change");
         onEdited({ document: doc.identity.key, editId: result.editId, label: "Edit item" });
         if (clear.length > 0) {
           setDrafts((current) => {
@@ -201,7 +201,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
           });
         }
       } catch (error) {
-        if (generation === mutationGeneration.current) setFeedback(error instanceof Error ? error.message : "The item change could not be applied.");
+        if (generation === mutationGeneration.current) setFeedback(error instanceof Error ? error.message : "Change not applied");
       } finally {
         for (const [key] of clear) {
           const pending = pendingDraftKeys.current.get(key);
@@ -229,7 +229,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
     field === "battleAnimation" ? { type: "set-item-battle-animation", file: value } : { type: "set-item-text", field, value };
 
   const applyTextValue = (key: string, value: string, command: (value: string) => SpriteCommand): void => {
-    if (value.includes("\0")) { setFeedback("This text field cannot contain a NUL character."); return; }
+    if (value.includes("\0")) { setFeedback("Invalid character"); return; }
     submit(command(value), [[key, value]]);
   };
 
@@ -250,7 +250,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
   };
 
   const choose = async (field: ItemReferenceField): Promise<void> => {
-    if (pickAsset === undefined) { setFeedback("This host has no asset picker; type the reference instead."); return; }
+    if (pickAsset === undefined) { setFeedback("Type a reference"); return; }
     const label = REFERENCE_LABELS[field];
     const version = draftVersions.current.get(field) ?? 0;
     const generation = mutationGeneration.current;
@@ -258,19 +258,19 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       const outcome = await pickAsset({ kind: REFERENCE_KINDS[field], extensions: REFERENCE_EXTENSIONS[field], field: `Choose the item's ${label.toLowerCase()}` });
       if (!outcome.chosen || generation !== mutationGeneration.current) return;
       if ((draftVersions.current.get(field) ?? 0) !== version) {
-        setFeedback("A newer reference edit was kept; the picker selection was not applied.");
+        setFeedback("Newer edit kept");
         return;
       }
       editText(field, outcome.reference);
       applyTextValue(field, outcome.reference, (value) => referenceCommand(field, value));
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : "The asset picker could not complete.");
+      setFeedback(error instanceof Error ? error.message : "Picker failed");
     }
   };
 
   const createReference = async (field: ItemReferenceField): Promise<void> => {
     if (!canCreateReference(referenceCreation, REFERENCE_KINDS[field])) {
-      setFeedback("This host cannot create that kind of file; choose an existing one or type the reference.");
+      setFeedback("Creation unavailable");
       return;
     }
     const label = REFERENCE_LABELS[field];
@@ -284,20 +284,20 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       }
       if (generation !== mutationGeneration.current) return;
       if ((draftVersions.current.get(field) ?? 0) !== version) {
-        setFeedback("A newer reference edit was kept; the new file was not selected.");
+        setFeedback("Newer edit kept");
         return;
       }
       editText(field, outcome.reference);
       applyTextValue(field, outcome.reference, (value) => referenceCommand(field, value));
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : "The host could not create the file.");
+      setFeedback(error instanceof Error ? error.message : "File not created");
     }
   };
 
   const openReference = async (field: ItemReferenceField): Promise<void> => {
     const reference = referenceValue(field).trim();
-    if (reference === "") { setFeedback("This reference field is empty."); return; }
-    if (open === undefined) { setFeedback("This host cannot open referenced files."); return; }
+    if (reference === "") { setFeedback("No reference"); return; }
+    if (open === undefined) { setFeedback("Opening unavailable"); return; }
     const path = referencePath(layout, ITEM_REFERENCE_FOLDERS[field], reference);
     const message = await open(path);
     if (message !== null) setFeedback(message);
@@ -356,7 +356,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
   };
 
   if (item === null) {
-    return <section class="tkr-item-authoring" aria-label="Item authoring"><p>This document has no item-only fields.</p></section>;
+    return <section class="tkr-item-authoring" aria-label="Item authoring"><p>No item fields</p></section>;
   }
 
   const range = itemNumberRange(item.minor);
@@ -369,9 +369,9 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       {ITEM_CAPABILITIES.find((capability) => capability.id === id)?.label ?? id}
     </CommandButton>
   );
-  const referenceNote = <p class="tkr-item-hint">Unlinked references can be typed or chosen. Opening a referenced program or animation depends on this host; a host that cannot open it says so.</p>;
+  const referenceNote = <p class="tkr-item-hint">Type or choose</p>;
   const inactiveNote = (label: string, on: boolean): ComponentChildren =>
-    on ? null : <p class="tkr-item-inactive">The <strong>{label}</strong> capability is off. Turn it on in Overview to edit these fields; the values below are kept.</p>;
+    on ? null : <p class="tkr-item-inactive"><span><strong>{label}</strong> is off</span>{" · "}<span>Enable in Overview</span>{" · "}<span>Values kept</span></p>;
 
   return <section class="tkr-item-authoring" aria-label="Item authoring">
     <div {...panelProps(sections, "overview")} class="tkr-definition-panel tkr-item-panel tkr-item-overview">
@@ -427,40 +427,40 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       </fieldset>
       <fieldset class="tkr-item-animation" disabled={disabled || equipDisabled}>
         <legend>Battle animation</legend>
-        <p class="tkr-item-hint">The same animation Appearance shows when the item is held.</p>
+        <p class="tkr-item-hint">Also in Appearance</p>
         {referenceRow("battleAnimation", equipDisabled)}
       </fieldset>
       <fieldset class="tkr-item-eligibility" disabled={disabled || equipDisabled}>
-        <legend>Who may equip it</legend>
+        <legend>Who may equip</legend>
         <CommandButton command="item.setEligibilityListed" aria-pressed={item.usedBy === 1}>Only listed characters</CommandButton>
-        <p class="tkr-item-hint">{item.usedBy === 0 ? "Every character may equip this item. The names below are kept for when you limit it." : "Only the named characters may equip this item."}</p>
+        <p class="tkr-item-hint">{item.usedBy === 0 ? <><span>Everyone may equip</span>{" · "}<span>Names kept</span></> : "Listed characters only"}</p>
         <div class="tkr-item-character-slots">
           {Array.from({ length: 50 }, (_, index) => index + 1).map((slot) => textInput(`Character slot ${slot}`, `character-${slot}`,
             item.allowedCharacters[slot] ?? "", (value) => ({ type: "set-item-character", index: slot, value }), equipDisabled))}
         </div>
-        <p class="tkr-item-hint">An eligible character must also have the matching equipment slot. Eligibility constrains equipment only; it does not restrict menu use.</p>
+        <p class="tkr-item-hint"><span>Matching slot required</span>{" · "}<span>Menu use unaffected</span></p>
       </fieldset>
       {referenceNote}
     </div>
 
     <div {...panelProps(sections, "board")} class="tkr-definition-panel tkr-item-panel tkr-item-board">
       {inactiveNote("Board-usable", !boardDisabled)}
-      <p class="tkr-item-hint">While this item stands on a board, its board program runs continuously. Its activation program runs when the player talks to it or interacts with it — activation is an interaction, not automatic inventory pickup.</p>
+      <p class="tkr-item-hint"><span>Board program loops</span>{" · "}<span>Placement trigger activates</span>{" · "}<span>No automatic pickup</span></p>
       <fieldset class="tkr-item-programs" disabled={disabled || boardDisabled}>
         <legend>Programs on a board</legend>
         {referenceRow("multitaskProgram", boardDisabled)}
         {referenceRow("activationProgram", boardDisabled)}
       </fieldset>
-      <p class="tkr-item-hint">A board placement adds its position and may override these two programs. Those overrides belong to the placement; editing this definition does not change them.</p>
+      <p class="tkr-item-hint"><span>Placements may override</span>{" · "}<span>Overrides stay</span></p>
       {referenceNote}
     </div>
 
     <div {...panelProps(sections, "uses")} class="tkr-definition-panel tkr-item-panel tkr-item-uses">
       <div class="tkr-item-use-columns">
       <fieldset class="tkr-item-use" disabled={disabled || menuDisabled}>
-        <legend>Used from the menu</legend>
+        <legend>Menu use</legend>
         {inactiveNote("Menu-usable", !menuDisabled)}
-        <p class="tkr-item-hint">Positive values restore; negative values reduce. The effect applies to the character using the item. Character eligibility does not restrict menu use.</p>
+        <p class="tkr-item-hint"><span>Negatives reduce</span>{" · "}<span>Affects item user</span>{" · "}<span>Ignores eligibility</span></p>
         {numericInput("Menu HP change", "menuUseHp", item.menuUseHp, range.minimum, range.maximum,
           (value) => ({ type: "set-item-use", context: "menu", field: "hp", value }), menuDisabled)}
         {numericInput("Menu SMP change", "menuUseSmp", item.menuUseSmp, range.minimum, range.maximum,
@@ -470,7 +470,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       <fieldset class="tkr-item-use" disabled={disabled || battleDisabled}>
         <legend>Used in battle</legend>
         {inactiveNote("Battle-usable", !battleDisabled)}
-        <p class="tkr-item-hint">Positive values restore; negative values reduce. The effect applies to the target the battle rules choose.</p>
+        <p class="tkr-item-hint"><span>Negatives reduce</span>{" · "}<span>Battle chooses target</span></p>
         {numericInput("Battle HP change", "battleUseHp", item.battleUseHp, range.minimum, range.maximum,
           (value) => ({ type: "set-item-use", context: "battle", field: "hp", value }), battleDisabled)}
         {numericInput("Battle SMP change", "battleUseSmp", item.battleUseSmp, range.minimum, range.maximum,

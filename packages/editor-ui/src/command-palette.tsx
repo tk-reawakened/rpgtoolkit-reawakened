@@ -14,7 +14,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { FileSystemService, NativeMenuService, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { AUTHORING_GUIDE_MARKDOWN, BITMAP_FONT_HELP_MARKDOWN, DRAWING_TILES_HELP_MARKDOWN, LIGHTS_SHADING_HELP_MARKDOWN, SAVING_HELP_MARKDOWN, TESTING_PACKAGING_HELP_MARKDOWN, WHATS_NEW_MARKDOWN } from "./help-content.generated.ts";
+import { AUTHORING_GUIDE_MARKDOWN, BITMAP_FONT_HELP_MARKDOWN, DRAWING_TILES_HELP_MARKDOWN, EFFECTS_HELP_MARKDOWN, LIGHTS_SHADING_HELP_MARKDOWN, SAVING_HELP_MARKDOWN, TESTING_PACKAGING_HELP_MARKDOWN, WHATS_NEW_MARKDOWN } from "./help-content.generated.ts";
 import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
 import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
@@ -393,6 +393,12 @@ export function WorkbenchCommandBar({
         run: () => setHelpDocument({ title: "Drawing tiles", markdown: DRAWING_TILES_HELP_MARKDOWN }),
       },
       {
+        id: "help.effects",
+        category: "Help",
+        label: "Items, enemies and effects",
+        run: () => setHelpDocument({ title: "Items, enemies and effects", markdown: EFFECTS_HELP_MARKDOWN }),
+      },
+      {
         id: "help.whatsNew",
         category: "Help",
         label: "What's New",
@@ -621,7 +627,7 @@ export function WorkbenchCommandBar({
   const runCommand = (item: WorkbenchCommand): void => {
     if (item.disabled === true) return;
     const fromPalette = paletteOpen;
-    if (item.id === "help.manual" || item.id === "help.whatsNew" || item.id === "help.saving" || item.id === "help.testingPackaging" || item.id === "help.drawingTiles") {
+    if (item.id === "help.manual" || item.id === "help.whatsNew" || item.id === "help.saving" || item.id === "help.testingPackaging" || item.id === "help.drawingTiles" || item.id === "help.effects") {
       helpInvokerRef.current = fromPalette ? invokerRef.current : menuButtonRef.current;
     }
     if (fromPalette) {

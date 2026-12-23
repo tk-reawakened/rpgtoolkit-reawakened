@@ -74,6 +74,25 @@ const withFlag = (value: number, bit: number, enabled: boolean): number => enabl
 const storable = (value: number): boolean => value === (value | 0);
 const asInt = (value: string): number => value.trim() === "" ? Number.NaN : Number(value);
 
+/**
+ * A number field that never rewrites what is being typed. A browser gives a number field holding only `-` an empty
+ * value; writing the record's number back at that moment would clear the sign, so `-5` would become `5`.
+ */
+function NumberInput({ label, value, disabled, invalid = false, onText }: {
+  readonly label: string;
+  readonly value: string | number;
+  readonly disabled: boolean;
+  readonly invalid?: boolean;
+  readonly onText: (text: string) => void;
+}) {
+  const [typed, setTyped] = useState<{ readonly text: string; readonly before: string | number } | null>(null);
+  // The record may take the typed number, or refuse it and stay as it was. Any other number came from elsewhere.
+  const current = typed !== null && (Object.is(Number(value), asInt(typed.text)) || Object.is(value, typed.before));
+  return <input aria-label={label} type="number" value={current ? typed.text : Number.isNaN(value) ? "" : String(value)} aria-invalid={invalid ? true : undefined} disabled={disabled}
+    onInput={(event) => { setTyped({ text: event.currentTarget.value, before: value }); onText(event.currentTarget.value); }}
+    onBlur={() => setTyped(null)} />;
+}
+
 /** The picked arrival in the destination's own words, for the inspector's status line. */
 function arrivalPointText(target: BoardExitTarget, x: number, y: number, layer: number): string {
   return usesPixelCoordinates(target.coordType)
@@ -221,8 +240,8 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
     finally { finish(); setSaving(false); }
   };
-  const input = (label: string, value: string | number, change: (value: string) => void, numeric = false) => <label class="tkr-board-object-field">{label}{numeric ? <input aria-label={label} type="number" value={String(value)} disabled={disabled || saving} onInput={(event) => { setDirty(true); change(event.currentTarget.value); }} /> : <input aria-label={label} type="text" value={String(value)} disabled={disabled || saving} onInput={(event) => { setDirty(true); change(event.currentTarget.value); }} />}</label>;
-  const pointTable = (points: readonly BoardPoint[]) => <details ref={vertices} open={verticesOpen} onToggle={(event) => setVerticesOpen(event.currentTarget.open)}><summary>Vertices (board pixels){points.map((point, index) => storable(point.x) && storable(point.y) ? null : <strong key={index} class="tkr-board-object-vertex-error"> Fix point {index + 1}</strong>)}</summary><fieldset class="tkr-board-object-points"><legend>Exact vertices</legend>{points.map((point, index) => <fieldset key={index}><legend>Point {index + 1}</legend><label><input type="checkbox" aria-label={`Select point ${index + 1}`} checked={pointSelection.includes(index)} disabled={disabled} onChange={(event) => onSelectPoints(event.currentTarget.checked ? [...pointSelection, index] : pointSelection.filter((selected) => selected !== index))} />Select</label>{(["x", "y"] as const).map((axis) => <label>{axis.toUpperCase()}<input aria-label={`Point ${index + 1} ${axis.toUpperCase()}`} type="number" value={point[axis]} aria-invalid={storable(point[axis]) ? undefined : true} disabled={disabled || saving} onInput={(event) => { const value = asInt(event.currentTarget.value); setDirty(true); setDraft((current) => { if (current === null || !("points" in current)) return current; const next = current.points.map((p, i) => i === index ? { ...p, [axis]: value } : p); return { ...current, points: next } as RecordValue; }); }} /></label>)}</fieldset>)}</fieldset></details>;
+  const input = (label: string, value: string | number, change: (value: string) => void, numeric = false) => <label class="tkr-board-object-field">{label}{numeric ? <NumberInput label={label} value={value} disabled={disabled || saving} onText={(text) => { setDirty(true); change(text); }} /> : <input aria-label={label} type="text" value={String(value)} disabled={disabled || saving} onInput={(event) => { setDirty(true); change(event.currentTarget.value); }} />}</label>;
+  const pointTable = (points: readonly BoardPoint[]) => <details ref={vertices} open={verticesOpen} onToggle={(event) => setVerticesOpen(event.currentTarget.open)}><summary>Vertices (board pixels){points.map((point, index) => storable(point.x) && storable(point.y) ? null : <strong key={index} class="tkr-board-object-vertex-error"> Fix point {index + 1}</strong>)}</summary><fieldset class="tkr-board-object-points"><legend>Exact vertices</legend>{points.map((point, index) => <fieldset key={index}><legend>Point {index + 1}</legend><label><input type="checkbox" aria-label={`Select point ${index + 1}`} checked={pointSelection.includes(index)} disabled={disabled} onChange={(event) => onSelectPoints(event.currentTarget.checked ? [...pointSelection, index] : pointSelection.filter((selected) => selected !== index))} />Select</label>{(["x", "y"] as const).map((axis) => <label>{axis.toUpperCase()}<NumberInput label={`Point ${index + 1} ${axis.toUpperCase()}`} value={point[axis]} invalid={!storable(point[axis])} disabled={disabled || saving} onText={(text) => { const value = asInt(text); setDirty(true); setDraft((current) => { if (current === null || !("points" in current)) return current; const next = current.points.map((p, i) => i === index ? { ...p, [axis]: value } : p); return { ...current, points: next } as RecordValue; }); }} /></label>)}</fieldset>)}</fieldset></details>;
   const check = (label: string, checked: boolean, change: (checked: boolean) => void) => <label><input type="checkbox" aria-label={label} checked={checked} disabled={disabled || saving} onChange={(event) => { setDirty(true); change(event.currentTarget.checked); }} />{label}</label>;
   const linkedInput = async (kind: "program" | "sprite" | "image", value: string, set: (value: string) => void) => {
     const picked = await navigation?.pickAsset(kind, value);

@@ -314,7 +314,7 @@ test("a header-valid WAV at a .mp3 name is pickable and plays as stored, bytes t
   await expect(editor.getByRole("button", { name: "Play menu cursor sound", exact: true })).toBeEnabled();
   await expect(editor.getByRole("button", { name: "Open menu cursor sound", exact: true })).toHaveCount(0);
   await retype(page, "Action unavailable sound file", "missing.wav");
-  await expect(editor.getByText("Game/Media/missing.wav is not in the project")).toBeVisible();
+  await expect(editor.getByText("Missing file: Game/Media/missing.wav")).toBeVisible();
   await retype(page, "Background picture file", "Nature/forest.tbm");
   await expect(editor.getByRole("button", { name: "Open background picture", exact: true })).toBeEnabled();
 
@@ -427,7 +427,7 @@ test("a value the field cannot hold is refused with its reason, is never saved, 
   await expect(editor.getByRole("alert").filter({ hasText: "Nothing was saved" })).toBeVisible();
   expect(await readProjectFile(page, "SpcMove/fireball.spc")).toEqual(FIREBALL);
   // Discarding it returns the field to the file's value and the file saves normally.
-  await editor.getByRole("button", { name: "Discard the unapplied text" }).click();
+  await editor.getByRole("button", { name: "Discard unapplied text" }).click();
   await expect(editor.getByLabel("Damage (FP)", { exact: true })).toHaveValue("12");
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
   await expect.poll(() => readProjectFile(page, "SpcMove/fireball.spc")).toEqual(FIREBALL);
@@ -446,7 +446,7 @@ test("text a field refused is unsaved work: leaving the page asks until it is di
   await retype(page, "Damage (FP)", "9999999999");
   await expect(editor.getByRole("alert")).toContainText("whole number from -2147483648 to 2147483647");
   expect(await asks(), "the refused text is held in the document, so it is unsaved").toBe(true);
-  await editor.getByRole("button", { name: "Discard the unapplied text" }).click();
+  await editor.getByRole("button", { name: "Discard unapplied text" }).click();
   await expect(editor.getByLabel("Damage (FP)", { exact: true })).toHaveValue("12");
   expect(await asks(), "discarding is an edit too: Undo can bring the text back").toBe(true);
   await page.getByRole("button", { name: "Save active editor", exact: true }).click();
