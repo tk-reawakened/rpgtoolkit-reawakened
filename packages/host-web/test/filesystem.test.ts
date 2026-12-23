@@ -342,3 +342,67 @@ test("a folder that another program removes or makes again is seen as it is now"
   const gone = await fs.list("A/B");
   ok(!gone.ok && gone.error.code === "not-found");
 });
+
+/** The folder at `path` keeps failing with `name` through the handles made until now; handles made later work. */
+function staleHandles(root: FakeDirectory, counts: { lookups: number }) {
+  let age = 0;
+  let broken: { readonly before: number; readonly name: string } | null = null;
+  const wrap = (handle: FileSystemDirectoryHandle, made: number, top: boolean): FileSystemDirectoryHandle => {
+    const check = (): void => { if (!top && broken !== null && made < broken.before) throw new DOMException("The handle is stale", broken.name); };
+    return {
+      kind: "directory",
+      getDirectoryHandle: async (name: string, options?: { create?: boolean }) => { check(); return wrap(await handle.getDirectoryHandle(name, options), age, false); },
+      getFileHandle: async (name: string, options?: { create?: boolean }) => { check(); return await handle.getFileHandle(name, options); },
+      entries: async function* () { check(); yield* (handle as unknown as FakeDirectory).entries(); },
+    } as unknown as FileSystemDirectoryHandle;
+  };
+  return {
+    root: wrap(pathHandle(root, [], counts), 0, true),
+    breakAll: (name: string): void => { age += 1; broken = { before: age, name }; },
+  };
+}
+
+test("a kept folder handle that stops working is replaced by a new one from the root (#5339)", async () => {
+  for (const name of ["InvalidStateError", "NotReadableError", "NotFoundError"]) {
+    const counts = { lookups: 0 };
+    const stale = staleHandles(new FakeDirectory(), counts);
+    const fs = createWebFileSystem(stale.root, "project");
+    ok((await fs.write("A/B/one.bin", new Uint8Array([1]))).ok);
+    stale.breakAll(name);
+    const listed = await fs.list("A/B");
+    ok(listed.ok, name);
+    deepEqual(listed.value, [{ name: "one.bin", kind: "file" }]);
+    stale.breakAll(name);
+    ok((await fs.createFolder("A/B/C")).ok, name);
+  }
+  // A refused permission is not a stale handle: it is reported at once.
+  const counts = { lookups: 0 };
+  const stale = staleHandles(new FakeDirectory(), counts);
+  const fs = createWebFileSystem(stale.root, "project");
+  ok((await fs.write("A/B/one.bin", new Uint8Array([1]))).ok);
+  stale.breakAll("NotAllowedError");
+  counts.lookups = 0;
+  for (const result of [await fs.list("A/B"), await fs.createFolder("A/B/C")]) ok(!result.ok && result.error.code === "permission-denied");
+  equal(counts.lookups, 0);
+});
+
+test("a kept folder whose path now holds a file is not reported as missing (#5339)", async () => {
+  const root = new FakeDirectory();
+  const handle = pathHandle(root, [], { lookups: 0 });
+  // Browsers say "not found" for the entries of a folder handle whose path is a file by now.
+  const lenient = (folder: FileSystemDirectoryHandle): FileSystemDirectoryHandle => ({
+    ...folder,
+    getDirectoryHandle: async (name: string, options?: { create?: boolean }) => lenient(await folder.getDirectoryHandle(name, options)),
+    entries: async function* () {
+      try { yield* (folder as unknown as FakeDirectory).entries(); }
+      catch { throw new DOMException("Not found", "NotFoundError"); }
+    },
+  }) as unknown as FileSystemDirectoryHandle;
+  const fs = createWebFileSystem(lenient(handle), "project");
+  ok((await fs.write(".tkr-history/groups/one.json", new Uint8Array([1]))).ok);
+  ok((await fs.list(".tkr-history/groups")).ok);
+  (await root.getDirectoryHandle(".tkr-history")).children.set("groups", { bytes: new Uint8Array([1]) });
+  const listed = await fs.list(".tkr-history/groups");
+  ok(!listed.ok);
+  equal(listed.error.code, "not-a-directory", "History says that it cannot be read instead of showing no versions");
+});
