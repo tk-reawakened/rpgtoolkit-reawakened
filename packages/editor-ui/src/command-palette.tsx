@@ -208,7 +208,9 @@ export function WorkbenchCommandBar({
     const onKeyDown = (event: KeyboardEvent): void => {
       const keyboardTarget = event.target instanceof Element ? event.target : document.activeElement;
       const cmdOrCtrl = event.ctrlKey || event.metaKey;
-      const paletteToggle = cmdOrCtrl && event.shiftKey && event.key.toLowerCase() === "p";
+      const goToFile = cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing && event.key.toLowerCase() === "p"
+        && registry.getCommand("go.file") !== undefined;
+      const paletteToggle = goToFile || (cmdOrCtrl && event.shiftKey && event.key.toLowerCase() === "p");
       const modalTarget = keyboardTarget instanceof Element
         ? keyboardTarget.closest('[role="dialog"][aria-modal="true"], dialog[open]')
         : null;
@@ -237,10 +239,13 @@ export function WorkbenchCommandBar({
         event.preventDefault();
         event.stopPropagation();
         openPalette("#");
-      } else if (cmdOrCtrl && event.shiftKey && event.key.toLowerCase() === "p") {
+      } else if (paletteToggle) {
+        // Taking Ctrl/Cmd+P also keeps the browser's print dialog away.
         event.preventDefault();
         event.stopPropagation();
+        if (event.repeat) return;
         if (paletteOpen) closePalette();
+        else if (goToFile) registry.execute("go.file");
         else openPalette("");
       } else if (cmdOrCtrl && !event.shiftKey && !event.altKey && !event.isComposing
         && event.key.toLowerCase() === "s" && registry.getCommand("file.save")?.disabled !== true) {

@@ -216,7 +216,7 @@ export const SPRITE_APPEARANCE_COMMANDS = defineCommands<SpriteAppearanceCommand
     label: "Reload the sprite from disk",
     description: "Discards this editor's unsaved sprite edits and reads the file as it is now. Only offered when the host can reload the file in place.",
     category: "File",
-    enabled: (context) => allow(context.conflict && context.canReload, context.conflict ? "This host cannot safely reload the file in place." : "This file has no external-change conflict."),
+    enabled: (context) => allow(context.conflict && context.canReload, context.conflict ? "Reload unavailable here" : "This file has no external-change conflict."),
     run: (context) => context.reload(),
   },
 ]);

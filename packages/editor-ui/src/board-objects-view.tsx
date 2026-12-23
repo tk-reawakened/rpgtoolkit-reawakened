@@ -452,17 +452,18 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     const described = boardReferenceDescriptor(role, referenceValue(field));
     const kind = assetKindOf(role);
     const editable = !props.disabled && !saving;
-    const choose: true | string = !editable ? "This board is not editable now."
+    const choose: true | string = !editable ? "Board not editable"
+      : locked ? "Unlock group first"
       : kind === null ? "This reference is chosen in Board settings."
         : navigation?.pickAsset === undefined ? "This host has no asset picker; type the reference instead." : true;
-    const create: true | string = !editable ? "This board is not editable now."
+    const create: true | string = !editable ? "Board not editable"
       : kind === null ? "This kind of file is not created from a placement."
         : dirty ? "Apply or discard your changes before creating a new file."
           : selectedIndex === null ? "Select a placement first."
-            : locked ? "This placement is locked. Unlock its guide group first."
+            : locked ? "Unlock group first"
               : navigation?.referenceCreation === undefined || !canCreateReference(navigation.referenceCreation, kind)
                 ? "This host cannot create that kind of file." : true;
-    const open: true | string = !editable ? "This board is not editable now."
+    const open: true | string = !editable ? "Board not editable"
       : !described.ok ? described.message
         : navigation?.open === undefined ? "This host cannot open referenced files." : true;
     return {
@@ -604,8 +605,11 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   };
   const ownerMatches = draftOwner.kind === mode && draftOwner.index === selectedIndex;
   const editable = !disabled && !saving;
-  // The refusal stays only while there is a point to correct.
-  const refusedPoint = pointRefused && draft !== null && "points" in draft ? pointProblem(draft.points) : null;
+  const notEditable = locked && !props.disabled && !saving ? "Unlock group first" : "Board not editable";
+  // The refusal stays only while the draft it was about is shown with a point to correct.
+  const refusedPoint = pointRefused && ownerMatches && draft !== null && "points" in draft ? pointProblem(draft.points) : null;
+  const refusalOver = pointRefused && refusedPoint === null;
+  useEffect(() => { if (refusalOver) setPointRefused(false); }, [refusalOver]);
   const canRemove = editable && !dirty && selectedIndex !== null && source !== undefined;
   const commands = useEditorCommands(BOARD_INSPECTOR_OBJECT_COMMANDS, {
     editable: !props.disabled && !saving,
@@ -613,6 +617,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     hasDraft: dirty && !saving,
     canReturn: !props.disabled && !saving && !ownerMatches && draftOwner.index !== null && draftRevision.current === snapshot.revision,
     locked,
+    draftSelected: ownerMatches && source !== undefined,
     canRemove,
     canMoveUp: canRemove && selectedIndex! > 0,
     canMoveDown: canRemove && selectedIndex! < records.length - 1,
@@ -626,13 +631,13 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     confirming: confirm,
     exit: {
       openDestination: {
-        enabled: !editable ? "This board is not editable now." : exitBoard === null
+        enabled: !editable ? notEditable : exitBoard === null
           ? "This interaction is not one inline send(...) board exit with a .brd destination."
           : navigation?.open === undefined ? "This host cannot open boards." : true,
         run: () => { void openExitDestination(); },
       },
       pickArrival: {
-        enabled: !editable ? "This board is not editable now." : exitBoard === null
+        enabled: !editable ? notEditable : exitBoard === null
           ? "This interaction is not one inline send(...) board exit with a .brd destination."
           : dirty ? "Apply or discard your changes before picking an arrival."
             : navigation?.pickArrival === undefined || navigation?.describeBoard === undefined
@@ -640,16 +645,16 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         run: () => { void pickArrival(); },
       },
       applyArrival: {
-        enabled: arrivalActive && editable ? true : "There is no picked arrival to apply",
+        enabled: arrivalActive && editable ? true : "No arrival picked",
         run: () => { void apply(); },
       },
       cancelArrival: {
-        enabled: arrivalActive && !saving ? true : "There is no picked arrival to cancel",
+        enabled: arrivalActive && !saving ? true : "No arrival picked",
         run: () => { setDirty(false); setDraft(source ?? null); setArrival(null); setMessage(null); },
       },
     },
-    runOnceReason: mode !== "programs" || draft === null || !("initialVar" in draft) ? "Only a program placement has conditional activation fields." : editable ? true : "This board is not editable now.",
-    pickColourReason: draft === null || !("transparent" in draft) ? "Only a board image has a transparency colour." : editable ? true : "This board is not editable now.",
+    runOnceReason: mode !== "programs" || draft === null || !("initialVar" in draft) ? "Select program first" : editable ? true : notEditable,
+    pickColourReason: draft === null || !("transparent" in draft) ? "Select image first" : editable ? true : notEditable,
     apply: () => { void apply(); },
     discard: () => { setPointRefused(false); setDirty(false); setArrival(null); setMessage(null); },
     runOnce: () => {

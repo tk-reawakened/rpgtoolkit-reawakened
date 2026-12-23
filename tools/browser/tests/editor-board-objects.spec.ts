@@ -80,7 +80,7 @@ test("linked-board return appears only for a visit and restores primary editor f
   const unavailableReturn = noVisitPalette.getByRole("button", { name: /Return to board/ });
   await expect(unavailableReturn).toBeVisible();
   await expect(unavailableReturn).toBeDisabled();
-  await expect(unavailableReturn).toContainText("There is no linked-board visit to return from.");
+  await expect(unavailableReturn).toContainText("No linked visit");
   await page.screenshot({ path: testInfo.outputPath("return-to-board-no-visit.png"), fullPage: true });
   await page.keyboard.press("Escape");
   await expect(noVisitPalette).toBeHidden();
@@ -124,7 +124,7 @@ test("linked-board return appears only for a visit and restores primary editor f
   const consumedSearch = consumedPalette.getByRole("combobox", { name: "Search commands and files" });
   await consumedSearch.fill(">Return to board");
   await expect(consumedPalette.getByRole("button", { name: /Return to board/ })).toBeDisabled();
-  await expect(consumedPalette.getByRole("button", { name: /Return to board/ })).toContainText("There is no linked-board visit to return from.");
+  await expect(consumedPalette.getByRole("button", { name: /Return to board/ })).toContainText("No linked visit");
   await page.keyboard.press("Escape");
   await expect(consumedPalette).toBeHidden();
   expect(errors).toEqual([]);

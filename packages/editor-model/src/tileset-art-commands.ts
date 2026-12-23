@@ -21,15 +21,15 @@ export interface TilesetArtCommandContext {
 }
 
 function enabledTool(context: TilesetArtCommandContext, tool: TilesetArtTool, label: string): true | string {
-  if (!context.enabled) return "The tileset cannot be edited now";
+  if (!context.enabled) return "Tileset not editable";
   return context.selected === tool ? `${label} is already selected` : true;
 }
 
 function enabledTransform(context: TilesetArtCommandContext): true | string {
-  return context.transformEnabled || "The tileset cannot be edited now";
+  return context.transformEnabled || "Tileset not editable";
 }
 function enabledScroll(context: TilesetArtCommandContext): true | string {
-  if (!context.transformEnabled) return "The tileset cannot be edited now";
+  if (!context.transformEnabled) return "Tileset not editable";
   return context.scrollEnabled || "Enter a whole wrap-scroll amount between 1 and the tile width";
 }
 
@@ -64,7 +64,7 @@ export const TILESET_ART_COMMANDS = defineCommands<TilesetArtCommandContext>([
   { id: "tilesetArt.clear", label: "Clear Tile", description: "Make every pixel on this tile transparent as one undoable edit.", category: "Edit", keys: "Ctrl+Shift+Backspace", enabled: enabledTransform, run: (context) => context.clear() },
   { id: "tilesetArt.openEffects", label: "Open Tile Effects", description: "Preview adjustments and effects on this tile without changing its saved pixels.", category: "Edit", enabled: (context) => context.previewOpen ? "An artwork preview is already open" : enabledTransform(context), run: (context) => context.openEffects() },
   { id: "tilesetArt.importImage", label: "Import Tile Image", description: "Choose an image and review a tile-sized crop to replace a slot or append a tile.", category: "Edit",
-    enabled: (context) => !context.imageImportAvailable ? "This host cannot choose an outside image" : context.previewOpen ? "An artwork preview or file picker is already open" : context.imageImportEnabled || "The tileset cannot be edited now",
+    enabled: (context) => !context.imageImportAvailable ? "This host cannot choose an outside image" : context.previewOpen ? "An artwork preview or file picker is already open" : context.imageImportEnabled || "Tileset not editable",
     run: (context) => context.openImageImport() },
   { id: "tilesetArt.exportIso", label: "Export Tileset as .iso", description: "Turn all tiles into a separate isometric tileset. The open tileset and its preview do not change.", category: "Edit",
     enabled: (context) => context.isoExportAvailable || "This host cannot save an .iso export", run: (context) => context.exportIso() },

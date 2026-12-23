@@ -51,7 +51,7 @@ const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
   { id: "artworkSource.keepMine", label: "Keep my version", description: "Answer the disk conflict with the artwork in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
   { id: "artworkSource.useDisk", label: "Use the version on disk", description: "Replace the artwork in this editor with the file's version on disk.", category: "File",
-    enabled: (context) => context.canReload || "This host cannot safely reload the file in place.", run: (context) => context.useDisk() },
+    enabled: (context) => context.canReload || "Reload unavailable here", run: (context) => context.useDisk() },
   { id: "artworkSource.discardDrafts", label: "Discard unapplied changes", description: "Throw away the field text and crop edits that have not been applied. The artwork source is not changed.", category: "Edit",
     enabled: (context) => context.hasDrafts || "There are no unapplied changes.", run: (context) => context.discard() },
   { id: "artworkSource.previewRecipeDraft", label: "Preview recipe draft", description: "Preview the composed recipe and overrides you typed without accepting an edit or changing saved bytes.", category: "Edit",

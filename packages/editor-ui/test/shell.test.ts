@@ -1181,6 +1181,29 @@ test("the command palette restores focus to an SVG invoker on Escape", async () 
 });
 
 
+test("Ctrl+P opens file search, closes it again and returns the focus (#5266)", async () => {
+  const s = await setup();
+  const invoker = button(s.el, "Collapse left sidebar");
+  invoker.focus();
+  const palette = (): HTMLElement | null => s.el.querySelector('[role="dialog"][aria-label="Command palette"]');
+  for (const modifier of [{ ctrlKey: true }, { metaKey: true }]) {
+    const press = new KeyboardEvent("keydown", { key: "p", bubbles: true, cancelable: true, ...modifier });
+    await act(() => { invoker.dispatchEvent(press); });
+    ok(palette() !== null, "Ctrl or Cmd with P opens the search");
+    equal(press.defaultPrevented, true, "the browser's print dialog stays closed");
+    const search = palette()!.querySelector("input")!;
+    ok(document.activeElement === search);
+    ok(palette()!.textContent!.includes("Boards/village.brd"), "and it lists the project's files");
+    await key(search, "p", { ...modifier, repeat: true });
+    ok(palette() !== null, "holding the keys does not make it flicker");
+    await key(search, "p", modifier);
+    equal(palette() === null, true, "the same keys close it");
+    ok(document.activeElement === invoker, "and the focus goes back");
+  }
+  await key(invoker, "p", { ctrlKey: true, altKey: true });
+  equal(palette() === null, true, "AltGr combinations are typing, not shortcuts");
+});
+
 test("the hidden bottom drawer offers Output, shows session messages and clears them through its command", async () => {
   const host = createMemoryPlatformServices({ files: FILES });
   const workspace = createDocumentWorkspace({ projectId: "memory-project", services: host });

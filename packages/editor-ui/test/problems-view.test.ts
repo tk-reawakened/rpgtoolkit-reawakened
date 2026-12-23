@@ -157,7 +157,7 @@ function mountWith(element: unknown, context: { tasksOnly: boolean; refreshed: n
   document.body.append(host);
   const registry = createCommandRegistry([
     ...bindCommands(views.PROBLEMS_COMMANDS, () => ({
-      locationAvailable: "Focus a problem or bookmark row to choose it.",
+      locationAvailable: "Focus row first",
       openLocation: () => {},
       available: true as const,
       refresh: () => { context.refreshed += 1; },
@@ -207,7 +207,7 @@ test("the palette disables location opening until a problem row gives it a targe
   host = document.createElement("div");
   document.body.append(host);
   const panelCommands = createCommandRegistry(bindCommands(views.PROBLEMS_COMMANDS, () => ({
-    locationAvailable: "Focus a problem or bookmark row to choose it.",
+    locationAvailable: "Focus row first",
     openLocation: () => {},
     available: true as const,
     refresh: () => {},
@@ -229,7 +229,7 @@ test("the palette disables location opening until a problem row gives it a targe
     const noTarget = palette.getCommands().find((command) => command.id === "problems.openLocation");
     ok(noTarget, "the action stays discoverable while the Problems panel has focus");
     equal(noTarget.disabled, true, "without a focused row the palette must not silently choose the first row");
-    equal(noTarget.disabledReason, "Focus a problem or bookmark row to choose it.");
+    equal(noTarget.disabledReason, "Focus row first");
     await act(() => { palette.execute("problems.openLocation"); });
     deepEqual(opened, [], "a disabled command with no target does not open any program");
 
@@ -322,7 +322,7 @@ test("the command palette does not choose a problem until its row is focused", a
   document.body.append(host);
   const panelCommands = createCommandRegistry(bindCommands(views.PROBLEMS_COMMANDS, () => ({
     available: true as const,
-    locationAvailable: "Focus a problem or bookmark row to choose it.",
+    locationAvailable: "Focus row first",
     openLocation: () => {},
     refresh: () => {},
     tasksOnly: false,
@@ -344,7 +344,7 @@ test("the command palette does not choose a problem until its row is focused", a
     const noTarget = palette.filter("> open").find((command) => command.id === "problems.openLocation");
     ok(noTarget, "the location action remains discoverable while the panel has focus");
     equal(noTarget.disabled, true, "without a focused row the palette must not silently choose its first sibling");
-    equal(noTarget.disabledReason, "Focus a problem or bookmark row to choose it.");
+    equal(noTarget.disabledReason, "Focus row first");
     await act(() => { palette.execute("problems.openLocation"); });
     deepEqual(opened, [], "the command does not open any program without a selected row");
 

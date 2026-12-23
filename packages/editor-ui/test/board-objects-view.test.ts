@@ -159,11 +159,25 @@ test("an object in a locked group says to unlock the group (#5292)", async () =>
   const s = await setup();
   const reason = (label: string): string => [...s.root.querySelectorAll("button")].find((button) => button.textContent?.trim() === label)!.title;
   await act(() => { s.lock(["walk-behind"]); });
-  for (const label of ["Remove slot", "Move up", "Move down", "Apply"]) equal(reason(label), "Unlock group first", label);
+  for (const label of ["Remove slot", "Move up", "Move down"]) equal(reason(label), "Unlock group first", label);
+  equal(reason("Apply"), "No object draft", "unlocking alone would not make Apply work");
   await act(() => { s.lock([]); });
   equal(reason("Move up"), "Cannot move earlier");
+  equal(reason("Apply"), "No object draft");
   await input(s.root, "Handle", "draft");
   for (const label of ["Remove slot", "Move up", "Move down"]) equal(reason(label), "Resolve draft first", label);
+  await act(() => { s.lock(["walk-behind"]); });
+  equal(reason("Apply"), "Unlock group first");
+});
+
+test("a refused point does not come back by itself after it was corrected (#5292)", async () => {
+  const s = await setup();
+  await input(s.root, "Point 1 X", "");
+  await click(s.root, "Apply");
+  deepEqual(refusals(s.root), ["Fix point 1 · Number missing"]);
+  await input(s.root, "Point 1 X", "9");
+  await input(s.root, "Point 1 X", "");
+  deepEqual(refusals(s.root), [], "only another Apply refuses again");
 });
 
 test("Discard and Undo show the stored number while the field still has focus (#5292)", async () => {
