@@ -112,9 +112,9 @@ export function createProjectTree(options: ProjectTreeOptions): ProjectTree {
   const openPaths = (): Set<string> => new Set(workspace.documents().map((document) => foldPath(document.identity.path)));
   const underOpenDocument = (path: string): string | null => {
     const folded = foldPath(path);
-    for (const document of workspace.documents()) {
-      const documentPath = foldPath(document.identity.path);
-      if (documentPath === folded || documentPath.startsWith(`${folded}/`)) return document.identity.path;
+    for (const open of [...workspace.documents().map((document) => document.identity.path), ...workspace.opening()]) {
+      const openPath = foldPath(open);
+      if (openPath === folded || openPath.startsWith(`${folded}/`)) return open;
     }
     return null;
   };
@@ -249,8 +249,12 @@ export function createProjectTree(options: ProjectTreeOptions): ProjectTree {
     async rename(path, newName) {
       const unusable = unusableName(newName);
       if (unusable !== null) return fail("refused", unusable);
-      const holder = underOpenDocument(path);
-      if (holder !== null) return fail("refused", `${holder} is open. Close it before renaming ${path}, so no editor saves over a file that has moved.`);
+      const refuseOpen = () => {
+        const holder = underOpenDocument(path);
+        return holder === null ? null : fail("refused", `${holder} is open. Close it before renaming ${path}, so no editor saves over a file that has moved.`);
+      };
+      const held = refuseOpen();
+      if (held !== null) return held;
       const parent = parentOf(path);
       const siblings = await fs.list(parent);
       if (!siblings.ok) return fail("failed", `Could not read ${parent === "" ? "the project folder" : parent}: ${siblings.error.message}`);
@@ -258,6 +262,9 @@ export function createProjectTree(options: ProjectTreeOptions): ProjectTree {
       if (siblings.value.some((entry) => foldPath(entry.name) === foldPath(newName) && foldPath(entry.name) !== foldPath(nameOf(path)))) {
         return fail("refused", `${target} already exists (names are compared without regard to A-Z case). Nothing was renamed.`);
       }
+      // The file may have been opened while the folder was read.
+      const heldSince = refuseOpen();
+      if (heldSince !== null) return heldSince;
       const renamed = await fs.rename(path, target);
       if (!renamed.ok) return fail("failed", `Could not rename ${path} to ${newName}: ${renamed.error.message}`);
       if (expanded.delete(path)) expanded.add(target);
@@ -265,8 +272,12 @@ export function createProjectTree(options: ProjectTreeOptions): ProjectTree {
       return { ok: true };
     },
     async remove(path) {
-      const holder = underOpenDocument(path);
-      if (holder !== null) return fail("refused", `${holder} is open. Close it before deleting ${path}.`);
+      const refuseOpen = () => {
+        const holder = underOpenDocument(path);
+        return holder === null ? null : fail("refused", `${holder} is open. Close it before deleting ${path}.`);
+      };
+      const held = refuseOpen();
+      if (held !== null) return held;
       const stat = await fs.stat(path);
       if (!stat.ok) return fail("failed", `Could not find ${path}: ${stat.error.message}`);
       const folder = stat.value.kind === "directory";
@@ -279,6 +290,9 @@ export function createProjectTree(options: ProjectTreeOptions): ProjectTree {
       if (answer !== "delete") return { ok: false, reason: "cancelled", message: `${path} was not deleted.` };
       const kept = await keepBeforeDelete(workspace.history, fs, path, folder);
       if (!kept.ok) return fail("failed", kept.message);
+      // The file may have been opened while the person answered or its history was kept.
+      const heldSince = refuseOpen();
+      if (heldSince !== null) return heldSince;
       const removed = await fs.delete(path);
       if (!removed.ok) return fail("failed", `Could not delete ${path}: ${removed.error.message}`);
       for (const known of [...expanded]) if (known === path || known.startsWith(`${path}/`)) expanded.delete(known);

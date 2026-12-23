@@ -144,6 +144,8 @@ export interface DocumentWorkspace {
   adopt(document: AnyDocument, pending: CurationPendingState | null): boolean;
   /** The open documents, in the order they were opened. */
   documents(): readonly AnyDocument[];
+  /** The paths still being read by `open`: each becomes an open document unless its read fails. */
+  opening(): readonly string[];
   /**
    * What the views of `document` have submitted but not yet received results for (#2613). Views register their in-flight
    * work here; Save All, close, revert and Save As wait for those requests before acting on the whole document.
@@ -393,6 +395,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     documents.set(document.identity.key, document);
   };
   const opening = new Map<string, Promise<WorkspaceOpenResult>>();
+  const openingPaths = new Map<string, string>();
   const savingAs = new Map<string, Promise<void>>();
   const histories = new Map<string, HostHistory>();
   const views = new Map<AnyDocument, Set<DocumentViewLease>>();
@@ -495,6 +498,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     }
     const readAndRegister = () => kind.open(documentStorage, identity).then((opened): WorkspaceOpenResult => {
       opening.delete(identity.key);
+      openingPaths.delete(identity.key);
       if (!opened.ok || disposed) return opened;
       register(opened.document);
       startWatching();
@@ -503,6 +507,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     // A tile destination write and its editor cannot both claim the same saved baseline.
     const reading = kind.id === "tileset" ? withTilesetProjectWriteLock(projectId, readAndRegister) : readAndRegister();
     opening.set(identity.key, reading);
+    openingPaths.set(identity.key, identity.path);
     return reading;
   };
 
@@ -1077,6 +1082,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       return true;
     },
     documents: () => [...documents.values()],
+    opening: () => [...openingPaths.values()],
     pendingEdits: pendingEditsOf,
     hasPendingSaveAs(document) { return (pendingSaveAsByDocument.get(document) ?? 0) > 0; },
     curationPending(path) {

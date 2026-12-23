@@ -396,6 +396,63 @@ test("overlapping asynchronous returns admit only one operation at a time", asyn
   equal(visits.getSnapshot().canReturn, false);
 });
 
+test("a file that is being opened is neither deleted nor renamed, whenever the open finishes (#5206)", async () => {
+  const GAME = "Main/example.gam";
+  /** The real workspace and tree, with reads held until `go`, and `during` run while the delete question is up. */
+  const held = (during: (go: () => void) => Promise<void>) => {
+    const { host } = setup();
+    let go!: () => void;
+    const gate = new Promise<void>((resolve) => { go = resolve; });
+    let holding = false;
+    let onList: (() => Promise<void>) | null = null;
+    const fs = new Proxy(host.fs, {
+      get(target, key) {
+        const value: unknown = Reflect.get(target, key);
+        if (key === "readProject") return async (...args: Parameters<typeof target.readProject>) => { if (holding) await gate; return await target.readProject(...args); };
+        if (key === "list") return async (path: string) => { const run = onList; onList = null; await run?.(); return await target.list(path); };
+        return typeof value === "function" ? value.bind(target) as unknown : value;
+      },
+    });
+    const services = { ...host, fs, capabilities: host.capabilities, dialogs: { ...host.dialogs, ask: async () => { await during(go); return "delete"; } } } as typeof host;
+    const workspace = createDocumentWorkspace({ projectId: "memory-project", services });
+    return { host, workspace, tree: createProjectTree({ services, workspace }), hold: () => { holding = true; }, go: () => go(), onNextList: (run: () => Promise<void>) => { onList = run; } };
+  };
+  const still = async (host: ReturnType<typeof setup>["host"]) => (await host.fs.stat(GAME)).ok;
+
+  // The open starts first and is still reading.
+  const reading = held(async () => undefined);
+  reading.hold();
+  const opening = reading.tree.open(GAME);
+  await new Promise((resolve) => setImmediate(resolve)); // the path is resolved, then the read is held
+  deepEqual(reading.workspace.opening(), [GAME]);
+  for (const refused of [await reading.tree.remove(GAME), await reading.tree.remove("Main"), await reading.tree.rename(GAME, "moved.gam")]) {
+    ok(!refused.ok && refused.reason === "refused" && refused.message.includes(`${GAME} is open.`));
+  }
+  reading.go();
+  ok((await opening).ok);
+  deepEqual(reading.workspace.opening(), []);
+  ok(await still(reading.host));
+
+  // The open starts, and finishes, while the person is asked.
+  const asking: ReturnType<typeof held> = held(async () => { ok((await asking.tree.open(GAME)).ok); });
+  const answered = await asking.tree.remove(GAME);
+  ok(!answered.ok && answered.reason === "refused");
+  ok(await still(asking.host), "the open document keeps its file");
+
+  // The open starts, and finishes, while a rename reads the folder. This host can rename, so only the check refuses it.
+  const renaming = held(async () => undefined);
+  renaming.onNextList(async () => { ok((await renaming.tree.open(GAME)).ok); });
+  const renamed = await renaming.tree.rename(GAME, "moved.gam");
+  ok(!renamed.ok && renamed.reason === "refused" && renamed.message.includes(`${GAME} is open.`));
+  ok(await still(renaming.host));
+
+  // A read that fails leaves nothing open, so the file can go.
+  const failing = held(async () => undefined);
+  ok(!(await failing.tree.open("Main/missing.gam")).ok);
+  deepEqual(failing.workspace.opening(), []);
+  ok((await failing.tree.remove(GAME)).ok);
+});
+
 test("a host-owned reopen stays single-flight until the editor appears", async () => {
   const { workspace } = setup();
   const originPath = "Boards/village.brd";

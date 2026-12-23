@@ -340,6 +340,7 @@ export function EnemyWorkspace(props: DefinitionWorkspaceProps) {
   const [section, setSection] = useState<EnemySection>(() => defaultEnemySection(snapshot.enemy));
   const [activeReference, setActiveReference] = useState<EnemyReferenceTarget | null>(null);
   const [appearanceTarget, setAppearanceTarget] = useState<HTMLElement | null>(null);
+  const [gameProblem, setGameProblem] = useState<string | null>(null);
   const handlers = useRef<EnemyAuthoringHandlers | null>(null);
   const focusSelected = useRef(false);
   const tablist = useRef<HTMLDivElement>(null);
@@ -371,7 +372,11 @@ export function EnemyWorkspace(props: DefinitionWorkspaceProps) {
     setAiLevel: (level) => handlers.current?.setAiLevel(level),
     toggleCustomAi: () => handlers.current?.toggleCustomAi(),
     toggleCanRun: () => handlers.current?.toggleCanRun(),
-    addToGame: () => { if (props.openGameSettings !== undefined && props.mainPath !== undefined && props.mainPath !== null) void props.openGameSettings(props.mainPath); },
+    addToGame: () => {
+      if (props.openGameSettings === undefined || props.mainPath === undefined || props.mainPath === null) return;
+      setGameProblem(null);
+      void props.openGameSettings(props.mainPath).then(setGameProblem, (error: unknown) => setGameProblem(error instanceof Error ? error.message : String(error)));
+    },
     canAddToGame,
     canOpen,
     pickerAvailable: props.pickAsset !== undefined,
@@ -417,6 +422,7 @@ export function EnemyWorkspace(props: DefinitionWorkspaceProps) {
     <DefinitionInspector doc={doc} fs={props.fs} kind="Enemy" inAppearance={section === "appearance"}
       showAppearance="enemy.showAppearance" onAppearanceTarget={setAppearanceTarget} target={props.characterInspector} />
     <DocumentNotices doc={doc} showingAppearance={section === "appearance"} showCommand="enemy.showAppearance" />
+    {gameProblem === null ? null : <div class="tkr-definition-notices"><p role="alert">{`Game not opened · ${gameProblem}`}</p></div>}
     <div class="tkr-definition-body">
       <nav class="tkr-definition-sections" aria-label="Enemy sections">
         <div ref={tablist} role="tablist" aria-label="Enemy sections" aria-orientation="vertical" onKeyDown={move}>
