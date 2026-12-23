@@ -1,5 +1,5 @@
 import { defineCommands, PANEL_SIZE_STEP, type LayoutModel, type PanelState } from "@tk-reawakened/editor-model";
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useMemo, useRef } from "preact/hooks";
 import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useCommandAvailable, useEditorCommands } from "./command-scope.tsx";
@@ -90,6 +90,8 @@ export interface WorkbenchProps {
   };
   /** Actions shown beside a panel group's switch, by group name, such as the navigator's New menu (story 11.30). */
   readonly groupActions?: Readonly<Record<string, ComponentChildren>>;
+  /** The group actions that still make sense while its drawer is collapsed to a rail, by group name. */
+  readonly railActions?: Readonly<Record<string, ComponentChildren>>;
   /** The active editor. */
   readonly children: ComponentChildren;
 }
@@ -170,6 +172,9 @@ function DockCollapseIcon({ side }: { readonly side: PanelState["side"] }) {
   );
 }
 
+/** The rail icon of each panel a collapsed drawer can show; a panel without one shows its title. */
+const PANEL_ICONS: Readonly<Record<string, string>> = { game: "gamepad", files: "folder", tests: "checklist", tileset: "grid" };
+
 interface WorkbenchCommandContext {
   show(panel: string): void;
   toggleSide(side: PanelState["side"]): void;
@@ -184,7 +189,7 @@ const SIDE_WORDS = { left: "left sidebar", right: "right inspector", bottom: "bo
  * resize and Enter hides. The keyboard does everything the pointer can. Panels hold views; hiding a panel removes its
  * view and nothing else (ADR 0022 D7.1): the layout holds no document.
  */
-export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInHeader = false, groupActions, rightInspector, children }: WorkbenchProps) {
+export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInHeader = false, groupActions, railActions, rightInspector, children }: WorkbenchProps) {
   const states = useDocumentSnapshot({ getSnapshot: () => layout.getPanels(), subscribe: (listener) => layout.subscribe(listener) });
   const available = (side: PanelState["side"]): PanelState[] =>
     states.filter((panel) => panel.side === side && panels[panel.id] !== undefined && panels[panel.id] !== null);
@@ -247,6 +252,7 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
       label: `Show ${panel.title} panel`,
       description: `Show the ${panel.title} panel without changing anything else in the layout.`,
       category: "View" as const,
+      ...(PANEL_ICONS[panel.id] === undefined ? {} : { icon: PANEL_ICONS[panel.id]! }),
       run: (context: WorkbenchCommandContext) => context.show(panel.id),
     })),
     ...SIDES.map((side) => ({
@@ -279,20 +285,33 @@ export function Workbench({ layout, panels, tabs, headerBar, showPanelTogglesInH
   const dockHeader = (side: PanelState["side"]) => {
     const sidePanels = available(side);
     if (sidePanels.length === 0) return null;
+    const toShow = sidePanels.filter((panel) => !panel.visible && (panel.group === undefined || !sidePanels.some((other) => other.group === panel.group && other.visible)));
+    // The last child of both the header and the rail: the same element stays in place, so it keeps the keyboard focus.
+    const collapseHere = showPanelTogglesInHeader ? null : collapseSideButton(side, true);
+    if (side !== "bottom" && !sidePanels.some((panel) => panel.visible)) {
+      const groups = [...new Set(sidePanels.flatMap((panel) => panel.group === undefined ? [] : [panel.group]))];
+      return (
+        <CommandScope commands={commands} as="div" class="tkr-dock-rail" role="toolbar" aria-orientation="vertical" aria-label={`Collapsed ${SIDE_WORDS[side]}`}>
+          {toShow.map((panel) => <CommandButton key={`show-${panel.id}`} command={`workbench.showPanel.${commandPart(panel.id)}`} display="icon" class="tkr-dock-show-btn" />)}
+          {groups.map((group) => <Fragment key={group}>{railActions?.[group]}</Fragment>)}
+          {collapseHere}
+        </CommandScope>
+      );
+    }
     // A side that is one tabbed group (the bottom panel) names its tabs in the group's own switch, and with the toggles in
     // the header bar there is nothing else to put here.
     const oneGroup = sidePanels.every((panel) => panel.group !== undefined && panel.group === sidePanels[0]!.group);
-    if (oneGroup && showPanelTogglesInHeader) return null;
+    if (showPanelTogglesInHeader && (oneGroup || (side !== "bottom" && toShow.length === 0))) return null;
     return (
       <CommandScope commands={commands} as="div" class={`tkr-dock-header tkr-dock-header-${side}`}>
         {side === "bottom" ? <span class="tkr-dock-header-title">{sidePanels.map((p) => p.title).join(" / ")}</span> : null}
         {/* Each hidden panel can be shown on its own, so a restored layout can never make one unreachable (#2849). */}
-        {sidePanels.filter((panel) => !panel.visible && (panel.group === undefined || !sidePanels.some((other) => other.group === panel.group && other.visible))).map((panel) => (
+        {toShow.map((panel) => (
           <CommandButton key={`show-${panel.id}`} command={`workbench.showPanel.${commandPart(panel.id)}`} class="tkr-dock-show-btn" aria-label={`Show ${panel.title} panel`}>
             {panel.title}
           </CommandButton>
         ))}
-        {showPanelTogglesInHeader ? null : collapseSideButton(side, true)}
+        {collapseHere}
       </CommandScope>
     );
   };

@@ -1152,6 +1152,29 @@ fieldset.tkr-web-project-controls {
   inline-size: 2.125rem;
 }
 
+/* A collapsed drawer is a rail of icons, one for each thing it can open (#5003). */
+.tkr-dock-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding-block: 0.375rem;
+}
+
+.tkr-dock-rail button:not(.tkr-command-menu-item) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  min-block-size: 1.75rem;
+  padding: 0;
+}
+
+/* The drawer would cut the tooltip off; the button's own title is shown instead. */
+.tkr-dock .tkr-dock-rail .tkr-icon-action > .tkr-action-tooltip { display: none; }
+.tkr-dock-rail .tkr-command-menu-button > button:not(:hover, :focus-visible, [aria-expanded="true"]) { background: transparent; border-color: transparent; }
+
 .tkr-editor-area {
   grid-column: 2;
   grid-row: 1;
@@ -1306,7 +1329,7 @@ fieldset.tkr-web-project-controls {
   gap: 0.125rem;
 }
 
-.tkr-panel-group-actions button {
+.tkr-panel-group-actions button:not(.tkr-command-menu-item) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1327,6 +1350,21 @@ fieldset.tkr-web-project-controls {
 .tkr-command-menu-button {
   position: relative;
   display: inline-flex;
+}
+
+/* The open menu is in the top layer, so no pane can clip it (#5004). The scope ties each menu to its own button. */
+.tkr-command-menu-button:has(> .tkr-command-menu:popover-open) { anchor-name: --tkr-menu; anchor-scope: --tkr-menu; }
+.tkr-command-menu-button > .tkr-command-menu:popover-open {
+  position: fixed;
+  position-anchor: --tkr-menu;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  position-try-order: most-block-size;
+  inset: auto;
+  margin: 0;
+  max-block-size: 100%;
+  overflow-y: auto;
+  color: var(--tkr-fg-primary);
 }
 
 /* A Files row's right-click menu opens under the selected row where anchor positioning exists, otherwise under the list. */
@@ -5203,6 +5241,8 @@ fieldset.tkr-web-project-controls {
     border-block-end: 1px solid var(--tkr-border-subtle);
   }
   :is(.tkr-dock-left, .tkr-dock-right)[data-collapsed="false"]:has(> .tkr-panel) { inline-size: 100%; }
+  :is(.tkr-dock-left, .tkr-dock-right)[data-collapsed="true"] { inline-size: auto; }
+  .tkr-dock-rail { flex-direction: row; padding: 0.25rem 0.375rem; }
   :is(.tkr-dock-left, .tkr-dock-right) > .tkr-separator { display: none; }
   .tkr-dock-left > .tkr-panel,
   .tkr-dock-right > .tkr-panel {
