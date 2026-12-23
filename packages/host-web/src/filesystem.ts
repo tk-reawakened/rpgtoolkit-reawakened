@@ -17,7 +17,7 @@ async function readContents<T>(handle: FileSystemFileHandle, read: (source: File
     } catch (error) {
       if (!(error instanceof DOMException && (error.name === "NotFoundError" || error.name === "NotReadableError"))) throw error;
       // The file was just opened, so never report it as missing.
-      if (attempt === READ_ATTEMPTS) throw new DOMException(`The file kept changing while it was read. ${error.message}`, "NotReadableError");
+      if (attempt === READ_ATTEMPTS) throw new DOMException(`The file could not be read after ${READ_ATTEMPTS} tries. It may be changing, or in use by another program. ${error.message}`, "NotReadableError");
     }
   }
 }
