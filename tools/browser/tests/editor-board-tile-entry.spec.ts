@@ -10,6 +10,7 @@ const scrolled = async (canvas: Locator): Promise<number> => canvas.evaluate((el
 });
 
 test("a cell's tile field opens on request, whole and in view, and closes back to the canvas (#5024)", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
   await page.goto("/tools/browser/editor-web/index.html");
   await page.getByRole("button", { name: "New project…" }).press("Enter");
@@ -17,7 +18,8 @@ test("a cell's tile field opens on request, whole and in view, and closes back t
   await wizard.getByLabel("Game name").fill("Cells");
   await wizard.getByLabel("BASIC DEMO! adventure").check();
   await wizard.getByRole("button", { name: "Create project" }).press("Enter");
-  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 20_000 });
+  // Copying the whole demo game into browser storage took over 20 s on a busy CI runner.
+  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Command palette", exact: true }).click();
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await palette.getByRole("combobox").fill("town.brd");

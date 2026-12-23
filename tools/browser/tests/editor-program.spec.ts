@@ -75,6 +75,7 @@ async function openProgram(page: Page): Promise<void> {
   await expect(page.locator(".monaco-editor .view-lines")).toBeVisible();
 }
 test("BASIC DEMO command reference inserts once and dismisses by keyboard", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
   await page.goto(PAGE);
@@ -83,7 +84,8 @@ test("BASIC DEMO command reference inserts once and dismisses by keyboard", asyn
   await wizard.getByLabel("Game name").fill("Brookvale");
   await wizard.getByLabel("BASIC DEMO! adventure").check();
   await wizard.getByRole("button", { name: "Create project" }).press("Enter");
-  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 20_000 });
+  // Copying the whole demo game into browser storage took over 20 s on a busy CI runner.
+  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Files", exact: true }).click();
   await page.getByRole("treeitem", { name: "Prg, folder, closed", exact: true }).press("ArrowRight");
   await page.getByRole("treeitem", { name: /^shopkeeper\.prg, program editor/i }).dblclick();
