@@ -154,6 +154,80 @@ test("compare shows two saved versions side by side, and the comparison is read-
   equal(fixture.el.querySelectorAll(".tkr-history-preview").length, 2, "two read-only editors side by side");
 });
 
+const OTHER = "Main/other.gam";
+
+// These compare DOM lookups with === null: a failing equal() on a node prints the whole tree, which takes over a minute.
+test("switching documents drops the chosen version, its confirmation and its rows, so nothing acts on the last document (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  ok((await fixture.host.fs.write(OTHER, exampleMain(9))).ok);
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  await fixture.workspace.history.keep(OTHER, exampleMain(9), "before-delete");
+  show(fixture);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a run") !== null, "the first document's entry");
+  await clickRow(fixture.el, "before a run");
+  await click(fixture.el, "Delete from history", () => buttonWithOrNull(fixture.el, "Confirm delete") !== null);
+
+  show({ ...fixture, activePath: OTHER });
+  ok(buttonWithOrNull(fixture.el, "before a run") === null, "the last document's rows cannot be chosen while the next timeline loads");
+  ok(fixture.el.querySelector(".tkr-history-actions") === null, "no restore or delete is offered");
+  ok(fixture.el.querySelector(".tkr-history-preview") === null, "the old preview is gone");
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a delete") !== null, "the second document's entry");
+  ok(fixture.el.querySelector("ol[aria-label='History entries'] [aria-pressed='true']") === null);
+  equal((await fixture.workspace.history.documentTimeline(PATH)).length, 1, "nothing was deleted");
+});
+
+test("a preview that arrives after the document changed is not shown (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  const store = fixture.workspace.history;
+  const preview = store.preview.bind(store);
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let answered = false;
+  store.preview = async (id) => { await held; const result = await preview(id); answered = true; return result; };
+  show(fixture);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a run") !== null, "the entry");
+  await clickRow(fixture.el, "before a run");
+  show({ ...fixture, activePath: OTHER });
+  release();
+  await settleUntil(() => answered, "the late preview");
+  await settle();
+  await act(async () => { await yieldTurn(); });
+  ok(fixture.el.querySelector(".tkr-history-preview") === null);
+  ok(fixture.el.querySelector("select[aria-label='Compare with']") === null);
+});
+
+test("Cancel returns focus to the action that asked, and restore sits above the preview (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  await fixture.workspace.history.keep(PATH, exampleMain(9), "before-run");
+  show(fixture);
+  await settleUntil(() => buttonWithOrNull(fixture.el, "before a run") !== null, "the entry");
+  await clickRow(fixture.el, "before a run");
+  await settleUntil(() => fixture.el.querySelector(".tkr-history-preview") !== null, "the preview");
+  const actions = fixture.el.querySelector(".tkr-history-actions")!;
+  ok((actions.compareDocumentPosition(fixture.el.querySelector(".tkr-history-preview")!) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
+  for (const [ask, confirm] of [["Restore this version", "Confirm restore"], ["Delete from history", "Confirm delete"]] as const) {
+    await click(fixture.el, ask, () => buttonWithOrNull(fixture.el, confirm) !== null);
+    await act(() => { buttonWith(fixture.el, "Cancel").focus(); });
+    await click(fixture.el, "Cancel", () => buttonWithOrNull(fixture.el, "Cancel") === null);
+    ok(buttonWith(fixture.el, ask).isSameNode(document.activeElement), `focus is back on "${ask}"`);
+  }
+});
+
+test("a chosen checkpoint says how many files its restore replaces (#5271)", async (t) => {
+  const fixture = await setUp();
+  t.after(() => { fixture.el.remove(); fixture.workspace.dispose(); });
+  ok((await fixture.host.fs.write(OTHER, exampleMain(9))).ok);
+  await fixture.workspace.createNamedCheckpoint("Before the cave");
+  show(fixture);
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Before the cave") !== null);
+  await clickRow(fixture.el, "Before the cave");
+  equal(fixture.el.querySelector("[data-history-consequence]")?.textContent, "Restores all 2 files");
+});
+
 test("an empty timeline is reported only after loading succeeds", async () => {
   const fixture = await setUp();
   let rejectLoad!: (error: Error) => void;

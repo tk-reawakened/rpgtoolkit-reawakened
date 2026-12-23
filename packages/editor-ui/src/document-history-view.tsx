@@ -20,7 +20,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { FileSystemService, ScmCommit, ScmComparison, ScmFileStatus, ScmPreview, ScmService } from "@tk-reawakened/platform-services";
 import type { JSX } from "preact";
-import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewHandle } from "./mount.ts";
@@ -161,6 +161,33 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   const [problems, setProblems] = useState(store.problems());
   const reload = (): void => setVersion((current) => current + 1);
   const say = (error: unknown): void => setStatus(error instanceof Error ? error.message : String(error));
+  // Each selection, or clearing of one, starts a new turn. Work that finishes in a later turn must not show or arm
+  // anything, because the version it was started for is no longer the one on screen.
+  const turn = useRef(0);
+  /** The same for the pictures alone: another file or comparison of the same selection replaces the last one asked for. */
+  const previewTurn = useRef(0);
+  const actions = useRef<HTMLDivElement>(null);
+  const clearSelection = (): void => {
+    turn.current += 1;
+    previewTurn.current += 1;
+    setSelected(null);
+    setShown(null);
+    setOther(null);
+    setCompareWith("none");
+    setGroupPath(null);
+    setArmed(null);
+    setReport(null);
+  };
+  // The Document timeline follows the document in front, so a version chosen for the last document goes with it. The
+  // Project and Checkpoints lists do not change, so their selection stays, but a confirmation never carries over.
+  // It runs before paint, so no action can reach the old version from the new document.
+  const previousPath = useRef(activePath);
+  useLayoutEffect(() => {
+    if (previousPath.current === activePath) return;
+    previousPath.current = activePath;
+    if (tab === "document") { clearSelection(); setStatus(""); }
+    else setArmed(null);
+  }, [activePath, tab]);
 
   useEffect(() => store.subscribe(() => { setProblems(store.problems()); reload(); }), [store]);
   useEffect(() => {
@@ -198,13 +225,9 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   }, [files, offerIgnore, version]);
 
   const choose = async (id: string): Promise<void> => {
-    setGroupPath(null);
+    clearSelection();
     setSelected(id);
-    setArmed(null);
-    setReport(null);
-    setCompareWith("none");
-    setOther(null);
-    setShown(null);
+    const started = turn.current;
     try {
       if (tab === "checkpoints") {
         const entry = groups.find((candidate) => candidate.id === id);
@@ -216,34 +239,40 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
         return;
       }
       const preview = await store.preview(id);
+      if (started !== turn.current) return;
       if (preview === null) { setStatus("That history entry no longer exists."); return; }
       setShown({ path: preview.entry.path, bytes: preview.bytes, description: new Date(preview.entry.savedAt).toLocaleString() });
       setStatus("");
-    } catch (error) { say(error); }
+    } catch (error) { if (started === turn.current) say(error); }
   };
   const showGroupFile = async (group: CheckpointGroup, path: string): Promise<void> => {
+    const started = ++previewTurn.current;
     setGroupPath(path);
     setArmed(null);
     setShown(null);
     try {
       const result = await workspace.checkpoints.preview(group.id, path, group.reason === "named" ? "after" : "before");
+      if (started !== previewTurn.current) return;
       if (!result.ok) throw new Error(result.error.message);
       const preview = result.value;
       setShown(preview === null ? null : { path, bytes: preview.bytes, description: `${group.name ?? group.reason}, ${new Date(group.time).toLocaleString()}` });
     } catch (error) { say(error); }
   };
   const compare = async (target: string): Promise<void> => {
+    const started = ++previewTurn.current;
     setCompareWith(target);
     setOther(null);
     if (target === "none" || shown === null) return;
     try {
       if (target === "current") {
         const read = await files.read(shown.path);
+        if (started !== previewTurn.current) return;
         if (!read.ok) { setStatus(`The current file could not be read: ${read.error.message}`); return; }
         setOther({ path: shown.path, bytes: read.value, description: "the file as it is now" });
         return;
       }
       const preview = await store.preview(target);
+      if (started !== previewTurn.current) return;
       if (preview !== null) setOther({ path: preview.entry.path, bytes: preview.bytes, description: new Date(preview.entry.savedAt).toLocaleString() });
     } catch (error) { say(error); }
   };
@@ -257,10 +286,12 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       reload();
     } else setStatus(problem);
   };
-  const finishRestore = async (result: Promise<GroupRestoreReport>, timelineId: string | null): Promise<void> => {
+  const finishRestore = async (result: Promise<GroupRestoreReport>, timelineId: string | null, started = turn.current): Promise<void> => {
     try {
       const outcome = await result;
-      setReport(outcome);
+      // The report's Undo and Retry act on this restore, so it is not shown beside another selection. The restore is
+      // still in Checkpoints, where it can be undone.
+      if (started === turn.current) setReport(outcome);
       const protection = outcome.files.find((file) => file.result === "curation-review-required");
       if (protection?.result === "curation-review-required" && openCurationReview !== null) {
         if (timelineId !== null) {
@@ -276,6 +307,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     finally { setArmed(null); }
   };
   const restoreGroup = async (id: string, path: string | null, only: readonly string[] | null = null, deletePaths: readonly string[] | null = null): Promise<void> => {
+    const started = turn.current;
     try {
       if (openCurationReview !== null) {
         const listed = await workspace.checkpoints.list();
@@ -297,7 +329,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       await finishRestore(workspace.restoreHistoryGroup(id, {
         ...(only === null ? {} : { only }),
         ...(deletePaths === null ? {} : { deleteUncertain: deletePaths }),
-      }), null);
+      }), null, started);
     } catch (error) { say(error); }
     finally { setArmed(null); }
   };
@@ -329,12 +361,14 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   const remove = async (): Promise<void> => {
     if (selected === null) return;
     if (armed !== "delete") { setArmed("delete"); return; }
+    const started = turn.current;
     try {
       if (tab === "checkpoints") {
         const removed = await workspace.checkpoints.deleteGroup(selected);
         if (!removed.ok) throw new Error(removed.error.message);
       } else await store.deleteEntry(selected);
-      setSelected(null); setShown(null); setArmed(null); setStatus("Deleted from history."); reload();
+      if (started === turn.current) clearSelection();
+      setStatus("Deleted from history."); reload();
     } catch (error) { say(error); }
   };
   const thin = async (): Promise<void> => {
@@ -352,7 +386,16 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     reload();
   };
 
-  const showTimeline = (next: Tab): void => { setTab(next); setSelected(null); setShown(null); setGroupPath(null); setArmed(null); setReport(null); };
+  const showTimeline = (next: Tab): void => { setTab(next); clearSelection(); };
+  // Cancel removes its own button, so focus goes back to the action that asked.
+  const cancelConfirmation = (): void => {
+    const asked = armed === "delete" ? "history.deleteSelected" : "history.restoreSelected";
+    const focused = document.activeElement;
+    setArmed(null);
+    if (focused === null || focused === document.body || actions.current?.contains(focused) === true) {
+      actions.current?.querySelector<HTMLElement>(`[data-command="${asked}"]`)?.focus();
+    }
+  };
   const commands = useEditorCommands<HistoryCommandContext>(HISTORY_COMMANDS, {
     timeline: tab === "source-control" ? "document" : tab,
     hasSelection: selected !== null,
@@ -366,7 +409,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     showTimeline,
     restoreSelected: restore,
     deleteSelected: () => void remove(),
-    cancelConfirmation: () => setArmed(null),
+    cancelConfirmation,
     createCheckpoint: () => void createCheckpoint(),
     showThinning: () => void store.thinningPlan().then(setPlan, say),
     thin: () => void thin(),
@@ -380,7 +423,10 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
 
   const selectedEntry = tab === "checkpoints" ? groups.find((group) => group.id === selected) : undefined;
   const selectedGroup = selectedEntry !== undefined && "files" in selectedEntry ? selectedEntry : undefined;
-  const rows = tab === "checkpoints" ? groups : entries;
+  // The last timeline stays in `entries` until the next one loads. The Document list must not offer its rows meanwhile,
+  // because they can belong to another document; the Project list holds every document, so any row is right there.
+  const entriesCurrent = tab !== "document" || (loadedTimeline?.store === store && loadedTimeline.tab !== "project" && loadedTimeline.path === activePath);
+  const rows = tab === "checkpoints" ? groups : entriesCurrent ? entries : [];
   const groupCount = groups.filter((entry) => "files" in entry).length;
   // A line diff is offered only for a registered text kind; a binary board or tileset is compared as pictures (D12.10 item 13).
   const isText = (path: string): boolean => {
@@ -446,6 +492,12 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       {selectedGroup.uncovered.length > 0 && <div><p>History does not keep these files, so they cannot be restored:</p>
         <ul>{selectedGroup.uncovered.map((item) => <li key={item.path}>{item.path} ({item.reason === "size" ? `larger than history keeps, ${sizeText(item.size)}` : "a type history does not keep"})</li>)}</ul></div>}
     </section>}
+    {selected !== null && <div ref={actions} class="tkr-history-actions">
+      <CommandButton command="history.restoreSelected">{armed === "restore" ? "Confirm restore" : tab === "checkpoints" ? "Restore this group" : "Restore this version"}</CommandButton>
+      <CommandButton command="history.deleteSelected">{armed === "delete" ? "Confirm delete" : "Delete from history"}</CommandButton>
+      {armed !== null && <CommandButton command="history.cancelConfirmation">Cancel</CommandButton>}
+      {selectedGroup !== undefined && <span data-history-consequence>Restores {selectedGroup.files.length === 1 ? "1 file" : `all ${selectedGroup.files.length} files`}</span>}
+    </div>}
     {shown !== null && mountPreview !== undefined && <div class="tkr-history-compare">
       <PreviewPane workspace={workspace} path={shown.path} bytes={shown.bytes} description={shown.description} mountPreview={mountPreview} label={`Saved version of ${shown.path}`} />
       {other !== null && <PreviewPane workspace={workspace} path={other.path} bytes={other.bytes} description={other.description} mountPreview={mountPreview} label={`Compared with ${other.description}`} />}
@@ -460,11 +512,6 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     </label>}
     {tooLarge && <p role="status">These two versions are too large to compare line by line. Each is shown in the editor above.</p>}
     {lineDiff !== null && <pre aria-label="Line comparison">{lineDiff.map((line, position) => <div key={position} data-change={line.kind}>{line.kind === "added" ? "+ " : line.kind === "removed" ? "- " : "  "}{line.text}</div>)}</pre>}
-    {selected !== null && <div class="tkr-history-actions">
-      <CommandButton command="history.restoreSelected">{armed === "restore" ? "Confirm restore" : tab === "checkpoints" ? "Restore this group" : "Restore this version"}</CommandButton>
-      <CommandButton command="history.deleteSelected">{armed === "delete" ? "Confirm delete" : "Delete from history"}</CommandButton>
-      {armed !== null && <CommandButton command="history.cancelConfirmation">Cancel</CommandButton>}
-    </div>}
     {report !== null && <ReportList report={report} onDeleteUncertain={deleteUncertain} />}
     {uncovered.length > 0 && <details><summary>{uncovered.length} saved file{uncovered.length === 1 ? "" : "s"} history does not keep</summary>
       <ul>{uncovered.map((item) => <li key={item.path}>{item.path} — {item.reason === "size" ? `larger than history keeps (${sizeText(item.size)})` : "a type history does not keep"}</li>)}</ul></details>}

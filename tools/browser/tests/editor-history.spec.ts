@@ -140,6 +140,7 @@ test("history is kept in the project, previews a saved version read-only, restor
   await panel.getByRole("button", { name: "Restore this version" }).press("Enter");
   await panel.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
   await expect(panel.getByRole("button", { name: "Confirm restore" })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Restore this version" })).toBeFocused();
   expect(await projectHash(page, folder)).toBe(latestSave!.sha256);
   await panel.getByRole("button", { name: "Restore this version" }).click();
   await panel.getByRole("button", { name: "Confirm restore" }).click();
