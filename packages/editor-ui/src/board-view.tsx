@@ -250,9 +250,10 @@ function typing(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "SELECT" || target.tagName === "TEXTAREA" || target.isContentEditable);
 }
 
-/** The four clipboard and select-all keys that reach the board from controls that are not text fields. */
 /** The board view whose press of Space is still held and may repeat; `null` once that press has answered a pick. */
 let spaceOwner: object | null = null;
+
+/** The four clipboard and select-all keys that reach the board from controls that are not text fields. */
 const CLIPBOARD_KEYS: ReadonlySet<string> = new Set(["a", "c", "v", "x"]);
 
 /** The input types that take typed text, where Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V belong to the field, not the board. */
@@ -688,15 +689,13 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     grid.current?.querySelector<HTMLElement>(".tkr-board-cell-selected")?.focus();
   });
 
-  /** The tile sent to a cell and not yet answered by the host. */
-  const painting = useRef<{ readonly cell: string; readonly tile: string } | null>(null);
+  /** How many paints the host has not answered yet. */
+  const painting = useRef(0);
   const put = (tileToPut = draftRef.current): Promise<boolean> => {
-    // Until a slow host has painted, the board still shows the tile from before the last paint.
-    const last = painting.current;
-    if (tileToPut === (last?.cell === cellKey ? last.tile : tile)) return Promise.resolve(true);
-    const sent = { cell: cellKey, tile: tileToPut };
-    painting.current = sent;
-    const settled = (): void => { if (painting.current === sent) painting.current = null; };
+    // While a slow host still has a paint to answer, the tile on screen can be an old one, so only the host can tell.
+    if (painting.current === 0 && tileToPut === tile) return Promise.resolve(true);
+    painting.current += 1;
+    const settled = (): void => { painting.current -= 1; };
     const failed = (message: string): boolean => {
       setRefusal(message);
       return false;
@@ -704,6 +703,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     return Promise.resolve(applyAndReport({ type: "set-tile", layer: currentLayer, x, y, tile: tileToPut })).then(
       (accepted) => {
         settled();
+        // The cell has the tile already. That is no refusal, and it keeps the reason of an earlier one.
+        if (!accepted.ok && accepted.rejection.reason === "invalid" && accepted.rejection.unchanged === true) return true;
         if (!accepted.ok) return failed(accepted.rejection.message);
         setRefusal(null);
         return true;

@@ -34,7 +34,8 @@ export type VisitReturnOpenResult =
   | { readonly ok: false; readonly message: string; readonly originMissing: boolean };
 
 export type VisitReturnOpener = (originPath: string, openDocument: AnyDocument | null) => Promise<VisitReturnOpenResult>;
-export type VisitReturnActivator = (document: AnyDocument, originViewKey: string | null) => void | Promise<void>;
+/** `visit` is the one being returned from; a newer visit can have been recorded meanwhile. */
+export type VisitReturnActivator = (document: AnyDocument, visit: VisitEntry) => void | Promise<void>;
 
 export type ReturnResult =
   /** The origin is open again in front. `reopened` is true when it had been closed and was read from its file. */
@@ -141,7 +142,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
             consume(entry);
             return { ok: false, reason: "origin-lost", message: `${entry.originPath} could not be returned to (${result.message}). Nothing was changed.` };
           }
-          await activateOrigin?.(result.document, entry.originViewKey);
+          await activateOrigin?.(result.document, entry);
           consume(entry);
           const reopened = open === undefined;
           return {
@@ -155,7 +156,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
           };
         }
         if (open !== undefined) {
-          await activateOrigin?.(open, entry.originViewKey);
+          await activateOrigin?.(open, entry);
           consume(entry);
           return { ok: true, document: open, reopened: false, message: null, originViewKey: entry.originViewKey };
         }
@@ -170,7 +171,7 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
             message: `${entry.originPath} is no longer open and could not be opened again (${why}). Nothing was changed.`,
           };
         }
-        await activateOrigin?.(reopened.document, entry.originViewKey);
+        await activateOrigin?.(reopened.document, entry);
         consume(entry);
         return {
           ok: true,

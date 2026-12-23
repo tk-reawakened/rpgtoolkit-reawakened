@@ -429,6 +429,53 @@ test("a tile painted back before a slow host has answered is painted, not lost (
   s.el.remove();
 });
 
+test("while a paint is unanswered the host decides whether a tile is a repeat (#5367)", async () => {
+  const s = await setup();
+  const at = (x: number): string => boardTileAt(s.doc.getSnapshot(), 0, x, 0)!;
+  const first = at(0);
+  let release!: () => void;
+  let held = new Promise<void>((resolve) => { release = resolve; });
+  let refuse: string | null = null;
+  s.view.apply = async (command) => {
+    const message = refuse;
+    refuse = null;
+    await held;
+    return message === null ? s.doc.apply(command) : { ok: false, rejection: { reason: "invalid", message } };
+  };
+  await show(s);
+  const select = (column: number): Promise<void> => act(async () => { cell(s.el, column, 1).click(); await nextTurn(); }) as Promise<void>;
+  const paint = (value: string): Promise<void> => act(() => {
+    field(s.el).value = value;
+    field(s.el).dispatchEvent(new Event("input", { bubbles: true }));
+    field(s.el).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  }) as Promise<void>;
+  const answer = async (): Promise<void> => {
+    await act(async () => { release(); await nextTurn(); await nextTurn(); });
+    held = new Promise<void>((resolve) => { release = resolve; });
+  };
+  await act(async () => { cell(s.el, 1, 1).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); await nextTurn(); });
+
+  // Another cell is painted in between.
+  await paint("village.tst2");
+  await select(2);
+  await paint("village.tst2");
+  await select(1);
+  await paint(first);
+  await answer();
+  deepEqual([at(0), at(1)], [first, "village.tst2"]);
+
+  // A refusal keeps its own reason when the old tile is entered next, and is still shown.
+  await act(async () => { cell(s.el, 1, 1).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); await nextTurn(); });
+  refuse = "The disk is full.";
+  await paint("village.tst2");
+  await paint(first);
+  await answer();
+  equal(at(0), first);
+  ok(s.el.textContent?.includes("The disk is full."), "the reason is shown");
+  ok(!s.el.textContent?.includes("already shows that tile"));
+  s.el.remove();
+});
+
 test("Escape on the board closes the open tile field before it clears the selection (#5335)", async () => {
   const s = await setup();
   await show(s);
