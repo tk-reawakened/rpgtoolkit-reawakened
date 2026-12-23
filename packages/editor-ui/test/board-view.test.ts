@@ -387,12 +387,19 @@ test("text typed in the tile field while a paint is pending is kept when the boa
   // Text that was painted is not "newer": the field follows the board again.
   await act(() => { ok(s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: "village.tst2" }).ok); });
   equal(field(s.el).value, "village.tst2");
+  // Text typed back to the cell's own tile is not newer either, so a later Enter cannot paint an old tile.
+  await key(cell(s.el, 1, 1), "Enter");
+  await type("village.tst2x");
+  await type("village.tst2");
+  await act(() => { ok(s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: "village.tst1" }).ok); });
+  equal(field(s.el).value, "village.tst1");
+  await key(field(s.el), "Escape");
   // Neither is text dropped with Escape, nor text for another cell.
   await key(cell(s.el, 1, 1), "Enter");
   await type("dropped");
   await key(field(s.el), "Escape");
-  await act(() => { ok(s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: "village.tst1" }).ok); });
-  equal(field(s.el).value, "village.tst1");
+  await act(() => { ok(s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: "village.tst2" }).ok); });
+  equal(field(s.el).value, "village.tst2");
   await key(cell(s.el, 1, 1), "Enter");
   await type("dropped");
   await act(() => cell(s.el, 2, 1).click());

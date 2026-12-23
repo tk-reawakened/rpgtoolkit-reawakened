@@ -1536,7 +1536,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           aria-invalid={refusal === null ? undefined : true}
           onInput={(event) => {
             draftRef.current = event.currentTarget.value;
-            unpainted.current = cellKey;
+            // Typing back to the cell's own tile leaves nothing to paint, and a browser then reports no change either.
+            unpainted.current = draftRef.current === (tile ?? "") ? null : cellKey;
             setDraft(draftRef.current);
           }}
           onChange={(event) => {
