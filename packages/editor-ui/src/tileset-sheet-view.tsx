@@ -27,7 +27,8 @@ interface SheetCommandContext {
   readonly editable: boolean;
   readonly hasSelection: boolean;
   readonly canGrow: boolean;
-  readonly canSaveBrush: boolean;
+  /** `true`, or what is still missing. */
+  readonly canSaveBrush: true | string;
   readonly move: (copy: boolean) => void;
   readonly transform: (transform: Extract<TilesetArtTransform, "mirror-horizontal" | "flip-vertical">) => void;
   readonly grow: () => void;
@@ -55,7 +56,7 @@ const SHEET_COMMANDS = defineCommands<SheetCommandContext>([
   { id: "tilesetSheet.grow", label: "Grow sheet", description: "Add paintable cells without changing tile numbers. Saves the tileset before the larger layout; project History can restore the layout.", category: "Edit",
     enabled: (context) => context.canGrow || "Choose writable bitmap", run: (context) => context.grow() },
   { id: "tilesetSheet.saveBrush", label: "Save selection as brush", description: "Persist the selected sheet cells as a new legacy bitmap brush.", category: "File",
-    enabled: (context) => context.canSaveBrush || "Complete brush setup", run: (context) => context.saveBrush() },
+    enabled: (context) => context.canSaveBrush, run: (context) => context.saveBrush() },
   { id: "tilesetSheet.useOnBoard", label: "Use on board", description: "Make this the board brush. A saved layout becomes a stamp of the whole sheet; with all tiles shown, the selected tile becomes the brush. Nothing is painted until you draw on a board.", category: "Edit",
     enabled: (context) => context.canUseOnBoard || "Select a tile, or choose a saved sheet layout", run: (context) => context.useOnBoard() },
   { id: "tilesetSheet.grid", icon: "grid", label: "Cell grid", description: "Show or hide cell guides without changing artwork.", category: "View",
@@ -557,7 +558,8 @@ export function TilesetSheetView({ snapshot, tilesetPath, browser, tool, rgba, e
     editable: enabled && layout !== null,
     hasSelection: selection !== null,
     canGrow: enabled && !growing && layout !== null && source !== null && browser?.growSheet !== undefined,
-    canSaveBrush: enabled && !savingBrush && layout !== null && selection !== null && source !== null && browser?.saveSheetBrush !== undefined && brushFileName.trim() !== "",
+    canSaveBrush: !enabled ? "Tileset not editable" : savingBrush ? "Saving brush" : browser?.saveSheetBrush === undefined ? "Brush saving unavailable"
+      : layout === null || source === null ? "Choose sheet layout" : selection === null ? "Select cells first" : brushFileName.trim() === "" ? "Name brush first" : true,
     canUseOnBoard: layout !== null && browser !== undefined && (source !== null || selectedTile !== null),
     useOnBoard: () => {
       if (layout === null || browser === undefined) return;

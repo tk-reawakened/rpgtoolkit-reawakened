@@ -417,7 +417,7 @@ function pageCommandContext(): PageCommandContext {
   return {
     // The visible fieldset blocks competing clicks. Opens are still allowed to overlap deliberately: the page tracks
     // each request and rolls the older candidate back, so this command has no "already opening" guard.
-    canOpenSelectedGame: projectWithChoices === null ? "Open project first"
+    canOpenSelectedGame: projectWithChoices === null ? "No game choice pending"
       : gameSelect.value === "" ? "Select a game to open first" : true,
     canSaveAll: current === null ? "No project is open" : true,
     canSaveAs: hasDocument ? true : noDocument,
