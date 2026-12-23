@@ -982,6 +982,40 @@ test("browser folder open requires explicit selection when multiple nested games
   await expect(page.locator("#host-status")).toContainText("Nested/Second.gam");
 });
 
+test("a project folder opens from the keyboard and carries no browser storage warning (#5253)", async ({ page }) => {
+  await installFolderPicker(page, [
+    { path: "Games/First.gam", bytes: validMain },
+    { path: "Nested/Second.gam", bytes: validMain },
+  ]);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await waitForFolderPicker(page);
+  const warning = page.locator("#browser-storage-warning");
+  const open = page.getByRole("button", { name: "Open project folder" });
+  await open.focus();
+  await page.keyboard.press("Enter");
+  const selector = page.getByLabel("Game in project");
+  await expect(selector).toBeVisible();
+  // Tab reaches the choice and its button from where the folder was opened; no pointer is needed.
+  for (let step = 0; step < 6 && !await selector.evaluate((element) => element === document.activeElement); step += 1) await page.keyboard.press("Tab");
+  await expect(selector).toBeFocused();
+  // Typing the name chooses it on every system; the arrow keys open the native list on macOS.
+  await page.keyboard.type("Nested");
+  await expect(selector).toHaveValue("Nested/Second.gam");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Open selected game" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const title = page.getByLabel("Game title");
+  await expect(title).toBeVisible();
+  await expect(page.locator("#host-status")).toContainText("Nested/Second.gam");
+  // The files are on the creator's disk, so nothing here may be cleared by the browser.
+  await expect(warning).toBeHidden();
+  await title.fill("Folder title");
+  await title.press("Tab");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expect(warning).toBeHidden();
+});
+
 test("opening another session replaces only the old view and a failed open preserves the current view", async ({ page }) => {
   await page.goto("/tools/browser/editor-web/index.html");
   const fileInput = page.locator("#open-session");

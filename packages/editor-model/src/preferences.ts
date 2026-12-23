@@ -57,7 +57,7 @@ export const PREFERENCE_CATALOGUE: readonly PreferenceEntry[] = [
     projectLayer: false,
   },
   toggle("editor.showSplash", EDITOR, "Show the splash screen", "Show the title picture while the editor opens.", true),
-  toggle("editor.showTips", EDITOR, "Show a tip when the editor opens", "Show one hint about the editor each time it opens.", true),
+  toggle("editor.showTips", EDITOR, "Show startup tips", "Show one hint about the editor each time it opens.", true),
   {
     id: "editor.language",
     group: EDITOR,

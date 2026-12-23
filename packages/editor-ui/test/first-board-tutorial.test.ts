@@ -77,7 +77,7 @@ test("the two host entry commands open different surfaces", () => {
   const commands = ui.firstBoardHelpCommands((surface) => opened.push(surface));
   deepEqual(commands.map(({ id, category, label }) => ({ id, category, label })), [
     { id: "help.firstBoard", category: "Help", label: "First board tutorial" },
-    { id: "help.dailyTip", category: "Help", label: "Tip of the day" },
+    { id: "help.dailyTip", category: "Help", label: "Daily tip" },
   ]);
   for (const command of commands) command.run();
   deepEqual(opened, ["guide", "tip"]);
@@ -109,6 +109,7 @@ test("keyboard escape closes, returns focus, and the guide resumes until reset",
   match(heading(f)?.textContent ?? "", /Step 1 of 9: Create a project/);
   equal(document.activeElement, heading(f));
   equal(button(f, "Previous step").disabled, true);
+  equal(button(f, "Previous step").title, "First step");
   await press(f, "Next step");
   match(heading(f)?.textContent ?? "", /Step 2 of 9: Find Game and Files/);
   equal(document.activeElement, heading(f));
@@ -149,7 +150,7 @@ test("a preference write refusal keeps the old saved step and tip value", async 
   f.refuseWrites();
   await f.open();
   await press(f, "Next step");
-  match(f.el.querySelector('[role="alert"]')?.textContent ?? "", /Could not save your preference: settings locked/);
+  match(f.el.querySelector('[role="alert"]')?.textContent ?? "", /Preference not saved: settings locked/);
   match(heading(f)?.textContent ?? "", /Step 3 of 9/);
   await f.close();
   await f.open("tip");
@@ -172,7 +173,7 @@ test("unsupported launch and write providers are reported without claiming succe
   f.values.set(STEP, 9);
   await f.open();
   match(f.el.textContent ?? "", /Run and Debug/);
-  match(f.el.querySelector('[role="status"]')?.textContent ?? "", /No player is available/);
+  match(f.el.querySelector('[role="status"]')?.textContent ?? "", /^No player available$/);
   equal(button(f, "Next step").disabled, true);
   deepEqual(f.writes, []);
   await f.close();
@@ -182,7 +183,7 @@ test("a preference read refusal leaves navigation inert but never traps focus", 
   const f = fixture();
   f.refuseReads();
   await f.open();
-  match(f.el.querySelector('[role="alert"]')?.textContent ?? "", /Could not read your tutorial preferences/);
+  match(f.el.querySelector('[role="alert"]')?.textContent ?? "", /Preferences unavailable/);
   equal(button(f, "Next step").disabled, true);
   await press(f, "Close help");
   equal(document.activeElement, f.entry);

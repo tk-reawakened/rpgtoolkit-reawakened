@@ -93,7 +93,7 @@ export function registerFirstBoardTutorial(context: vscode.ExtensionContext): vo
     previous?.panel.dispose();
 
     const panel = vscode.window.createWebviewPanel(
-      "tkr.firstBoardTutorial", surface === "guide" ? "First board tutorial" : "Tip of the day",
+      "tkr.firstBoardTutorial", surface === "guide" ? "First board tutorial" : "Daily tip",
       { viewColumn: vscode.ViewColumn.Beside, preserveFocus },
       { enableScripts: true, localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, "dist")] },
     );

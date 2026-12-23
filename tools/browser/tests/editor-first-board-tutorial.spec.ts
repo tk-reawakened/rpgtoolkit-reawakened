@@ -7,14 +7,14 @@ test("editor-web exposes shared first-board help on welcome and workbench and pr
   const tutorial = helpPanel.locator(".tkr-first-board-help");
   const tip = tutorial;
   await expect(tip).toBeVisible();
-  await expect(tip.getByLabel("Show a tip when the editor opens")).toBeChecked();
+  await expect(tip.getByLabel("Show startup tips")).toBeChecked();
   const shellBounds = await page.locator(".tkr-web-shell").boundingBox();
   const helpBounds = await helpPanel.boundingBox();
   expect(shellBounds).not.toBeNull();
   expect(helpBounds).not.toBeNull();
   expect(shellBounds!.x + shellBounds!.width).toBeLessThanOrEqual(helpBounds!.x + 1);
   await expect(tip.locator("h2")).not.toBeFocused();
-  const tipsToggle = tip.getByLabel("Show a tip when the editor opens");
+  const tipsToggle = tip.getByLabel("Show startup tips");
   await tipsToggle.click();
   await expect(tipsToggle).not.toBeChecked();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("tkr.setting.editor.showTips"))).toBe("false");
@@ -49,9 +49,9 @@ test("editor-web exposes shared first-board help on welcome and workbench and pr
   await expect(helpPanel).toBeHidden();
 
   await page.locator("#welcome-help summary").press("Enter");
-  await page.getByRole("button", { name: "Tip of day", exact: true }).click();
+  await page.getByRole("button", { name: "Daily tip", exact: true }).click();
   await expect(tip).toBeVisible();
-  await expect(tip.getByLabel("Show a tip when the editor opens")).not.toBeChecked();
+  await expect(tip.getByLabel("Show startup tips")).not.toBeChecked();
   await tip.getByRole("button", { name: "Close help" }).click();
   await page.getByRole("button", { name: "First board tutorial", exact: true }).click();
   await expect(tutorial.getByRole("heading", { name: "Step 2 of 9: Find Game and Files" })).toBeVisible();
@@ -88,10 +88,10 @@ test("editor-web exposes shared first-board help on welcome and workbench and pr
   await expect(await command("Next step")).toHaveCount(0);
   await palette.getByRole("combobox").press("Escape");
 
-  await (await command("Tip of the day")).click();
+  await (await command("Daily tip")).click();
   await expect(tip).toBeVisible();
   await expect(tipsToggle).not.toBeChecked();
-  await (await command("Show a tip when the editor opens")).click();
+  await (await command("Show startup tips")).click();
   await expect(tipsToggle).toBeChecked();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("tkr.setting.editor.showTips"))).toBe("true");
 });
@@ -110,7 +110,7 @@ test("editor-web exposes a first-board progress write refusal without advancing"
   await page.locator("#welcome-help summary").press("Enter");
   await page.getByRole("button", { name: "First board tutorial" }).click();
   await tutorial.getByRole("button", { name: "Next step" }).click();
-  await expect(tutorial.getByRole("alert")).toHaveText(/Could not save your preference/);
+  await expect(tutorial.getByRole("alert")).toHaveText(/Preference not saved/);
   await expect(tutorial.getByRole("heading", { name: /^Step 1 of 9/ })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("tkr.setting.onboarding.firstBoard.step"))).toBeNull();
 });

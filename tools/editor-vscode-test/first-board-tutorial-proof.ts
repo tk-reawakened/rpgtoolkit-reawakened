@@ -71,7 +71,7 @@ export async function runVscodeFirstBoardTutorialProof(page: Page, expect: Expec
   await titleField.focus();
   await expect(titleField).toBeFocused();
   await expect(page.locator(".notification-toast").filter({ hasText: firstBoardTipOfTheDay() })).toBeVisible();
-  await expect(page.getByRole("tab", { name: /Tip of the day/ })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /Daily tip/ })).toHaveCount(0);
   await expect(page.locator("iframe.webview:visible")).toHaveCount(1);
   await pollNoFrameMatching<Frame>({
     label: "No automatic first-board tutorial webview beside the selected game settings editor",
@@ -80,7 +80,7 @@ export async function runVscodeFirstBoardTutorialProof(page: Page, expect: Expec
   });
   await expect(titleField).toBeFocused();
   const guide = commandTitle("First board tutorial");
-  const tip = commandTitle("Tip of the day");
+  const tip = commandTitle("Daily tip");
   const action = (id: (typeof FIRST_BOARD_ACTIONS)[number]["id"]): string =>
     commandTitle(FIRST_BOARD_ACTIONS.find((entry) => entry.id === id)!.label);
   const next = action("help.firstBoard.next");
@@ -113,7 +113,7 @@ export async function runVscodeFirstBoardTutorialProof(page: Page, expect: Expec
   await expect(frame.getByRole("heading", { name: /^Step 1 of 9:/ })).toBeVisible();
   await closeHelp(page, expect, close);
 
-  const label = "Show a tip when the editor opens";
+  const label = "Show startup tips";
   frame = await openHelp(page, expect, tip);
   let tips = frame.getByRole("checkbox", { name: label });
   await expect(tips).toBeChecked();
@@ -122,7 +122,7 @@ export async function runVscodeFirstBoardTutorialProof(page: Page, expect: Expec
   await closeHelp(page, expect, close);
 
   frame = await openHelp(page, expect, tip);
-  await expect(frame.getByRole("heading", { name: "A tip for today" })).toBeVisible();
+  await expect(frame.getByRole("heading", { name: "Today’s tip" })).toBeVisible();
   tips = frame.getByRole("checkbox", { name: label });
   await expect(tips).not.toBeChecked();
   await runCommandMatching(page, expect, toggle, toggle);

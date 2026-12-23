@@ -26,7 +26,7 @@ const BACK = { id: "help.firstBoard.back", label: "Previous step" } as const;
 const NEXT = { id: "help.firstBoard.next", label: "Next step" } as const;
 const RESTART = { id: "help.firstBoard.restart", label: "Restart tutorial" } as const;
 const CLOSE = { id: "help.firstBoard.close", label: "Close help" } as const;
-const TOGGLE_TIP = { id: "help.dailyTip.toggle", label: "Show a tip when the editor opens" } as const;
+const TOGGLE_TIP = { id: "help.dailyTip.toggle", label: "Show startup tips" } as const;
 
 export const FIRST_BOARD_ACTIONS = [BACK, NEXT, RESTART, CLOSE, TOGGLE_TIP] as const;
 
@@ -44,11 +44,11 @@ interface GuideCommandContext {
 /** The guide's own controls, drawn from declared commands whose ids are the ones the host also registers. */
 const GUIDE_UI_COMMANDS = defineCommands<GuideCommandContext>([
   { id: BACK.id, label: BACK.label, description: "Show the step before this one. It changes no project file.", category: "Help",
-    enabled: (context) => context.ready && context.guide && context.step > 1 || "This is the first step, or the guide is still reading your preferences.", run: (context) => context.back() },
+    enabled: (context) => context.ready && context.guide && context.step > 1 || (context.guide && context.ready ? "First step" : "Guide not ready"), run: (context) => context.back() },
   { id: NEXT.id, label: NEXT.label, description: "Show the next step. It changes no project file.", category: "Help",
-    enabled: (context) => context.ready && context.guide && context.step < context.steps || "This is the last step, or the guide is still reading your preferences.", run: (context) => context.next() },
+    enabled: (context) => context.ready && context.guide && context.step < context.steps || (context.guide && context.ready ? "Last step" : "Guide not ready"), run: (context) => context.next() },
   { id: RESTART.id, label: RESTART.label, description: "Go back to the first step. It changes no project file.", category: "Help",
-    enabled: (context) => context.ready && context.guide && context.step > 1 || "This is already the first step, or the guide is still reading your preferences.", run: (context) => context.restart() },
+    enabled: (context) => context.ready && context.guide && context.step > 1 || (context.guide && context.ready ? "First step" : "Guide not ready"), run: (context) => context.restart() },
   { id: CLOSE.id, label: CLOSE.label, description: "Close the first-board help. The project is not changed.", category: "Help",
     run: (context) => context.close() },
 ]);
@@ -57,7 +57,7 @@ export type FirstBoardActionId = (typeof FIRST_BOARD_ACTIONS)[number]["id"];
 export function firstBoardHelpCommands(open: (surface: FirstBoardHelpSurface) => void): readonly WorkbenchCommand[] {
   return [
     { id: "help.firstBoard", category: "Help", label: "First board tutorial", run: () => open("guide") },
-    { id: "help.dailyTip", category: "Help", label: "Tip of the day", run: () => open("tip") },
+    { id: "help.dailyTip", category: "Help", label: "Daily tip", run: () => open("tip") },
   ];
 }
 
@@ -117,12 +117,12 @@ const STEPS: readonly Step[] = [
   },
   {
     title: "Look at layers",
-    action: "Choose the second layer and paint a tile above the first. Open Visible layers and hide and show the first layer. Use Tab to reach the checkboxes and Space to toggle them. The current layer always stays visible; hiding a layer changes only your view, not the saved board.",
+    action: "Choose the second layer and paint a tile above the first. Open Layer visibility and hide and show the first layer. Use Tab to reach the checkboxes and Space to toggle them. The current layer always stays visible; hiding a layer changes only your view, not the saved board.",
     tip: "Layer visibility is just a view choice. It never erases tiles or changes what the game loads.",
   },
   {
     title: "Set the board and player start",
-    action: "Open Board properties. Under Player start set a valid Start column, Start row and Start layer (try 2, 2, 1), then choose Apply player start. Choose Set as initial board and confirm. The start marker belongs to this board; the initial board name belongs to the separate main game file.",
+    action: "Open Board settings. Under Player start set a valid Start column, Start row and Start layer (try 2, 2, 1), then choose Apply player start. Choose Set as initial board and confirm. The start marker belongs to this board; the initial board name belongs to the separate main game file.",
     tip: "A board’s player start is saved with the board. Which board opens first is saved with the game’s main file.",
     needs: "write",
   },
@@ -151,7 +151,7 @@ export function firstBoardTipOfTheDay(): string {
 function action(definition: (typeof FIRST_BOARD_ACTIONS)[number], run: WorkbenchCommand["run"], disabled = false): WorkbenchCommand {
   return { ...definition, category: "Help", run, disabled };
 }
-const readingError = "Could not read your tutorial preferences. Close and reopen the help to try again.";
+const readingError = "Preferences unavailable · Reopen help";
 
 export function FirstBoardTutorial({ host, surface, settings, commandRegistry, canWrite, canRun, onClose, autofocus = true, tipsDefaultEnabled = true, browserStorage = false }: FirstBoardTutorialProps) {
   const guide = surface === "guide";
@@ -197,9 +197,9 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
     try {
       const result = await settings.set("user", id, value);
       if (result.ok) apply();
-      else setError(`Could not save your preference: ${result.error.message}`);
+      else setError(`Preference not saved: ${result.error.message}`);
     } catch {
-      setError("Could not save your preference. Try again.");
+      setError("Preference not saved · Try again");
     } finally {
       writing.current = false;
       setPending(false);
@@ -236,15 +236,15 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
         commandRegistry.execute(CLOSE.id);
       }
     }}>
-      <header><strong>{guide ? "First board tutorial" : "Tip of the day"}</strong>
+      <header><strong>{guide ? "First board tutorial" : "Daily tip"}</strong>
         <CommandButton command={CLOSE.id}>{CLOSE.label}</CommandButton>
       </header>
       {error !== "" && <p role="alert">{error}</p>}
-      {!ready && error === "" && <p role="status">Reading your tutorial preferences…</p>}
+      {!ready && error === "" && <p role="status">Reading preferences…</p>}
       {guide ? <>
         <h2 id={headingId} tabIndex={-1} ref={heading}>Step {step} of {STEPS.length}: {info.title}</h2>
         {info.needs === "write" && !canWrite && !(browserStorage && step === 1) && <p role="status">Writable project required</p>}
-        {info.needs === "run" && !canRun && <p role="status">No player is available in this editor session. Open a supported browser editor or VS Code project to compare the runs.</p>}
+        {info.needs === "run" && !canRun && <p role="status">No player available</p>}
         <nav aria-label="Tutorial steps">
           <CommandButton command={BACK.id}>{BACK.label}</CommandButton>
           <CommandButton command={NEXT.id}>{NEXT.label}</CommandButton>
@@ -252,14 +252,14 @@ export function FirstBoardTutorial({ host, surface, settings, commandRegistry, c
         </nav>
         <details key={step} open={host !== "browser"}>
           <summary>Step instructions</summary>
-          <p>Do the step in the editor, then return here. Tab and Enter operate the guide; Escape closes it without changing the project.</p>
+          <p>Do the step in the editor, then come back here. Escape closes this guide and keeps your place.</p>
           {info[host] !== undefined && <p>{info[host]}</p>}
           <p>{browserStorage && step === 1
             ? "Name the game, leave the suggested main file name, and select Default tiles, Empty first character and Start-up program. Confirm to create it in browser storage. Download Project ZIP from File to keep a backup."
             : info.action}</p>
         </details>
       </> : <>
-        <h2 id={headingId} tabIndex={-1} ref={heading}>A tip for today</h2>
+        <h2 id={headingId} tabIndex={-1} ref={heading}>Today’s tip</h2>
         <p>{tip}</p>
         <label><input type="checkbox" checked={tipsEnabled} disabled={disabled} onChange={(event) => {
           event.currentTarget.checked = tipsEnabled;
