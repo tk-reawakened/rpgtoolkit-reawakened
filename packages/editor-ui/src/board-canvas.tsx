@@ -495,7 +495,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
       class="tkr-board-canvas"
       role="img"
       aria-label="The board as the engine draws it"
-      aria-description="Arrow keys move one cell and Space uses the current tool. Use the scene outline to choose a placed object with the keyboard."
+      aria-description="Arrow keys move one cell and Space uses the current tool, or answers a waiting pick. Use the scene outline to choose a placed object with the keyboard."
       aria-busy={state.busy}
       tabIndex={props.onCellKeyDown === undefined ? -1 : 0}
       width={state.viewport.width}

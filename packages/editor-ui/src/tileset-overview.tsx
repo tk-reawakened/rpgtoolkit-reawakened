@@ -1,5 +1,6 @@
 import { tilesetAllTilesLayout, type TilesetArtSnapshot } from "@tk-reawakened/editor-model";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
+import { revealInScrollers } from "./reveal-in-scroller.ts";
 
 /**
  * The whole tileset in miniature, beside the tile being drawn: a press on any tile opens that tile, and
@@ -35,6 +36,13 @@ export function TilesetOverview({ snapshot, tile, onChoose }: {
   }, [layout, size, snapshot.tiles]);
   const x = tile % layout.width;
   const y = Math.floor(tile / layout.width);
+  // A tile chosen with the keys may be outside the scrolled part of the sheet.
+  const keyed = useRef(false);
+  useLayoutEffect(() => {
+    if (!keyed.current) return;
+    keyed.current = false;
+    revealInScrollers(canvas.current, { x: x * size, y: y * size, width: size, height: size });
+  }, [x, y, size]);
   return <div class="tkr-tileset-overview-scroll"><div class="tkr-tileset-overview" style={{ "--tkr-sheet-columns": layout.width }}>
     <canvas ref={canvas} role="img" tabIndex={0} data-editor-commands="exclude" aria-label={`Sheet overview, tile ${tile + 1} of ${snapshot.tiles.length}`} onKeyDown={(event) => {
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -44,7 +52,7 @@ export function TilesetOverview({ snapshot, tile, onChoose }: {
         : event.key === "Home" ? 0 : event.key === "End" ? last : null;
       if (next === null) return;
       event.preventDefault();
-      if (next >= 0 && next <= last && next !== tile) onChoose(next);
+      if (next >= 0 && next <= last && next !== tile) { keyed.current = true; onChoose(next); }
     }} onClick={(event) => {
       const bounds = event.currentTarget.getBoundingClientRect();
       if (bounds.width <= 0 || bounds.height <= 0) return;
