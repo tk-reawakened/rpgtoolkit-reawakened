@@ -56,13 +56,23 @@ export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont 
   const list = useRef<HTMLDivElement>(null);
   const rows = snapshot.rows;
   const current = rows.find((row) => row.path === selected) ?? null;
-  const active = current ?? rows[0] ?? null;
+  /** After a delete, the rows that take over from the deleted one, nearest first: those below it, then those above. */
+  const heirs = useRef<readonly string[]>([]);
+  const heir = (listed: readonly TreeRow[]): TreeRow | null => {
+    for (const path of heirs.current) {
+      const row = listed.find((candidate) => candidate.path === path);
+      if (row !== undefined) return row;
+    }
+    return null;
+  };
+  const active = current ?? heir(rows) ?? rows[0] ?? null;
 
   useEffect(() => {
     void tree.refresh();
   }, [tree]);
 
-  useEffect(() => {
+  // Before paint: an effect left over from the last render would otherwise use up the request on the row still current then.
+  useLayoutEffect(() => {
     if (!focusRow.current) return;
     focusRow.current = false;
     list.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
@@ -94,6 +104,19 @@ export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont 
     run(async () => {
       const result = await tree.open(row.path);
       if (result.ok) onOpened?.(result, row);
+    });
+  };
+  const remove = (row: TreeRow): void => {
+    const at = rows.findIndex((candidate) => candidate.path === row.path);
+    const next = [...rows.slice(at + 1), ...rows.slice(0, at).reverse()].map((candidate) => candidate.path);
+    setSelected(row.path);
+    run(async () => {
+      // Set before the list changes, so the keyboard goes straight to the neighbour (#5357).
+      heirs.current = next;
+      const result = await tree.remove(row.path);
+      const neighbour = result.ok ? heir(tree.getSnapshot().rows) : null;
+      if (neighbour !== null) setSelected((chosen) => chosen === row.path ? neighbour.path : chosen);
+      heirs.current = [];
     });
   };
   const startRename = (row: TreeRow): void => {
@@ -136,7 +159,7 @@ export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont 
     canImportBoard: onImportBoard !== undefined,
     open: () => { const row = target(); if (row !== null) open(row); },
     rename: () => { const row = target(); if (row !== null) startRename(row); },
-    remove: () => { const row = target(); if (row !== null) run(() => tree.remove(row.path)); },
+    remove: () => { const row = target(); if (row !== null) remove(row); },
     importBoardAsScene: () => { const row = target(); if (row !== null) importBoard(row.path); },
     canUseAsGameSoundFont: onUseAsGameSoundFont === undefined
       ? "This editor cannot change the game's SoundFont here"

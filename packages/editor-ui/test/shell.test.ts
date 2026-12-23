@@ -425,6 +425,36 @@ test("rename and delete work from F2 and Delete and from the row's right-click m
   match(s.host.questions[0]?.message ?? "", /Delete Boards\/town\.brd\?/);
 });
 
+test("after a delete in Files, the keyboard goes to the next row, or to the last one left (#5357)", async () => {
+  const s = await setup(undefined, { ...FILES, "Boards/a.brd": exampleBoard(), "Boards/b.brd": exampleBoard(), "zz.txt": new Uint8Array(1) });
+  const focused = (): string => document.activeElement?.querySelector(".tkr-files-name")?.textContent?.trim() ?? "";
+  const names = (): string[] => [...s.el.querySelectorAll('[role="treeitem"] .tkr-files-name')].map((node) => node.textContent?.trim() ?? "");
+  await click(row(s.el, "Boards"));
+  await key(row(s.el, "Boards"), "ArrowRight");
+  const remove = async (name: string, answer: "delete" | "cancel"): Promise<void> => {
+    row(s.el, name).focus();
+    await click(row(s.el, name));
+    s.host.answerQuestions(answer);
+    // Not inside `act`, which would join the list's change and the end of the delete into one render.
+    row(s.el, name).dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true, cancelable: true }));
+    for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    await settle();
+  };
+  const middle = names()[names().indexOf("a.brd") + 1]!;
+  await remove("a.brd", "cancel");
+  equal(focused(), "a.brd", "Cancel leaves the keyboard on the file");
+  await remove("a.brd", "delete");
+  ok(!names().includes("a.brd"));
+  equal(focused(), middle);
+  const last = names().at(-1)!;
+  const before = names().at(-2)!;
+  await remove(last, "delete");
+  ok(!names().includes(last));
+  equal(focused(), before);
+  await key(row(s.el, before), "ArrowUp");
+  equal(focused(), names().at(-2), "and the arrow keys go on from there");
+});
+
 test("the Game panel groups files by what they are, offers only files with an editor, and opens the same document as Files", async () => {
   const s = await setup();
   await act(() => { s.layout.show("game"); });

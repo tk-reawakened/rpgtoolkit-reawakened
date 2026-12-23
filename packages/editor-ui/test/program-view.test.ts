@@ -935,6 +935,42 @@ test("a compiled program is read only: no edit, no insert, and the reason is sho
   equal(area(s.el).readOnly, true);
 });
 
+test("a read-only program's reference can be read, and inserts nothing (#5313)", async () => {
+  const { createCommandRegistry } = await import("@tk-reawakened/editor-model");
+  const { connectEditorCommands } = await import("../dist/editor-commands.js");
+  const s = await setup({ content: Uint8Array.from([0, 1, 2]) });
+  show(s);
+  const registry = createCommandRegistry();
+  const stop = connectEditorCommands(s.el, registry);
+  try {
+    const reason = (id: string): string | undefined => registry.getCommands().find((candidate) => candidate.id === id)?.disabledReason;
+    const entry = s.el.querySelector<HTMLButtonElement>(".tkr-program-reference-list button")!;
+    await act(() => { s.el.querySelector<HTMLInputElement>(".tkr-program-reference input[type=search]")!.focus(); });
+    equal(reason("program.commandHelp"), "Choose command first");
+    await act(() => { entry.click(); });
+    equal(reason("program.commandHelp"), undefined, "the reason can be followed");
+    equal(reason("program.insertCommand"), "Program read only");
+    const stored = s.host.bytesOf(PATH);
+    await act(() => { entry.dispatchEvent(new Event("dblclick", { bubbles: true })); });
+    await settled();
+    equal(s.host.editedEvents.length, 0);
+    ok(s.el.querySelector(".tkr-program-error, .tkr-program [role='alert']") === null, "a double click is not refused with an error");
+    deepEqual(s.host.bytesOf(PATH), stored);
+  } finally { stop(); }
+});
+
+test("distraction-free mode keeps the button the Help menu opens the reference with (#5313)", async () => {
+  const s = await setup({ content: "before\n" });
+  show(s);
+  await act(() => named(s.el, "Distraction-free").click());
+  const toggle = s.el.querySelector<HTMLButtonElement>(".tkr-program-toggle-reference");
+  ok(toggle !== null && toggle.hidden, "it is there and not shown");
+  await act(() => toggle.click());
+  await settled();
+  ok(s.el.querySelector(".tkr-program-reference") !== null);
+  equal(s.el.querySelectorAll(".tkr-program-toggle-reference").length, 1);
+});
+
 test("visual-event navigation selects the live opaque target after a buffered insertion", async () => {
   const original = 'mwin("intro")\nwait()\nmwincls()\n// opaque target\nx = 1';
   const prefix = "// inserted before the target\n";

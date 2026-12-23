@@ -77,12 +77,15 @@ const groupActsOn = (group: CheckpointGroup, file: CheckpointGroup["files"][numb
 const wasAbsent = (group: CheckpointGroup, file: CheckpointGroup["files"][number]): boolean =>
   groupActsOn(group, file) && (group.reason === "named" ? file.after : file.before) === null;
 
-/** Each distinct failure once, naming the files it happened to. */
-function failureTexts(report: GroupRestoreReport): readonly string[] {
+/** The outcomes that need no word when the report is not shown: the file is as the creator asked. */
+const SETTLED: ReadonlySet<GroupRestoreReport["files"][number]["result"]> = new Set(["restored", "already-as-wanted"]);
+
+/** Each distinct reason a file was not restored once, naming the files it applies to. */
+function unrestoredTexts(report: GroupRestoreReport): readonly string[] {
   const paths = new Map<string, string[]>();
   for (const file of report.files) {
-    if (file.result !== "failed") continue;
-    const message = file.message ?? "Restore failed.";
+    if (SETTLED.has(file.result)) continue;
+    const message = file.message ?? (file.result === "failed" ? "Restore failed." : `${file.result.replace(/-/g, " ")}.`);
     paths.set(message, [...(paths.get(message) ?? []), ...(file.path === "" || message.includes(file.path) ? [] : [file.path])]);
   }
   return [...paths].map(([message, files]) => files.length === 0 ? message : `${files.join(", ")}: ${message}`);
@@ -184,17 +187,27 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   const [other, setOther] = useState<{ readonly path: string; readonly bytes: Uint8Array; readonly description: string } | null>(null);
   const [armed, setArmed] = useState<"restore" | "delete" | null>(null);
   const [report, setReport] = useState<GroupRestoreReport | null>(null);
-  const [status, setStatus] = useState("");
+  const [{ text: status }, setStatusLine] = useState<{ readonly text: string; readonly problem: boolean }>({ text: "", problem: false });
   const [checkpointName, setCheckpointName] = useState("");
   const [offer, setOffer] = useState<IgnoreOffer>({ offer: false });
   const [problems, setProblems] = useState(store.problems());
   const reload = (): void => setVersion((current) => current + 1);
-  const say = (error: unknown): void => setStatus(error instanceof Error ? error.message : String(error));
+  /** An instruction or a result: it stays until something newer is said. */
+  const setStatus = (text: string): void => setStatusLine({ text, problem: false });
+  /** Something that went wrong with what is chosen now: it goes when something else is chosen. */
+  const sayProblem = (text: string): void => setStatusLine({ text, problem: true });
+  const say = (error: unknown): void => sayProblem(error instanceof Error ? error.message : String(error));
+  const clearProblem = (): void => setStatusLine((line) => line.problem ? { text: "", problem: false } : line);
   // Each selection, or clearing of one, starts a new turn. Work that finishes in a later turn must not show or arm
   // anything, because the version it was started for is no longer the one on screen.
   const turn = useRef(0);
   /** The same for the pictures alone: another file or comparison of the same selection replaces the last one asked for. */
   const previewTurn = useRef(0);
+  /** Report a problem of work begun in `started`; once something else is chosen, it says what it is about. */
+  const sayAbout = (started: number, subject: string, error: unknown): void => {
+    const text = error instanceof Error ? error.message : String(error);
+    sayProblem(started === turn.current || text.includes(subject) ? text : `${subject}: ${text}`);
+  };
   const actions = useRef<HTMLDivElement>(null);
   const clearSelection = (): void => {
     turn.current += 1;
@@ -259,12 +272,13 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     // Cleared now, not when the preview arrives: by then the line can hold the result of an earlier restore. In
     // Checkpoints it can hold the instruction to choose this very checkpoint, so it stays.
     if (tab !== "checkpoints") setStatus("");
+    else clearProblem();
     const started = turn.current;
     try {
       if (tab === "checkpoints") {
         const entry = groups.find((candidate) => candidate.id === id);
         const group = entry !== undefined && "files" in entry ? entry : undefined;
-        if (group === undefined) { setStatus(entry !== undefined && "error" in entry ? entry.error : "That checkpoint is unavailable."); return; }
+        if (group === undefined) { sayProblem(entry !== undefined && "error" in entry ? entry.error : "That checkpoint is unavailable."); return; }
         const first = group.files.find((file) => (group.reason === "named" ? file.after : file.before) !== null)?.path ?? null;
         setGroupPath(first);
         if (first !== null) await showGroupFile(group, first);
@@ -272,7 +286,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       }
       const preview = await store.preview(id);
       if (started !== turn.current) return;
-      if (preview === null) { setStatus("That history entry no longer exists."); return; }
+      if (preview === null) { sayProblem("That history entry no longer exists."); return; }
       setShown({ path: preview.entry.path, bytes: preview.bytes, description: new Date(preview.entry.savedAt).toLocaleString() });
     } catch (error) { if (started === turn.current) say(error); }
   };
@@ -281,6 +295,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     setGroupPath(path);
     setArmed(null);
     setShown(null);
+    clearProblem();
     try {
       const result = await workspace.checkpoints.preview(group.id, path, group.reason === "named" ? "after" : "before");
       if (started !== previewTurn.current) return;
@@ -293,12 +308,13 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     const started = ++previewTurn.current;
     setCompareWith(target);
     setOther(null);
+    clearProblem();
     if (target === "none" || shown === null) return;
     try {
       if (target === "current") {
         const read = await files.read(shown.path);
         if (started !== previewTurn.current) return;
-        if (!read.ok) { setStatus(`The current file could not be read: ${read.error.message}`); return; }
+        if (!read.ok) { sayProblem(`The current file could not be read: ${read.error.message}`); return; }
         setOther({ path: shown.path, bytes: read.value, description: "the file as it is now" });
         return;
       }
@@ -308,16 +324,16 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     } catch (error) { if (started === previewTurn.current) say(error); }
   };
 
-  const openReview = async (started: number, ...[owner, request]: Parameters<OpenCurationReview>): Promise<void> => {
+  const openReview = async (started: number, subject: string, ...[owner, request]: Parameters<OpenCurationReview>): Promise<void> => {
     if (openCurationReview === null) throw new Error("This history replacement requires the original game's Tileset Curator.");
     const problem = await openCurationReview(owner, request);
     if (problem === null) {
       // A review opened for an earlier selection leaves this selection's own report and status alone.
       if (started === turn.current) { setStatus(""); setReport(null); }
       reload();
-    } else setStatus(problem);
+    } else sayAbout(started, subject, problem);
   };
-  const finishRestore = async (result: Promise<GroupRestoreReport>, timelineId: string | null, started = turn.current): Promise<void> => {
+  const finishRestore = async (result: Promise<GroupRestoreReport>, timelineId: string | null, subject: string, started = turn.current): Promise<void> => {
     try {
       const outcome = await result;
       // The report's Undo and Retry act on this restore, so it is not shown beside another selection. The restore is
@@ -326,7 +342,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       const protection = outcome.files.find((file) => file.result === "curation-review-required");
       if (protection?.result === "curation-review-required" && openCurationReview !== null) {
         if (timelineId !== null) {
-          await openReview(started, originalCurationOwner(protection.path, protection.curationGroups), { action: "history-review", source: { kind: "timeline", entryId: timelineId } });
+          await openReview(started, protection.path, originalCurationOwner(protection.path, protection.curationGroups), { action: "history-review", source: { kind: "timeline", entryId: timelineId } });
         } else {
           setStatus(`Nothing was restored. Select ${protection.path} in the checkpoint and confirm Restore to review that path in the curator.`);
         }
@@ -334,28 +350,34 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       }
       const finished = outcome.restoreGroupId === null ? "Nothing was restored." : "Restore finished. It was recorded as its own group, so it can be undone.";
       // Without the report on screen, the status is the only place a failure can be read.
-      const failures = started === turn.current ? [] : failureTexts(outcome);
+      const failures = started === turn.current ? [] : unrestoredTexts(outcome);
       setStatus([finished, ...failures].join(" "));
       reload();
-    } catch (error) { say(error); }
+    } catch (error) { sayAbout(started, subject, error); }
     finally { if (started === turn.current) setArmed(null); }
+  };
+  /** What a problem with this checkpoint is about, in words the list shows. */
+  const checkpointLabel = (id: string): string => {
+    const group = groups.find((entry) => entry.id === id);
+    return group !== undefined && "files" in group && group.name !== null ? group.name : "Checkpoint";
   };
   const restoreGroup = async (id: string, path: string | null, only: readonly string[] | null = null, deletePaths: readonly string[] | null = null): Promise<void> => {
     const started = turn.current;
+    const subject = checkpointLabel(id);
     try {
       if (openCurationReview !== null) {
         const listed = await workspace.checkpoints.list();
         if (!listed.ok) throw new Error(listed.error.message);
         const group = listed.value.find((entry): entry is CheckpointGroup => entry.id === id && "files" in entry);
         if (group?.schema === 4 && group.curationOwner !== null) {
-          await openReview(started, group.curationOwner, { action: "recover", groupId: id, mode: "inverse", repairPaths: [], adoptPaths: [] });
+          await openReview(started, subject, group.curationOwner, { action: "recover", groupId: id, mode: "inverse", repairPaths: [], adoptPaths: [] });
           return;
         }
         if (path !== null && group?.files.some((file) => file.path === path) === true) {
           const protection = await workspace.checkpoints.curationProtection(path);
           if (!protection.ok) throw new Error(protection.error.message);
           if (protection.value !== null) {
-            await openReview(started, originalCurationOwner(path, protection.value.groups), { action: "history-review", source: { kind: "checkpoint", groupId: id, path } });
+            await openReview(started, path, originalCurationOwner(path, protection.value.groups), { action: "history-review", source: { kind: "checkpoint", groupId: id, path } });
             return;
           }
         }
@@ -363,21 +385,22 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       await finishRestore(workspace.restoreHistoryGroup(id, {
         ...(only === null ? {} : { only }),
         ...(deletePaths === null ? {} : { deleteUncertain: deletePaths }),
-      }), null, started);
-    } catch (error) { say(error); }
+      }), null, subject, started);
+    } catch (error) { sayAbout(started, subject, error); }
     finally { if (started === turn.current) setArmed(null); }
   };
+  const entryPath = (id: string): string => entries.find((entry) => entry.id === id)?.path ?? "History entry";
   const restore = (): void => {
     if (selected === null) return;
     if (armed !== "restore") { setArmed("restore"); return; }
     if (tab === "checkpoints") void restoreGroup(selected, groupPath);
-    else void finishRestore(workspace.restoreHistoryEntry(selected), selected);
+    else void finishRestore(workspace.restoreHistoryEntry(selected), selected, entryPath(selected));
   };
   const retryFailed = (): void => retry(report?.files.filter((file) => file.result === "failed").map((file) => file.path) ?? []);
   const retry = (paths: readonly string[]): void => {
     if (selected === null) return;
     if (tab === "checkpoints") void restoreGroup(selected, paths.length === 1 ? paths[0]! : null, paths);
-    else void finishRestore(workspace.restoreHistoryEntry(selected), selected);
+    else void finishRestore(workspace.restoreHistoryEntry(selected), selected, entryPath(selected));
   };
   const deleteUncertain = (path: string): void => { if (selected !== null) void restoreGroup(selected, path, [path], [path]); };
   const undoRestore = (): void => { if (report?.restoreGroupId != null) void restoreGroup(report.restoreGroupId, null); };
@@ -396,6 +419,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
     if (selected === null) return;
     if (armed !== "delete") { setArmed("delete"); return; }
     const started = turn.current;
+    const subject = tab === "checkpoints" ? checkpointLabel(selected) : entryPath(selected);
     try {
       if (tab === "checkpoints") {
         const removed = await workspace.checkpoints.deleteGroup(selected);
@@ -403,7 +427,7 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
       } else await store.deleteEntry(selected);
       if (started === turn.current) clearSelection();
       setStatus("Deleted from history."); reload();
-    } catch (error) { say(error); }
+    } catch (error) { sayAbout(started, subject, error); }
   };
   const thin = async (): Promise<void> => {
     if (plan === null) return;
@@ -416,7 +440,8 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   };
   const acceptOffer = async (): Promise<void> => {
     const result = await acceptIgnoreOffer(files);
-    setStatus(result.ok ? "Added .tkr-history/ to .gitignore." : result.message);
+    if (result.ok) setStatus("Added .tkr-history/ to .gitignore.");
+    else sayProblem(result.message);
     reload();
   };
 
