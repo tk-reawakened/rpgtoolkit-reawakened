@@ -110,10 +110,27 @@ export function createWebFileSystem(root: FileSystemDirectoryHandle, projectId: 
     const parent = parts.length === 1 ? root : reached.get(parts.slice(0, -1).join("/"));
     if (parent !== undefined) {
       try { return await step(parent, parts, true); }
-      catch (error) { if (parent === root || !(error instanceof DOMException && error.name === "NotFoundError")) throw error; }
+      catch (error) {
+        if (parent === root || refused(error)) throw error;
+        // The kept handle may be what no longer works, so the folders above are asked for again, up to the root.
+      }
     }
     return await step(await dir(parts.slice(0, -1), true), parts, true);
   };
+  /** What is in a folder. A kept handle can call a folder "not found" whose path now holds a file, so a failure is checked from the root. */
+  const entriesOf = async (parts: readonly string[]): Promise<DirectoryEntry[]> => {
+    const kept = reached.has(parts.join("/"));
+    try {
+      const result: DirectoryEntry[] = [];
+      for await (const [name, entry] of (await dir(parts)).entries()) result.push({ name, kind: entry.kind });
+      return result;
+    } catch (error) {
+      if (!kept || refused(error)) throw error;
+      forget(parts.slice(0, 1));
+      return await entriesOf(parts);
+    }
+  };
+  const refused = (error: unknown): boolean => error instanceof DOMException && (error.name === "NotAllowedError" || error.name === "SecurityError");
   const forget = (parts: readonly string[]): void => {
     const path = parts.join("/");
     for (const key of reached.keys()) if (key === path || key.startsWith(`${path}/`)) reached.delete(key);
@@ -133,7 +150,7 @@ export function createWebFileSystem(root: FileSystemDirectoryHandle, projectId: 
   const fs = bindProjectFileSystem(projectId, {
     async list(path) {
       const parts = valid(path, true); if (!parts) return platformError("invalid-path", `Invalid project path: ${path}`);
-      try { const result: DirectoryEntry[] = []; for await (const [name, entry] of (await dir(parts)).entries()) result.push({ name, kind: entry.kind }); return platformOk(result); }
+      try { return platformOk(await entriesOf(parts)); }
       catch (error) { return fail(error, path || "."); }
     },
     async read(path) {
