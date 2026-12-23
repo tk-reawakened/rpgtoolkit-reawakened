@@ -414,7 +414,9 @@ for (const [moment, begun] of [["before the game starts", false], ["at the momen
         return result;
       },
     };
-    const launcher = createLauncher({ services: { capabilities: host.capabilities, run }, workspace: createDocumentWorkspace({ projectId: "memory-project", services: host }) });
+    const inner = createLauncher({ services: { capabilities: host.capabilities, run }, workspace: createDocumentWorkspace({ projectId: "memory-project", services: host }) });
+    let launched: ReturnType<Launcher["launch"]> | undefined;
+    const launcher: Launcher = { ...inner, launch: (...args) => launched = inner.launch(...args) };
     const el = document.createElement("div");
     document.body.append(el);
     let control!: ViewHandle;
@@ -431,7 +433,7 @@ for (const [moment, begun] of [["before the game starts", false], ["at the momen
     await press("Cancel");
     release();
     await until(() => answers.length === 1);
-    await until(() => true);
+    ok((await launched)?.ok === false, "the launch is refused");
     deepEqual(answers, [begun], "the host answered the launch");
     equal(launcher.current(), null, "the editor holds no run it did not show");
     ok(host.runs.every((started) => started.stopped()), "a run that had started is stopped");
@@ -439,6 +441,32 @@ for (const [moment, begun] of [["before the game starts", false], ["at the momen
     await act(() => { control.dispose(); });
   });
 }
+
+test("a run started from the form still passes the host's check after the form has closed (#5289)", async () => {
+  document.body.replaceChildren();
+  const host = createMemoryPlatformServices({ files: FILES, capabilities: ["folderWrite", "runGame"] });
+  const service = host.run!;
+  let check: (() => { readonly ok: boolean }) | null = null;
+  const run: typeof service = {
+    ...service,
+    unavailable: service.unavailable,
+    startGame: (launch, guard) => { check = guard?.check ?? null; return service.startGame(launch, guard); },
+  };
+  const launcher = createLauncher({ services: { capabilities: host.capabilities, run }, workspace: createDocumentWorkspace({ projectId: "memory-project", services: host }) });
+  const el = document.createElement("div");
+  document.body.append(el);
+  let control!: ViewHandle;
+  await act(() => { control = mountRunControl(el, { launcher, fs: host.fs, layout: { projectFolder: "" }, main: MAIN, store: { fs: host.fs, readOnly: null } }); });
+  const button = (label: string): HTMLButtonElement | undefined => [...el.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => (candidate.getAttribute("aria-label") ?? candidate.textContent) === label);
+  await act(() => { button("New run setup")!.click(); });
+  await until(() => button("Run once")?.disabled === false);
+  await act(() => { button("Run once")!.click(); });
+  await until(() => el.querySelector('[role="dialog"]') === null);
+  ok(button("Stop"), "the header can stop the run");
+  // The web host asks once more when the player has loaded, long after the form closed.
+  equal(check!().ok, true, "a launch that was accepted is not a cancelled one");
+  await act(() => { control.dispose(); });
+});
 
 test("the run setup does not claim a file is missing before the project is listed (#5272)", async () => {
   document.body.replaceChildren();

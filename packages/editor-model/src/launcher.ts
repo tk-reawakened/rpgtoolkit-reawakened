@@ -34,8 +34,8 @@ export interface Launcher {
   /** `null` when this host can do `kind`, otherwise the sentence that says why not (D8.6). */
   unavailable(kind: LaunchKind): string | null;
   /**
-   * Save, then start the launch. The promise never rejects: a refusal is a value with its reason. Once `isCancelled`
-   * answers true no run starts; a run that was starting at that moment is stopped, and the run before it is kept.
+   * Save, then start the launch. The promise never rejects: a refusal is a value with its reason. `isCancelled` is asked
+   * only until the launch is accepted. While it answers true no run starts, and a run that was starting is stopped.
    */
   launch(launch: Launch, options?: { readonly focusPlayer?: boolean; readonly focusOwner?: unknown; readonly isFocusIntentCurrent?: () => boolean; readonly isCancelled?: () => boolean }): Promise<LaunchOutcome>;
   /** The latest run this launcher started, kept after it finishes, until a new run replaces it; `null` before the first. */
@@ -107,8 +107,10 @@ export function createLauncher({ services, workspace }: LauncherOptions): Launch
       if (options.isCancelled?.() === true) return { ok: false, reason: "unavailable", message: cancelled };
       const saved = workspace.documents().map((document) => ({ document, snapshot: document.getSnapshot() }));
       let changed: string | null = null;
+      // A host may check again after it has answered, while the player loads; the launch is no longer cancellable then.
+      let accepted = false;
       const guard = () => {
-        if (options.isCancelled?.() === true) return platformError("unavailable", cancelled);
+        if (!accepted && options.isCancelled?.() === true) return platformError("unavailable", cancelled);
         const current = workspace.documents();
         const difference = saved.find(({ document, snapshot }) => !current.includes(document) || document.getSnapshot() !== snapshot);
         const newlyDirty = current.find((document) => document.getSnapshot().dirty);
@@ -141,6 +143,7 @@ export function createLauncher({ services, workspace }: LauncherOptions): Launch
         started.value.stop();
         return { ok: false, reason: "unavailable", message: cancelled };
       }
+      accepted = true;
       const previous = latest;
       latest = started.value;
       previous?.stop();

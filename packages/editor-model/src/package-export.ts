@@ -28,7 +28,7 @@ const RESERVED_SCRIPT_SPEC_PATH = "prg/script-spec";
 
 /**
  * Every entry of a produced archive that the packaging rules exclude (`packaging-and-paths.md`): under `Saved/`, the
- * reserved history, export or creator-test folders, the root-relative script-spec helper library, a `Main/` file other
+ * reserved editor-settings, history, export or creator-test folders, the root-relative script-spec helper library, a `Main/` file other
  * than the selected main file, a creator test, or an editor-only file. This is separate from the inventory filter.
  */
 export function producedArchiveViolations(paths: readonly string[], selectedMain: string): readonly string[] {
