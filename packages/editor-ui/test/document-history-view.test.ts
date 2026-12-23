@@ -200,13 +200,14 @@ test("a preview that arrives after the document changed is not shown (#5271)", a
 });
 
 /** Hold a method's answers until released, so a test can change the selection first. */
-function hold<K extends string, A extends unknown[], R>(target: Record<K, (...args: A) => Promise<R>>, name: K, answer?: () => R): { release(): Promise<void> } {
-  const original = target[name].bind(target);
+function hold(owner: object, name: string, answer?: () => unknown): { release(): Promise<void> } {
+  const target = owner as Record<string, (...args: unknown[]) => Promise<unknown>>;
+  const original = target[name]!.bind(owner);
   let release = (): void => {};
   const held = new Promise<void>((resolve) => { release = resolve; });
   let settled = (): void => {};
   const done = new Promise<void>((resolve) => { settled = resolve; });
-  target[name] = async (...args: A): Promise<R> => {
+  target[name] = async (...args) => {
     await held;
     try { return answer === undefined ? await original(...args) : answer(); } finally { settled(); }
   };
@@ -229,7 +230,7 @@ const statusOf = (fixture: Fixture): string => [...fixture.el.querySelectorAll("
 test("a comparison that arrives after another version was chosen is not shown (#5284)", async (t) => {
   const fixture = await twoVersions(t);
   await settleUntil(() => fixture.el.querySelector("select[aria-label='Compare with']") !== null, "the comparison choice");
-  const late = hold(fixture.host.fs as unknown as Record<"read", (path: string) => Promise<unknown>>, "read");
+  const late = hold(fixture.host.fs, "read");
   const select = fixture.el.querySelector<HTMLSelectElement>("select[aria-label='Compare with']")!;
   await act(() => { select.value = "current"; select.dispatchEvent(new Event("change", { bubbles: true })); });
   await clickRow(fixture.el, "before a delete");
@@ -242,7 +243,7 @@ test("a preview error that arrives after another version was chosen is not shown
   const fixture = await twoVersions(t);
   const store = fixture.workspace.history;
   const preview = store.preview.bind(store);
-  const late = hold(store as unknown as Record<"preview", (id: string) => Promise<unknown>>, "preview", () => { throw new Error("Old version unreadable"); });
+  const late = hold(store, "preview", () => { throw new Error("Old version unreadable"); });
   await clickRow(fixture.el, "before a delete");
   store.preview = preview;
   await clickRow(fixture.el, "before a run");
@@ -252,7 +253,7 @@ test("a preview error that arrives after another version was chosen is not shown
 
 test("a restore that finishes after another version was chosen names the file that failed and shows no report (#5284)", async (t) => {
   const fixture = await twoVersions(t);
-  const late = hold(fixture.workspace as unknown as Record<"restoreHistoryEntry", (id: string) => Promise<unknown>>, "restoreHistoryEntry",
+  const late = hold(fixture.workspace, "restoreHistoryEntry",
     () => ({ groupId: "g", restoreGroupId: null, files: [{ path: PATH, result: "failed", message: "Disk full." }] }));
   await click(fixture.el, "Restore this version", () => buttonWithOrNull(fixture.el, "Confirm restore") !== null);
   await act(() => { buttonWith(fixture.el, "Confirm restore").click(); });
@@ -290,6 +291,16 @@ test("a curator review that opens after another version was chosen leaves that v
   await act(async () => { opened(); await yieldTurn(); await yieldTurn(); });
   match(report(), /Disk full\./, "the report on screen belongs to the version chosen now");
   equal(statusOf(fixture), "Nothing was restored.");
+});
+
+test("choosing a checkpoint keeps the message that led to it (#5284)", async (t) => {
+  const fixture = await twoVersions(t);
+  await click(fixture.el, "Create project checkpoint", () => buttonWithOrNull(fixture.el, "named checkpoint") !== null);
+  const said = statusOf(fixture);
+  match(said, /saved: /);
+  await clickRow(fixture.el, "named checkpoint");
+  await settle();
+  equal(statusOf(fixture), said);
 });
 
 test("a document switch in Project or Checkpoints keeps the selection and drops only the confirmation (#5284)", async (t) => {

@@ -256,8 +256,9 @@ export function DocumentHistoryView({ workspace, files, activePath, mountPreview
   const choose = async (id: string): Promise<void> => {
     clearSelection();
     setSelected(id);
-    // Cleared now, not when the preview arrives: by then the line can hold the result of an earlier restore.
-    setStatus("");
+    // Cleared now, not when the preview arrives: by then the line can hold the result of an earlier restore. In
+    // Checkpoints it can hold the instruction to choose this very checkpoint, so it stays.
+    if (tab !== "checkpoints") setStatus("");
     const started = turn.current;
     try {
       if (tab === "checkpoints") {
