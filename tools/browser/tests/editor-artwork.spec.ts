@@ -420,7 +420,7 @@ test("actual browser art gestures stay private until accepted, share history, an
   const folder = await setup(page);
   const main = primary(page);
   await expect(main.getByRole("note").filter({ hasText: "Shared tileset" }))
-    .toHaveText(/Affects every use.*More uses possible/);
+    .toHaveText(/Saving updates boards.*Other uses possible/);
   const canvas = surface(main);
   const initial = decoded(artBytes, "Tiles/art.tst");
   const toggleSecondView = async (): Promise<void> => {
@@ -1355,6 +1355,11 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   }
 
   await main.getByRole("button", { name: "Line", exact: true }).click();
+  // Help beside the canvas says that a shape takes one press to start and one to end (#5267).
+  await main.getByText("Tile gestures", { exact: true }).press("Enter");
+  await expect(main.getByText("Enter/Space starts shape", { exact: true })).toBeVisible();
+  await expect(main.getByText("Enter/Space ends shape", { exact: true })).toBeVisible();
+  await main.getByText("Tile gestures", { exact: true }).press("Enter");
   const oneToOne = tilesetDrawer(page).getByRole("img", { name: "Tile at 1:1 pixel size" });
   const previewBeforeShape = await canvasPixel(page, oneToOne, 12, 10);
   await expect(main.getByLabel("DOS 16 palette").locator("option").nth(2)).toHaveText("0: #000000");
@@ -2646,7 +2651,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   await expect(page.getByRole("tab", { name: "Tiles/art.tst", exact: true })).toHaveAttribute("aria-selected", "true");
   const main = primary(page);
   await expect(main.getByRole("note").filter({ hasText: "Shared tileset" }))
-    .toHaveText(/Affects every use.*More uses possible/);
+    .toHaveText(/Saving updates boards.*Other uses possible/);
   await expect(main.getByLabel("Tile", { exact: true })).toHaveValue("1");
   expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(artBytes);
 

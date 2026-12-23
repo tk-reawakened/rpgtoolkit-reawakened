@@ -3059,6 +3059,16 @@ fieldset.tkr-web-project-controls {
   color: var(--tkr-fg-muted);
 }
 
+.tkr-tileset-browser-autotile-warning {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--tkr-text-xs);
+  border: 1px solid var(--tkr-warning);
+}
 .tkr-tileset-browser-message {
   margin: 0;
   padding: 0.25rem 0.5rem;

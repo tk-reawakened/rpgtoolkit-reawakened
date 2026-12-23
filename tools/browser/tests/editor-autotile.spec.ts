@@ -138,11 +138,13 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   await disclosure.press("Enter");
   await expect(disclosure).toBeFocused();
   await expect(set).toBeVisible();
-  await expect(set).toContainText("Original autotile set, recognised by its AUTOTILES_ file name");
+  await expect(set).toContainText("Recognised by name");
+  const missing = page.getByRole("button", { name: "Show missing", exact: true });
+  await expect(missing).toHaveCount(0);
   await expect(set.locator("[data-autotile-slot-item]")).toHaveCount(47);
   await expect(set.locator("canvas[data-autotile-slot]")).toHaveCount(47);
   await expect(set.locator(".tkr-tileset-browser-autotile-gap")).toHaveCount(0);
-  await expect(set).not.toContainText("fewer than 52");
+  await expect(set).not.toContainText("Missing shapes");
   const drawn = (slot: number): Promise<boolean> => set.locator(`canvas[data-autotile-slot="${slot}"]`).evaluate((element: HTMLCanvasElement) =>
     element.getContext("2d")!.getImageData(0, 0, element.width, element.height).data.some((value, index) => index % 4 === 3 && value > 0));
   await expect.poll(() => drawn(52)).toBe(true);
@@ -216,7 +218,7 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   // A set in a sub-folder, in lower case, counts too.
   await page.locator(".tkr-tileset-browser select").selectOption("Tiles/nested/autotiles_Marsh.tst");
   await disclosure.press("Enter");
-  await expect(page.getByRole("region", { name: "Legacy autotile set" })).toContainText("recognised by its AUTOTILES_ file name");
+  await expect(page.getByRole("region", { name: "Legacy autotile set" })).toContainText("Recognised by name");
   await page.locator('[data-browser-reference$="autotiles_Marsh.tst3"] .tkr-tileset-browser-source').click();
   await expect(notes(page).filter({ hasText: "not an autotile set" })).toHaveCount(0);
   await click(near(-3, 2));
@@ -229,8 +231,15 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   await expect(ordinary).toContainText("Ordinary tileset");
   await expect(ordinary.locator("[data-autotile-slot-item]")).toHaveCount(0);
   await ordinary.getByRole("checkbox").check();
-  await expect(ordinary).toContainText("Marked as a legacy 52-slot autotile set");
-  await expect(ordinary).toContainText("This set has 2 tiles, fewer than 52");
+  await expect(ordinary).toContainText("Marked as autotiles");
+  await expect(ordinary).toContainText("Missing shapes · 2 of 52 tiles");
+  // Collapsed, the section still says shapes are missing, and the button goes to the list (#5267).
+  await disclosure.press("Enter");
+  await expect(ordinary).toBeHidden();
+  await expect(page.getByText("45 missing shapes", { exact: true })).toBeVisible();
+  await missing.press("Enter");
+  await expect(ordinary).toBeVisible();
+  await expect(ordinary.getByRole("note").filter({ hasText: "Missing shapes" })).toBeFocused();
   await expect(ordinary.locator(".tkr-tileset-browser-autotile-gap")).toHaveCount(45);
   await expect(ordinary.locator("canvas[data-autotile-slot]")).toHaveCount(2);
   await page.getByRole("region", { name: "Tileset browser" }).getByRole("button", { name: "Select brush" }).first().click();
