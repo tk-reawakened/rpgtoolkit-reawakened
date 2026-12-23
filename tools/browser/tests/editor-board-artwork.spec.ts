@@ -50,7 +50,8 @@ test("Edit Tile Artwork opens the pointed-at tile's own editor and returns to th
   const place = await grass.getAttribute("aria-label");
   const coordinates = /^Column (\d+), row (\d+):/.exec(place ?? "");
   if (coordinates === null) throw new Error("The fixture has no grass cell");
-  await moveBoardCursor(board, Number(coordinates[1]), Number(coordinates[2]));
+  await expect(edit).toBeHidden(); // The cell's own controls open on request (#5024).
+  await (await moveBoardCursor(board, Number(coordinates[1]), Number(coordinates[2]))).press("Enter");
   await edit.click();
   await expect(page.getByRole("tab", { name: "Tiles/village.tst" })).toHaveAttribute("aria-selected", "true");
   // The Tile list counts from zero: village.tst5 is its value 4.
@@ -62,7 +63,7 @@ test("Edit Tile Artwork opens the pointed-at tile's own editor and returns to th
   await expect(current).toHaveAttribute("aria-label", place!);
 
   // An animated cell goes to the animated tile editor.
-  await moveBoardCursor(board, 12, 2);
+  await (await moveBoardCursor(board, 12, 2)).press("Enter");
   await edit.click();
   await expect(page.getByRole("tab", { name: "Tiles/water.tan" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Animated tile", exact: true })).toBeVisible();

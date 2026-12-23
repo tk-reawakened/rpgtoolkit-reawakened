@@ -22,6 +22,7 @@ async function menuIsWhole(page: Page): Promise<void> {
 }
 
 test("a collapsed drawer is a rail of whole icons, and the New menu opens above every pane (#5003, #5004)", async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
   await page.emulateMedia({ colorScheme: "dark" });
   await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
   await page.goto("/tools/browser/editor-web/index.html");
@@ -29,7 +30,8 @@ test("a collapsed drawer is a rail of whole icons, and the New menu opens above 
   const wizard = page.getByRole("dialog", { name: "New project" });
   await wizard.getByLabel("Game name").fill("Rail");
   await wizard.getByRole("button", { name: "Create project" }).press("Enter");
-  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 20_000 });
+  // Copying the whole demo game into browser storage took over 20 s on a busy CI runner.
+  await expect(page.getByLabel("Game title")).toBeVisible({ timeout: 60_000 });
 
   const left = page.locator(".tkr-dock-left");
   const leftRail = page.getByRole("toolbar", { name: "Collapsed left sidebar" });

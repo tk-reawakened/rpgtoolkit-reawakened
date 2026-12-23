@@ -317,7 +317,11 @@ export function CommandMenuButton({ commands: ids, label, children, class: class
   }, [open]);
   const close = (): void => {
     setOpen(false);
-    queueMicrotask(() => button.current?.focus());
+    queueMicrotask(() => {
+      // The command may have moved the keyboard itself, for example into a field it opened: leave it there.
+      const active = document.activeElement;
+      if (active === null || active === document.body || wrap.current?.contains(active) === true) button.current?.focus();
+    });
   };
   const iconName = icon !== undefined && isIconName(icon) ? icon : null;
   return <span ref={wrap} class={className === undefined ? "tkr-command-menu-button" : `tkr-command-menu-button ${className}`}>
