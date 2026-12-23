@@ -531,21 +531,22 @@ test("the Game list marks the file a view tab shows, whatever the tab is called 
   deepEqual(marked(), [], "a view of no file marks nothing");
 });
 
+async function collapseFromPalette(el: HTMLElement): Promise<void> {
+  await key(document.activeElement!, "P", { ctrlKey: true, shiftKey: true });
+  const search = el.ownerDocument.querySelector<HTMLInputElement>(".tkr-command-palette-overlay input")!;
+  await act(() => { search.value = "Collapse All"; search.dispatchEvent(new Event("input", { bubbles: true })); });
+  await key(search, "Enter");
+  await settle();
+}
+
 test("Collapse All keeps the keyboard in the list it folds, and folds both lists when the sidebar is hidden (#5338)", async () => {
   const s = await setup(undefined, FILES, { navigator: true });
   await settle();
   const openGroups = (): number => s.el.querySelectorAll('.tkr-game-group-toggle[aria-expanded="true"]').length;
   const filesShown = (): boolean => [...s.el.querySelectorAll('#tkr-panel-files [role="treeitem"]')].some((node) => node.getAttribute("aria-label")!.startsWith("village.brd"));
-  const collapseFromPalette = async (): Promise<void> => {
-    await key(document.activeElement!, "P", { ctrlKey: true, shiftKey: true });
-    const search = s.el.ownerDocument.querySelector<HTMLInputElement>(".tkr-command-palette-overlay input")!;
-    await act(() => { search.value = "Collapse All"; search.dispatchEvent(new Event("input", { bubbles: true })); });
-    await key(search, "Enter");
-    await settle();
-  };
   ok(openGroups() > 1);
   button(s.el, "Boards/village.brd").focus();
-  await collapseFromPalette();
+  await collapseFromPalette(s.el);
   equal(openGroups(), 0);
   ok(document.activeElement === s.el.querySelector('[role="group"][aria-label="Boards"] .tkr-game-group-toggle'), "the folded file's group has the keyboard");
 
@@ -555,7 +556,7 @@ test("Collapse All keeps the keyboard in the list it folds, and folds both lists
   await key(row(s.el, "Boards"), "ArrowDown");
   await key(row(s.el, "caves"), "ArrowDown");
   equal(document.activeElement, row(s.el, "village.brd"));
-  await collapseFromPalette();
+  await collapseFromPalette(s.el);
   equal(filesShown(), false);
   equal(document.activeElement?.getAttribute("role"), "treeitem", "a row that is still listed has the keyboard");
 
@@ -565,7 +566,7 @@ test("Collapse All keeps the keyboard in the list it folds, and folds both lists
   ok(openGroups() > 1, "the groups are open");
   ok(filesShown(), "the folder is open");
   await act(() => { s.layout.hide("game"); });
-  await collapseFromPalette();
+  await collapseFromPalette(s.el);
   await act(() => { s.layout.show("game"); });
   await settle();
   ok(s.el.querySelector(".tkr-game-group-toggle") !== null);
@@ -577,6 +578,22 @@ test("Collapse All keeps the keyboard in the list it folds, and folds both lists
   await act(() => { s.layout.show("game"); });
   await settle();
   ok(openGroups() > 1, "a request already answered is not answered again");
+});
+
+test("a Files row the user has left does not take the keyboard back when it disappears (#5338)", async () => {
+  const s = await setup(undefined, FILES, { navigator: true });
+  await settle();
+  await act(() => { s.layout.show("files"); });
+  await click(row(s.el, "Boards"));
+  await key(row(s.el, "Boards"), "ArrowRight");
+  const left = row(s.el, "village.brd");
+  await act(async () => { left.focus(); });
+  await act(async () => { left.blur(); });
+  await settle();
+  equal(document.activeElement?.tagName, "BODY");
+  await collapseFromPalette(s.el);
+  ok(![...s.el.querySelectorAll('#tkr-panel-files [role="treeitem"]')].includes(left), "the row is gone");
+  equal(document.activeElement?.tagName, "BODY", "and the keyboard stays where the user left it");
 });
 
 test("a request to fold the Game list before its first listing arrives is kept (#5338)", async () => {
