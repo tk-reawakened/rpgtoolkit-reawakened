@@ -41,13 +41,14 @@ export interface RunViewProps {
   readonly onDone?: (outcome: RunSetupOutcome) => void;
 }
 
+type RunFormWork = "saving" | "deleting" | "starting";
+/** Why the form's other actions wait, for each thing it can be doing. */
+const WORK_REASON: Readonly<Record<RunFormWork, string>> = { saving: "Saving setup", deleting: "Deleting setup", starting: "Game is starting" };
+
 interface RunViewCommandContext {
-  readonly canLaunch: Readonly<Record<LaunchKind, boolean>>;
   readonly launchReason: Readonly<Record<LaunchKind, string | null>>;
-  readonly canSave: boolean;
-  readonly canSaveAndRun: boolean;
-  readonly canDelete: boolean;
-  readonly canCancel: boolean;
+  readonly saveAndRunReason: string | null;
+  readonly deleteReason: string | null;
   readonly saveReason: string | null;
   launch(kind: LaunchKind): void;
   saveAndRun(): void;
@@ -99,13 +100,17 @@ function filesOf(groups: readonly GameGroup[], kind: GameGroup["kind"], extensio
 }
 
 /** Every saved main (`.gam`) file anywhere in the project, sorted; a folder that cannot be listed is skipped. */
-async function listMains(fs: Pick<FileSystemService, "list">): Promise<string[]> {
+/** The project's main files, or `null` when the project folder itself cannot be listed. */
+async function listMains(fs: Pick<FileSystemService, "list">): Promise<string[] | null> {
   const mains: string[] = [];
   const pending = [""];
   while (pending.length > 0) {
     const folder = pending.pop()!;
     const listed = await fs.list(folder);
-    if (!listed.ok) continue;
+    if (!listed.ok) {
+      if (folder === "") return null;
+      continue;
+    }
     for (const entry of listed.value) {
       const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
       if (entry.kind === "directory") pending.push(path);
@@ -266,7 +271,8 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const [font, setFont] = useState(fixture?.font ?? "");
   const [fontSize, setFontSize] = useState(fixture?.fontSize === undefined ? "" : String(fixture.fontSize));
   const [windowGraphic, setWindowGraphic] = useState(fixture?.windowGraphic ?? "");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<RunFormWork | null>(null);
+  const [listFailed, setListFailed] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const mounted = useRef(true);
   const focusIntent = useRef<RunFocusIntent | null>(null);
@@ -280,6 +286,8 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     let current = true;
     void Promise.all([listMains(fs), listGame(fs, layout)]).then(([mains, listed]) => {
       if (!current) return;
+      setListFailed(mains === null);
+      if (mains === null) return;
       setChoices({
         mains,
         boards: filesOf(listed.groups, "boards", ".brd"),
@@ -287,7 +295,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
         characters: filesOf(listed.groups, "characters", ".tem"),
         pictures: filesOf(listed.groups, "bitmaps", ""),
       });
-    });
+    }).catch(() => { if (current) setListFailed(true); });
     return () => { current = false; };
   }, [fs, layout, version]);
 
@@ -308,7 +316,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     return intent;
   };
   const launch = (request: Launch, setup: string | null, intent = beginFocusIntent()): void => {
-    setBusy(true);
+    setBusy("starting");
     setRefusal(null);
     void launcher.launch(request, {
       focusPlayer: true,
@@ -318,7 +326,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
       isCancelled: () => onDone !== undefined && !mounted.current,
     }).then((outcome) => {
       if (!mounted.current) { intent.dispose(); return; }
-      setBusy(false);
+      setBusy(null);
       if (!outcome.ok) {
         intent.dispose();
         setRefusal(outcome.message);
@@ -330,13 +338,13 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     }).catch((error: unknown) => {
       intent.dispose();
       if (!mounted.current) return;
-      setBusy(false);
+      setBusy(null);
       setRefusal(error instanceof Error ? error.message : String(error));
     });
   };
   const base = { main: chosenMain, projectFolder: layout.projectFolder };
   // Until the project is listed, nothing is known to be missing.
-  const noMain = choices === NO_CHOICES ? "Loading project files…" : chosenMain === "" ? "No main file" : null;
+  const noMain = listFailed ? "Project files unavailable" : choices === NO_CHOICES ? "Loading project files…" : chosenMain === "" ? "No main file" : null;
 
   const missing: Readonly<Record<LaunchKind, string | null>> = {
     game: null,
@@ -369,7 +377,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     if (onSave === undefined) return;
     const trimmed = name.trim();
     const intent = andRun ? beginFocusIntent() : null;
-    setBusy(true);
+    setBusy("saving");
     setRefusal(null);
     let problem: string | null;
     try {
@@ -377,13 +385,13 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
     } catch (error) {
       intent?.dispose();
       if (mounted.current) {
-        setBusy(false);
+        setBusy(null);
         setRefusal(error instanceof Error ? error.message : String(error));
       }
       return;
     }
     if (!mounted.current) { intent?.dispose(); return; }
-    setBusy(false);
+    setBusy(null);
     if (problem !== null) {
       intent?.dispose();
       setRefusal(problem);
@@ -394,11 +402,11 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   };
   const remove = async (): Promise<void> => {
     if (onDelete === undefined || initial === null) return;
-    setBusy(true);
+    setBusy("deleting");
     setRefusal(null);
     const problem = await onDelete(initial.name);
     if (!mounted.current) return;
-    setBusy(false);
+    setBusy(null);
     if (problem !== null) setRefusal(problem);
     else onDone?.({ kind: "deleted", setup: initial.name });
   };
@@ -424,32 +432,30 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
   const saveReason = store === undefined ? null
     : store.readOnly ?? (name.trim() === "" ? "Name setup first" : null);
   const runReason = reasonFor(activeTab);
+  const working = busy === null ? null : WORK_REASON[busy];
   const definitions = useMemo(() => [
     ...RUN_MODES.map((kind) => ({
       id: `runView.launch.${kind}`,
       label: kind === "game" ? "Run once" : LAUNCH_LABEL[kind],
       description: `Start a one-off ${LAUNCH_LABEL[kind].toLowerCase()} launch with the settings on this tab. Nothing is saved as a setup.`,
       category: "Run" as const,
-      enabled: (context: RunViewCommandContext) => context.launchReason[kind] ?? (context.canLaunch[kind] || "Run in progress"),
+      enabled: (context: RunViewCommandContext) => context.launchReason[kind] ?? true,
       run: (context: RunViewCommandContext) => context.launch(kind),
     })),
     { id: "runView.saveAndRun", label: "Save and run", description: "Save the named setup, then start it. A refused save starts nothing.", category: "Run" as const,
-      enabled: (context: RunViewCommandContext) => context.saveReason ?? (context.canSaveAndRun || "Run in progress"), run: (context: RunViewCommandContext) => context.saveAndRun() },
+      enabled: (context: RunViewCommandContext) => context.saveAndRunReason ?? true, run: (context: RunViewCommandContext) => context.saveAndRun() },
     { id: "runView.save", label: "Save", description: "Save the named setup without starting it.", category: "Run" as const,
-      enabled: (context: RunViewCommandContext) => context.saveReason ?? (context.canSave || "Save in progress"), run: (context: RunViewCommandContext) => context.save() },
+      enabled: (context: RunViewCommandContext) => context.saveReason ?? true, run: (context: RunViewCommandContext) => context.save() },
     { id: "runView.delete", label: "Delete", description: "Delete this saved run setup. The form closes when it is gone.", category: "Run" as const,
-      enabled: (context: RunViewCommandContext) => context.canDelete || "No saved setup", run: (context: RunViewCommandContext) => context.deleteSetup() },
+      enabled: (context: RunViewCommandContext) => context.deleteReason ?? true, run: (context: RunViewCommandContext) => context.deleteSetup() },
     { id: "runView.cancel", label: "Cancel", description: "Close the run setup. A save or deletion that has already begun still finishes; a game that has not started yet does not start.", category: "Run" as const,
       run: (context: RunViewCommandContext) => context.cancel() },
   ], []);
   const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), {
-    canLaunch: { game: !busy, board: !busy, program: !busy },
-    launchReason: { game: reasonFor("game"), board: reasonFor("board"), program: reasonFor("program") },
-    canSave: !busy,
-    canSaveAndRun: !busy && runReason === null,
-    canDelete: initial !== null && !busy && store !== undefined && store.readOnly === null,
-    canCancel: true,
-    saveReason,
+    launchReason: { game: reasonFor("game") ?? working, board: reasonFor("board") ?? working, program: reasonFor("program") ?? working },
+    saveAndRunReason: saveReason ?? working ?? runReason,
+    deleteReason: store === undefined || initial === null ? "No saved setup" : store.readOnly ?? working,
+    saveReason: saveReason ?? working,
     launch: (kind) => launch(request(kind, UNSAVED_FIXTURE), null),
     saveAndRun: () => { void save(true); },
     save: () => { void save(false); },
@@ -542,7 +548,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
           {saveReason === null ? null : <p class="tkr-run-unavailable">{saveReason}</p>}
         </div>
       )}
-      {busy ? <p role="status">Saving and starting…</p> : null}
+      {busy === null ? null : <p role="status">{busy === "starting" ? "Saving and starting…" : `${WORK_REASON[busy]}…`}</p>}
       {refusal === null ? null : <p class="tkr-run-refusal" role="alert">{refusal}</p>}
     </CommandScope>
   );

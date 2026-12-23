@@ -155,7 +155,7 @@ export function PackageGameView({ fs, onPackage, onDownload, onClose, opened = 0
       />
       <details>
         <summary>Package exclusions</summary>
-        <ul><li>Saved games</li><li>Other main files</li><li>Editor source files</li><li>Test-only programs</li><li>Editor history</li></ul>
+        <ul><li>Saved games</li><li>Other main files</li><li>Scene sources</li><li>Tile sources</li><li>Scene packs</li><li>Creator tests</li><li>Editor history</li><li>Editor settings</li><li>Run setups</li></ul>
       </details>
       <ul class="tkr-files-package-facts">
         <li>Saved files only</li>

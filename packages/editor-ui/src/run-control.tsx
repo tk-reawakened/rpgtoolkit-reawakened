@@ -77,6 +77,10 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const [selected, setSelected] = useState(GAME);
   const [editing, setEditing] = useState<{ readonly initial: LaunchSetup | null } | null>(null);
+  const openForms = useRef(editing);
+  openForms.current = editing;
+  const selectedNow = useRef(selected);
+  selectedNow.current = selected;
   const [run, setRun] = useState<RunHandle | null>(() => launcher.current());
   const [status, setStatus] = useState<RunStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,8 +123,12 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
   }, [run]);
 
   /** A save or deletion can finish after its form was cancelled, so the write itself refreshes the list, not the form. */
-  const written = (result: { readonly ok: true } | { readonly ok: false; readonly message: string }): string | null => {
-    if (!result.ok) return result.message;
+  const written = (form: typeof editing, result: { readonly ok: true } | { readonly ok: false; readonly message: string }): string | null => {
+    if (!result.ok) {
+      // The form shows its own refusal; once it is closed, the header has to.
+      if (mounted.current && openForms.current !== form) setRefusal(result.message);
+      return result.message;
+    }
     if (mounted.current) setReads((count) => count + 1);
     return null;
   };
@@ -274,10 +282,13 @@ export function RunControl({ launcher, fs, layout, main, active = null, version,
               {...(store === undefined ? {} : {
                 store,
                 onSave: async (saved: LaunchSetup, replacing: string | null) => {
-                  return written(await saveLaunchSetup(store.fs, saved, replacing ?? undefined));
+                  const problem = written(editing, await saveLaunchSetup(store.fs, saved, replacing ?? undefined));
+                  // The chosen setup keeps being the chosen one under its new name, also when the form was cancelled.
+                  if (problem === null && mounted.current && replacing !== null && selectedNow.current === replacing) choose(saved.name);
+                  return problem;
                 },
                 onDelete: async (name: string) => {
-                  return written(await deleteLaunchSetup(store.fs, name));
+                  return written(editing, await deleteLaunchSetup(store.fs, name));
                 },
               })}
               onDone={closeForm}
