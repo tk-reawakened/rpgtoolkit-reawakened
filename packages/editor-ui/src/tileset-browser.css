@@ -1319,8 +1319,30 @@ fieldset.tkr-web-project-controls {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
-  padding: 0.5rem;
   min-block-size: 0;
+}
+
+/* The navigator's rows run from edge to edge, like the owner's reference (#5007). */
+.tkr-panel-group-body > :is(.tkr-game, .tkr-files) {
+  padding: 0;
+}
+/* The resize handle lies over the left drawer's last 6 pixels. */
+.tkr-dock-left > .tkr-panel-group > .tkr-panel-group-body {
+  padding-inline-end: 0.375rem;
+}
+.tkr-panel-group-body > :is(.tkr-game, .tkr-files) > :is(p, .tkr-files-rename-row, .tkr-files-failures) {
+  margin-inline: 0.5rem;
+}
+/* A focus ring outside a row would be cut off by the drawer. */
+.tkr-panel-group-body :is(.tkr-game-file, .tkr-game-group-toggle, .tkr-files-row):focus-visible {
+  outline-offset: -2px;
+}
+.tkr-dock-bottom .tkr-panel-group-body {
+  padding: 0.5rem;
+}
+/* These sit at the drawer's far edge, so their tooltips open towards its middle. */
+.tkr-panel-group-actions .tkr-action-tooltip {
+  inset-inline: auto 0;
 }
 
 /* A menu button's dropdown is placed under it; the strict CSP forbids inline coordinates. */
@@ -2280,13 +2302,13 @@ fieldset.tkr-web-project-controls {
 }
 
 .tkr-files-row-selected .tkr-nav-kind,
-.tkr-game-file[tabindex="0"]:not([aria-disabled="true"]) .tkr-nav-kind {
+.tkr-game-file[aria-current="true"] .tkr-nav-kind {
   color: inherit;
   opacity: 0.8;
 }
 
 .tkr-files-row-selected > svg,
-.tkr-game-file[tabindex="0"]:not([aria-disabled="true"]) > svg {
+.tkr-game-file[aria-current="true"] > svg {
   color: inherit;
 }
 
@@ -2479,7 +2501,7 @@ fieldset.tkr-web-project-controls {
   border-color: transparent !important;
 }
 
-.tkr-game-file[tabindex="0"]:not([aria-disabled="true"]) {
+.tkr-game-file[aria-current="true"] {
   background: var(--tkr-accent-subtle) !important;
   border-color: var(--tkr-selection-border) !important;
   color: var(--tkr-accent-subtle-fg) !important;
@@ -5223,7 +5245,7 @@ fieldset.tkr-web-project-controls {
   .tkr-board-tool-active,
   .tkr-tree-selected,
   .tkr-files-row-selected,
-  .tkr-game-file[tabindex="0"]:not([aria-disabled="true"]),
+  .tkr-game-file[aria-current="true"],
   .tkr-command-palette-option-active,
   .tkr-command-palette-option:hover,
   .tkr-run-tab[aria-selected="true"],
@@ -5259,7 +5281,7 @@ fieldset.tkr-web-project-controls {
   }
 
   .tkr-files-row-selected .tkr-nav-kind,
-  .tkr-game-file[tabindex="0"]:not([aria-disabled="true"]) .tkr-nav-kind {
+  .tkr-game-file[aria-current="true"] .tkr-nav-kind {
     color: HighlightText;
   }
 }

@@ -277,6 +277,8 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const [returnMessage, setReturnMessage] = useState<string | null>(null);
   const historyPanel = (workspace as ShellWorkspace | undefined)?.historyPanel;
   const [packageOpen, setPackageOpen] = useState(false);
+  // Counts requests to fold the Game list, which keeps its own open groups.
+  const [collapseGame, setCollapseGame] = useState(0);
   // Counts openings: the dialog mounts on the first and lists the main files again on each.
   const [packageOpenings, setPackageOpenings] = useState(0);
   const projectCommands = useEditorCommands<ProjectCommandContext>(PROJECT_COMMANDS, {
@@ -290,7 +292,10 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     ...(onDownloadProject === undefined ? {} : { downloadArchive: onDownloadProject }),
     packageGame: () => { setPackageOpen(true); setPackageOpenings((count) => count + 1); },
     refreshFiles: () => { void tree.refresh(); },
-    collapseFolders: () => tree.collapseAll(),
+    collapseFolders: () => {
+      if (layout.getPanels().some((panel) => panel.id === "game" && panel.visible)) setCollapseGame((count) => count + 1);
+      else tree.collapseAll();
+    },
     ...(activeMain === null ? {} : { openGameSettings: () => onOpenPath(activeMain) }),
   });
   const outputCommands = useEditorCommands(OUTPUT_COMMANDS, { clearOutput: () => outputLog?.clear() });
@@ -417,7 +422,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       }
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onUseAsGameSoundFont === undefined ? {} : { onUseAsGameSoundFont })} />,
-        game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} />,
+        game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} openPath={active} collapseRequests={collapseGame} />,
         ...(browserForShelf === undefined ? {} : { tileset: shelfOwnsInspector ? null : <TilesetBrowser key={browserKey} context={browserForShelf} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} {...(historyPanel.scm === undefined ? {} : { scm: historyPanel.scm })} {...(historyPanel.projectName === undefined ? {} : { projectName: historyPanel.projectName })} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
