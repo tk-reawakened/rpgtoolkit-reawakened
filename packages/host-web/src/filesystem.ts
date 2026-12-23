@@ -119,7 +119,8 @@ export function createWebFileSystem(root: FileSystemDirectoryHandle, projectId: 
   };
   /** What is in a folder. A kept handle can call a folder "not found" whose path now holds a file, so a failure is checked from the root. */
   const entriesOf = async (parts: readonly string[]): Promise<DirectoryEntry[]> => {
-    const kept = reached.has(parts.join("/"));
+    // The folder that no longer works can be this one or any above it.
+    const kept = parts.some((_, index) => reached.has(parts.slice(0, index + 1).join("/")));
     try {
       const result: DirectoryEntry[] = [];
       for await (const [name, entry] of (await dir(parts)).entries()) result.push({ name, kind: entry.kind });
