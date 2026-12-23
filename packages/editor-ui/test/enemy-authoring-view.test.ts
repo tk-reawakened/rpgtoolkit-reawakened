@@ -109,7 +109,7 @@ test('every enemy section and its commands are registered', async () => {
   for (const label of ['Critical hit received', 'Critical hit dealt']) {
     const id = input(el, label)?.getAttribute('aria-describedby');
     ok(id);
-    match(el.querySelector(`[id="${id}"]`)?.textContent ?? '', /−1: Never · 0: Always · 1 in \(N\+1\)/);
+    match(el.querySelector(`[id="${id}"]`)?.textContent ?? '', /Below 0: Never · 0: Always · 1 in \(N\+1\)/);
   }
   close();
 });
@@ -131,7 +131,7 @@ test('overview edits identity, combat stats and both critical chances', async ()
 
   await runCommand(el, 'enemy.toggleCanRun');
   equal(doc.getSnapshot().enemy?.canRun, 0);
-  ok(el.textContent?.includes('The player cannot run from this enemy.'));
+  ok(el.textContent?.includes('Player cannot run'));
   close();
 });
 
@@ -251,7 +251,7 @@ test('add to game opens the owning main file and the command is disabled without
   const registry = commandScopeRegistry(without.el.querySelector('.tkr-definition-workspace')!);
   const command = registry!.getCommands().find((candidate) => candidate.id === 'enemy.addToGame');
   equal(command?.disabled, true);
-  ok(command?.disabledReason?.includes('no owning main game file'));
+  ok(command?.disabledReason?.includes('No main file'));
   without.close();
 });
 

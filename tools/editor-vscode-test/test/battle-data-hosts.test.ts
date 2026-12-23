@@ -210,7 +210,7 @@ for (const entry of ["browser host", "VS Code desktop", "VS Code for the Web"]) 
       return tab;
     };
     const discard = async (tab: CharacterProofTab): Promise<void> => {
-      const button = [...tab.element.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard the unapplied text");
+      const button = [...tab.element.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard unapplied text");
       ok(button !== undefined, "the form offers to discard the text it refused");
       await act(() => { button.click(); });
       await settle(act);
