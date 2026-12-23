@@ -36,7 +36,7 @@ function auditionCommands(panel: AuditionPanel, enabled = true): CommandRegistry
   const definitions = [["battle-background.audition.stop", "Stop fight-background audition"], ...BATTLE_BACKGROUND_AUDITION_IDS] as const;
   return createCommandRegistry(definitions.map(([id, label]) => ({
     id, label, category: "Run" as const,
-    ...(enabled ? {} : { disabled: true, disabledReason: "The stored file is not in this project, or more than one file matches it." }),
+    ...(enabled ? {} : { disabled: true, disabledReason: "No matching file" }),
     run: () => { void panel.commands.execute(id); },
   })));
 }

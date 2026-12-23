@@ -29,7 +29,7 @@ An enemy has two separate critical chances: one for hits it receives and one for
 A use that is switched off in **Overview** keeps its values. Switch it on again to edit them.
 
 - **Who may equip:** everyone, or only the characters you list. A character also needs the matching equipment slot. This limits equipping only; anyone can still use the item from the menu.
-- **On a board:** the board program runs all the time while the item stands on the board. The activation program runs as the **Trigger** of each placed item says: when the player steps on it, or when the player presses the action key. Only a program can put the item in the player's inventory; it is not picked up by itself. An item placed on a board can use its own programs instead of these two; changing the item here does not change those.
+- **On a board:** the board program runs all the time while the item stands on the board. The activation program runs as the **Trigger** of each placed item says: when the player steps on it, or when the player touches it and presses the action key. The player must be on the same layer as the item. Only a program can put the item in the player's inventory; it is not picked up by itself. An item placed on a board can use its own programs instead of these two; changing the item here does not change those.
 - **Menu and battle use:** a positive HP or SMP number restores points and a negative one takes them away. Menu use affects the character who uses the item. In battle, the battle rules choose the target.
 
 ## Special moves and status effects
