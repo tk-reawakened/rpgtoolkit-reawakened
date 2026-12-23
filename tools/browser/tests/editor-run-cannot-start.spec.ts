@@ -13,7 +13,7 @@ test("a game with no first character is reported as failed, not as Running (#533
   await page.getByRole("button", { name: "Run", exact: true }).click();
 
   const state = page.getByLabel("Current run").locator(".tkr-run-state");
-  await expect(state).toHaveText("Failed: an initial character must be defined (tick 0)", { timeout: 30_000 });
+  await expect(state).toHaveText("Failed: an initial character must be defined · main/nobody.gam (tick 0)", { timeout: 30_000 });
   await expect(page.getByLabel("Current run")).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("failed.png") });
   // The status is final: a later report must not turn it back into Running.

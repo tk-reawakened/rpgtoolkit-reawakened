@@ -283,10 +283,11 @@ export interface Engine {
    */
   recoveryCandidate(): { readonly bytes: Uint8Array; readonly tick: number } | null;
   /**
-   * Whether the engine can go no further, for example because the game has no first character. It consumes no more ticks;
-   * the last diagnostic says why. Observation only: this is not part of the saved or hashed state.
+   * The problem that stopped the engine for good, for example a game with no first character, or `null` while it can go
+   * on. A stopped engine consumes no more ticks. Later diagnostics do not replace it. Observation only: this is not part
+   * of the saved or hashed state.
    */
-  hasFailed(): boolean;
+  failure(): Diagnostic | null;
   /** Whether a recovery launch is loading, paused for host Resume, resumed, or refused. */
   recoveryStatus(): RecoveryStatus;
 

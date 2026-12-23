@@ -560,8 +560,9 @@ async function bootEditorGame(
   let failed = false;
   dispose = startLiveLoop(session, screen, report, overlay, () => load, hostViewport, (live) => {
     if (failed) return;
-    // The core stops for good without throwing when the game cannot go on; its last diagnostic says why.
-    const reason = live.error ?? (session.engine.hasFailed() ? live.diagnostics?.at(-1)?.message ?? "The game cannot go on." : null);
+    // The core stops for good without throwing when the game cannot go on.
+    const failure = session.engine.failure();
+    const reason = live.error ?? (failure === null ? null : failure.file === "" ? failure.message : `${failure.message} · ${failure.file}`);
     failed = reason !== null;
     const state = failed ? "failed" : live.stalls?.blocking ? "stalled" : live.paused ? "paused" : "running";
     const stalledOn = live.stalls?.blocking ?? null;
@@ -576,6 +577,7 @@ async function bootEditorGame(
     rememberLiveHash(live.tick, stateHash);
     channel.postMessage({ state, tick: live.tick, board: live.board, stateHash, stalledOn,
       diagnostics, message: reason });
+    if (failed) dispose?.();
   });
   const stop = (): void => {
     dispose?.();

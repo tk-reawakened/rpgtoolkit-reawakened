@@ -205,7 +205,7 @@ test("goldenJob detects batching disagreement without throwing", () => {
       evaluate() { return { value: null, error: { code: "evaluate.thread", message: "the fake engine runs no script", line: 1 } }; },
       recoveryCandidate() { return null; },
       resumeRecovery() { return false; },
-      hasFailed: () => false,
+      failure: () => null,
       recoveryStatus() { return "none"; },
     };
   };

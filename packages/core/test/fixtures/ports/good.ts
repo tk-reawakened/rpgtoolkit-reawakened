@@ -654,7 +654,7 @@ export const conformingEngine: Engine = {
   resumeRecovery(): boolean {
     return false;
   },
-  hasFailed: () => false,
+  failure: () => null,
   recoveryStatus() {
     return "none";
   },

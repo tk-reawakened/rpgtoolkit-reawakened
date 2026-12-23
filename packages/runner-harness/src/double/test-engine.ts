@@ -303,7 +303,7 @@ export function createTestEngine(): Engine {
     resumeRecovery() {
       return false;
     },
-    hasFailed: () => false,
+    failure: () => null,
     recoveryStatus() {
       return "none";
     },
