@@ -445,6 +445,23 @@ test.describe("the desktop editor's process boundary", () => {
         expect(app.windows()).toHaveLength(windows);
       }
 
+      // The Help menu's own entries stay enabled over the dialog, so they work there too; the palette runs them without it (#5154).
+      const opened = (): Promise<readonly string[]> => app.evaluate(() => (globalThis as typeof globalThis & { readonly tkrAboutCalls?: readonly string[] }).tkrAboutCalls ?? []);
+      const sofar = approvedLinks.map(([, approvedUrl]): string => approvedUrl);
+      const codicons = `tkr:command:${ABOUT_LINK_COMMAND_IDS.codicons}`;
+      expect(await app.evaluate(({ Menu }, id) => Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled, codicons)).toBe(true);
+      await clickNativeMenuItem(codicons);
+      sofar.push(ABOUT_LINKS.codicons);
+      await expect.poll(opened).toEqual(sofar);
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: "Close" }).click();
+      await page.getByRole("button", { name: "Command palette" }).press("Enter");
+      await page.getByLabel("Search commands and files").fill(">View project license");
+      await page.getByRole("option", { name: /View project license/ }).first().waitFor();
+      await page.keyboard.press("Enter");
+      sofar.push(ABOUT_LINKS.license);
+      await expect.poll(opened).toEqual(sofar);
+
       const invalid = await page.evaluate(async () => {
         const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
         return globals.tkrEditor.openAboutLink("https://example.com/");
@@ -453,7 +470,7 @@ test.describe("the desktop editor's process boundary", () => {
       expect(await app.evaluate(() => {
         const state = globalThis as typeof globalThis & { readonly tkrAboutCalls?: readonly string[] };
         return state.tkrAboutCalls ?? [];
-      })).toEqual(approvedLinks.map(([, approvedUrl]) => approvedUrl));
+      })).toEqual(sofar);
     } finally {
       await app.evaluate(({ shell }) => {
         const state = globalThis as typeof globalThis & {

@@ -1,3 +1,4 @@
+import { ABOUT_LINK_COMMAND_IDS } from "./about-links.ts";
 import {
   COMMAND_CATEGORIES,
   createCommandRegistry,
@@ -60,6 +61,8 @@ export interface CommandPaletteProps {
 }
 
 let palettesMade = 0;
+
+const ABOUT_LINK_IDS: ReadonlySet<string> = new Set(Object.values(ABOUT_LINK_COMMAND_IDS));
 
 const EMPTY_COMMANDS: readonly WorkbenchCommand[] = [];
 const EMPTY_SOURCES: readonly CommandRegistry[] = [];
@@ -450,8 +453,10 @@ export function WorkbenchCommandBar({
 
       if (command === null || commandBar === null || !commandBar.isConnected
         || commandBar.closest("[inert]") !== null
-        || document.querySelector(".tkr-help-document[open]") !== null
-        || document.querySelector('[role="dialog"][aria-modal="true"], dialog[open]') !== null) return;
+        // The Help menu's About links are the same as the ones in the About dialog, so they work over it too.
+        || document.querySelector(ABOUT_LINK_IDS.has(id)
+          ? '[role="dialog"][aria-modal="true"]:not(.tkr-about), dialog[open]:not(.tkr-about)'
+          : '[role="dialog"][aria-modal="true"], dialog[open]') !== null) return;
       registry.execute(id);
     });
   }, [nativeMenu, registry]);

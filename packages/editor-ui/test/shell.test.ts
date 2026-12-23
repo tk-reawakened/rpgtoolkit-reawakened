@@ -1199,6 +1199,38 @@ test("updating one context command preserves an unrelated native-menu command", 
 
 
 
+test("the native Help menu's About links work while About is open, and nothing else does (#5154)", async () => {
+  const runs: string[] = [];
+  const registry = createCommandRegistry();
+  for (const id of ["help.about.openProjectLicense", "file.close"]) {
+    registry.register({ id, label: id, description: `Runs ${id}.`, category: "Help", run: () => { runs.push(id); } });
+  }
+  let revision = 0;
+  let invoke: ((invocation: { readonly id: string; readonly revision: number }) => void) | null = null;
+  const nativeMenu: NonNullable<CommandPaletteProps["nativeMenu"]> = {
+    publish: (snapshot) => { revision = snapshot.revision; },
+    onCommand: (listener) => { invoke = listener; return () => { invoke = null; }; },
+  };
+  const el = document.createElement("div");
+  const dialog = document.createElement("dialog");
+  document.body.append(el, dialog);
+  shellDisposers.push(() => { render(null, el); el.remove(); dialog.remove(); });
+  await act(() => { render(createElement(WorkbenchCommandBar, { layout: createLayoutModel(DEFAULT_WORKBENCH_PANELS), fs: createMemoryPlatformServices({ files: FILES }).fs,
+    projectLayout: { projectFolder: "" }, onOpenPath: () => {}, commands: registry, nativeMenu }), el); });
+  await settle();
+  const both = (): string[] => {
+    runs.length = 0;
+    for (const id of ["help.about.openProjectLicense", "file.close"]) invoke!({ id, revision });
+    return [...runs];
+  };
+  deepEqual(both(), ["help.about.openProjectLicense", "file.close"]);
+  dialog.className = "tkr-help-document tkr-about";
+  dialog.setAttribute("open", "");
+  deepEqual(both(), ["help.about.openProjectLicense"], "over About");
+  dialog.className = "tkr-help-document";
+  deepEqual(both(), [], "over another dialog");
+});
+
 test("removing an overlapping context command keeps the project command in the palette", async () => {
   const contextCommands = createCommandRegistry();
   const unregisterContextOverride = contextCommands.register({
