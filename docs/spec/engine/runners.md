@@ -307,6 +307,13 @@ the field has its own OK and Cancel. Confirming the field sends one confirm key 
 may be empty. Cancelling sends the `cancel` action for that `modalId`, and the answer is `""`. The field goes away when
 `activeTextPrompt()` returns `null` or the session ends.
 
+In plain terms, a controller works the field too: A keeps the typed name and B cancels. While `activeTextPrompt()` is
+not `null`, a controller button that is newly pressed is not reported to the core, and stays unreported until it is
+released. If the game's controller is enabled, button 0 (A) then confirms the field exactly as its OK does, and button 1
+(B) cancels it. These two are fixed: the game's own bindings do not apply to the host's field. Sticks, releases, and
+buttons already held when the prompt opened are reported as usual. A key that was already held when the field opened
+types nothing into it, and the diagnostics key (F3) still works while the field has the keyboard.
+
 Unlock is a runner event, not an input: a browser's first gesture releases audio without the core ever seeing it
 ([audio-media.md#audio-autoplay](audio-media.md#audio-autoplay)).
 

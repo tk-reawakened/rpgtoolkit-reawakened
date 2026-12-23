@@ -718,7 +718,7 @@ function startLiveLoop(
     touchControls.update(session.engine.hostFeatures().touch && !session.engine.customTouchControlsDeclared() && session.engine.activeTextPrompt() === null);
   };
   // A script's `prompt(...)` has no text field in the draw list; the page shows its own (#5163).
-  const textPrompt = createSessionTextPrompt(hostViewport.viewport, session, (input) => pending.push(input), dispatchFallbackAction);
+  const textPrompt = createSessionTextPrompt(hostViewport.viewport, session, (input) => pending.push(input), dispatchFallbackAction, hostObserver);
   // The spinner is driven by its own timer as well as by each frame, so it appears even if the browser throttles
   // animation frames, and never from the pending `advance`, which cannot resolve while the engine waits on an asset.
   const spinnerTimer = overlay === null ? null : window.setInterval(() => overlay.update(), 100);
