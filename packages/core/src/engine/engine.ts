@@ -5744,6 +5744,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       preBattleRecoveryCandidate = null;
       return preBattle;
     },
+    hasFailed: () => failed,
     recoveryStatus(): RecoveryStatus {
       if (!recoveryLaunchRequested) return "none";
       if (recoveryResumed) return "resumed";

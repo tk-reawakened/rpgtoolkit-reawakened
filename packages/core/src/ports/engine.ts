@@ -282,6 +282,11 @@ export interface Engine {
    * when no candidate is pending or the current state is ineligible.
    */
   recoveryCandidate(): { readonly bytes: Uint8Array; readonly tick: number } | null;
+  /**
+   * Whether the engine can go no further, for example because the game has no first character. It consumes no more ticks;
+   * the last diagnostic says why. Observation only: this is not part of the saved or hashed state.
+   */
+  hasFailed(): boolean;
   /** Whether a recovery launch is loading, paused for host Resume, resumed, or refused. */
   recoveryStatus(): RecoveryStatus;
 

@@ -1928,7 +1928,9 @@ test("a game with no player stops with the ruled diagnostic and runs no board", 
   const game = authorGame({ ...SCRIPTED, initChar: "" });
   const doubles = makeDoubles();
   const engine = bootEngine(game, doubles);
+  equal(engine.hasFailed(), false);
   const result = run(engine, game.files, 30);
+  equal(engine.hasFailed(), true, "a runner can tell that this game will never run (#5331)");
   const stopped = result.diagnostics.find((diagnostic) => diagnostic.code === "startup.no-player");
   equal(stopped?.message, "an initial character must be defined");
   equal(result.requests.includes("boards/start.brd"), false);
