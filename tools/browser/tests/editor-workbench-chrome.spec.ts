@@ -362,7 +362,8 @@ test("the application menu's disabled reasons are short (#5266)", async ({ page 
     await categories.nth(index).click();
     for (const reason of await page.locator(".tkr-app-menu-item .tkr-command-palette-reason").allTextContents()) reasons.add(reason);
   }
-  expect(reasons).toContain("Resolve draft first");
+  // One of the reasons this change shortened, so an empty or unread menu cannot pass.
+  expect(reasons).toContain("No path started");
   // Six words is the longest left here. The three-word goal for every editor is the design language's, not this test's.
   expect([...reasons].filter((reason) => reason.split(/\s+/).length > 6)).toEqual([]);
 });
