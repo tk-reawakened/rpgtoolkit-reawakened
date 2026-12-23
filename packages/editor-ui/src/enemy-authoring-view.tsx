@@ -162,7 +162,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
         draftVersions.current.clear();
         setDrafts({});
         setErrors({});
-        setFeedback('Enemy fields were reloaded from disk.');
+        setFeedback('Reloaded from disk');
       }
     });
   }, [doc]);
@@ -179,7 +179,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
       try {
         if (generation !== mutationGeneration.current) return;
         if (doc.getSnapshot().conflict !== null) {
-          setFeedback('Resolve the external-change conflict before applying enemy edits.');
+          setFeedback('Resolve conflict first');
           return;
         }
         const result = await doc.apply(command);
@@ -188,7 +188,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
           setFeedback(result.rejection.message);
           return;
         }
-        setFeedback('Enemy change recorded. Save the document to keep it.');
+        setFeedback('Unsaved enemy change');
         onEdited({ document: doc.identity.key, editId: result.editId, label: 'Edit enemy' });
         if (clear.length > 0) {
           setDrafts((current) => {
@@ -201,7 +201,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
           setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith(purgePrefix))));
         }
       } catch (error) {
-        if (generation === mutationGeneration.current) setFeedback(error instanceof Error ? error.message : 'The enemy change could not be applied.');
+        if (generation === mutationGeneration.current) setFeedback(error instanceof Error ? error.message : 'Change not applied');
       } finally {
         for (const [key] of clear) {
           const pending = pendingDraftKeys.current.get(key);
@@ -267,7 +267,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
   };
 
   const choose = async (target: EnemyReferenceTarget): Promise<void> => {
-    if (pickAsset === undefined) { setFeedback('This host has no asset picker; type the reference instead.'); return; }
+    if (pickAsset === undefined) { setFeedback('Type a reference'); return; }
     const label = target.field === 'specialMoves' || target.field === 'weaknesses' || target.field === 'strengths'
       ? ENEMY_LIST_LABELS[target.field]
       : REFERENCE_LABELS[target.field];
@@ -278,7 +278,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
       const outcome = await pickAsset({ kind: ENEMY_REFERENCE_FOLDERS[target.field], extensions: REFERENCE_EXTENSIONS[target.field], field: `Choose the enemy's ${label.toLowerCase()}` });
       if (!outcome.chosen || generation !== mutationGeneration.current) return;
       if ((draftVersions.current.get(key) ?? 0) !== version) {
-        setFeedback('A newer reference edit was kept; the picker selection was not applied.');
+        setFeedback('Newer edit kept');
         return;
       }
       editText(key, outcome.reference);
@@ -288,14 +288,14 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
         submit({ type: 'set-enemy-list-entry', list: target.field as EnemyListField, index: target.index, value: outcome.reference }, [[key, outcome.reference]]);
       }
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : 'The asset picker could not complete.');
+      setFeedback(error instanceof Error ? error.message : 'Picker failed');
     }
   };
 
   const openReference = async (target: EnemyReferenceTarget): Promise<void> => {
     const reference = referenceValue(target).trim();
-    if (reference === '') { setFeedback('This reference field is empty.'); return; }
-    if (open === undefined) { setFeedback('This host cannot open referenced files.'); return; }
+    if (reference === '') { setFeedback('No reference'); return; }
+    if (open === undefined) { setFeedback('Opening unavailable'); return; }
     const path = referencePath(layout, ENEMY_REFERENCE_FOLDERS[target.field], reference);
     const message = await open(path);
     if (message !== null) setFeedback(message);
@@ -422,7 +422,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
       <fieldset class="tkr-enemy-run" disabled={disabled}>
         <legend>Running away</legend>
         <CommandButton command="enemy.toggleCanRun" aria-pressed={enemy.canRun === 1}>Allow running away</CommandButton>
-        <p class="tkr-enemy-hint"><span>{enemyCanRunLabel(enemy.canRun)}</span>{' · '}<span>Escape runs program</span></p>
+        <p class="tkr-enemy-hint"><span>{enemyCanRunLabel(enemy.canRun)}</span>{' · '}<span>{enemy.canRun === 1 ? 'Escape runs program' : 'Blocks whole fight'}</span></p>
         {referenceRow('runAwayProgram')}
       </fieldset>
       <fieldset class="tkr-enemy-ai" disabled={disabled}>
@@ -434,7 +434,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
         </div>
         <p role="status" class="tkr-enemy-hint">Stored level: {aiLabel}. {aiBehaviour}</p>
         <CommandButton command="enemy.toggleCustomAi" aria-pressed={enemy.customAi === 1}>Use custom AI</CommandButton>
-        <p class="tkr-enemy-hint"><span>Program replaces level</span>{' · '}<span>Level kept</span></p>
+        {enemy.customAi === 1 && <p class="tkr-enemy-hint"><span>Program replaces level</span>{' · '}<span>Level kept</span></p>}
         {referenceRow('aiProgram', enemy.customAi !== 1)}
         {enemy.customAi !== 1 && <p class="tkr-enemy-hint">AI program inactive</p>}
       </fieldset>

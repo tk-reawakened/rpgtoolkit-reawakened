@@ -445,7 +445,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
 
     <div {...panelProps(sections, "board")} class="tkr-definition-panel tkr-item-panel tkr-item-board">
       {inactiveNote("Board-usable", !boardDisabled)}
-      <p class="tkr-item-hint"><span>Board program loops</span>{" · "}<span>Interaction activates</span>{" · "}<span>No automatic pickup</span></p>
+      <p class="tkr-item-hint"><span>Board program loops</span>{" · "}<span>Placement trigger activates</span>{" · "}<span>No automatic pickup</span></p>
       <fieldset class="tkr-item-programs" disabled={disabled || boardDisabled}>
         <legend>Programs on a board</legend>
         {referenceRow("multitaskProgram", boardDisabled)}

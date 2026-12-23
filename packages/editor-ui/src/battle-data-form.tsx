@@ -232,7 +232,7 @@ export function useBattleDataForm<Snapshot extends DocumentSnapshot<Command> & H
       // its answer and the write, so no text can be typed in between.
       const outcome = await pendingEdits.settle("explicit");
       if (!outcome.ok) {
-        setMessage(`Nothing was saved: ${outcome.message}.`);
+        setMessage(`Not saved: ${outcome.message}`);
         return;
       }
       const result = await doc.save();

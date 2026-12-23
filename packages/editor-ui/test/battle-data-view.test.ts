@@ -417,7 +417,7 @@ test("a refused field refuses the view's save with its reason and offers to disc
     await act(() => { const input = field(view.root, "Damage (FP)"); input.value = "9999999999"; input.dispatchEvent(new Event("input", { bubbles: true })); });
     await act(() => button(view.root, "Save").click());
     await settle();
-    ok(view.root.textContent?.includes("Not saved: "), "the save says it did not happen");
+    ok(view.root.textContent?.includes("Nothing was saved"), "the save says it did not happen");
     deepEqual(view.host.bytesOf(SPC), fireball, "the file kept its bytes");
     const discard = [...view.root.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard unapplied text");
     ok(discard, "the author can discard the refused text");
@@ -646,7 +646,7 @@ test("Save my version goes through the same guard: text a field refuses is not s
     await act(() => { button(view.root, "Save my version").click(); });
     await settle();
     deepEqual(view.host.bytesOf(SPC), theirs, "the other version was not replaced around the refused text");
-    ok(view.root.textContent?.includes("Not saved: "), "and the form says so");
+    ok(view.root.textContent?.includes("Not saved: fix smpCost"), "and the form says so");
     ok(view.doc.getSnapshot().conflict !== null, "the conflict is kept: nothing was adopted or written, so both versions are still the author's to choose between");
     ok([...view.root.querySelectorAll("button")].some((candidate) => candidate.textContent === "Use the version on disk"), "and the other choice is still offered");
   } finally { view.dispose(); }
@@ -667,7 +667,7 @@ test("the form's Save takes every view of the document into account, not only it
     await act(() => button(view.root, "Save").click());
     await settle();
     deepEqual(view.host.bytesOf(SPC), fireball, "nothing was written around the other view's text");
-    ok(view.root.textContent?.includes("Nothing was saved: a field in another view"), "and the form says why");
+    ok(view.root.textContent?.includes("Not saved: a field in another view"), "and the form says why");
     second();
     await act(() => button(view.root, "Save").click());
     await settle();
@@ -994,7 +994,7 @@ const hasButton = (root: HTMLElement, label: string): boolean => [...root.queryS
 test("a plain picture or sound the host cannot open shows no Open, while its picker and checks stay", async () => {
   const view = await mountLinks({ image: "shot.png", music: "battle.wav", selectSound: "missing.png" }, { "Bitmap/shot.png": new Uint8Array([137, 80, 78, 71]), "Media/battle.wav": WAV_HEADER }, { audio: true });
   try {
-    await until(() => view.root.textContent?.includes("Media/missing.png") === true, "a missing link is still diagnosed");
+    await until(() => view.root.textContent?.includes("Missing file: Media/missing.png") === true, "a missing link is still diagnosed");
     equal(hasButton(view.root, "Open background picture"), false, "a found PNG has no editor to open in");
     equal(hasButton(view.root, "Open battle music"), false, "a found WAV has no editor to open in");
     equal(hasButton(view.root, "Open menu cursor sound"), false, "an unknown name offers nothing to open either");
