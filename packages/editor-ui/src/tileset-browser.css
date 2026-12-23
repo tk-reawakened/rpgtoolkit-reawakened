@@ -1812,6 +1812,8 @@ fieldset.tkr-web-project-controls {
 
 .tkr-tabs-strip {
   display: flex;
+  /* The tabs fill the bar, so the current tab meets the editor below it (#4996). */
+  flex: 1 0 auto;
   flex-wrap: nowrap;
   align-items: stretch;
   overflow-x: auto;
@@ -1836,6 +1838,7 @@ fieldset.tkr-web-project-controls {
 .tkr-tab {
   position: relative;
   flex: 1 1 auto;
+  align-self: stretch;
   min-inline-size: 0;
   border: 0 !important;
   border-radius: 0 !important;
@@ -5745,12 +5748,12 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
 .tkr-split-commands {
   display: flex;
   flex: 0 0 auto;
-  align-items: center;
-  padding-inline: 0.25rem;
+  align-items: stretch;
   background: var(--tkr-bg-panel);
   border-block-end: 1px solid var(--tkr-border-subtle);
 }
-.tkr-split-commands .tkr-icon-action > button { inline-size: 1.75rem; block-size: 1.75rem; padding: 0.25rem; }
+/* As tall as a tab (#4997). */
+.tkr-split-commands .tkr-icon-action > button { inline-size: 2rem; block-size: auto; min-block-size: 0; padding: 0.25rem; border-block: 0; border-radius: 0; }
 .tkr-split-commands .tkr-icon-action svg { inline-size: 1rem; block-size: 1rem; }
 .tkr-browser-editor-columns {
   display: grid;
