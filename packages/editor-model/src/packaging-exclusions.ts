@@ -9,7 +9,7 @@ export const EDITOR_ONLY_EXTENSIONS: ReadonlySet<string> = new Set([".tkrscn", "
 export function exporterExcludesPath(path: string): boolean {
   const folded = foldPath(path.replaceAll("\\", "/"));
   const parts = folded.split("/");
-  if (["saved", ".tkr-history", ".tkr-exports", ".tkr-tests"].includes(parts[0] ?? "") && parts.length > 1) return true;
+  if (["saved", ".tkr", ".tkr-history", ".tkr-exports", ".tkr-tests"].includes(parts[0] ?? "") && parts.length > 1) return true;
   if (parts[0] === "prg" && parts[1] === "script-spec") return true;
   const name = parts.at(-1) ?? "";
   if (name.endsWith(".spec.prg")) return true;

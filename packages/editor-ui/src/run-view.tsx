@@ -314,6 +314,8 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
       focusPlayer: true,
       focusOwner: intent.owner,
       isFocusIntentCurrent: intent.isCurrent,
+      // Closing the form is Cancel. A Run view without a form to close keeps its run while it is hidden.
+      isCancelled: () => onDone !== undefined && !mounted.current,
     }).then((outcome) => {
       if (!mounted.current) { intent.dispose(); return; }
       setBusy(false);
@@ -437,7 +439,7 @@ export function RunView({ launcher, fs, layout, active = null, version, store, i
       enabled: (context: RunViewCommandContext) => context.saveReason ?? (context.canSave || "Save in progress"), run: (context: RunViewCommandContext) => context.save() },
     { id: "runView.delete", label: "Delete", description: "Delete this saved run setup. The form closes when it is gone.", category: "Run" as const,
       enabled: (context: RunViewCommandContext) => context.canDelete || "No saved setup", run: (context: RunViewCommandContext) => context.deleteSetup() },
-    { id: "runView.cancel", label: "Cancel", description: "Close the run setup. A save, deletion or game start that has already begun still finishes.", category: "Run" as const,
+    { id: "runView.cancel", label: "Cancel", description: "Close the run setup. A save or deletion that has already begun still finishes; a game that has not started yet does not start.", category: "Run" as const,
       run: (context: RunViewCommandContext) => context.cancel() },
   ], []);
   const commands = useEditorCommands(useMemo(() => defineCommands(definitions), [definitions]), {
