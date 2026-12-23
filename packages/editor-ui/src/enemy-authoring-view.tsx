@@ -312,7 +312,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
       },
       setAiLevel: (level) => { submit({ type: 'set-enemy-ai-level', value: level }); },
       toggleCustomAi: () => { if (enemy !== null) submit({ type: 'set-enemy-flag', field: 'customAi', value: enemy.customAi === 1 ? 0 : 1 }); },
-      toggleCanRun: () => { if (enemy !== null) submit({ type: 'set-enemy-flag', field: 'canRun', value: enemy.canRun === 1 ? 0 : 1 }); },
+      toggleCanRun: () => { if (enemy !== null) submit({ type: 'set-enemy-flag', field: 'canRun', value: enemy.canRun !== 0 ? 0 : 1 }); },
     };
     return () => { handlers.current = null; };
   });
@@ -421,8 +421,8 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
     <div {...panelProps(sections, 'tactics')} class="tkr-definition-panel tkr-enemy-panel tkr-enemy-tactics">
       <fieldset class="tkr-enemy-run" disabled={disabled}>
         <legend>Running away</legend>
-        <CommandButton command="enemy.toggleCanRun" aria-pressed={enemy.canRun === 1}>Allow running away</CommandButton>
-        <p class="tkr-enemy-hint"><span>{enemyCanRunLabel(enemy.canRun)}</span>{' · '}<span>{enemy.canRun === 1 ? 'Escape runs program' : 'Blocks whole fight'}</span></p>
+        <CommandButton command="enemy.toggleCanRun" aria-pressed={enemy.canRun !== 0}>Allow running away</CommandButton>
+        <p class="tkr-enemy-hint"><span>{enemyCanRunLabel(enemy.canRun)}</span>{' · '}<span>{enemy.canRun !== 0 ? 'Escape runs program' : 'Blocks whole fight'}</span></p>
         {referenceRow('runAwayProgram')}
       </fieldset>
       <fieldset class="tkr-enemy-ai" disabled={disabled}>

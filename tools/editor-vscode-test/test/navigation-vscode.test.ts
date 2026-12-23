@@ -126,6 +126,43 @@ for (const [name, desktop] of [["VS Code desktop", true], ["VS Code for the Web"
       }
     });
 
+    test("a return refused while its origin is still being saved can be tried again, and a deleted origin is given up (#5167)", async () => {
+      const host = make(desktop);
+      const GAME = "Main/example.gam";
+      const origin = await host.open(GAME);
+      const target = await host.open("Boards/village.brd");
+      deepEqual(await origin.remote().visit("Boards/village.brd"), { ok: true, path: "Boards/village.brd" });
+      await origin.type("Saved while closing");
+      const held = host.holdNextWrite();
+      const saving = origin.save();
+      try {
+        await held.started;
+        await origin.close();
+        host.script.openFailure = "the editor is still closing";
+        deepEqual(await target.remote().returnFromVisit(), { ok: false, message: `${GAME} could not be returned to (the editor is still closing). Nothing was changed; you can try again.` });
+      } finally {
+        held.release();
+      }
+      await saving;
+      await host.settle();
+      const returned = await target.remote().returnFromVisit();
+      ok(returned.ok, JSON.stringify(returned));
+      equal(returned.path, GAME, "the same origin, not another document");
+
+      const again = await host.open(GAME);
+      await again.remote().visit("Boards/village.brd");
+      await again.close();
+      await host.settle();
+      await host.writeOutside(GAME, null);
+      const before = [...host.openPaths()];
+      const lost = await target.remote().returnFromVisit();
+      ok(!lost.ok);
+      match(lost.message, /could not be returned to .*Nothing was changed\.$/);
+      deepEqual([...host.openPaths()], before, "no other document is opened");
+      equal(await host.disk(GAME), null, "the deleted file is not made again");
+      deepEqual(await target.remote().returnFromVisit(), { ok: false, message: "There is no visit to return from." });
+    });
+
     test("an outside asset is copied into its reserved folder only after the user agrees; dismissing the list changes nothing", async () => {
       const host = make(desktop);
       const tab = await host.open("Boards/village.brd");

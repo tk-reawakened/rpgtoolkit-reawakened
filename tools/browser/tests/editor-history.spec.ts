@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 const validMain = Array.from(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
 
@@ -34,7 +35,7 @@ async function showHistory(page: Page): Promise<void> {
   await expect(region).toBeVisible();
 }
 async function readStoredHistory(page: Page, folderName: string): Promise<readonly { path: string; reason: string; savedAt: number; sha256: string; bytes: number[] }[]> {
-  return page.evaluate(async (name) => {
+  return evaluateStoredRead(page, async (name) => {
     const storage = await navigator.storage.getDirectory();
     const project = await storage.getDirectoryHandle(name);
     const history = await project.getDirectoryHandle(".tkr-history");
@@ -56,7 +57,7 @@ async function readStoredHistory(page: Page, folderName: string): Promise<readon
 }
 
 async function projectHash(page: Page, folderName: string): Promise<string> {
-  const bytes = await page.evaluate(async (name) => {
+  const bytes = await evaluateStoredRead(page, async (name) => {
     const storage = await navigator.storage.getDirectory();
     const project = await storage.getDirectoryHandle(name);
     const directory = await project.getDirectoryHandle("Main");

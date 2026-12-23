@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { BinaryReader, readBoard, writeBoard } from "@tk-reawakened/core";
 import { buildNewBoard } from "@tk-reawakened/editor-model";
 import { boardObjectsProofFiles, OBJECTS_BOARD, openObjectStorage } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 30.5 (#2982): the interaction inspector groups Name/When/Then/Only if/Placement, shows one recognised inline
 // send(...) board exit as fields, and picks an arrival on the destination board. Apply writes the originating board
@@ -15,7 +16,7 @@ interface ProofWindow extends Window { __exitsFolder?: FileSystemDirectoryHandle
 const DESTINATION = "Game/Example/Boards/exits-destination.brd";
 
 async function read(page: Page, path: string): Promise<Uint8Array> {
-  return new Uint8Array(await page.evaluate(async (path) => {
+  return new Uint8Array(await evaluateStoredRead(page, async (path) => {
     let directory = (window as ProofWindow).__exitsFolder;
     if (directory === undefined) throw new Error("The authored folder is not open");
     const parts = path.split("/");

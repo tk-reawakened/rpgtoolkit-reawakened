@@ -6,6 +6,7 @@ import { EventEmitter, once } from "node:events";
 import { readFileSync } from "node:fs";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createCommandRegistry, createDocumentIdentity, createPendingEdits, openBattleBackgroundDocument, openSpecialMoveDocument, openStatusEffectDocument, type SpecialMoveDocument } from "@tk-reawakened/editor-model";
+import { platformError } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type { mount as mountEditor } from "../src/index.ts";
 import type { AuditionPanel } from "../src/board-audition.ts";
@@ -236,6 +237,7 @@ test("an ambiguous BKG audio reference is reported and cannot be auditioned", as
   try {
     await until(() => root.textContent?.includes("differ only in case") === true, "the colliding Media names are detected");
     equal(button(root, "Play battle music").disabled, true, "an ambiguous reference cannot play an arbitrary file");
+    equal(button(root, "Play battle music").title, "No matching file");
   } finally {
     view.dispose();
     root.remove();
@@ -646,9 +648,18 @@ test("Save my version goes through the same guard: text a field refuses is not s
     await act(() => { button(view.root, "Save my version").click(); });
     await settle();
     deepEqual(view.host.bytesOf(SPC), theirs, "the other version was not replaced around the refused text");
-    ok(view.root.textContent?.includes("Not saved: fix smpCost"), "and the form says so");
+    ok(view.root.textContent?.includes("Not saved: unapplied text in smpCost"), "and the form says so");
     ok(view.doc.getSnapshot().conflict !== null, "the conflict is kept: nothing was adopted or written, so both versions are still the author's to choose between");
     ok([...view.root.querySelectorAll("button")].some((candidate) => candidate.textContent === "Use the version on disk"), "and the other choice is still offered");
+    // The fields are locked while the conflict waits, so the text can only be discarded (#5301).
+    ok(view.root.textContent?.includes("Discard before saving."));
+    await act(() => { button(view.root, "Discard unapplied text").click(); });
+    await settle();
+    deepEqual(view.doc.getSnapshot().heldText, {});
+    await act(() => { button(view.root, "Save my version").click(); });
+    await settle();
+    equal(new DataView(view.host.bytesOf(SPC)!.buffer).getInt32(FP, true), -30, "then the author's version is saved");
+    equal(view.doc.getSnapshot().conflict, null);
   } finally { view.dispose(); }
 });
 
@@ -895,6 +906,65 @@ test("using the version on disk clears refused text from both views of a move", 
     await settle();
     equal(new DataView(view.host.bytesOf(SPC)!.buffer).getInt32(FP, true), -31);
   } finally { handle.dispose(); sibling.remove(); view.dispose(); }
+});
+
+test("a linked file says whether it is being checked, missing or unreadable (#5301)", async () => {
+  const host = createMemoryPlatformServices({ files: { [SPC]: fireball, "StatusE/burn.ste": burn } });
+  const opened = await openSpecialMoveDocument(host.fs, createDocumentIdentity("memory-project", SPC));
+  ok(opened.ok);
+  let release = (): void => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  // This host cannot list folders, so the form tries the typed spelling and then the lower-case one.
+  const { list: _list, ...unlisted } = host.fs;
+  const root = document.createElement("div");
+  document.body.append(root);
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
+    document: opened.document,
+    services: { ...host, fs: { ...unlisted, readProject: async (_project, path) => {
+      await held;
+      return platformError(path === "StatusE/burn.ste" ? "permission-denied" : "not-found", "Access refused.");
+    } } },
+    navigation: { open: async () => null },
+  });
+  const reason = (): string => {
+    const open = button(root, "Open status effect");
+    return `${open.title} ${document.getElementById(open.getAttribute("aria-describedby") ?? "")?.textContent ?? ""}`;
+  };
+  try {
+    await type(field(root, "Status effect file"), "BURN");
+    await until(() => reason().includes("Checking file"), "the check is named while it runs");
+    release();
+    await until(() => root.textContent?.includes("Access refused.: StatusE/burn.ste") === true, "the file that is there is named, not the spelling that is not");
+    ok(!root.textContent?.includes("Missing file: StatusE"));
+    ok(reason().includes("File unreadable"), reason());
+    await type(field(root, "Status effect file"), "gone.ste");
+    await until(() => root.textContent?.includes("Missing file: StatusE/gone.ste") === true, "a missing file");
+    ok(reason().includes("No matching file"), reason());
+  } finally { handle.dispose(); root.remove(); }
+});
+
+test("a folder that cannot be listed leaves its files unreadable, not in collision (#5301)", async () => {
+  const host = createMemoryPlatformServices({ files: { [BKG_PATH]: example(BKG_PATH) } });
+  const opened = await openBattleBackgroundDocument(host.fs, createDocumentIdentity("memory-project", BKG_PATH));
+  ok(opened.ok);
+  ok(opened.document.apply({ type: "set-battle-background-text", field: "music", value: "battle.wav" }).ok);
+  const audition = {
+    controls: { subscribe: () => () => {}, getSnapshot: () => ({ loop: false, note: null }), setReference: () => {}, setLoop: () => {}, play: async () => {}, stop: () => {}, dispose: () => {} },
+    commands: { execute: async () => ({ ok: true as const, value: undefined }) },
+  } as unknown as AuditionPanel;
+  const root = document.createElement("div");
+  document.body.append(root);
+  const handle = mount(root, { nativeRegionBrushAuthoring: null,
+    document: opened.document,
+    services: { ...host, fs: { ...host.fs, list: async () => platformError("permission-denied", "Access refused.") } },
+    audition,
+    navigation: { open: async () => null },
+  });
+  try {
+    await until(() => root.textContent?.includes("Access refused.: Media/battle.wav") === true, "the refused file is named");
+    ok(!root.textContent?.includes("Rename one file."));
+    equal(button(root, "Play battle music").title, "File unreadable", "Play gives the reason its file row gives");
+  } finally { handle.dispose(); root.remove(); }
 });
 
 test("a listing miss cannot fall back to a host's Unicode-folding read", async () => {

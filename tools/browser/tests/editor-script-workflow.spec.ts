@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 13.16 (#1741) in a real browser: the reviewed script workflow on the standalone Monaco host. The author opens the
 // application menu, picks **Format (reviewed)…**, chooses the whole project, sees what would change beside the original,
@@ -47,7 +48,7 @@ async function installProject(page: Page, files: readonly PickerInput[]): Promis
 
 /** A project's program as the host stored it, as Latin-1 text (CRLF kept). */
 const storedText = async (page: Page, path: string): Promise<string> => {
-  const bytes = await page.evaluate(async (target) => {
+  const bytes = await evaluateStoredRead(page, async (target) => {
     let handle: FileSystemDirectoryHandle = (window as ProofWindow).__tkrTestFolder!;
     const parts = target.split("/");
     for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);

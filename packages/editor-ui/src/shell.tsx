@@ -233,7 +233,8 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const visitSnapshot = useDocumentSnapshot(visits ?? EMPTY_VISITS);
   const canReturnFromVisit = onReturnFromVisit !== undefined && visitSnapshot.canReturn;
   const [splitDocumentId] = useState(() => `tkr-split-document-${globalThis.crypto.randomUUID()}`);
-  const primary = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active)?.path ?? null;
+  const primaryTab = tabsSnapshot.tabs.find((tab) => tab.key === tabsSnapshot.active);
+  const primary = primaryTab?.path ?? null;
   const splitUnavailableReason = splitPane !== null
     ? "Already split"
     : primary === null ? "Open editor first" : null;
@@ -247,6 +248,8 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const splitAvailable = splitState !== undefined && hasSplitCommand && hasCloseSplitCommand;
   const browserHeader = nativeMenu === undefined && menuIconUrl !== undefined;
   const active = splitAvailable && splitPane?.focused === true ? splitPane.documentPath : primary;
+  // The project file in front. A sound's tab is titled with its name, not its path.
+  const openFile = active === primary ? primaryTab?.file ?? active : active;
   const activeTileset = active !== null && kindForPath(active)?.id === "tileset";
   const primaryTileset = primary === active ? activeTileset : primary !== null && kindForPath(primary)?.id === "tileset";
   // Follow focus whenever a tileset may be supplying the drawer; other native shelves keep their primary-tab behavior.
@@ -279,6 +282,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
   const [packageOpen, setPackageOpen] = useState(false);
   // Counts requests to fold the Game list, which keeps its own open groups.
   const [collapseGame, setCollapseGame] = useState(0);
+  const collapseGameAnswered = useRef(0);
   // Counts openings: the dialog mounts on the first and lists the main files again on each.
   const [packageOpenings, setPackageOpenings] = useState(0);
   const projectCommands = useEditorCommands<ProjectCommandContext>(PROJECT_COMMANDS, {
@@ -293,8 +297,10 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
     packageGame: () => { setPackageOpen(true); setPackageOpenings((count) => count + 1); },
     refreshFiles: () => { void tree.refresh(); },
     collapseFolders: () => {
-      if (layout.getPanels().some((panel) => panel.id === "game" && panel.visible)) setCollapseGame((count) => count + 1);
-      else tree.collapseAll();
+      // With the sidebar put away neither list is showing, so both fold.
+      const shows = (id: string): boolean => layout.getPanels().some((panel) => panel.id === id && panel.visible);
+      if (!shows("files")) setCollapseGame((count) => count + 1);
+      if (!shows("game")) tree.collapseAll();
     },
     ...(activeMain === null ? {} : { openGameSettings: () => onOpenPath(activeMain) }),
   });
@@ -428,7 +434,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       }
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onUseAsGameSoundFont === undefined ? {} : { onUseAsGameSoundFont })} />,
-        game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} openPath={active} collapseRequests={collapseGame} />,
+        game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} openPath={openFile} collapseRequests={collapseGame} collapseAnswered={collapseGameAnswered} />,
         ...(browserForShelf === undefined ? {} : { tileset: shelfOwnsInspector ? null : <TilesetBrowser key={browserKey} context={browserForShelf} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} {...(historyPanel.scm === undefined ? {} : { scm: historyPanel.scm })} {...(historyPanel.projectName === undefined ? {} : { projectName: historyPanel.projectName })} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),

@@ -1,5 +1,5 @@
 import { createTileDestinationService, growTilesetSheet, saveTilesetSheetBrush, withTilesetProjectWriteLock, type TileDestinationService, type TilesetArtDocument, type TilesetSheetBrushAction, type TilesetSheetGrowthAction } from "@tk-reawakened/editor-model";
-import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, customEditorViewType, customEditorViewTypes, DOCUMENT_KINDS, editorViewManifests, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type Visits, type HistoryPolicy, type HistoryReason, type RevertOutcome, type SettleFailureKind, type SettleReason } from "@tk-reawakened/editor-model";
+import { boardPreviewRootForLayout, projectLayoutOwnerForDocumentPath, resolveReservedFolderPath, type ProjectLayout, createAnimationAuthoring, asAnimationDocument, asMainDocument, importSavedBoardAsScene, linkFor, projectLayoutOfMain, referencePath, type AnimationCommand, type AnimationBitmap, type CheckpointEntry, type CheckpointGroup, type CheckpointEnvironment, DEFAULT_EDITOR_PREFERENCES, createAssetPicker, createDocumentIdentity, createDocumentWorkspace, createVisits, customEditorViewType, customEditorViewTypes, DOCUMENT_KINDS, editorViewManifests, kindForPath, previewBoard, previewTileBitmap, resolveDocumentPath, sameRevision, type AnyDocument, type BoardPicture, type BoardPreviewRequest, type ConflictChoice, type ConflictResult, type DocumentWorkspace, type EditorPreferences, type PickOutcome, type SaveResult, type VisitReturnOpener, type VisitReturnOpenResult, type Visits, type HistoryPolicy, type HistoryReason, type RevertOutcome, type SettleFailureKind, type SettleReason } from "@tk-reawakened/editor-model";
 import type { AssetRoot } from "@tk-reawakened/editor-model";
 import { platformOk, platformError, type Capability, type DialogService, type FileSystemService, type OutsideFile, type PlatformResult } from "@tk-reawakened/platform-services";
 import { createBrowserSession, type BrowserSession } from "@tk-reawakened/editor-ui/browser-session";
@@ -1122,6 +1122,24 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
   const openingDocuments = new Set<string>();
   /** A source visit's one-based tile by document identity, until the editor VS Code is opening has been created. */
   const pendingSourceTiles = new Map<string, number>();
+  /**
+   * Bring a visit's origin back through VS Code's own open. VS Code can refuse for a moment, for example while the origin
+   * is still being saved and closed, so the visit is given up only when the project no longer has the file.
+   */
+  const openOrigin = (project: { readonly fs: FileSystemService; readonly workspace: DocumentWorkspace }, folder: WorkspaceFolderLike<Uri>): VisitReturnOpener =>
+    async (path, openDocument) => {
+      const refused = async (message: string): Promise<VisitReturnOpenResult> => {
+        const resolved = await resolveDocumentPath(project.fs, path);
+        return { ok: false, message, originMissing: resolved.ok && !resolved.exists };
+      };
+      try {
+        await port.openEditor(port.uriFor(folder, path));
+      } catch (error) {
+        return await refused(error instanceof Error ? error.message : String(error));
+      }
+      const document = openDocument ?? project.workspace.documents().find((candidate) => candidate.identity.path === path);
+      return document === undefined ? await refused("The workbench did not register the reopened document.") : { ok: true, document };
+    };
   const createWorkspace = (folder: WorkspaceFolderLike<Uri>, fs: FileSystemService): DocumentWorkspace => {
     const policy = port.historyPolicy;
     const ownership = createSceneBuildOwnershipReader(fs);
@@ -1313,17 +1331,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
     async returnFromVisit(origin) {
       const folder = folderOfDocument(origin);
       const project = projectIn(folder, origin.uri);
-      const returned = await project.visits.returnFromVisit(async (path, openDocument) => {
-        try {
-          await port.openEditor(port.uriFor(folder, path));
-        } catch (error) {
-          return { ok: false, message: error instanceof Error ? error.message : String(error) };
-        }
-        const document = openDocument ?? project.workspace.documents().find((candidate) => candidate.identity.path === path);
-        return document === undefined
-          ? { ok: false, message: "The workbench did not register the reopened document." }
-          : { ok: true, document };
-      });
+      const returned = await project.visits.returnFromVisit(openOrigin(project, folder));
       if (!returned.ok) return { ok: false, message: returned.message };
       return { ok: true, path: returned.document.identity.path, message: returned.message };
     },
@@ -1856,17 +1864,7 @@ export function createGameEditorProvider<Uri extends UriLike>(port: GameEditorPo
       const folder = port.folderOf(uri);
       if (folder === undefined) return { ok: false, message: "The active file is outside an open project." };
       const project = projectIn(folder, uri);
-      const returned = await project.visits.returnFromVisit(async (path, openDocument) => {
-        try {
-          await port.openEditor(port.uriFor(folder, path));
-        } catch (error) {
-          return { ok: false, message: error instanceof Error ? error.message : String(error) };
-        }
-        const document = openDocument ?? project.workspace.documents().find((candidate) => candidate.identity.path === path);
-        return document === undefined
-          ? { ok: false, message: "The workbench did not register the reopened document." }
-          : { ok: true, document };
-      });
+      const returned = await project.visits.returnFromVisit(openOrigin(project, folder));
       if (!returned.ok) return { ok: false, message: returned.message };
       return { ok: true, path: returned.document.identity.path, message: returned.message };
     },

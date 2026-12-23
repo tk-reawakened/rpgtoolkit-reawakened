@@ -131,9 +131,9 @@ export function enemyAiLevelBehaviour(value: number): string {
     ?? "Unknown level kept";
 }
 
-/** Whether the player may run from this enemy, in game-author words. */
+/** Whether the player may run from this enemy, in game-author words. The engine takes any value but 0 as yes. */
 export function enemyCanRunLabel(canRun: number): string {
-  return canRun === 1 ? "Player may run" : "Player cannot run";
+  return canRun !== 0 ? "Player may run" : "Player cannot run";
 }
 
 /** The two critical fields are separate chances, described in the one-in-N wording the format uses. */

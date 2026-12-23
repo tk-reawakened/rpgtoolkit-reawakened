@@ -159,7 +159,7 @@ export const PROJECT_COMMANDS = defineCommands<ProjectCommandContext>([
   {
     id: "navigator.collapseFolders",
     label: "Collapse All",
-    description: "Folds the list in the left sidebar: every group when it shows Game, every open folder when it shows Files. Nothing is changed on disk.",
+    description: "Folds the list in the left sidebar: every group when it shows Game, every open folder when it shows Files, and both when the sidebar is hidden. Nothing is changed on disk.",
     category: "View",
     icon: "collapse",
     run: (project) => project.collapseFolders(),

@@ -30,7 +30,8 @@ export type VisitResult =
 
 export type VisitReturnOpenResult =
   | { readonly ok: true; readonly document: AnyDocument }
-  | { readonly ok: false; readonly message: string };
+  /** `originMissing` is true only when the host has confirmed that the origin's file is gone; any other refusal can be tried again. */
+  | { readonly ok: false; readonly message: string; readonly originMissing: boolean };
 
 export type VisitReturnOpener = (originPath: string, openDocument: AnyDocument | null) => Promise<VisitReturnOpenResult>;
 export type VisitReturnActivator = (document: AnyDocument, originViewKey: string | null) => void | Promise<void>;
@@ -38,7 +39,8 @@ export type VisitReturnActivator = (document: AnyDocument, originViewKey: string
 export type ReturnResult =
   /** The origin is open again in front. `reopened` is true when it had been closed and was read from its file. */
   | { readonly ok: true; readonly document: AnyDocument; readonly reopened: boolean; readonly message: string | null; readonly originViewKey: string | null }
-  | { readonly ok: false; readonly reason: "nothing-to-return-to" | "origin-lost"; readonly message: string };
+  /** `origin-lost` uses up the visit; `origin-unavailable` keeps it, so the same return can be tried again. */
+  | { readonly ok: false; readonly reason: "nothing-to-return-to" | "origin-lost" | "origin-unavailable"; readonly message: string };
 
 export interface Visits {
   getSnapshot(): VisitSnapshot;
@@ -130,9 +132,12 @@ export function createVisits(workspace: DocumentWorkspace): Visits {
           try {
             result = await openOrigin(entry.originPath, open ?? null);
           } catch (error) {
-            result = { ok: false, message: error instanceof Error ? error.message : String(error) };
+            result = { ok: false, message: error instanceof Error ? error.message : String(error), originMissing: false };
           }
           if (!result.ok) {
+            if (!result.originMissing) {
+              return { ok: false, reason: "origin-unavailable", message: `${entry.originPath} could not be returned to (${result.message}). Nothing was changed; you can try again.` };
+            }
             consume(entry);
             return { ok: false, reason: "origin-lost", message: `${entry.originPath} could not be returned to (${result.message}). Nothing was changed.` };
           }

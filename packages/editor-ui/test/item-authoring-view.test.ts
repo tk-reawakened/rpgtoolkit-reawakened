@@ -14,7 +14,7 @@ const PATH = "Item/chest.itm";
 
 let renderWorkspace: (el: HTMLElement, props: DefinitionWorkspaceProps) => () => void;
 let act: (callback: () => void | Promise<void>) => Promise<void> | void;
-let commandScopeRegistry: (element: Element) => { getCommands(): readonly { id: string }[]; execute(id: string): boolean } | undefined;
+let commandScopeRegistry: (element: Element) => { getCommands(): readonly { id: string; disabledReason?: string }[]; execute(id: string): boolean } | undefined;
 
 before(async () => {
   GlobalRegistrator.register();
@@ -276,6 +276,26 @@ test("a cancelled or failed reference route keeps the stored reference and says 
   await settle();
   ok(status().includes("Prg/keep.prg is missing."), `the open failure is shown: ${status()}`);
   equal(doc.getSnapshot().item?.onEquipProgram, "Prg/keep.prg");
+  close();
+});
+
+test("item edits say why they are off while a save runs or a change on disk waits (#5301)", async () => {
+  const { host, doc, el, close } = await open(INVENTORY);
+  const reasons = (): (string | undefined)[] => commandScopeRegistry(el.querySelector(".tkr-definition-workspace")!)!.getCommands()
+    .map((command) => command.disabledReason);
+  ok(!reasons().includes("Resolve conflict first"));
+  ok(doc.apply({ type: "set-item-text", field: "onEquipProgram", value: "mine.prg" }).ok);
+  let saving: Promise<unknown> = Promise.resolve();
+  void act(() => { saving = doc.save(); });
+  ok(reasons().includes("Saving item"), String(reasons()));
+  await act(async () => { await saving; });
+  await settle();
+  ok(!reasons().includes("Saving item"));
+  ok(doc.undo());
+  host.seed(PATH, itemWithFlags({ usedBy: 0 }));
+  await act(async () => { equal(await doc.checkExternal(), "conflict"); });
+  await settle();
+  ok(reasons().includes("Resolve conflict first"), String(reasons()));
   close();
 });
 

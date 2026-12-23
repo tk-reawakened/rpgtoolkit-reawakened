@@ -295,6 +295,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   });
   const [, setDraft] = useState("");
   const draftRef = useRef("");
+  /** The cell whose tile field holds text that has been typed but not sent to be painted; `null` when there is none. */
+  const unpainted = useRef<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [artworkError, setArtworkError] = useState<string | null>(null);
   const [picture, setPicture] = useState<BoardPicture | null>(null);
@@ -650,12 +652,17 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const requestKey = JSON.stringify(request);
 
   // Update the field before keyboard focus can start editing the newly selected cell.
+  const cellKey = `${currentLayer}:${x}:${y}`;
   useLayoutEffect(() => {
-    draftRef.current = tile ?? "";
-    setDraft(draftRef.current);
+    // The cell's own tile can change under text that is still being typed; that text is newer, so it stays.
+    if (unpainted.current !== cellKey) {
+      unpainted.current = null;
+      draftRef.current = tile ?? "";
+      setDraft(draftRef.current);
+    }
     setRefusal(null);
     setArtworkError(null);
-  }, [currentLayer, x, y, tile]);
+  }, [cellKey, tile]);
 
   useEffect(() => {
     if (conflict === null) setDismissed(false);
@@ -706,11 +713,13 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const hideTileEntry = (): void => {
     const opener = tileEntryOpener.current;
     const back = opener?.isConnected === true ? opener : tileField.current?.closest(".tkr-board")?.querySelector<HTMLElement>(".tkr-board-canvas");
-    back?.focus();
+    // Escape on the board closes the field too, and the keyboard is then already where it belongs.
+    if (tileField.current?.closest(".tkr-board-cell-row")?.contains(document.activeElement) === true) back?.focus();
     setTileEntry(false);
   };
   /** Hides the field without painting what was typed. */
   const cancelTileEntry = (): void => {
+    unpainted.current = null;
     draftRef.current = tile ?? "";
     // The value goes back first, so that losing the keyboard does not count as an edit.
     if (tileField.current !== null) tileField.current.value = draftRef.current;
@@ -974,6 +983,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     editTile: openTileEntry,
     paintTile: () => {
       const typed = draftRef.current;
+      unpainted.current = null;
       void put(typed).then((painted) => {
         // Enter paints and goes back to the board; leaving the field also paints, and the keyboard is already elsewhere.
         // By now the field may show a newer render's tile, so it is only hidden here, never reset to an older one.
@@ -1008,6 +1018,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       else if (colourPicker !== null) setColourPicker(null);
       else if (arrivalPicking) finishArrival({ picked: false, message: "Arrival pick cancelled" });
       else if (pickingStart) { setPickingStart(false); setStartMessage(null); }
+      else if (tileEntry && state.pending === null && state.overlap.length === 0) cancelTileEntry();
       else editor.cancel();
     },
     erase: () => { void editor.eraseSelection(); },
@@ -1525,6 +1536,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           aria-invalid={refusal === null ? undefined : true}
           onInput={(event) => {
             draftRef.current = event.currentTarget.value;
+            // Typing back to the cell's own tile leaves nothing to paint, and a browser then reports no change either.
+            unpainted.current = draftRef.current === (tile ?? "") ? null : cellKey;
             setDraft(draftRef.current);
           }}
           onChange={(event) => {

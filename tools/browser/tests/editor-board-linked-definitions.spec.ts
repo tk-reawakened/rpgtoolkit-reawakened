@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { BinaryReader, readBoard } from "@tk-reawakened/core";
 import { boardObjectsProofFiles, OBJECTS_BOARD, OBJECTS_ITEM, OBJECTS_PROGRAM, openObjectStorage } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
+import { evaluateStoredRead } from "./support/stored-file.ts";
 
 // Story 30.4 (#2980): a board placement names its shared item, Open shows it in its own tab and Return keeps the
 // board's selection and viewport, and New… makes a program through the host's New path and attaches only that file
@@ -14,7 +15,7 @@ interface ProofWindow extends Window { __linkedFolder?: FileSystemDirectoryHandl
 const CREATED = "Game/Example/Prg/created-board-link.prg";
 
 async function read(page: Page, path: string): Promise<Uint8Array> {
-  return new Uint8Array(await page.evaluate(async (path) => {
+  return new Uint8Array(await evaluateStoredRead(page, async (path) => {
     let directory = (window as ProofWindow).__linkedFolder;
     if (directory === undefined) throw new Error("The authored folder is not open");
     const parts = path.split("/");
