@@ -579,7 +579,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       : undefined;
     if (characterInspector !== undefined) characterInspectorElements.set(viewKey, characterInspector);
     return mountView(project, document, container, owner.layout, async (visit) => {
-      const result = await visits.visit(document, visit.path, viewKey);
+      const result = await visitFrom(document, visit.path, viewKey);
       if (!result.ok) return "message" in result.error ? result.error.message : result.error.error.message;
       await show(result.document);
       revealSourceTile(result.document, visit.tile, visit.context);
@@ -650,7 +650,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         if (!isLinkedEditorKind(kind)) return "This value is inline code or has no linked asset editor. Its text has not been changed.";
         // Battle-data forms pass an already-resolved project path; other callers pass stored references.
         if (document.kind === "special-move" || document.kind === "status-effect" || document.kind === "battle-background") {
-          const checked = await visits.visit(document, path, viewKey);
+          const checked = await visitFrom(document, path, viewKey);
           if (!checked.ok) return "message" in checked.error ? checked.error.message : checked.error.error.message;
           await show(checked.document);
           return null;
@@ -658,7 +658,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
         const folder = kind === "board" ? "boards" : kind === "program" ? "programs" : kind === "item" ? "items" : kind === "character" ? "characters" : kind === "enemy" ? "enemies" : kind === "tile-bitmap" ? "bitmaps" : kind === "tile-animation" ? "tiles" : kind === "special-move" ? "specialMoves" : kind === "status-effect" ? "statusEffects" : "animations";
         const inFolder = path.toLowerCase().startsWith(referencePath(layout, folder, "").toLowerCase());
         const target = kind === "animation" || ((kind === "tile-bitmap" || kind === "tile-animation") && inFolder) || ((kind === "special-move" || kind === "status-effect" || kind === "program") && inFolder) ? path : referencePath(layout, folder, path);
-        const visited = await visits.visit(document, target, viewKey);
+        const visited = await visitFrom(document, target, viewKey);
         if (!visited.ok) return "message" in visited.error ? visited.error.message : visited.error.error.message;
         await show(visited.document);
         return null;
@@ -819,6 +819,29 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     version += 1;
     return null;
   };
+  // The control that opened a linked file, so Return puts a keyboard user back on it. The application
+  // menu runs its commands from its own button, which is not a place in the document: Return then goes to the pane.
+  const visitOpeners = new WeakMap<AnyDocument, HTMLElement>();
+  const visitFrom = async (...[origin, path, viewKey]: Parameters<typeof visits.visit>): ReturnType<typeof visits.visit> => {
+    const opener = element.ownerDocument.activeElement;
+    const result = await visits.visit(origin, path, viewKey);
+    if (result.ok) {
+      // Return from a linked board goes to the board pane, ready for the canvas keys, not to the link's Open button.
+      const betweenBoards = origin.kind === "board" && result.document.kind === "board";
+      if (!betweenBoards && opener instanceof HTMLElement && (slot?.contains(opener) === true || splitSlot?.contains(opener) === true || opener.closest(".tkr-workbench-inspector") !== null)) visitOpeners.set(origin, opener);
+      else visitOpeners.delete(origin);
+    }
+    return result;
+  };
+  const focusReturned = (document: AnyDocument, pane: HTMLElement | null): void => {
+    const opener = visitOpeners.get(document);
+    visitOpeners.delete(document);
+    if (opener?.isConnected === true) {
+      opener.focus();
+      if (element.ownerDocument.activeElement === opener) return;
+    }
+    pane?.focus({ preventScroll: true });
+  };
   const showReturnedVisit = async (document: AnyDocument, originViewKey: string | null): Promise<string | null> => {
     const primaryOriginView = views.get(document.identity.key);
     const capturedPrimaryViewClosed = originViewKey !== null
@@ -831,11 +854,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       markActivePane();
       splitState.setFocused(true);
       publishActiveView();
-      splitSlot?.focus({ preventScroll: true });
+      focusReturned(document, splitSlot);
       return null;
     }
     const problem = await show(document);
-    if (problem === null) slot?.focus({ preventScroll: true });
+    if (problem === null) focusReturned(document, slot);
     return problem;
   };
   const openDocument = async (document: AnyDocument): Promise<string | null> => {
@@ -1786,7 +1809,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const originViewKey = activeDocument() === origin
         ? focusedPane === "split" ? splitEntry?.viewKey : views.get(origin.identity.key)?.viewKey
         : undefined;
-      const result = await visits.visit(origin, path, originViewKey);
+      const result = await visitFrom(origin, path, originViewKey);
       if (result.ok) {
         const problem = await show(result.document);
         if (problem !== null) await tell(problem);
@@ -1863,7 +1886,6 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           } : {}),
         });
         if (settled) handle.dispose();
-        overlay.querySelector<HTMLElement>('[role="option"], button')?.focus();
       });
     },
     async createReference(request) {

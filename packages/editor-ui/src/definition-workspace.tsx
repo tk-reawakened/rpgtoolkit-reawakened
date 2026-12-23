@@ -141,7 +141,7 @@ export function CharacterWorkspace(props: DefinitionWorkspaceProps) {
   const commands = useEditorCommands<CharacterWorkspaceCommandContext>(CHARACTER_WORKSPACE_COMMANDS, { section, show: setSection });
   const tabId = (name: CharacterSection): string => `${prefix}-tab-${name}`;
   const panelId = (name: CharacterSection): string => `${prefix}-panel-${name}`;
-  const panels: CharacterPanels = { active: section, panelId, tabId };
+  const panels: CharacterPanels = { active: section, panelId, tabId, show: setSection };
 
   // A newly shown section starts at its top: the editor's scroll position belongs to the section that was left.
   useLayoutEffect(() => {

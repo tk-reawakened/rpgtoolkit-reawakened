@@ -33,7 +33,7 @@ export const CHARACTER_MOVE_COMMANDS = defineCommands<CharacterMoveCommandContex
     label: "Choose the special-move file…",
     description: "Opens the project's special-move picker for the selected slot and puts the chosen reference in the file field. Cancelling changes nothing; Apply still writes the slot.",
     category: "Edit",
-    enabled: (context) => allow(!context.disabled && context.pickerAvailable, context.disabled ? "The document is read-only or has an external change." : "This host cannot choose a project file."),
+    enabled: (context) => allow(!context.disabled && context.pickerAvailable, context.disabled ? "Editing unavailable" : "Type a reference"),
     run: (context) => context.chooseMoveFile(),
   },
   {
@@ -41,7 +41,7 @@ export const CHARACTER_MOVE_COMMANDS = defineCommands<CharacterMoveCommandContex
     label: "Apply the special-move slot",
     description: "Writes the selected special-move slot's edited fields in one edit. An empty file slot is added; a slot with a file is updated, and fields the author did not edit keep their stored values.",
     category: "Edit",
-    enabled: (context) => allow(!context.disabled, "The document is read-only or has an external change."),
+    enabled: (context) => allow(!context.disabled, "Editing unavailable"),
     run: (context) => context.applyMove(),
   },
   {
@@ -49,7 +49,7 @@ export const CHARACTER_MOVE_COMMANDS = defineCommands<CharacterMoveCommandContex
     label: "Remove the special-move",
     description: "Clears the selected slot's move file in one edit, so the slot is no longer a configured move. Its stored unlock fields are kept for Undo and reuse; no other slot is renumbered.",
     category: "Edit",
-    enabled: (context) => allow(!context.disabled && context.configured, context.disabled ? "The document is read-only or has an external change." : "The selected slot has no move file to remove."),
+    enabled: (context) => allow(!context.disabled && context.configured, context.disabled ? "Editing unavailable" : "No move file"),
     run: (context) => context.removeMove(),
   },
   {
@@ -58,8 +58,8 @@ export const CHARACTER_MOVE_COMMANDS = defineCommands<CharacterMoveCommandContex
     description: "Opens the selected slot's special-move file (.spc) in its own editor and remembers the way back to the character, Moves section and slot. The move is not changed. A missing file, a reference that is not a .spc file, or a host that cannot open special moves says why.",
     category: "Go",
     enabled: (context) => {
-      if (context.moveFile === "") return "The selected special-move slot has no file to open.";
-      return context.canOpenMoveFile ? true : "This host cannot open that special-move file. Enter a .spc file this editor can open.";
+      if (context.moveFile === "") return "No move file";
+      return context.canOpenMoveFile ? true : "Enter .spc file";
     },
     run: (context) => context.openMoveFile(),
   },
