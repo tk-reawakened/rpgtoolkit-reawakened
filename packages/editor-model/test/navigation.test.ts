@@ -1,6 +1,6 @@
 // Workspace navigation (story 11.4): the file tree, the Game list, tabs, the layout, and visits. Each is exercised over
 // the real workspace and the in-memory host, with the refusals and the host failures the story's acceptance names.
-import { deepEqual, equal, ok } from "node:assert/strict";
+import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { test } from "node:test";
 import { createEmptySpecialMove, writeSpecialMove } from "@tk-reawakened/core";
 import { platformError } from "@tk-reawakened/platform-services";
@@ -405,17 +405,18 @@ test("a file that is being opened is neither deleted nor renamed, whenever the o
     const gate = new Promise<void>((resolve) => { go = resolve; });
     let holding = false;
     let onList: (() => Promise<void>) | null = null;
+    let broken = false;
     const fs = new Proxy(host.fs, {
       get(target, key) {
         const value: unknown = Reflect.get(target, key);
-        if (key === "readProject") return async (...args: Parameters<typeof target.readProject>) => { if (holding) await gate; return await target.readProject(...args); };
+        if (key === "readProject") return async (...args: Parameters<typeof target.readProject>) => { if (broken) { broken = false; throw new Error("the reader broke"); } if (holding) await gate; return await target.readProject(...args); };
         if (key === "list") return async (path: string) => { const run = onList; onList = null; await run?.(); return await target.list(path); };
         return typeof value === "function" ? value.bind(target) as unknown : value;
       },
     });
     const services = { ...host, fs, capabilities: host.capabilities, dialogs: { ...host.dialogs, ask: async () => { await during(go); return "delete"; } } } as typeof host;
     const workspace = createDocumentWorkspace({ projectId: "memory-project", services });
-    return { host, workspace, tree: createProjectTree({ services, workspace }), hold: () => { holding = true; }, go: () => go(), onNextList: (run: () => Promise<void>) => { onList = run; } };
+    return { host, workspace, tree: createProjectTree({ services, workspace }), hold: () => { holding = true; }, go: () => go(), breakNextRead: () => { broken = true; }, onNextList: (run: () => Promise<void>) => { onList = run; } };
   };
   const still = async (host: ReturnType<typeof setup>["host"]) => (await host.fs.stat(GAME)).ok;
 
@@ -449,6 +450,10 @@ test("a file that is being opened is neither deleted nor renamed, whenever the o
   // A read that fails leaves nothing open, so the file can go.
   const failing = held(async () => undefined);
   ok(!(await failing.tree.open("Main/missing.gam")).ok);
+  deepEqual(failing.workspace.opening(), []);
+  // So does a read that throws.
+  failing.breakNextRead();
+  await rejects(failing.tree.open(GAME), /the reader broke/);
   deepEqual(failing.workspace.opening(), []);
   ok((await failing.tree.remove(GAME)).ok);
 });
