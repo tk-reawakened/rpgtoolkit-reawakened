@@ -60,7 +60,7 @@ test("zero minima are always met, and the summary still states the OR rule", () 
   ok(availability.summary.startsWith("Any one unlocks:"), availability.summary);
   ok(availability.summary.includes("experience at least 0 (always met)"), availability.summary);
   ok(availability.summary.includes("level at least 0 (always met)"), availability.summary);
-  ok(availability.summary.includes("no variable rule (its name is empty)"), availability.summary);
+  ok(availability.summary.endsWith("; no variable rule.") || availability.summary.includes("; no variable rule. "), availability.summary);
   ok(availability.summary.includes("Available from start"), availability.summary);
 });
 

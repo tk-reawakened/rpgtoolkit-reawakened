@@ -7,12 +7,13 @@ import { createLayoutModel, DEFAULT_WORKBENCH_PANELS } from "@tk-reawakened/edit
 let act: (callback: () => void) => Promise<void> | void;
 let createElement: typeof import("preact").createElement;
 let render: typeof import("preact").render;
+let PanelResizeHandle: typeof import("../dist/workbench.js").PanelResizeHandle;
 let Workbench: typeof import("../dist/workbench.js").Workbench;
 before(async () => {
   GlobalRegistrator.register();
   ({ act } = await import("preact/test-utils"));
   ({ createElement, render } = await import("preact"));
-  ({ Workbench } = await import("../dist/workbench.js"));
+  ({ PanelResizeHandle, Workbench } = await import("../dist/workbench.js"));
 });
 after(() => GlobalRegistrator.unregister());
 
@@ -57,4 +58,24 @@ test("a side that holds one tabbed group still collapses to a rail (#5003)", () 
   // Its buttons are reached with Tab and it can lie flat, so it is not a toolbar, which would promise arrow keys (#5316).
   const rail = root.querySelector(".tkr-dock-rail")!;
   deepEqual([rail.getAttribute("role"), rail.getAttribute("aria-label"), rail.hasAttribute("aria-orientation")], ["group", "Collapsed left sidebar", false]);
+});
+
+test("hiding an inspector from its divider gives the keyboard to the active editor where no toggle is drawn (#5291)", async () => {
+  root = document.createElement("div");
+  root.className = "tkr-workbench";
+  document.body.append(root);
+  const panel = createLayoutModel(DEFAULT_WORKBENCH_PANELS).getPanels().find((each) => each.side === "right")!;
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  const draw = (shown: boolean): void => {
+    act(() => render(createElement("div", null,
+      createElement("div", { class: "tkr-editor-slot", tabIndex: -1 }),
+      createElement("div", { class: "tkr-editor-slot tkr-editor-slot-split", tabIndex: -1, "data-active-editor-pane": "true" }),
+      shown ? createElement(PanelResizeHandle, { layout, panel, controls: "inspector", title: "Inspector", onHide: () => draw(false) }) : null), root));
+  };
+  draw(true);
+  const handle = root.querySelector<HTMLElement>("[role=separator]")!;
+  handle.focus();
+  act(() => { handle.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  ok(root.querySelector("[role=separator]") === null);
+  ok(document.activeElement === root.querySelector(".tkr-editor-slot-split"), "the active pane has the keyboard");
 });

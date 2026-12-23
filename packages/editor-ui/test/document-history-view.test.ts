@@ -321,6 +321,46 @@ test("an error from one checkpoint goes when another is chosen, and late file pr
   }
 });
 
+test("a late error names the checkpoint it is about, and an error goes with its list (#5362)", async (t) => {
+  const fixture = await twoVersions(t);
+  await fixture.workspace.createNamedCheckpoint("Cave");
+  await fixture.workspace.createNamedCheckpoint("Later");
+  await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Later") !== null);
+  const checkpoints = fixture.workspace.checkpoints;
+  const list = checkpoints.list.bind(checkpoints);
+  const fail = async (row: string, message: string): Promise<void> => {
+    await clickRow(fixture.el, row);
+    const late = hold(checkpoints, "deleteGroup", () => ({ ok: false, error: { message } }));
+    await click(fixture.el, "Delete from history", () => buttonWithOrNull(fixture.el, "Confirm delete") !== null);
+    await act(() => { buttonWith(fixture.el, "Confirm delete").click(); });
+    await clickRow(fixture.el, "Later");
+    await late.release();
+  };
+  await fail("Cave", "Boards/Cave.brd is locked.");
+  equal(statusOf(fixture), "Checkpoint Cave: Boards/Cave.brd is locked.", "a file with the same name does not hide the checkpoint's");
+
+  // A group without a name is told apart by the time its row shows.
+  let time = "";
+  let restores: string | null = null;
+  checkpoints.list = async () => {
+    const listed = await list();
+    return listed.ok ? { ...listed, value: listed.value.map((group) => "files" in group && group.name === "Cave" ? { ...group, name: null, time, restores } : group) } : listed;
+  };
+  for (const [origin, word, at] of [[null, "Checkpoint", "2026-01-02T03:04:05Z"], ["earlier", "Restore", "2026-02-03T04:05:06Z"]] as const) {
+    restores = origin;
+    time = at;
+    const shown = new Date(at).toLocaleString();
+    await click(fixture.el, "Project", () => buttonWithOrNull(fixture.el, "before a run") !== null);
+    await click(fixture.el, "Checkpoints", () => buttonWithOrNull(fixture.el, "Later") !== null);
+    await settleUntil(() => buttonWithOrNull(fixture.el, shown) !== null, "the unnamed row");
+    await fail(shown, "Disk full.");
+    equal(statusOf(fixture), `${word} ${shown}: Disk full.`);
+  }
+
+  await click(fixture.el, "Project", () => buttonWithOrNull(fixture.el, "before a run") !== null);
+  equal(statusOf(fixture), "", "the problem belonged to Checkpoints");
+});
+
 test("a late comparison with a saved version, or its error, is ignored, and a new comparison clears the error (#5315)", async (t) => {
   const fixture = await twoVersions(t);
   await fixture.workspace.history.keep(PATH, exampleMain(8), "before-restore");

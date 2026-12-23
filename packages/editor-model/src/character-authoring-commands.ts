@@ -60,7 +60,8 @@ export const CHARACTER_AUTHORING_COMMANDS = defineCommands<CharacterAuthoringCom
     category: "Go",
     enabled: (context) => {
       if (context.levelUpProgram === "") return "No level-up program";
-      return context.canOpenLevelUpProgram ? true : "Enter .prg file";
+      if (!/\.prg$/i.test(context.levelUpProgram)) return "Enter .prg file";
+      return context.canOpenLevelUpProgram || "Opening unavailable";
     },
     run: (context) => context.openLevelUpProgram(),
   },
@@ -69,7 +70,7 @@ export const CHARACTER_AUTHORING_COMMANDS = defineCommands<CharacterAuthoringCom
     label: "Fix Special-Move Slot",
     description: "Goes to the special-move field that stops the character from being saved: shows the Moves section and the field's slot, and puts the keyboard focus in the field. Nothing is changed.",
     category: "Go",
-    enabled: (context) => allow(context.hiddenMoveProblem !== null, "No hidden problems"),
+    enabled: (context) => allow(!context.disabled && context.hiddenMoveProblem !== null, context.hiddenMoveProblem === null ? "No hidden problems" : "Editing unavailable"),
     run: (context) => context.showMoveProblem(),
   },
 ]);

@@ -167,8 +167,8 @@ const BOARD_REFERENCE_COMMANDS: readonly CommandDefinition<BoardObjectActions>[]
 });
 
 /** Why the selected object cannot be moved or removed now, or `null` when only the selection itself stops it. */
-const objectReason = (board: { readonly hasDraft: boolean; readonly editable: boolean; readonly locked: boolean }): string | null =>
-  board.hasDraft ? "Resolve draft first" : !board.editable ? "Board not editable" : board.locked ? "Unlock group first" : null;
+const objectReason = (board: { readonly saving: boolean; readonly hasDraft: boolean; readonly editable: boolean; readonly locked: boolean }): string | null =>
+  board.saving ? "Save in progress" : board.hasDraft ? "Resolve draft first" : !board.editable ? "Board not editable" : board.locked ? "Unlock group first" : null;
 
 /** Why the draft cannot be applied now. A locked group comes last: unlocking helps only when it is all that is in the way. */
 const applyReason = (board: { readonly saving: boolean; readonly hasDraft: boolean; readonly editable: boolean; readonly draftSelected: true | string }): string =>

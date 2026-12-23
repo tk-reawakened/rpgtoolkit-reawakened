@@ -95,7 +95,7 @@ export function characterMoveAvailability(move: CharacterSpecialMove): Character
     : null;
   const conditions = variable === null ? [experience, level] : [experience, level, variable];
   const clauses = conditions.map((condition) => condition.alwaysMet ? `${condition.label} (always met)` : condition.label);
-  if (!variableRuleConfigured) clauses.push("no variable rule (its name is empty)");
+  if (!variableRuleConfigured) clauses.push("no variable rule");
   const availableFromStart = experience.alwaysMet || level.alwaysMet;
   let summary = `Any one unlocks: ${clauses.join("; ")}.`;
   if (availableFromStart) summary += " Available from start.";

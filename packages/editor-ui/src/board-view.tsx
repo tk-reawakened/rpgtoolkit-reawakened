@@ -251,6 +251,8 @@ function typing(target: EventTarget | null): boolean {
 }
 
 /** The four clipboard and select-all keys that reach the board from controls that are not text fields. */
+/** The board view whose press of Space is still held and may repeat; `null` once that press has answered a pick. */
+let spaceOwner: object | null = null;
 const CLIPBOARD_KEYS: ReadonlySet<string> = new Set(["a", "c", "v", "x"]);
 
 /** The input types that take typed text, where Ctrl+A, Ctrl+C, Ctrl+X and Ctrl+V belong to the field, not the board. */
@@ -686,19 +688,27 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     grid.current?.querySelector<HTMLElement>(".tkr-board-cell-selected")?.focus();
   });
 
+  /** The tile sent to a cell and not yet answered by the host. */
+  const painting = useRef<{ readonly cell: string; readonly tile: string } | null>(null);
   const put = (tileToPut = draftRef.current): Promise<boolean> => {
-    if (tileToPut === tile) return Promise.resolve(true);
+    // Until a slow host has painted, the board still shows the tile from before the last paint.
+    const last = painting.current;
+    if (tileToPut === (last?.cell === cellKey ? last.tile : tile)) return Promise.resolve(true);
+    const sent = { cell: cellKey, tile: tileToPut };
+    painting.current = sent;
+    const settled = (): void => { if (painting.current === sent) painting.current = null; };
     const failed = (message: string): boolean => {
       setRefusal(message);
       return false;
     };
     return Promise.resolve(applyAndReport({ type: "set-tile", layer: currentLayer, x, y, tile: tileToPut })).then(
       (accepted) => {
+        settled();
         if (!accepted.ok) return failed(accepted.rejection.message);
         setRefusal(null);
         return true;
       },
-      (error: unknown) => failed(error instanceof Error ? error.message : String(error)),
+      (error: unknown) => { settled(); return failed(error instanceof Error ? error.message : String(error)); },
     );
   };
 
@@ -1024,8 +1034,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     erase: () => { void editor.eraseSelection(); },
   });
   const chooseStartCell = (cell: Cell): void => { void setPlayerStart(cell.x + 1, cell.y + 1, state.layer + 1, startRevision.current ?? undefined); };
-  /** Whether the Space that is held down now has already answered a pick. */
-  const spaceAnswered = useRef(false);
+  /** This board view, for `spaceOwner`. */
+  const spaceView = useRef({});
   const onCellKeyDown = (event: KeyboardEvent, cell: Cell, followGrid: boolean): void => {
     if (event.defaultPrevented) return;
     switch (event.key) {
@@ -1050,10 +1060,11 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
         editor.setCursor(cell);
         // While a pick is waiting, Space answers it as a click would. It never reaches the tool behind the picker.
         // Holding it down answers the pick once; the repeats that follow are not strokes.
-        if (!event.repeat) spaceAnswered.current = false;
-        if (spaceAnswered.current || colourPicker !== null) break;
+        // The pick can also hand the keyboard to another board, where a Space that is still down is not a stroke either.
+        if (!event.repeat) spaceOwner = spaceView.current;
+        if (spaceOwner !== spaceView.current || colourPicker !== null) break;
         if (pickingStart || arrivalPicking) {
-          spaceAnswered.current = true;
+          spaceOwner = null;
           if (!cellOnBoard(snapshot, cell.x, cell.y)) break;
           if (pickingStart) chooseStartCell(cell);
           else chooseArrivalCell(cell);

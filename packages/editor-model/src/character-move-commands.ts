@@ -59,7 +59,8 @@ export const CHARACTER_MOVE_COMMANDS = defineCommands<CharacterMoveCommandContex
     category: "Go",
     enabled: (context) => {
       if (context.moveFile === "") return "No move file";
-      return context.canOpenMoveFile ? true : "Enter .spc file";
+      if (!/\.spc$/i.test(context.moveFile)) return "Enter .spc file";
+      return context.canOpenMoveFile || "Opening unavailable";
     },
     run: (context) => context.openMoveFile(),
   },

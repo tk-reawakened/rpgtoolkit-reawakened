@@ -964,6 +964,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   };
 
   const insertCommand = (entry: CommandReferenceEntry): void => {
+    if (readOnly) return;
     const surface = control.current.surface;
     const selection = surface?.getSelection() ?? { from: 0, to: 0 };
     const { command, select } = insertCommandEdit(entry, selection.from, selection.to);
@@ -1101,7 +1102,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
                     data-editor-commands="exclude"
                     aria-pressed={chosen?.name === entry.name}
                     onClick={() => setChosen(entry)}
-                    onDblClick={() => { if (!readOnly) insertCommand(entry); }}
+                    onDblClick={() => insertCommand(entry)}
                   >
                     <code>{entry.syntax}</code>
                   </button>

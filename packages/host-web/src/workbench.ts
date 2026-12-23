@@ -86,6 +86,7 @@ import {
   type DocumentViewLease,
   type CloseResult,
   type GameSoundFontOutcome,
+  type VisitEntry,
 } from "@tk-reawakened/editor-model";
 import { createProblemsController, createAuditionCommands, createBattleBackgroundAuditionCommands, createAuditionControls, createCreatorTestsController, leaseLanguageClient, listAudioPlayerMidiSongs, loadAudioPlayerBanks, mountCheckpoints, mountAssetPicker, mountAudioPlayer, mountImageView, mountNewBoard, mountPreferences, mountRunStatus, mountScriptWorkflow, mountShell, mountTilesetCuration, readAuthorSoundFont, readGameSoundFontPath, type AuditionControls, type AuditionPanel, type AuditionPathResolution, type AudioPreviewOutcome, type BattleBackgroundAuditionTarget, type LanguageLease, type OpenCurationReview, type SourceVisit, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { mountDocumentView, programPreferencesModelFor, type DocumentView, type WebProject } from "./index.ts";
@@ -821,21 +822,23 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
   };
   // The control that opened a linked file, so Return puts a keyboard user back on it. The application
   // menu runs its commands from its own button, which is not a place in the document: Return then goes to the pane.
-  const visitOpeners = new WeakMap<AnyDocument, HTMLElement>();
+  // It belongs to the visit, not to the document, so a chain that passes one document twice keeps each control.
+  const visitOpeners = new WeakMap<VisitEntry, HTMLElement>();
   const visitFrom = async (...[origin, path, viewKey]: Parameters<typeof visits.visit>): ReturnType<typeof visits.visit> => {
     const opener = element.ownerDocument.activeElement;
     const result = await visits.visit(origin, path, viewKey);
-    if (result.ok) {
-      // Return from a linked board goes to the board pane, ready for the canvas keys, not to the link's Open button.
+    const entry = visits.getSnapshot().stack.at(-1);
+    // A visit to the origin itself is not recorded, so the last entry can be an older visit.
+    if (result.ok && entry?.originPath === origin.identity.path && entry.targetPath === result.document.identity.path) {
+      // Return from a linked board goes to the pane around the board, not to the link's Open button.
       const betweenBoards = origin.kind === "board" && result.document.kind === "board";
-      if (!betweenBoards && opener instanceof HTMLElement && (slot?.contains(opener) === true || splitSlot?.contains(opener) === true || opener.closest(".tkr-workbench-inspector") !== null)) visitOpeners.set(origin, opener);
-      else visitOpeners.delete(origin);
+      if (!betweenBoards && opener instanceof HTMLElement && (slot?.contains(opener) === true || splitSlot?.contains(opener) === true || opener.closest(".tkr-workbench-inspector") !== null)) visitOpeners.set(entry, opener);
+      else visitOpeners.delete(entry);
     }
     return result;
   };
-  const focusReturned = (document: AnyDocument, pane: HTMLElement | null): void => {
-    const opener = visitOpeners.get(document);
-    visitOpeners.delete(document);
+  const focusReturned = (visit: VisitEntry | undefined, pane: HTMLElement | null): void => {
+    const opener = visit === undefined ? undefined : visitOpeners.get(visit);
     if (opener?.isConnected === true) {
       opener.focus();
       if (element.ownerDocument.activeElement === opener) return;
@@ -843,6 +846,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     pane?.focus({ preventScroll: true });
   };
   const showReturnedVisit = async (document: AnyDocument, originViewKey: string | null): Promise<string | null> => {
+    // The visit stays on the stack until its origin is shown.
+    const visit = visits.getSnapshot().stack.at(-1);
     const primaryOriginView = views.get(document.identity.key);
     const capturedPrimaryViewClosed = originViewKey !== null
       && originViewKey !== splitEntry?.viewKey
@@ -854,11 +859,11 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       markActivePane();
       splitState.setFocused(true);
       publishActiveView();
-      focusReturned(document, splitSlot);
+      focusReturned(visit, splitSlot);
       return null;
     }
     const problem = await show(document);
-    if (problem === null) focusReturned(document, slot);
+    if (problem === null) focusReturned(visit, slot);
     return problem;
   };
   const openDocument = async (document: AnyDocument): Promise<string | null> => {

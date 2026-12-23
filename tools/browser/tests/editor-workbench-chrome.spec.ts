@@ -399,6 +399,9 @@ test("keyboard picking, the bottom panel's limit and hiding from a divider (#523
   await page.keyboard.down("Space"); // Held down: a repeat is not a stroke.
   await page.keyboard.up("Space");
   await expect(page.getByRole("tab", { name: /village\.brd, unsaved changes/ })).toBeVisible();
+  // The start is the only edit: one Undo leaves nothing to save, however late a stroke would have been drawn.
+  await canvas.press("ControlOrMeta+z");
+  await expect(page.getByRole("tab", { name: "Boards/village.brd", exact: true })).toBeVisible();
   await expect(target).toHaveAttribute("aria-label", before!);
 
   // Growing stops at the visible limit, so the first step back is seen at once.
@@ -412,6 +415,23 @@ test("keyboard picking, the bottom panel's limit and hiding from a divider (#523
   await bottomHandle.press("ArrowDown");
   // The limit is 354 px here, 2 px above a whole step: the panel must still move by about a step.
   await expect.poll(async () => (await panel.boundingBox())!.height).toBeLessThan(limit - 8);
+
+  // Just under a whole step the first step back is one step too, not two, and the divider tells the size on screen.
+  await page.setViewportSize({ width: 1280, height: 612 });
+  for (let step = 0; step < 6; step += 1) await bottomHandle.press("Shift+ArrowUp");
+  const high = (await panel.boundingBox())!.height;
+  expect(high % 16, `${high} px is just under a whole step`).toBeGreaterThan(13);
+  const told = async (): Promise<number[]> => Promise.all(["aria-valuenow", "aria-valuemax"].map(async (name) => Number(await bottomHandle.getAttribute(name))));
+  await expect.poll(told).toEqual([Math.ceil(high / 16) * 16, Math.ceil(high / 16) * 16]);
+  await bottomHandle.press("ArrowDown");
+  await expect.poll(async () => high - (await panel.boundingBox())!.height).toBeGreaterThan(8);
+  expect(high - (await panel.boundingBox())!.height).toBeLessThan(24);
+  await expect.poll(async () => (await told())[0]).toBe((await panel.boundingBox())!.height);
+  expect((await told())[1]).toBeGreaterThan(high);
+  // The window can limit it as well.
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await expect.poll(async () => Math.abs((await told())[0]! - (await panel.boundingBox())!.height)).toBeLessThanOrEqual(8);
+  await page.setViewportSize({ width: 1280, height: 590 });
 
   // Hiding a panel from its divider removes the divider; focus goes to the toggle that shows the panel again.
   await bottomHandle.press("Escape");
@@ -597,4 +617,31 @@ test("browser workbench chrome keeps the brand, drawer controls and source affor
   await expect(page.locator(".tkr-workbench-inspector")).toBeVisible();
   await expect(page.locator(".tkr-dock-right")).toHaveCount(0);
   await expect(right).toHaveAttribute("aria-controls", inspectorId!);
+});
+
+test("in a window too low and too narrow for a board menu, the menu stays in view and scrolls (#5362)", async ({ page }) => {
+  await page.setViewportSize({ width: 1260, height: 800 });
+  await openBoard(page);
+  const button = page.locator(".tkr-board").getByRole("button", { name: "Overlays", exact: true });
+  await expect(button).toBeVisible();
+  await page.setViewportSize({ width: 260, height: 800 });
+  await button.scrollIntoViewIfNeeded();
+  await button.press("Enter");
+  const menu = page.getByRole("menu", { name: "Overlays", exact: true });
+  const items = menu.locator("[role^=menuitem]");
+  const whole = (await menu.boundingBox())!;
+  await page.keyboard.press("Escape");
+  // Lower than the menu itself, so no place shows all of it.
+  const height = Math.floor(whole.height * 0.75);
+  await page.setViewportSize({ width: 260, height });
+  await button.scrollIntoViewIfNeeded();
+  const place = (await button.boundingBox())!;
+  expect(Math.max(place.x, 260 - place.x - place.width), "no room beside the button").toBeLessThan(whole.width);
+  await button.press("Enter");
+  await expect(items.first()).toBeFocused();
+  const box = (await menu.boundingBox())!;
+  expect(box.y >= 0 && box.y + box.height <= height, `the menu stays in the window: ${JSON.stringify({ box, place, height })}`).toBe(true);
+  await page.keyboard.press("End");
+  const last = (await items.last().boundingBox())!;
+  expect(last.y >= box.y - 1 && last.y + last.height <= box.y + box.height + 1, "its last item can be reached").toBe(true);
 });
