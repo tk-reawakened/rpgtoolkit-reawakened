@@ -376,7 +376,7 @@ test("character inspector follows focused view through board and split transitio
 
 
 test("move references work from the keyboard at a narrow width: names, picker, Open and Return, recovery (#5264)", async ({ page }, testInfo) => {
-  const long = "a-very-long-special-move-file-name-that-does-not-fit-one-line-in-a-narrow-editor.spc";
+  const long = "a_very_long_special_move_file_name_without_any_place_to_break_the_line.spc";
   const files = sampleProjectFiles();
   const fireball = files.find((file) => file.path === "SpcMove/fireball.spc")!;
   await installFolderPicker(page, [...files, { path: `SpcMove/${long}`, bytes: fireball.bytes }]);
@@ -458,6 +458,7 @@ test("move references work from the keyboard at a narrow width: names, picker, O
   await expect(slot).toHaveValue("1");
   const level = authoring.getByLabel("Minimum level", { exact: true });
   await expect(level).toBeFocused();
+  await expect(level).toBeInViewport({ ratio: 1 });
   await level.fill("3");
   await page.keyboard.press("ControlOrMeta+s");
   await expect(page.getByRole("tab", { name: /ada\.tem$/ })).toBeVisible();

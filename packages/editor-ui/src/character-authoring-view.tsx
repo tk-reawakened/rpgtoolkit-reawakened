@@ -587,7 +587,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
           <option value="0">Yes</option><option value="1">No</option>
         </select>
       </label>
-      {character.hasSpecialMoves !== 0 && <p role="status" class="tkr-character-section-help">Moves kept, disabled</p>}
+      {character.hasSpecialMoves !== 0 && <p role="status" class="tkr-character-section-help"><span>Moves disabled</span>{" · "}<span>Slots stay editable</span></p>}
       <CharacterMovesSection slot={moveSlot} setSlot={setMoveSlot} recovery={moveRecovery} character={character} editing={editing} pickerAvailable={pickAsset !== undefined}
         fs={fs} projectId={projectId} documentPath={doc.identity.path}
         {...(open === undefined ? {} : { open })}

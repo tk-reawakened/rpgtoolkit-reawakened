@@ -819,13 +819,14 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     version += 1;
     return null;
   };
-  // The control that opened a linked file, so Return puts a keyboard user back on it.
+  // The control that opened a linked file, so Return puts a keyboard user back on it. The palette and the menu run their
+  // commands from their own button, which is not a place in the document: Return then goes to the pane.
   const visitOpeners = new WeakMap<AnyDocument, HTMLElement>();
   const visitFrom = async (...[origin, path, viewKey]: Parameters<typeof visits.visit>): ReturnType<typeof visits.visit> => {
     const opener = element.ownerDocument.activeElement;
     const result = await visits.visit(origin, path, viewKey);
     if (result.ok) {
-      if (opener instanceof HTMLElement && opener !== element.ownerDocument.body) visitOpeners.set(origin, opener);
+      if (opener instanceof HTMLElement && (slot?.contains(opener) === true || splitSlot?.contains(opener) === true || opener.closest(".tkr-workbench-inspector") !== null)) visitOpeners.set(origin, opener);
       else visitOpeners.delete(origin);
     }
     return result;

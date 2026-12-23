@@ -168,6 +168,7 @@ The summary is derived from the stored fields and never invents an enabled flag 
 | `character.applyMove` | Adds or replaces the selected slot with its edited fields. |
 | `character.removeMove` | Clears the selected slot's move file only. |
 | `character.chooseMoveFile` | Opens the project's special-move picker for the selected slot; cancelling changes nothing. |
+| `character.showMoveProblem` | Shows the slot whose value stops a save and focuses the field. |
 
 Choosing a slot in the list or the selector is view state and is not a command.
 

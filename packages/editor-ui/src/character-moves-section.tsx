@@ -62,7 +62,8 @@ const SLOTS = Array.from(
 
 export function CharacterMovesSection({ character, editing, pickerAvailable, slot, setSlot, recovery, fs, projectId, documentPath, open, canOpen }: CharacterMovesSectionProps) {
   const detail = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
+  // After layout: showing the section first puts the pane back at its top, and focusing then scrolls to the field.
+  useEffect(() => {
     if (recovery > 0) detail.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [recovery]);
   const assetRevision = useContext(AssetRefreshContext);
