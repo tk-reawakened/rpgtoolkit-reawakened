@@ -4,7 +4,7 @@
 
 Each open editor holds its own copy of its file. When you change something, the change goes into that copy straight away: a choice the moment you make it, and typed text when you leave the field. The tab shows it has unsaved changes, and **Undo** takes changes back one at a time. Nothing is written to your project's files until you save. There is no separate Apply step.
 
-A value the file cannot hold (a number out of range, say) stays in its field with the reason beside it. It is not part of the copy, and saving refuses until you correct it or undo.
+A value the file cannot hold (a number out of range, say) stays in its field with the reason beside it. It is not part of the copy, and saving refuses until you correct it. **Discard unapplied text**, beside the reason, puts the last good value back.
 
 Use **Save active editor** or **Ctrl+S** (**Cmd+S** on macOS) to save the editor you are working in. **Save All Open Documents** saves all open documents with unsaved changes. The editor shows save failures and conflicts where you can resolve them.
 
