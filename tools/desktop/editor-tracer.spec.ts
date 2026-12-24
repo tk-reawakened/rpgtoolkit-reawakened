@@ -36,10 +36,22 @@ test("creator Help opens an offline article and sends its spec link to the syste
     running = app;
     await expect(page.getByLabel("Game title")).toHaveValue("Help");
     await app.evaluate(({ shell }) => {
-      shell.openExternal = async (url) => { Reflect.set(globalThis, "openedSpec", url); };
+      const opened: string[] = [];
+      Reflect.set(globalThis, "openedHelpLinks", opened);
+      shell.openExternal = async (url) => {
+        opened.push(url);
+        if (opened.length === 3) throw new Error("Browser unavailable");
+      };
     });
     const palette = page.getByRole("button", { name: "Command palette", exact: true });
     const search = page.getByLabel("Search commands and files");
+    const opened: string[] = [];
+    const checkHandoff = async (url: string) => {
+      opened.push(url);
+      await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "openedHelpLinks")), {
+        intervals: [100, 250, 500, 1000],
+      }).toEqual(opened);
+    };
     const openArticle = async (name: string, firstLink: string, destination: string) => {
       await palette.press("Enter");
       await expect(search).toBeFocused();
@@ -53,9 +65,7 @@ test("creator Help opens an offline article and sends its spec link to the syste
       await page.keyboard.press("Tab");
       await expect(article.getByRole("link", { name: firstLink })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "openedSpec")), {
-        intervals: [100, 250, 500, 1000],
-      }).toBe(destination);
+      await checkHandoff(destination);
       expect(app.windows()).toHaveLength(1);
       return article;
     };
@@ -65,12 +75,10 @@ test("creator Help opens an offline article and sends its spec link to the syste
     await page.keyboard.press("Escape");
     await expect(article).toBeHidden();
     await expect(palette).toBeFocused();
-    const saving = await openArticle("Saving and external file changes", "known save limitation",
-      "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2207");
-    await app.evaluate(({ shell }) => {
-      shell.openExternal = async () => { throw new Error("Browser unavailable"); };
-    });
-    await page.keyboard.press("Enter");
+    const limitation = "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2207";
+    const saving = await openArticle("Saving and external file changes", "known save limitation", limitation);
+    await saving.getByRole("link", { name: "known save limitation" }).click();
+    await checkHandoff(limitation);
     await expect(page.locator("#host-status")).toHaveText("The Help link could not be opened.");
     await expect(saving.getByRole("alert")).toHaveText("The Help link could not be opened.");
     await page.keyboard.press("Escape");
