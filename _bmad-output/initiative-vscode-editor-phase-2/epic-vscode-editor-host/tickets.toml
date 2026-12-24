@@ -73,3 +73,29 @@ covers = ["CAP-18"]
 after = []
 hitl = false
 risk = "low"
+
+[[entry]]
+id = 7
+tracker_id = "#2652"
+type = "bug"
+title = "Protect character edits in transit when a VS Code view closes"
+description = "A submitted character edit can still be in transit when VS Code closes a clean-looking tab. Retaining hidden views and posting edits without waiting for earlier acknowledgements do not prove delivery before disposal."
+verify = "In the packaged host, hold the acknowledgement and close or destroy the submitting view, including a nonfinal split close. Prove that the submitted values survive save and reopen or the user can prevent loss. Distinguish an undelivered message from an edit the provider has already received."
+covers = ["CAP-18"]
+after = [1]
+hitl = false
+risk = "high"
+references = ["ADR 0049 HOST-4", "ADR 0022 D3.7", "Original evidence and remaining transport boundary: #2652"]
+
+[[entry]]
+id = 8
+tracker_id = "#3477"
+type = "bug"
+title = "Protect typed and staged work in VS Code Save All and Close"
+description = "Native Save All and Close can skip work still held by a custom editor on an otherwise clean document. Keep the shared commit-on-leave rule and distinguish ordinary fields from reviewed proposals."
+verify = "Re-baseline every editor in #3477 against the shipped forms. In the packaged VS Code web client, type or stage on a clean document without blurring or applying. Native Save All must write the intended value or refuse with a reason and no write. Exercise Close with Save, Don't Save and Cancel and verify retained, discarded and persisted values on reopen. Preserve the battle-form exception."
+covers = ["CAP-15", "CAP-18"]
+after = [1]
+hitl = false
+risk = "high"
+references = ["ADR 0049 HOST-4", "ADR 0022 owner amendment 2026-12-23", "Per-editor matrix: #3477"]
