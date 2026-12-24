@@ -390,6 +390,11 @@ Scripts can also move the player with `Send(board, x, y, layer)`.
 
 **Reawakened rule (board arrival movement, #1985).** A successful `send` or edge crossing places the player at rest on the destination board before its entry program runs. Placement cancels the active step and its cooldown, queued moves and waypoints, and pending exit. It clears the previous position, step tracking, and under-tile tracking. A direction still held when free-roam input resumes starts a new step from the arrival position under the [held-direction movement rule](display-input-audio.md#reawakened-held-direction-movement).
 
+<a id="reserve-players"></a>
+**Reawakened rule (#5397): recruiting a companion.** Adding another member to the party does not put a second player at the board entrance. A reserve can fight and have its speed and facing set, but does not draw, block movement, walk or play a stance on the board. Its board location reads as zero. A stance request for a reserve does not wait.
+
+Selecting a reserve places it at the leader's position and layer. The outgoing leader goes into reserve: cancel its queued movement and stance, so scripts waiting for either can continue. Selecting an already placed player does not move the other placed players. Board changes do not deploy reserves.
+
 <a id="item-blocked-entry"></a>
 **Reawakened rule (OWNER, 2026-12-24, #5398): item-blocked entry.** If an item occupies the player's entry spot, place the player nearby so they can walk away. This applies at boot, `send` and accepted board links, after the destination items have loaded but before the camera, trigger suppression and entry program see the placement. It does not change the linked-edge preflight (R-66), saved positions, script moves or ordinary collisions. Leave a clear destination exactly as authored. Only a visible item whose collision base overlaps the player's on the destination layer causes a search; a nearby activation area is not a blocker.
 
