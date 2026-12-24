@@ -56,7 +56,8 @@ async function edit(tab: CharacterProofTab, label: string, value: string): Promi
     field.value = value;
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(() => { field.dispatchEvent(new Event("blur", { bubbles: true })); });
+  // A browser sends "change" first when a box that was typed in is left.
+  await act(() => { field.dispatchEvent(new Event("change", { bubbles: true })); field.dispatchEvent(new Event("blur", { bubbles: true })); });
 }
 
 async function until(done: () => boolean): Promise<void> {
@@ -95,14 +96,6 @@ async function chooseMoveSlot(tab: CharacterProofTab, slot: number): Promise<voi
     select.value = String(slot);
     select.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await settle(act);
-}
-
-async function applyMove(tab: CharacterProofTab, slot: number): Promise<void> {
-  const button = [...tab.element.querySelectorAll<HTMLButtonElement>("button")]
-    .find((candidate) => candidate.getAttribute("aria-label") === `Apply special-move slot ${slot}`);
-  ok(button !== undefined, `special-move slot ${slot} has an apply action`);
-  await act(() => { button.click(); });
   await settle(act);
 }
 
@@ -208,8 +201,13 @@ for (const name of ["VS Code desktop", "VS Code for the Web"]) {
     test("a nonfinal view can close with held acknowledgements and its sibling still saves every accepted edit (#2652)", async () => {
       const proof = host();
       const first = await openReady(proof);
-      const acknowledgements = await holdTwoEdits(first);
+      // A form sends its second box once the first is answered, so only the last edit's answer is held (#5387).
+      await edit(first, "Character name", "Ada Lovelace");
+      await settle(act);
+      const acknowledgements = first.holdEditAcknowledgements();
       try {
+        await edit(first, "Health (HP)", "123");
+        await settle(act);
         const sibling = await openReady(proof);
         equal(input(sibling, "Character name").value, "Ada Lovelace");
         equal(input(sibling, "Health (HP)").value, "123");
@@ -236,16 +234,14 @@ for (const name of ["VS Code desktop", "VS Code for the Web"]) {
         await chooseMoveSlot(first, slot);
         await chooseMoveSlot(sibling, slot);
         await edit(first, "Special-move file", "SpcMove/flare.spc");
-        await applyMove(first, slot);
         await edit(sibling, "Condition variable", "quest_flag");
-        await applyMove(sibling, slot);
         await edit(first, "Minimum level", "9");
-        await applyMove(first, slot);
 
         equal(await moveField(sibling, "condVar"), "quest_flag");
-        equal(await moveField(sibling, "minLevel"), "9");
+        // The first view's second box waits for the answer to its first one (#5387).
         acknowledgements.release();
         await settle(act);
+        equal(await moveField(sibling, "minLevel"), "9");
         equal(await sibling.saveFromWorkbench(), true);
         const written = await proof.disk(PATH);
         ok(written !== null, "the edited character was written");

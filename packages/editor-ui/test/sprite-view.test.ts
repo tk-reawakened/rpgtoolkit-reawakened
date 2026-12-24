@@ -118,10 +118,12 @@ async function input(el: HTMLElement, selector: string, value: string): Promise<
   });
 }
 
-test("settlement waits for an immediately accepted sprite or character edit", { timeout: 1000 }, async () => {
+test("settlement waits for an immediately accepted sprite or character edit", { timeout: 1000 }, async (t) => {
   for (const edit of ["sprite", "character"] as const) {
     const s = await setup("character", `Chrs/${edit}-immediate-settlement.tem`, exampleCharacter());
     const releasePreactScheduling = holdPreactScheduling();
+    // A test that runs out of time never reaches its `finally`. Left held, no later test in this file would draw (#5388).
+    t.after(releasePreactScheduling);
     const pendingEdits = createPendingEdits();
     const apply = s.doc.apply.bind(s.doc);
     const gate = deferred<ApplyResult>();
@@ -1304,4 +1306,81 @@ test("speed and idle delay each go in when their box is left, as one undo step e
   await save();
   deepEqual([...timing(), s.doc.getSnapshot().dirty], [0.5, 5, false], "a save takes text still being typed");
   handle.dispose();
+});
+
+test("each movement timing box gives its own reason and its own Discard (#5386)", async () => {
+  const s = await setup("character", "Chrs/timing-reasons.tem", exampleCharacter());
+  const { handle, graphics } = await showAppearance(s);
+  try {
+    const box = (key: string): HTMLInputElement => graphics.querySelector<HTMLInputElement>(`input[data-draft-field="${key}"]`)!;
+    const reasons = (): (string | null)[] => [...graphics.querySelectorAll(".tkr-sprite-timing [role='alert']")].map((alert) => alert.textContent);
+    await input(graphics, 'input[data-draft-field="speed"]', "0");
+    await input(graphics, 'input[data-draft-field="idleTime"]', "-1");
+    deepEqual(reasons(), ["Speed must be greater than zero.", "Idle delay cannot be negative."]);
+    equal(document.getElementById(box("idleTime").getAttribute("aria-describedby")!)?.textContent, "Idle delay cannot be negative.");
+    await act(() => graphics.querySelector<HTMLButtonElement>(".tkr-sprite-timing .tkr-discard-text")!.click());
+    deepEqual(reasons(), ["Idle delay cannot be negative."], "the other box keeps its text");
+    equal(box("idleTime").value, "-1");
+  } finally {
+    handle.dispose();
+    s.el.remove();
+  }
+});
+
+test("a polygon number left unfinished gives its reason and can be discarded (#5400)", async () => {
+  const s = await setup("character", "Chrs/point-discard.tem", exampleCharacter());
+  const { handle, graphics } = await showAppearance(s);
+  try {
+    const box = (): HTMLInputElement => s.el.querySelector<HTMLInputElement>(`#${[...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X")!.htmlFor}`)!;
+    const stored = box().value;
+    const discard = (): HTMLButtonElement | null => s.el.querySelector(".tkr-discard-text");
+    await act(() => box().focus());
+    await input(s.el, `#${box().id}`, "");
+    equal(discard(), null, "nothing is said while the number is typed");
+    await act(() => box().blur());
+    ok([...s.el.querySelectorAll("[role='alert']")].some((alert) => alert.textContent === "A polygon point needs a whole number."));
+    await act(() => discard()!.click());
+    equal(discard(), null);
+    equal(box().value, stored);
+    equal(document.activeElement, box());
+  } finally {
+    handle.dispose();
+    s.el.remove();
+  }
+});
+
+test("a refused animation file and a blank stance name give their reason and Discard when left (#5400)", async () => {
+  const s = await setup("character", "Chrs/file-discard.tem", exampleCharacter());
+  const { handle } = await showAppearance(s);
+  const discard = (): HTMLButtonElement | null => s.el.querySelector(".tkr-discard-text");
+  const alerts = (): (string | null)[] => [...s.el.querySelectorAll("[role='alert']")].map((alert) => alert.textContent);
+  const leave = async (selector: string, text: string): Promise<HTMLInputElement> => {
+    const box = (): HTMLInputElement => s.el.querySelector<HTMLInputElement>(selector)!;
+    await act(() => box().focus());
+    await input(s.el, selector, text);
+    await act(() => box().blur());
+    return box();
+  };
+  try {
+    const file = 'input[aria-label="South animation file"]';
+    const stored = s.el.querySelector<HTMLInputElement>(file)!.value;
+    await leave(file, "\u2603 bad");
+    equal(alerts().length, 1);
+    await leave(file, "\u2603 worse");
+    equal(alerts().length, 1, "refused again in the same words");
+    await act(() => discard()!.click());
+    equal(s.el.querySelector<HTMLInputElement>(file)!.value, stored);
+    equal(discard(), null);
+    const added = await s.doc.apply({ type: "add-custom-stance", name: "Wave", file: "" });
+    ok(added.ok);
+    await act(() => [...s.el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.startsWith("Custom"))?.click());
+    const name = [...s.el.querySelectorAll<HTMLInputElement>("input")].find((box) => box.value === "Wave")!;
+    await leave(`#${name.id}`, "");
+    deepEqual(alerts(), ["Enter a stance name."]);
+    await act(() => discard()!.click());
+    equal(s.el.querySelector<HTMLInputElement>(`#${name.id}`)!.value, "Wave");
+  } finally {
+    handle.dispose();
+    s.el.remove();
+  }
 });

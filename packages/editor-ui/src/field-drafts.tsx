@@ -1,7 +1,7 @@
 import { typedBack, typedTextTaken } from "./field-undo.ts";
-import { createEditTracker, defineCommands, type PendingEdits } from "@tk-reawakened/editor-model";
+import { createEditTracker, createPendingEdits, defineCommands, type PendingEdits } from "@tk-reawakened/editor-model";
 import type { JSX } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandProvider, useEditorCommands } from "./command-scope.tsx";
 
 /**
@@ -46,6 +46,20 @@ export function onFieldDrafts(pendingEdits: PendingEdits, heard: () => void): ()
   const all = listeners.get(pendingEdits) ?? new Set<() => void>();
   listeners.set(pendingEdits, all.add(heard));
   return () => { all.delete(heard); };
+}
+
+/**
+ * Take a "Not saved" line away once the text it speaks of changes: it answered a save asked for before that. `clear` is
+ * given to the message's own setter, so another message in the same line stays.
+ */
+export function useNotSavedLine(pendingEdits: PendingEdits, setMessage: (update: (message: string | null) => string | null) => void): void {
+  useEffect(() => onFieldDrafts(pendingEdits, () => setMessage((message) => message?.startsWith("Not saved: ") === true ? null : message)), [pendingEdits]);
+}
+
+/** The host's registry, or the form's own when it is mounted without one, so its boxes follow the rule either way. */
+export function useOwnPendingEdits(given: PendingEdits | undefined): PendingEdits {
+  const own = useRef<PendingEdits | null>(null);
+  return given ?? (own.current ??= createPendingEdits());
 }
 
 /** The forms of a document whose fields must wait, with what to run once they need not. */
@@ -94,6 +108,8 @@ export interface FieldDrafts<Values extends object> {
    * field holding several values (a list) still has to say once its bad part is gone; it goes in at once.
    */
   discard(fields: readonly (keyof Values)[], then?: () => void, keep?: Partial<Values>): void;
+  /** Drop the drafts of fields that are no longer there. Unlike a discard, it leaves the box being typed in alone. */
+  forget(fields: readonly (keyof Values)[]): void;
   /** Put these on the element around the form's fields. */
   readonly events: {
     readonly onInputCapture: (event: Event) => void;
@@ -121,6 +137,12 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const refused = useRef<(FieldDraftRefusal<Values> & { readonly values: Partial<Values> }) | null>(null);
   /** The box being typed in: the target of the last input event, until its change event. */
   const typingIn = useRef<EventTarget | null>(null);
+  /** The field that box stages. */
+  const typingField = useRef<keyof Values | null>(null);
+  /** What this field's draft was when typing in the box began: absent before the first staged text, then wrapped. */
+  const arrivedWith = useRef<{ readonly draft: unknown } | null>(null);
+  /** The text now coming in is what the box held on arrival. */
+  const broughtBack = useRef(false);
   const afterDiscard = useRef<(() => void) | null>(null);
 
   const sendWaiting = useRef((): void => { if (typingIn.current === null) commitNow.current(); });
@@ -134,6 +156,13 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const keep = (test: (field: keyof Values, value: unknown) => boolean): Partial<Values> =>
     Object.fromEntries(Object.entries(latest.current).filter(([field, value]) => test(field as keyof Values, value))) as Partial<Values>;
   const holds = (): boolean => Object.keys(rulesNow.current.changed(latest.current)).length > 0;
+  /** Everything held could go in, were the form not shut. */
+  const waitsForForm = (): boolean => {
+    const { changed, storable, readOnly } = rulesNow.current;
+    const held = changed(latest.current);
+    return readOnly && Object.keys(held).length > 0 && Object.keys(storable(held)).length === Object.keys(held).length
+      && Object.keys(stillRefused()).length === 0;
+  };
   /** The values the document refused that are drafts yet, just as it refused them. */
   const stillRefused = (): Partial<Values> => keep((field, value) => refused.current !== null && field in refused.current.values && refused.current.values[field] === value);
   const refuse = (message: string, sent: Partial<Values>): void => {
@@ -170,7 +199,9 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     // A refused value is tried again when it is typed again or a save asks, never beside another field's value: that
     // one would be refused with it.
     const before = stillRefused();
-    const fresh = Object.fromEntries(Object.entries(takeable).filter(([field]) => !(field in before))) as Partial<Values>;
+    // An answer can arrive while another box is typed in. Only a save takes that box's text before it is left.
+    const open = !retry && typingIn.current !== null && typingIn.current === document.activeElement ? typingField.current : null;
+    const fresh = Object.fromEntries(Object.entries(takeable).filter(([field]) => !(field in before) && field !== open)) as Partial<Values>;
     const sent = Object.keys(fresh).length === 0 && retry ? takeable : fresh;
     if (retry && sent === fresh && Object.keys(before).length > 0) { again.current = true; retrying.current = true; }
     if (Object.keys(sent).length === 0) return;
@@ -214,13 +245,23 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     // Asked once `idle` has sent everything the document can take, so what is left is what it cannot.
     refusal: (reason) => {
       if ((reason !== "explicit" && reason !== "guard" && reason !== "package-preflight") || !holds()) return null;
+      if (waitsForForm()) return "the editor is busy with an earlier change or save; try again in a moment";
       return reason !== "package-preflight" && refused.current !== null ? refused.current.message : rulesNow.current.refusals[reason];
     },
     idle: async (reason) => {
       // Ctrl+S keeps focus in the box, so text still being typed goes in before a save, autosave, save guard or package
       // check reads the document. A query or a revert sends nothing.
-      if (reason === "explicit" || reason === "autosave" || reason === "guard" || reason === "package-preflight") commit(true);
+      const takes = reason === "explicit" || reason === "autosave" || reason === "guard" || reason === "package-preflight";
+      if (takes) commit(true);
       await submitted.current.idle(reason);
+      // A form can be shut while the document answers another edit. Its text is only late, not wrong, so wait for that
+      // answer, and for the form to be drawn open again.
+      if (takes && waitsForForm() && rulesNow.current.pendingEdits.busy()) {
+        while (rulesNow.current.pendingEdits.busy()) await new Promise((resolve) => setTimeout(resolve, 5));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        commit(true);
+        await submitted.current.idle(reason);
+      }
       if (reason !== "revert") return;
       publish({});
       accept();
@@ -246,24 +287,39 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     drafts,
     refusal,
     stage: (field, value) => {
+      if (typingIn.current !== null) typingField.current = field;
+      arrivedWith.current ??= { draft: latest.current[field] };
+      const back = broughtBack.current;
+      broughtBack.current = false;
+      // The box had nothing of its own on arrival, so it has nothing now. Sent, its old text would replace a change the
+      // document has had from elsewhere since.
+      if (back && arrivedWith.current.draft === undefined) { publish(keep((other) => other !== field)); return; }
       if (refused.current !== null && field in refused.current.values) {
         const { [field]: _again, ...values } = refused.current.values;
         refused.current = { ...refused.current, values: values as Partial<Values> };
       }
       publish({ ...latest.current, [field]: value });
     },
-    choose: () => { typingIn.current = null; },
+    choose: () => { typingIn.current = null; broughtBack.current = false; },
     discard: (fields, then, kept = {}) => {
       typingIn.current = null;
       afterDiscard.current = then ?? null;
       accept();
       publish({ ...keep((field) => !fields.includes(field)), ...kept });
     },
+    forget: (fields) => {
+      publish(keep((field) => !fields.includes(field)));
+      if (refused.current !== null && !refused.current.fields.some((field) => field in latest.current)) accept();
+    },
     events: {
       // Capture phase: a browser runs the re-render, and with it the check above, between the field's own listener and a
       // bubbling one, so the box must be marked before the field stages its text.
       // Text brought back to its start is no draft to keep: it would stay on top of what a document Undo does next.
-      onInputCapture: (event) => { typingIn.current = typedBack(event.target) ? null : event.target; },
+      onInputCapture: (event) => {
+        if (typingIn.current !== event.target) arrivedWith.current = null;
+        broughtBack.current = typedBack(event.target);
+        typingIn.current = broughtBack.current ? null : event.target;
+      },
       onChange: () => { typingIn.current = null; commit(); },
       // A browser sends no change event for text typed back to what its box held on arrival, and the document may hold
       // something else by then.

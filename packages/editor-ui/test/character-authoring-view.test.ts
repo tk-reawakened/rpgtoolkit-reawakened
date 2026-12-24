@@ -60,7 +60,14 @@ async function editInput(el: HTMLElement, label: string, value: string): Promise
     input.value = value;
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(() => { input.dispatchEvent(new Event("blur", { bubbles: true })); });
+  await act(() => { input.dispatchEvent(new Event("change", { bubbles: true })); });
+  await settle();
+}
+
+/** What the box says is wrong with its text. */
+function reason(el: HTMLElement, label: string): string {
+  const id = el.querySelector(`input[aria-label="${label}"]`)?.getAttribute("aria-describedby") ?? "";
+  return el.querySelector(`[id="${id}"]`)?.textContent ?? "";
 }
 
 async function clickButton(el: HTMLElement, label: string): Promise<void> {
@@ -140,10 +147,7 @@ test("character authoring edits bindings, starting stats, picture, move conditio
     await editInput(setupView.el, "Minimum level", "9");
     await editInput(setupView.el, "Condition variable", "Quest[meteor]!");
     await editInput(setupView.el, "Required variable value", "ready");
-    const saveMove = [...setupView.el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Apply special-move slot 12");
-    ok(saveMove);
-    await act(() => saveMove.click());
-    await settle();
+    equal([...setupView.el.querySelectorAll("button")].some((button) => button.textContent?.startsWith("Apply")), false, "every box goes in when it is left");
 
     const bodySlot = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Head body slot used"]');
     ok(bodySlot);
@@ -216,8 +220,6 @@ test("project asset pickers leave cancelled references unchanged; a host without
     await clickButton(setupView.el, "Choose special-move file…");
     await settle();
     equal(setupView.el.querySelector<HTMLInputElement>('input[aria-label="Special-move file"]')?.value, "meteor.spc");
-    await clickButton(setupView.el, "Apply special-move slot 12");
-    await settle();
     equal(setupView.doc.getSnapshot().character?.specialMoves[12]?.file, "meteor.spc");
 
     // Both linked references are real commands (#2609). A host without an opener disables them and says why in the
@@ -280,8 +282,6 @@ test("the character's linked level-up program and special-move file open through
       slot.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await editInput(setupView.el, "Special-move file", "meteor.spc");
-    await clickButton(setupView.el, "Apply special-move slot 12");
-    await settle();
     await clickButton(setupView.el, "Open special-move file");
     await settle();
     deepEqual(opened, ["Prg/levelup.prg", "SpcMove/meteor.spc"], "the selected slot's special-move file opens");
@@ -331,6 +331,7 @@ test("a delayed acknowledgement preserves a newer character draft and distinct f
     await act(() => {
       const name = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Character name"]');
       ok(name);
+      name.focus();
       name.value = "Newer draft";
       name.dispatchEvent(new Event("input", { bubbles: true }));
     });
@@ -344,7 +345,7 @@ test("a delayed acknowledgement preserves a newer character draft and distinct f
     setupView.doc.apply = (command: SpriteCommand): ApplyResult | Promise<ApplyResult> => Promise.resolve(originalApply(command));
     await editInput(setupView.el, "Health (HP)", "123");
     await settle();
-    equal(setupView.doc.getSnapshot().character?.name, "First name");
+    equal(setupView.doc.getSnapshot().character?.name, "Newer draft", "the name went in when its box was left for the next one");
     equal(setupView.doc.getSnapshot().character?.stats.hp, 123);
   } finally {
     setupView.unmount();
@@ -352,7 +353,7 @@ test("a delayed acknowledgement preserves a newer character draft and distinct f
   }
 });
 
-test("special-move edits submitted before acknowledgements compose independently edited fields", async () => {
+test("special-move boxes left before acknowledgements compose independently edited fields", async () => {
   const setupView = await setup();
   try {
     const initialMove = setupView.doc.getSnapshot().character?.specialMoves[12];
@@ -371,18 +372,9 @@ test("special-move edits submitted before acknowledgements compose independently
       slot.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await editInput(setupView.el, "Special-move file", "meteor.spc");
-    const save = (): void => {
-      const button = [...setupView.el.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent === "Apply special-move slot 12");
-      if (button === undefined) throw new Error("special-move save button was not rendered");
-      button.click();
-    };
-    await act(save);
-    await settle();
     equal(acknowledgements.length, 1);
-
     await editInput(setupView.el, "Condition variable", "Quest[meteor]!");
-    await act(save);
-    equal(acknowledgements.length, 2, "the second accepted move command is submitted without waiting for the first acknowledgement");
+    equal(acknowledgements.length, 1, "the second box waits for the first one's answer");
     const first = acknowledgements.shift();
     if (first === undefined) throw new Error("the first move command is not waiting for acknowledgement");
     await act(() => first());
@@ -403,7 +395,7 @@ test("special-move edits submitted before acknowledgements compose independently
   }
 });
 
-test("discrete controls submit every latest choice while earlier acknowledgements are held", async () => {
+test("discrete controls end on the latest choice while earlier acknowledgements are held", async () => {
   const setupView = await setup();
   try {
     const initial = setupView.doc.getSnapshot().character;
@@ -446,12 +438,9 @@ test("discrete controls submit every latest choice while earlier acknowledgement
     await changeSelect("Level-up type", levelTypeFirst);
     await changeSelect("Level-up type", initialLevelUpType);
     await settle();
-    equal(acknowledgements.length, 6, "all accepted discrete commands reached the document while acknowledgements were held");
-
-    for (let index = 0; index < 6; index += 1) {
-      const acknowledge = acknowledgements.shift();
-      if (acknowledge === undefined) throw new Error(`discrete command ${index + 1} was not waiting for acknowledgement`);
-      await act(() => acknowledge());
+    for (let answered = 0; acknowledgements.length > 0; answered += 1) {
+      ok(answered < 10, "the choices come to rest");
+      await act(() => acknowledgements.shift()!());
       await settle();
     }
     equal(setupView.doc.getSnapshot().character?.hasSpecialMoves, initialMovesEnabled);
@@ -494,18 +483,9 @@ test("conflict reload clears character drafts and invalidates in-flight characte
       slot.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await editInput(setupView.el, "Special-move file", "stale.spc");
-    const saveMove = (): void => {
-      const button = [...setupView.el.querySelectorAll<HTMLButtonElement>("button")].find((candidate) => candidate.textContent === "Apply special-move slot 12");
-      if (button === undefined) throw new Error("special-move save button was not rendered");
-      button.click();
-    };
-    await act(saveMove);
-    await settle();
     await editInput(setupView.el, "Condition variable", "stale-condition");
-    await act(saveMove);
 
     equal(setupView.doc.getSnapshot().character?.specialMoves[12]?.file, "stale.spc");
-    equal(setupView.doc.getSnapshot().character?.specialMoves[12]?.condVar, "stale-condition");
     equal(await setupView.writeExternalAndCheck(externalBytes), "conflict");
     await act(async () => {
       const result = await setupView.doc.resolveConflict("reload");
@@ -534,7 +514,7 @@ test("numeric fields reject values outside their on-disk integer widths before a
     await settle();
     equal(standard.doc.getSnapshot().character?.stats.hp, initialHp);
     equal(standard.doc.getSnapshot().edits.length, 0);
-    ok(standard.el.querySelector('[aria-label="Character edit status"]')?.textContent?.includes("whole number"));
+    ok(reason(standard.el, "Health (HP)").includes("whole number"));
   } finally {
     standard.unmount();
     standard.el.remove();
@@ -548,7 +528,7 @@ test("numeric fields reject values outside their on-disk integer widths before a
     await settle();
     equal(minorThree.doc.getSnapshot().character?.firstLevelExp, firstLevelExp);
     equal(minorThree.doc.getSnapshot().edits.length, 0);
-    ok(minorThree.el.querySelector('[aria-label="Character edit status"]')?.textContent?.includes("0 to 127"));
+    ok(reason(minorThree.el, "Experience for first level-up").includes("0 to 127"));
   } finally {
     minorThree.unmount();
     minorThree.el.remove();
@@ -575,7 +555,7 @@ test("runtime progression ranges reject negative stat and growth edits", async (
       equal(input.min, "0");
       await editInput(setupView.el, label, "-1");
       await settle();
-      ok(setupView.el.querySelector('[aria-label="Character edit status"]')?.textContent?.includes("0 to"));
+      ok(reason(setupView.el, label).includes("0 to"));
       equal(setupView.doc.getSnapshot().edits.length, 0);
     }
   } finally {
@@ -655,13 +635,14 @@ test("explicit settlement applies valid special-move slot drafts", async () => {
   const setupView = await setup(exampleCharacter(), { pendingEdits });
   try {
     const slot = setupView.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]');
-    const file = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Special-move file"]');
-    const minimum = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Minimum level"]');
-    ok(slot); ok(file); ok(minimum);
+    ok(slot);
     await act(() => {
       slot.value = "12";
       slot.dispatchEvent(new Event("change", { bubbles: true }));
     });
+    const file = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Special-move file"]');
+    const minimum = setupView.el.querySelector<HTMLInputElement>('input[aria-label="Minimum level"]');
+    ok(file); ok(minimum);
     await act(() => {
       file.focus();
       file.value = "meteor.spc";
@@ -722,21 +703,21 @@ test("a save waits for every submitted character edit while acknowledgements are
     await editInput(setupView.el, "Character name", "Ada Lovelace");
     await editInput(setupView.el, "Health (HP)", "123");
     await settle();
-    // Both commands were handed to the document at acceptance; the page is still waiting for their acknowledgements.
-    equal(held.length, 2);
+    // The first is with the document; the second goes once it is answered, and the save waits for both.
+    equal(held.length, 1, "one edit waits at a time");
     equal(pendingEdits.busy(), true);
     equal(setupView.doc.getSnapshot().character?.stats.hp === 123, false, "the held mock has not completed the second command");
 
     let settled = false;
     const waiting = pendingEdits.settle().then(() => { settled = true; });
     await settle();
-    equal(settled, false, "a save that ran now would not have completed both edit requests");
+    equal(settled, false, "a save that ran now would leave both edits out");
 
     const first = held.shift();
     if (first === undefined) throw new Error("the first edit is not waiting");
     await act(() => first());
     await settle();
-    equal(settled, false, "the second acknowledgement is still held");
+    equal(settled, false, "the second edit is still unanswered");
     equal(held.length, 1);
     const second = held.shift();
     if (second === undefined) throw new Error("the second edit was not submitted");
@@ -883,7 +864,7 @@ test("configured moves keep their stored slot numbers, and adding or removing a 
   }
 });
 
-test("an invalid move number is identified beside its field and nothing in that slot is written", async () => {
+test("an invalid move number is identified beside its field and never written, and the slot's other boxes go in", async () => {
   const view = await setup();
   try {
     const slot = view.el.querySelector<HTMLSelectElement>('select[aria-label="Special-move slot"]');
@@ -899,14 +880,11 @@ test("an invalid move number is identified beside its field and nothing in that 
     equal(experience.getAttribute("aria-invalid"), "true");
     ok(experience.getAttribute("aria-describedby"));
     ok([...view.el.querySelectorAll(".tkr-field-error")].some((error) => error.textContent?.includes("whole number")));
-    await clickButton(view.el, "Apply special-move slot 12");
-    await settle();
-    equal(view.doc.getSnapshot().character?.specialMoves[12]?.file, "", "the invalid slot is not partially written");
+    equal(view.doc.getSnapshot().character?.specialMoves[12]?.file, "meteor.spc");
+    equal(view.doc.getSnapshot().character?.specialMoves[12]?.minExp, 0, "the wrong number is not written");
 
     await editInput(view.el, "Minimum experience", "900");
     equal(experience.getAttribute("aria-invalid"), null, "the message clears when the field is valid again");
-    await clickButton(view.el, "Apply special-move slot 12");
-    await settle();
     deepEqual(view.doc.getSnapshot().character?.specialMoves[12], {
       file: "meteor.spc", minExp: 900, minLevel: 0, condVar: "", condValue: "",
     });
@@ -929,19 +907,19 @@ test("an invalid move number is identified beside its field and nothing in that 
   }
 });
 
-test("a typed move file is told apart from the applied one that Open follows (#5264)", async () => {
-  const opened: string[] = [];
-  const view = await setup(exampleCharacter(), { open: async (path) => { opened.push(path); return null; } });
+test("a move file still being typed is told apart from the current one that Open follows (#5264)", async () => {
+  const view = await setup();
   try {
     const note = (): string | null | undefined => view.el.querySelector(".tkr-character-move-applied")?.textContent;
-    equal(note(), undefined, "nothing to tell apart while the field shows the applied file");
-    await editInput(view.el, "Special-move file", "draft.spc");
-    equal(note(), "Opens applied file: fireball.spc");
-    await clickButton(view.el, "Open special-move file");
+    const file = view.el.querySelector<HTMLInputElement>('input[aria-label="Special-move file"]')!;
+    equal(note(), undefined, "nothing to tell apart while the box shows the current file");
+    await act(() => { file.focus(); file.value = "draft.spc"; file.dispatchEvent(new Event("input", { bubbles: true })); });
+    equal(note(), "Opens the current file: fireball.spc");
+    equal(view.doc.getSnapshot().character?.specialMoves[1]?.file, "fireball.spc", "typing alone changes nothing");
+    await act(() => { file.dispatchEvent(new Event("change", { bubbles: true })); });
     await settle();
-    deepEqual(opened, ["SpcMove/fireball.spc"]);
-    equal(view.el.querySelector<HTMLInputElement>('input[aria-label="Special-move file"]')?.value, "draft.spc", "the draft is kept");
-    equal(view.doc.getSnapshot().character?.specialMoves[1]?.file, "fireball.spc", "and not applied");
+    equal(note(), undefined);
+    equal(view.doc.getSnapshot().character?.specialMoves[1]?.file, "draft.spc", "leaving the box puts it in");
   } finally {
     view.unmount();
     view.el.remove();
@@ -1032,7 +1010,7 @@ test("equipment groups position eligibility and accessory names, and every edit 
     ]);
     const moves = commandScopeRegistry(view.el.querySelector(".tkr-character-moves")!);
     deepEqual(moves?.getCommands().map((command) => command.id).sort(), [
-      "character.applyMove", "character.chooseMoveFile", "character.openMoveFile", "character.removeMove",
+      "character.chooseMoveFile", "character.openMoveFile", "character.removeMove",
     ]);
   } finally {
     view.unmount();

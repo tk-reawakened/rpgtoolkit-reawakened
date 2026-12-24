@@ -86,7 +86,7 @@ interface Show {
   readonly pickAsset?: VisualAssetPicker;
 }
 
-function show(s: Setup, options: Show = {}) {
+function show(s: Setup, options: Show = {}, tabShowsState = false) {
   const view: ProgramViewDocument = options.document ?? (options.history === false
     ? { kind: s.doc.kind, identity: s.doc.identity, getSnapshot: () => s.doc.getSnapshot(), subscribe: (l) => s.doc.subscribe(l), apply: (c) => s.doc.apply(c), save: () => s.doc.save(), resolveConflict: (c) => s.doc.resolveConflict(c) }
     : { kind: s.doc.kind, identity: s.doc.identity, getSnapshot: () => s.doc.getSnapshot(), subscribe: (l) => s.doc.subscribe(l), apply: (c) => s.doc.apply(c), save: () => s.doc.save(), resolveConflict: (c) => s.doc.resolveConflict(c), undo: () => s.doc.undo(), redo: () => s.doc.redo() });
@@ -96,6 +96,7 @@ function show(s: Setup, options: Show = {}) {
       document: view,
       services: s.host,
       pendingEdits: s.pending,
+      tabShowsState,
       codeEditor: {
         ...(options.createSurface === undefined ? {} : { createSurface: options.createSurface }),
         ...(options.project === undefined ? {} : { project: options.project }),
@@ -1087,6 +1088,13 @@ const ariaButton = (el: HTMLElement, label: string): HTMLButtonElement => {
 const fill = async (input: HTMLInputElement, value: string): Promise<void> => {
   await act(() => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); });
 };
+/** Type in a box and leave it, as Tab or a click elsewhere does. */
+const enter = async (input: HTMLInputElement, value: string): Promise<void> => {
+  await act(() => input.focus());
+  await fill(input, value);
+  await act(() => { input.dispatchEvent(new Event("change", { bubbles: true })); input.blur(); });
+  await settled();
+};
 const choose = async (el: HTMLElement, label: string, value: string): Promise<void> => {
   const select = [...el.querySelectorAll("label")].find((candidate) => candidate.textContent?.trim().startsWith(label))?.querySelector("select");
   if (select === null || select === undefined) throw new Error(`no select "${label}"`);
@@ -1106,9 +1114,7 @@ test("the visual pane adds a typed command from its category, edits typed fields
   await act(() => named(s.el, "Add command").click());
   await settled();
   equal(textOf(s), '// note\ngiveitem("potion.itm")\n');
-  await fill(labelled(s.el, "Item file"), "elixir.itm");
-  await act(() => named(s.el, "Apply Give item").click());
-  await settled();
+  await enter(labelled(s.el, "Item file"), "elixir.itm");
   equal(textOf(s), '// note\ngiveitem("elixir.itm")\n');
   match(s.el.querySelector(".tkr-visual-code")?.textContent ?? "", /giveitem\("elixir\.itm"\)/);
   await undo(s);
@@ -1124,9 +1130,7 @@ test("a typed field the command cannot take is refused with its unit and range, 
   await act(() => named(s.el, "Visual events").click());
   const x = labelled(s.el, "X");
   match(x.closest(".tkr-visual-field")?.textContent ?? "", /font-size cells, the first cell is 1, at least 1/);
-  await fill(x, "0");
-  await act(() => named(s.el, "Apply Draw text").click());
-  await settled();
+  await enter(x, "0");
   match(alerts(s.el).join(" "), /X must be at least 1/);
   equal(textOf(s), 'text(2, 3, "HP")\n');
   equal(s.doc.getSnapshot().canUndo, false);
@@ -1144,16 +1148,14 @@ test("keyboard nudges and numeric placement edit the card's own coordinates, one
   await key(item(), { key: "ArrowDown", shiftKey: true });
   await settled();
   equal(textOf(s), '// keep\ntext(3, 13, "HP")\n');
-  await fill(labelled(s.el, "Placed X"), "7");
-  await fill(labelled(s.el, "Placed Y"), "9");
-  await act(() => named(s.el, "Apply placement").click());
-  await settled();
+  await enter(labelled(s.el, "Placed X"), "7");
+  await enter(labelled(s.el, "Placed Y"), "9");
   equal(textOf(s), '// keep\ntext(7, 9, "HP")\n');
-  await fill(labelled(s.el, "Placed X"), "0");
-  await act(() => named(s.el, "Apply placement").click());
-  await settled();
+  await enter(labelled(s.el, "Placed X"), "0");
   match(alerts(s.el).join(" "), /X must be at least 1/);
   equal(textOf(s), '// keep\ntext(7, 9, "HP")\n');
+  await undo(s);
+  equal(textOf(s), '// keep\ntext(7, 13, "HP")\n', "each box is one undo step");
   await undo(s);
   equal(textOf(s), '// keep\ntext(3, 13, "HP")\n');
   await undo(s);
@@ -1354,7 +1356,7 @@ test("a deleted card's draft is not inherited by an identical neighbour", async 
   show(s);
   await act(() => named(s.el, "Visual events").click());
   const messages = () => [...s.el.querySelectorAll<HTMLInputElement>('.tkr-visual-events input[type="text"]')].filter((input) => input.closest("fieldset")?.querySelector("legend")?.textContent === "Show message");
-  await fill(messages()[0]!, "Never applied");
+  await enter(messages()[0]!, 'Never "applied"');
   await act(() => s.el.querySelectorAll<HTMLButtonElement>('button[data-editor-command-id^="program.visual.removeEvent"]')[0]!.click());
   await settled();
   equal(textOf(s), pair, "the first sequence was removed");
@@ -1366,10 +1368,8 @@ test("a blank placement coordinate is refused instead of reading as zero", async
   const s = await setup({ content: 'pixeltext(40, 50, "B")\n' });
   show(s);
   await act(() => named(s.el, "Visual events").click());
-  await fill(labelled(s.el, "Placed X"), "");
-  await act(() => named(s.el, "Apply placement").click());
-  await settled();
-  match(alerts(s.el).join(" "), /X must be a number/);
+  await enter(labelled(s.el, "Placed X"), "");
+  match(alerts(s.el).join(" "), /Enter a number/);
   equal(textOf(s), 'pixeltext(40, 50, "B")\n', "an empty field never places the command at zero");
 });
 
@@ -1414,13 +1414,9 @@ test("a simple condition edits its header and shows its body as read-only source
   show(s);
   await act(() => named(s.el, "Visual events").click());
   match(s.el.querySelector('pre[aria-label="Code inside the condition"]')?.textContent ?? "", /mwin\("rich"\)/);
-  await fill(labelled(s.el, "Condition"), "gold >= 20");
-  await act(() => named(s.el, "Apply condition").click());
-  await settled();
+  await enter(labelled(s.el, "Condition"), "gold >= 20");
   equal(textOf(s), 'if (gold >= 20) {\n  mwin("rich")\n}\n');
-  await fill(labelled(s.el, "Condition"), "gold >= 20 && x");
-  await act(() => named(s.el, "Apply condition").click());
-  await settled();
+  await enter(labelled(s.el, "Condition"), "gold >= 20 && x");
   match(alerts(s.el).join(" "), /simple comparison/);
   equal(textOf(s), 'if (gold >= 20) {\n  mwin("rich")\n}\n');
 });
@@ -1434,13 +1430,81 @@ test("a typed asset field offers the shared picker when the host has one and kee
   await settled();
   equal(labelled(s.el, "Bitmap file").value, "sub\\new.png");
   equal(requests[0]!.kind, "bitmaps");
-  await act(() => named(s.el, "Apply Draw bitmap").click());
-  await settled();
   equal(textOf(s), 'bitmap("sub\\new.png")\n');
   await act(() => named(s.el, "Choose…").click());
   await settled();
   equal(labelled(s.el, "Bitmap file").value, "sub\\new.png");
   equal(requests.length, 2);
+});
+
+test("typing shows as unsaved at once where the tab only knows the document (#5386)", async () => {
+  const s = await setup();
+  show(s, {}, true);
+  equal(stateOf(s.el), "");
+  await type(s.el, "x = 9\n");
+  equal(s.doc.getSnapshot().dirty, false, "the typing is not in the document yet");
+  match(stateOf(s.el), /Unsaved changes/);
+});
+
+const twoCards = 'text(2, 3, "A")\nmwin("Hello")\nwait()\nmwincls()\n';
+
+test("a card's box goes into the program when it is left and keeps the keyboard, and a card button pressed next still acts (#5401)", async () => {
+  const s = await setup({ content: twoCards });
+  show(s);
+  await act(() => named(s.el, "Visual events").click());
+  const message = labelled(s.el, "Message");
+  await act(() => message.focus());
+  await fill(message, "Longer than before");
+  equal(textOf(s), twoCards, "nothing goes in while the box is typed in");
+  match(stateOf(s.el), /Unsaved changes/, "but it counts as unsaved at once (#5386)");
+  // Enter sends the change event and leaves the keyboard in the box.
+  await act(() => { message.dispatchEvent(new Event("change", { bubbles: true })); });
+  await settled();
+  equal(textOf(s), twoCards.replace("Hello", "Longer than before"));
+  equal(labelled(s.el, "Message"), message, "the same box");
+  equal(s.el.ownerDocument.activeElement, message);
+  // A click on a button leaves the box first, so both edits are made from the text before either.
+  const first = labelled(s.el, "Text");
+  await act(() => first.focus());
+  await fill(first, "A much longer line");
+  await act(() => {
+    first.dispatchEvent(new Event("change", { bubbles: true }));
+    first.blur();
+    named(s.el, "Remove Show message").click();
+  });
+  await settled();
+  await settled();
+  equal(textOf(s), 'text(2, 3, "A much longer line")\n');
+  deepEqual(alerts(s.el), []);
+});
+
+test("a save takes the card's box still being typed in, and stops on text the program cannot hold (#5401)", async () => {
+  const s = await setup({ content: twoCards });
+  show(s);
+  await act(() => named(s.el, "Visual events").click());
+  const saved = (): string => new TextDecoder("latin1").decode(s.host.bytesOf(PATH)!);
+  const save = async (): Promise<void> => { await act(() => named(s.el, "Save").click()); await settled(); await settled(); };
+  const message = labelled(s.el, "Message");
+  await act(() => message.focus());
+  await fill(message, "Typed");
+  await save();
+  equal(saved(), twoCards.replace("Hello", "Typed"));
+  await enter(message, 'Say "hi"');
+  await enter(labelled(s.el, "Text"), "Fine");
+  await save();
+  equal(saved(), twoCards.replace("Hello", "Typed"), "a save never leaves typed text out");
+  ok(alerts(s.el).includes("Not saved: Message of Show message on line 2 holds a value the file cannot store; correct it or discard it"), alerts(s.el).join(" | "));
+  // Hiding the pane keeps the text, so the save goes on naming it.
+  await act(() => named(s.el, "Visual events").click());
+  equal(s.el.querySelector<HTMLElement>(".tkr-program-visual-events")?.hidden, true);
+  await act(() => named(s.el, "Visual events").click());
+  equal(labelled(s.el, "Message").value, 'Say "hi"');
+  await act(() => named(s.el, "Discard unapplied text").click());
+  await settled();
+  equal(labelled(s.el, "Message").value, "Typed");
+  deepEqual(alerts(s.el), []);
+  await save();
+  equal(saved(), twoCards.replace("Hello", "Typed").replace('"A"', '"Fine"'));
 });
 
 test("distraction-free mode leaves only the text and an exit; Escape and the button both bring the tools back", async () => {

@@ -177,7 +177,7 @@ test("a character's name and stats are edited, left and returned to, saved and r
   await page.keyboard.type("-");
   await page.keyboard.press("Tab");
   await expect(health).toHaveAttribute("aria-invalid", "true");
-  await expect(health).toHaveAccessibleDescription(/whole number/);
+  await expect(health).toHaveAccessibleDescription(/Enter a number/);
   await health.focus();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("88");
@@ -397,7 +397,7 @@ test("move references work from the keyboard at a narrow width: names, picker, O
   const file = authoring.getByLabel("Special-move file", { exact: true });
   await slot.selectOption("2");
   await file.fill(long);
-  await authoring.getByRole("button", { name: "Apply special-move slot 2", exact: true }).press("Enter");
+  await file.press("Enter"); // goes in at once; there is no Apply step
 
   // The whole name can be read, selected or not: it wraps inside its row and is not cut off.
   const row = authoring.getByRole("button", { name: "Select special-move slot 2", exact: true });
@@ -437,16 +437,17 @@ test("move references work from the keyboard at a narrow width: names, picker, O
   await expect(picker).toHaveCount(0);
   await expect(choose).toBeFocused();
 
-  // Open follows the applied file, says so, and Return comes back to Open with the draft kept.
+  // Open follows the file the character holds, and says so while another is typed. Return comes back to Open.
   await file.fill("heal.spc");
-  await expect(authoring.getByText("Opens applied file: fireball.spc", { exact: true })).toBeVisible();
+  await expect(authoring.getByText("Opens the current file: fireball.spc", { exact: true })).toBeVisible();
+  await file.fill("fireball.spc");
   const open = authoring.getByRole("button", { name: "Open special-move file", exact: true });
   await open.press("Enter");
   await expect(page.locator(".tkr-battle-data-editor:visible")).toBeVisible();
   await expect(page.getByRole("tab", { name: /fireball\.spc/ })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Return to board", exact: true }).press("Enter");
   await expect(open).toBeFocused();
-  await expect(file).toHaveValue("heal.spc");
+  await expect(file).toHaveValue("fireball.spc");
 
   // Two links followed from one character: each Return goes back to the control its own link was opened with (#5302).
   const moveTab = page.getByRole("tab", { name: /fireball\.spc/ });
@@ -527,7 +528,7 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
   await authoring.getByLabel("Special-move slot", { exact: true }).selectOption("2");
   await authoring.getByLabel("Special-move file", { exact: true }).fill("SpcMove/flare.spc");
   await authoring.getByLabel("Minimum experience", { exact: true }).fill("500");
-  await authoring.getByRole("button", { name: "Apply special-move slot 2", exact: true }).click();
+  await authoring.getByLabel("Minimum experience", { exact: true }).press("Enter");
   await expect(moveList).toContainText("Slot 2: flare.spc");
   await expect(authoring.getByRole("status", { name: "Special-move unlock summary" })).toContainText("experience at least 500");
 

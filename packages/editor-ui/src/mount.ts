@@ -355,6 +355,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       doc: document,
       capabilities,
       onEdited,
+      pendingEdits,
       ...(ctx.browser === undefined ? {} : { browser: ctx.browser }),
     });
   } else if (isTileAnimationView(document)) {
@@ -362,6 +363,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       doc: document,
       capabilities,
       onEdited,
+      pendingEdits,
       ...(ctx.browser === undefined ? {} : { browser: ctx.browser }),
     });
   } else if (isFontView(document)) {

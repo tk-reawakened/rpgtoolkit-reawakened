@@ -27,6 +27,7 @@ import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-servi
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
+import { useNotSavedLine } from "./field-drafts.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { reloadReason, saveReason } from "./document-status.tsx";
 
@@ -143,6 +144,7 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
   const [draft, setDraft] = useState<readonly number[] | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [held, setHeld] = useState<string | null>(null);
+  useNotSavedLine(pendingEdits, setHeld);
   const [sample, setSample] = useState(FONT_PREVIEW_SAMPLE);
   const [sizeText, setSizeText] = useState("8");
   const [bold, setBold] = useState(false);
@@ -386,7 +388,7 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
     save: () => {
       setSavePending(true);
       void pendingEdits.settle("explicit").then(async (settled) => {
-        setHeld(settled.ok ? null : settled.message);
+        setHeld(settled.ok ? null : `Not saved: ${settled.message}`);
         if (settled.ok) await doc.save();
       }).catch(() => undefined).finally(() => setSavePending(false));
     },
@@ -672,7 +674,7 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
         {saveState.line({ saving: snapshot.saving || savePending, dirty: snapshot.dirty })}
       </p>
       <CommandButton command="font.save" data-editor-save="true" class="tkr-font-save">Save</CommandButton>
-      {held === null ? null : <p class="tkr-font-error" role="alert">Not saved: {held}</p>}
+      {held === null ? null : <p class="tkr-font-error" role="alert">{held}</p>}
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
         <p class="tkr-font-error" role="alert">{failure.message}</p>
       )}
