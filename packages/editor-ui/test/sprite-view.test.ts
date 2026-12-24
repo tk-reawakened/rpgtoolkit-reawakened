@@ -249,8 +249,8 @@ test("characters and items share accessible stance, filename assignment and nume
     equal(s.doc.getSnapshot().vectorBases?.[1]?.points.length, pointCount + 1, "polygon points can be added with the keyboard-accessible button");
 
     await act(async () => {
-      const save = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Save sprite");
-      if (save === undefined) throw new Error("Save sprite button is missing");
+      const save = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Save");
+      if (save === undefined) throw new Error("Save button is missing");
       save.click();
       await s.doc.save();
     });
@@ -998,7 +998,7 @@ test("base import shares the polygon queue and blocks save until queued edits fi
   if (x === null) throw new Error("activation point X input is missing");
   await act(() => { x.value = "99"; x.dispatchEvent(new Event("input", { bubbles: true })); });
   await act(() => {
-    const saveButton = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Save sprite");
+    const saveButton = [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Save");
     ok(saveButton !== undefined);
     saveButton.click();
   });
@@ -1075,7 +1075,7 @@ test("sprite save waits for queued polygon edits and writes their acknowledged b
   await act(() => { x.value = "-13"; x.dispatchEvent(new Event("input", { bubbles: true })); });
   await firstApply;
   await act(async () => {
-    const saveButton = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Save sprite");
+    const saveButton = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Save");
     ok(saveButton !== undefined);
     saveButton.click();
     await Promise.resolve();

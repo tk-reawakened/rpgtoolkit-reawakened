@@ -38,7 +38,7 @@ async function chooseInSaveWindow(app: ElectronApplication, path: string | null)
 
 async function saveAs(page: Page): Promise<void> {
   await page.keyboard.press("Control+Shift+P");
-  await page.keyboard.type("Save Active Document As");
+  await page.keyboard.type("Save As");
   await page.keyboard.press("Enter");
 }
 // CDP DragData.files produces trusted Chromium file-drop events with real local paths; synthetic DOM drops are ignored.

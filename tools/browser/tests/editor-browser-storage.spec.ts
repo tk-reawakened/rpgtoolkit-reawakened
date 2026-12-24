@@ -41,7 +41,7 @@ test("without a folder picker a project is created, reopened after a reload, dow
   await expect(title).toHaveValue("Storage Quest");
   await title.fill("Kept in the browser");
   await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
 
   await page.reload();

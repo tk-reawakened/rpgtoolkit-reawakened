@@ -627,7 +627,7 @@ test("visual events preserve near-misses, edit only the message, and remove only
   const message = pane.getByRole("textbox", { name: "Message", exact: true });
   await message.fill("Updated");
   await message.press("Enter");
-  const save = () => page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  const save = () => page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => editorText(page)).toContain('mwin("Updated")');
   await save();
   const edited = source.replace('mwin("Original")', 'mwin("Updated")');

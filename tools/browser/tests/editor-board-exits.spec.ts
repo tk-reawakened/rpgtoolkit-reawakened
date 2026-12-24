@@ -164,7 +164,7 @@ test("a recognised interaction exit is edited as fields and its picked arrival a
   const pickedY = await inspector().getByLabel("Exit Y", { exact: true }).inputValue();
   await inspector().getByRole("button", { name: "Apply picked arrival", exact: true }).click();
   await expect(inspector().locator('[data-arrival-picked="true"]')).toHaveCount(0);
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(pane().locator(".tkr-board-state")).toHaveText("All changes saved");
   const saved = readBoard(new BinaryReader(await read(page, OBJECTS_BOARD)));
   if (!saved.ok) throw new Error(saved.error.message);
@@ -174,7 +174,7 @@ test("a recognised interaction exit is edited as fields and its picked arrival a
   // The saved source survives a real close and reopen.
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("menuitem", { name: /Close Tab/i }).click();
   await openFile(page, OBJECTS_BOARD);
   await openInteraction();
   await expect(inspector().getByLabel("Exit X", { exact: true })).toHaveValue(pickedX);

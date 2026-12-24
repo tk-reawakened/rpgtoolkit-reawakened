@@ -34,7 +34,7 @@ interface DestinationCommandContext {
 
 const DESTINATION_COMMANDS = defineCommands<DestinationCommandContext>([
   { id: "tilesetDestination.review", label: "Review destination", description: "Review this project tileset before copying the accepted tile into it.", category: "Edit", enabled: (context) => context.canReview || "Enter a .tst filename and wait for other requests to finish", run: (context) => context.review() },
-  { id: "tilesetDestination.save", label: "Save Tile to Tileset", description: "Copy the accepted tile raster into the explicitly reviewed tileset slot.", category: "Edit", enabled: (context) => context.canSave || "Review a destination and choose a valid tile slot first", run: (context) => context.save() },
+  { id: "tilesetDestination.save", label: "Copy Tile to Tileset", description: "Copy the accepted tile raster into the explicitly reviewed tileset slot.", category: "Edit", enabled: (context) => context.canSave || "Review a destination and choose a valid tile slot first", run: (context) => context.save() },
   { id: "tilesetDestination.cancel", label: "Cancel Tile Destination", description: "Close the destination inspector without changing the destination tileset.", category: "Edit", enabled: (context) => !context.pending || "Wait for the tile copy to finish", run: (context) => context.cancel() },
 ]);
 
@@ -157,7 +157,7 @@ export function TilesetArtDestinationInspector({ id, service, raster, sourceRevi
         onInput={(event) => setSlotText(event.currentTarget.value)} />
       <p id={`${id}-slot-help`}>{destinationCount < 32767 ? `Choose 1–${destinationCount + 1}; ${destinationCount + 1} appends.` : "Tileset is full; choose 1–32,767 to replace a tile."}</p>
       {identityCurrent && validSlot ? <p>{slot <= destinationCount ? `Replace tile ${slot} in ${review.review.path}.` : `Save as tile ${slot} in ${review.review.path}.`}</p> : null}
-      <CommandButton command="tilesetDestination.save" id={`${id}-save`}>Save Tile to Tileset</CommandButton>
+      <CommandButton command="tilesetDestination.save" id={`${id}-save`}>Copy Tile to Tileset</CommandButton>
     </>}
     <CommandButton command="tilesetDestination.cancel">Cancel</CommandButton>
     {stale ? <p class="tkr-tileset-art-error" role="alert">The source tile changed. Review the destination again from the current tile.</p> : busy ? <p role="status">The tile is busy; wait before reviewing or saving this destination.</p> : null}

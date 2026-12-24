@@ -64,7 +64,7 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
   const nextTitle = `Browser host proof ${Date.now()}`;
   await title.fill(nextTitle);
   await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(title).toHaveValue(nextTitle);
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrCspViolations ?? [])).toEqual([]);
@@ -90,7 +90,7 @@ test("Files focus keeps header and keyboard Save on the active document", async 
     return parsed.value.gameTitle;
   };
   const edits = [
-    { value: "Saved from the header", save: () => page.getByRole("button", { name: "Save active editor", exact: true }).click() },
+    { value: "Saved from the header", save: () => page.getByRole("button", { name: "Save", exact: true }).click() },
     { value: "Saved from Files focus", save: () => page.keyboard.press("ControlOrMeta+s") },
   ];
   for (const { value, save } of edits) {
@@ -194,7 +194,7 @@ test("a character's name and stats are edited, left and returned to, saved and r
   };
   await expect.poll(saved).toBe("Keyboard Ada/88");
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("menuitem", { name: /Close Tab/i }).click();
   await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
   await expect(name).toHaveValue("Keyboard Ada");
   await expect(health).toHaveValue("88");
@@ -319,7 +319,7 @@ test("character inspector follows focused view through board and split transitio
   await splitName.fill("Split view Ada");
   await splitName.press("Tab");
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
+  await page.getByRole("menuitem", { name: /Save All/i }).click();
   const savedName = async (): Promise<string> => {
     const bytes = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path: characterPath });
     if (bytes === null) throw new Error("The saved character is missing.");
@@ -362,10 +362,10 @@ test("character inspector follows focused view through board and split transitio
   await name.fill("Primary view Ada");
   await name.press("Tab");
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
+  await page.getByRole("menuitem", { name: /Save All/i }).click();
   await expect.poll(savedName).toBe("Primary view Ada");
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("menuitem", { name: /Close Tab/i }).click();
   await expect(characterTab).toHaveCount(0);
   await characterRow.press("Enter");
   await expect(page.getByRole("region", { name: "Character authoring" }).getByLabel("Character name", { exact: true })).toHaveValue("Primary view Ada");
@@ -552,7 +552,7 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
   await authoring.getByLabel("Accessory 2 slot name", { exact: true }).fill("Charm");
   await authoring.getByLabel("Accessory 2 slot name", { exact: true }).press("Tab");
 
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   const saved = async (): Promise<string> => {
     const bytes = await evaluateStoredRead(page, async () => {
       const root = (window as ProofWindow).__tkrTestFolder!;
@@ -581,7 +581,7 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("menuitem", { name: /Close Tab/i }).click();
   await page.getByRole("treeitem", { name: /^ada\.tem, character editor/ }).press("Enter");
   await sections.getByRole("tab", { name: "Moves" }).click();
   await expect(moveList).toContainText("Slot 2: flare.spc");
@@ -655,10 +655,10 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await sections.getByRole("tab", { name: "Moves" }).click();
   await expect(authoring.getByRole("button", { name: "Open special-move file", exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
+  await page.getByRole("menuitem", { name: /Save All/i }).click();
   await expect(page.locator("#host-status")).toContainText("Saved 1 file.");
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("menuitem", { name: /Close Tab/i }).click();
   await character.dblclick();
   await expect(sections.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
   await expect(authoring.getByLabel("Character name", { exact: true })).toHaveValue("Ada");
@@ -679,10 +679,10 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   const itemAnimation = page.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file");
   await itemAnimation.fill("Misc/chest_walk_s.anm");
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Save All Open Documents/i }).click();
+  await page.getByRole("menuitem", { name: /Save All/i }).click();
   await expect(page.locator("#host-status")).toContainText("Saved 1 file.");
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("menuitem", { name: /Close Tab/i }).click();
   await item.dblclick();
   await expect(page.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file")).toHaveValue("Misc/chest_walk_s.anm");
 });
@@ -1016,7 +1016,7 @@ test("browser folder handle and identity survive reload and re-selection", async
   expect(identity.length).toBeGreaterThan(0);
   await title.fill("Stable browser project");
   await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await page.reload();
   await waitForFolderPicker(page);
@@ -1043,7 +1043,7 @@ test("browser Save As replaces its sole source tab, then reopening the source re
   await title.fill("Saved as a copy");
   await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Save Active Document As/i }).click();
+  await page.getByRole("menuitem", { name: /Save As/i }).click();
   const saveDialog = page.getByRole("dialog", { name: "Save Main/example.gam as" });
   await saveDialog.getByLabel("Save Main/example.gam as").fill("Main/copy.gam");
   await saveDialog.getByRole("button", { name: "Save", exact: true }).click();
@@ -1071,7 +1071,7 @@ test("browser Save As opens its copy when an unrelated game cannot be read", asy
     await (window as ProofWindow).__tkrWriteTestFile!("Main/Other.gam", bytes);
   }, validMain);
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Save Active Document As/i }).click();
+  await page.getByRole("menuitem", { name: /Save As/i }).click();
   const dialog = page.getByRole("dialog", { name: "Save Main/example.gam as" });
   await dialog.getByLabel("Save Main/example.gam as").fill("Main/copy.gam");
   await page.evaluate(() => (window as ProofWindow).__tkrDenyFileRead!("Other.gam"));
@@ -1158,7 +1158,7 @@ test("opening another session replaces only the old view and a failed open prese
   await fileInput.setInputFiles("docs/spec/examples/versions/main/main_minor4.gam");
   const confirmation = page.getByRole("dialog");
   await expect(confirmation).toContainText("Save the changes to example.gam before closing it?");
-  await confirmation.getByRole("button", { name: "Don't save", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Don't Save", exact: true }).click();
   await expect(page.locator("#host-status")).toContainText("main_minor4.gam as a session copy; changes stay in memory");
   await expect(page.getByRole("tab", { name: "example.gam", exact: true })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "main_minor4.gam", exact: true })).toBeVisible();
@@ -1874,7 +1874,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await confirm.getByRole("button", { name: "Set initial board", exact: true }).click();
   await expect(properties.getByRole("alert")).toHaveText("Initial board changed in the main game file. Save that file separately.");
 
-  const save = page.getByRole("button", { name: "Save active editor", exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await expect(board.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await page.getByRole("tab", { name: /^Main\/Quest\.gam/ }).click();
@@ -2499,7 +2499,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
 
   await page.getByRole("tab", { name: copyPath, exact: true }).click();
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("menuitem", { name: /Close Tab/i }).click();
   await expect(page.getByRole("tab", { name: copyPath, exact: true })).toHaveCount(0);
   await page.getByRole("treeitem").filter({ hasText: "red.upgraded.brd" }).dblclick();
   await expect(page.getByRole("tab", { name: copyPath, exact: true })).toBeVisible();
@@ -2697,7 +2697,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   expect(pixels.value.board.sizeX).toBe(decoded.value.board.sizeX);
 
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Close Active Tab/i }).click();
+  await page.getByRole("menuitem", { name: /Close Tab/i }).click();
   await expect(page.getByRole("tab", { name: pixelCopyPath, exact: true })).toHaveCount(0);
   await page.getByRole("treeitem").filter({ hasText: "red.pixels.brd" }).dblclick();
   await expect(page.getByRole("tab", { name: pixelCopyPath, exact: true })).toBeVisible();

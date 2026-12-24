@@ -145,7 +145,7 @@ test("New Animated Tile makes a file that takes tiles from the browser, plays th
   await page.keyboard.press("Control+z");
   await expect(editor.locator(".tkr-tan-frame")).toHaveCount(3);
 
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor).toContainText("All changes saved");
   await expect.poll(() => readProjectFile(page, "Tiles/flow.tan")).toEqual(animation(5, ["village.tst1", "", "village.tst2"]));
 });

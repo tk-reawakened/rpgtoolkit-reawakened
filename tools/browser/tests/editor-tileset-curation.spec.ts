@@ -531,7 +531,7 @@ test("browser native curation preserves animated copies and freshly stamps the s
   if (await boards.getAttribute("aria-expanded") !== "true") await boards.dblclick();
   await page.getByRole("treeitem", { name: /^curation-native\.tkrscn,/ }).dblclick();
   const scope = page.locator("body");
-  const saveScene = async (): Promise<void> => { await page.getByRole("button", { name: "Save active editor", exact: true }).click(); };
+  const saveScene = async (): Promise<void> => { await page.getByRole("button", { name: "Save", exact: true }).click(); };
   await runNativeCurationCopyProof(scope, expect, (path) => readPickedFile(page, path), saveScene, async (path) => {
     expect(await pickedFileExists(page, path)).toBe(false);
   });
@@ -539,7 +539,7 @@ test("browser native curation preserves animated copies and freshly stamps the s
   const reusedBefore = new Map<string, Uint8Array>();
   const plannedHashes = new Map<string, string>();
   const saveSceneWithReview = async (): Promise<void> => {
-    await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     const review = page.getByRole("dialog");
     await expect(review).toContainText("Generated outputs need review before regeneration.");
     const detail = await review.locator("p").nth(1).textContent();

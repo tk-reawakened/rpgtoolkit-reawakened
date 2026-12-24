@@ -53,7 +53,7 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
   // the registered command after an unrelated control changes (#5073).
   const declaredCache = new WeakMap<WorkbenchCommand, { readonly element: HTMLElement; readonly root: HTMLElement | null; readonly shelf: HTMLElement | null; readonly command: WorkbenchCommand }>();
   const adaptedCache = new WeakMap<HTMLElement, { readonly key: string; readonly owner: HTMLElement | null; readonly command: WorkbenchCommand }>();
-  const noSave: WorkbenchCommand = { id: "file.save", category: "File", label: "Save Active Document", shortcut: "Ctrl+S", disabled: true, run: () => {} };
+  const noSave: WorkbenchCommand = { id: "file.save", category: "File", label: "Save", shortcut: "Ctrl+S", disabled: true, run: () => {} };
   // The editor tab, or a command scope outside any tab, that a focused element belongs to.
   const rootOf = (element: Element): HTMLElement | null => {
     const root = element.closest<HTMLElement>(SURFACE) ?? element.closest<HTMLElement>(BOARD_SHELF) ?? element.closest<HTMLElement>(SCOPE);
@@ -99,11 +99,13 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
     const scopeElements = [...(visibleBoardShelf === null ? ownScopes : [...ownScopes, ...visibleBoardShelf.querySelectorAll<HTMLElement>(SCOPE)]), ...inheritedScopes];
     const declared: { readonly element: HTMLElement; readonly registry: CommandRegistry; readonly command: WorkbenchCommand }[] = [];
     const declaredIds = new Set<string>();
+    // The focused document's marked Save control is File → Save, so its own command is not listed a second time.
+    const saveIds = new Set(Array.from(activeDocument?.querySelectorAll("[data-editor-save]") ?? [], (control) => control.getAttribute(COMMAND_CONTROL_ATTRIBUTE)));
     for (const element of scopeElements) {
       const local = commandScopeRegistry(element);
       if (local === undefined) continue;
       for (const command of local.getCommands()) {
-        if (command.id === "board.save" || command.id === "tileAnimation.save" || command.id === "sprite.saveGraphics") continue; // The marked Save control supplies the single workbench File → Save.
+        if (saveIds.has(command.id)) continue;
         if (declaredIds.has(command.id)) continue;
         declaredIds.add(command.id);
         declared.push({ element, registry: local, command });
@@ -160,7 +162,7 @@ export function connectEditorCommands(scope: HTMLElement, registry: CommandRegis
       const owner = save ? activeDocument : root;
       const field = element instanceof HTMLSelectElement || (element instanceof HTMLInputElement && element.type === "color");
       const id = save ? "file.save" : entry.commandId ?? `editor.action.${ids.get(element)}`;
-      const label = save ? "Save Active Document" : `${title}: ${field ? "Change " : ""}${entry.label}${field ? "…" : ""}`;
+      const label = save ? "Save" : `${title}: ${field ? "Change " : ""}${entry.label}${field ? "…" : ""}`;
       const shortcut = save ? "Ctrl+S" : entry.shortcut;
       const key = [id, label, entry.disabled ? "1" : "0", shortcut ?? "\u0001", field ? "1" : "0"].join("\u0000");
       const cached = adaptedCache.get(element);

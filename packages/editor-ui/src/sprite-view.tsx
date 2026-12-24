@@ -1153,7 +1153,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       </section>
     </div>;
     return <CommandScope commands={commands} as="section" class="tkr-sprite-graphics tkr-character-graphics" aria-label={`${snapshot.actorType} sprite graphics`}>
-      <CommandButton command="sprite.saveGraphics" hidden data-editor-save="true" aria-label="Save active character" />
+      <CommandButton command="sprite.saveGraphics" hidden data-editor-save="true" aria-label="Save" />
       {readOnly && <p role="status">Read-only: {snapshot.readOnly?.message}</p>}
       {conflictBlock}
       {snapshot.saveError !== null && <p role="alert">{snapshot.saveError.message}</p>}
@@ -1252,7 +1252,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
           </fieldset>
           {conflictBlock}
           {snapshot.saveError !== null && <p role="alert">{snapshot.saveError.message}</p>}
-          <CommandButton command="sprite.saveGraphics" data-editor-save="true">{snapshot.saving ? "Saving…" : "Save sprite"}</CommandButton>
+          <CommandButton command="sprite.saveGraphics" data-editor-save="true">{snapshot.saving ? "Saving…" : "Save"}</CommandButton>
           <p role="status" aria-live="polite">{feedback || (snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
         </div>
       </div>

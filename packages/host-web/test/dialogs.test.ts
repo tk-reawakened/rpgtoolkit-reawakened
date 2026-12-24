@@ -18,7 +18,7 @@ const CLOSE = {
   detail: "If you close it without saving, the changes are lost.",
   choices: [
     { id: "save", label: "Save" },
-    { id: "discard", label: "Don't save" },
+    { id: "discard", label: "Don't Save" },
     { id: "cancel", label: "Cancel" },
   ],
   cancel: "cancel",
@@ -41,7 +41,7 @@ test("a question is answered by the button that is pressed, and the dialog is re
   const dialog = shownDialog();
   equal(dialog.open, true, "shown modally");
   equal(dialog.querySelector("p")?.textContent, CLOSE.message);
-  press("Don't save");
+  press("Don't Save");
   equal(await answer, "discard");
   equal(document.querySelector("dialog"), null, "the dialog is gone once answered");
 });

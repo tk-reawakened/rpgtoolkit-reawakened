@@ -247,7 +247,7 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   const characterTab = page.getByRole("tablist", { name: "Open documents" }).getByRole("tab", { name: new RegExp(`^${CHARACTER.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
   await characterTab.click();
   await expect(characterTab).toHaveAccessibleName(new RegExp(", unsaved changes$"));
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(characterTab).toHaveAccessibleName(CHARACTER);
   const savedCharacter = readCharacter(new BinaryReader(await readProjectFile(page, CHARACTER), CHARACTER));
   if (!savedCharacter.ok) throw new Error(savedCharacter.error.message);
@@ -339,7 +339,7 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   const programTab = page.getByRole("tablist", { name: "Open documents" })
     .getByRole("tab", { name: new RegExp(`^${AI_PROGRAM.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
   await expect(programTab).toHaveAccessibleName(new RegExp(", unsaved changes$"));
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(programTab).toHaveAccessibleName(AI_PROGRAM, { timeout: 20_000 });
   await page.getByRole("button", { name: "Return to board", exact: true }).click();
   await expect(enemy).toBeVisible();
@@ -370,7 +370,7 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   const enemyTab = page.getByRole("tablist", { name: "Open documents" }).getByRole("tab", { name: new RegExp(`^${ENEMY.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
   await enemyTab.click();
   await expect(enemyTab).toHaveAccessibleName(new RegExp(", unsaved changes$"));
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(enemyTab).toHaveAccessibleName(ENEMY);
   const savedEnemy = readEnemy(new BinaryReader(await readProjectFile(page, ENEMY), ENEMY));
   if (!savedEnemy.ok) throw new Error(savedEnemy.error.message);
@@ -401,7 +401,7 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   const boardTab = page.getByRole("tablist", { name: "Open documents" }).getByRole("tab", { name: new RegExp(`^${BOARD.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
   await boardTab.click();
   await expect(boardTab).toHaveAccessibleName(new RegExp(", unsaved changes$"));
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(boardTab).toHaveAccessibleName(BOARD);
   const savedBoard = readBoard(new BinaryReader(await readProjectFile(page, BOARD), BOARD));
   if (!savedBoard.ok) throw new Error(savedBoard.error.message);
@@ -467,7 +467,7 @@ test("undo and redo span sections, and a file changed on disk resolves without l
   // Persisted-value inspection: the saved bytes, not the DOM, hold every re-applied edit in the same format version.
   await characterTab.click();
   await expect(characterTab).toHaveAccessibleName(new RegExp(", unsaved changes$"));
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(characterTab).toHaveAccessibleName(CHARACTER);
   const persisted = readCharacter(new BinaryReader(await readProjectFile(page, CHARACTER), CHARACTER));
   if (!persisted.ok) throw new Error(persisted.error.message);
@@ -487,7 +487,7 @@ test("undo and redo span sections, and a file changed on disk resolves without l
   await character.getByRole("tab", { name: "Overview", exact: true }).click();
   await retype(page, "Character name", "Local edit before reload");
   await changedOnDisk("Disk won");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(character.locator(".tkr-definition-notices")).toContainText("changed outside the editor");
   await expect(character.getByLabel("Character name", { exact: true })).toBeDisabled();
   await character.getByRole("tab", { name: "Appearance", exact: true }).click();
@@ -506,13 +506,13 @@ test("undo and redo span sections, and a file changed on disk resolves without l
   await character.getByRole("tab", { name: "Overview", exact: true }).click();
   await retype(page, "Character name", "Kept locally");
   await changedOnDisk("Disk second");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(character.locator(".tkr-definition-notices")).toContainText("changed outside the editor");
   await character.getByRole("tab", { name: "Appearance", exact: true }).click();
   await expect(conflict).toBeVisible();
   await conflict.getByRole("button", { name: "Keep local edits", exact: true }).click();
   await expect(conflict).toHaveCount(0);
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(characterTab).toHaveAccessibleName(CHARACTER);
   const kept = readCharacter(new BinaryReader(await readProjectFile(page, CHARACTER), CHARACTER));
   if (!kept.ok) throw new Error(kept.error.message);

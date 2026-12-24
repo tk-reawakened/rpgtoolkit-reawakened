@@ -197,7 +197,7 @@ export const SPRITE_APPEARANCE_COMMANDS = defineCommands<SpriteAppearanceCommand
   },
   {
     id: "sprite.saveGraphics",
-    label: "Save the sprite graphics",
+    label: "Save",
     description: "Writes the sprite document's accepted edits to its file. Waits for edits still being applied, then reports whether the save succeeded.",
     category: "File",
     enabled: (context) => allow(context.canSave, "There are no unsaved sprite changes to save."),

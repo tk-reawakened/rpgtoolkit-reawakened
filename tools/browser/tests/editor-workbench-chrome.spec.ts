@@ -326,7 +326,7 @@ test("navigator disclosures and editable Game settings", async ({ page }, testIn
   await expect(title).toBeVisible();
   await title.fill("Navigator Proof");
   await title.press("Tab");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
 
   await page.getByRole("button", { name: "Close Main/example.gam", exact: true }).click();

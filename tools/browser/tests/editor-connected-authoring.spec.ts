@@ -124,7 +124,7 @@ test("browser connected authoring follows shared graphics and local programs int
       const label = await active.getAttribute("aria-label");
       if (label === null) throw new Error("The active document tab has no accessible name");
       const documentName = label.replace(/, unsaved changes$/, "");
-      await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(documentTabs().getByRole("tab", { selected: true })).toHaveAccessibleName(documentName);
     },
     cancelAssetPicker: async () => {
@@ -209,7 +209,7 @@ test("browser connected authoring follows shared graphics and local programs int
       await page.keyboard.press("ControlOrMeta+Shift+Z");
       await awaitState("dirty");
       await expect(editor).toContainText(text.split("\n")[0]!);
-      await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       // The save acknowledges only after the host wrote the document's revision to the project folder.
       await awaitState("clean");
       await expect(documentTab(path)).toHaveAttribute("aria-selected", "true");
@@ -322,7 +322,7 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
     [...element.getContext("2d")!.getImageData(16, 16, 1, 1).data])).toEqual([140, 90, 30, 255]);
   await expect(bytes("Boards/pond.brd")).rejects.toThrow();
   expect(new TextDecoder().decode(await bytes(scenePath))).not.toContain("terrainRegions");
-  const saveActive = page.getByRole("button", { name: "Save active editor", exact: true });
+  const saveActive = page.getByRole("button", { name: "Save", exact: true });
   await saveActive.click();
   await expect(page.getByText("Scene saved and board built.", { exact: true })).toBeVisible();
   expect(new TextDecoder().decode(await bytes(scenePath))).toContain("# Keep this comment");
@@ -343,7 +343,7 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
   await expect.poll(() => savedTile(3, 1)).toBe("pond.tst3");
   await cell(3, 0).click();
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: "Save All Open Documents" }).click();
+  await page.getByRole("menuitem", { name: "Save All" }).click();
   await expect.poll(() => savedTile(3, 0)).toBe("pond.tst3");
   await page.getByRole("button", { name: `Close ${scenePath}`, exact: true }).click();
   await expect(editor).not.toBeVisible();

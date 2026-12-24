@@ -18,7 +18,7 @@ async function commitTitle(page: Page, text: string): Promise<void> {
 }
 async function saveAllThroughApplicationMenu(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: "Save All Open Documents" }).click();
+  await page.getByRole("menuitem", { name: "Save All" }).click();
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
 }
 

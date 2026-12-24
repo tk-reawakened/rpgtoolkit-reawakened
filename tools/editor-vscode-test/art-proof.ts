@@ -425,7 +425,7 @@ async function proveTileDestination(page: Page, expect: Expect, frame: Frame, so
 
   const name = "copied-tile.tst";
   const destination = `${sourcePath.slice(0, sourcePath.lastIndexOf("/") + 1)}${name}`;
-  const launcher = frame.getByRole("button", { name: "Save Tile to Tileset", exact: true });
+  const launcher = frame.getByRole("button", { name: "Copy Tile to Tileset", exact: true });
   const filename = frame.getByRole("textbox", { name: "Tileset filename" });
   const review = frame.getByRole("button", { name: "Review destination" });
   const apply = frame.locator('[data-command="tilesetDestination.save"]');

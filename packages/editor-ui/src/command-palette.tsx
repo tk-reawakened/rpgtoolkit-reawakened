@@ -660,7 +660,7 @@ export function WorkbenchCommandBar({
 
   return (
     <div ref={commandBarRef} class="tkr-command-bar">
-      <IconAction icon="save" label="Save active editor" shortcut="Control+S" class="tkr-workbench-save"
+      <IconAction icon="save" label="Save" shortcut="Control+S" class="tkr-workbench-save"
         disabled={registry.getCommand("file.save")?.disabled !== false}
         onClick={() => registry.execute("file.save")} />
       {nativeMenu === undefined ? <div ref={menuWrapRef} class="tkr-app-menu-wrap">

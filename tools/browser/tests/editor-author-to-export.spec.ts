@@ -114,7 +114,7 @@ async function openFile(page: Page, path: string): Promise<void> {
 async function saveActive(page: Page, path: string): Promise<void> {
   const tab = page.getByRole("tab", { name: new RegExp(`^${path.replaceAll(".", "\\.")}(?:, unsaved changes)?$`) });
   await expect(tab).toHaveAttribute("aria-label", `${path}, unsaved changes`);
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(tab).toHaveAttribute("aria-label", path);
 }
 
@@ -562,12 +562,12 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   expect(await readProjectFile(page, folder, FIELD_BOARD)).toEqual([...originalFieldBytes]);
   expect(mainOf(await readProjectFile(page, folder, MAIN)).initBoard).toBe("start.brd");
 
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   const authorize = page.getByRole("dialog").filter({ hasText: "Generated outputs conflict with existing project files." });
   await authorize.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(await readProjectFile(page, folder, FIELD_BOARD)).toEqual([...originalFieldBytes]);
   expect(mainOf(await readProjectFile(page, folder, MAIN)).initBoard).toBe("start.brd");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   const authorizeAgain = page.getByRole("dialog").filter({ hasText: "Generated outputs conflict with existing project files." });
   await authorizeAgain.getByRole("button", { name: "Authorize listed outputs", exact: true }).click();
   await expect(page.getByText("Scene saved and board built.", { exact: true })).toBeVisible();

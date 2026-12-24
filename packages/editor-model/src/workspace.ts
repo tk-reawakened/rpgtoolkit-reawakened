@@ -572,12 +572,12 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     // A document-level close cannot invalidate a model still owned by views.
     if (view === undefined && attached !== undefined && attached.size > 0) return { closed: false, reason: "cancelled" };
     // Complete every submitted request before deciding whether this document is dirty and what to ask about. This only
-    // hands accepted edits over (`query`): a field the file cannot store must not stop the question, because Don't save
+    // hands accepted edits over (`query`): a field the file cannot store must not stop the question, because Don't Save
     // is a valid answer to it. A settlement that could not complete closes nothing.
     const settled = await pendingEditsOf(document).settle("query");
     if (!settled.ok) return { closed: false, reason: "save-failed", failure: { document: document.identity.path, kind: "format", code: null, message: settled.message } };
     const snapshot = document.getSnapshot();
-    // Text a field holds and the document does not is unsaved work too: closing asks about it, so "Don't save" is always
+    // Text a field holds and the document does not is unsaved work too: closing asks about it, so "Don't Save" is always
     // an answer and a field the file cannot store never makes the close fail before the question.
     if (documents.get(document.identity.key) === document && (snapshot.dirty || snapshot.conflict !== null || pendingEditsOf(document).holdsDraft() || pixelSaveRefusal(document) !== null)) {
       const path = document.identity.path;
@@ -586,7 +586,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         detail: "If you close it without saving, the changes are lost.",
         choices: [
           { id: "save", label: "Save" },
-          { id: "discard", label: "Don't save" },
+          { id: "discard", label: "Don't Save" },
           { id: "cancel", label: "Cancel" },
         ],
         cancel: "cancel",
@@ -1204,7 +1204,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
           message: `Revert ${document.identity.path} to the version on disk?`,
           detail: "Your unsaved changes are discarded.",
           choices: [
-            { id: "revert", label: "Revert" },
+            { id: "revert", label: "Revert to Saved" },
             { id: "cancel", label: "Cancel" },
           ],
           cancel: "cancel",

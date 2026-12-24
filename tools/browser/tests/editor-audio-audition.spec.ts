@@ -319,7 +319,7 @@ test("Save As refreshes a newly created game's owner before its split audition",
     }
   }, folder)).toBe(false);
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("menuitem", { name: /Save Active Document As/i }).click();
+  await page.getByRole("menuitem", { name: /Save As/i }).click();
   const saveDialog = page.getByRole("dialog");
   await saveDialog.getByRole("textbox").fill("Game/B/Boards/copy.brd");
   await saveDialog.getByRole("button", { name: "Save", exact: true }).click();

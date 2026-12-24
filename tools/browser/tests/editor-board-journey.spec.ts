@@ -196,7 +196,7 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   };
   const outlineRow = async (label: string): Promise<Locator> => (await showOutline()).getByRole("button", { name: label, exact: true });
   const save = async (): Promise<void> => {
-    await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(state()).toHaveText("All changes saved");
   };
   const viewport = async () => {
@@ -350,7 +350,7 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await itemEditor.getByRole("tab", { name: "Overview", exact: true }).click();
   await itemEditor.getByLabel("Item name", { exact: true }).fill("Journey chest");
   await itemEditor.getByLabel("Item name", { exact: true }).blur();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => {
     const bytes = await read(page, JOURNEY_ITEM);
     const result = readItem(new BinaryReader(bytes));
@@ -597,11 +597,11 @@ test("focus follows the active board, auxiliary controls keep the target, and tw
   await focusView(first);
   await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).fill("208");
   await inspector().getByRole("button", { name: "Apply", exact: true }).click();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => isBoard(await read(page, JOURNEY_BOARD)).sprites[1]?.x).toBe(208);
   await focusView(second);
   await second.locator(".tkr-board-undo").click();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => isBoard(await read(page, JOURNEY_BOARD)).sprites[1]?.x).toBe(Number(originalX));
   expect(await read(page, JOURNEY_BOARD)).toEqual(originalBytes);
 
@@ -740,7 +740,7 @@ test("the real board test saves first, names a refused save, launches a fixed sn
   await expect(run().getByRole("alert")).toContainText(`${JOURNEY_BOARD} could not be saved`);
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
   await page.evaluate(() => Reflect.deleteProperty(window, "__tkrFailSaveName"));
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(board().locator(".tkr-board-state")).toHaveText("All changes saved");
 
   // The next run saves first and records the changed bytes as a new snapshot.

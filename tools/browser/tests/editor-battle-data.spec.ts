@@ -169,7 +169,7 @@ test("a special move opens, edits its signed damage and inverted usable flag, an
   await expect(editor.getByText("Heals 30 HP")).toBeVisible();
   await editor.getByLabel("Usable in battle", { exact: true }).check();
   expect(await readProjectFile(page, "SpcMove/fireball.spc")).toEqual(FIREBALL);
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => readProjectFile(page, "SpcMove/fireball.spc")).toEqual(MOVE_EDITED);
   await expect(editor.getByLabel("Usable in battle", { exact: true })).toBeChecked();
 });
@@ -236,7 +236,7 @@ test("a fight background resolves assets, auditions real media, routes palette a
   await expect(page.getByRole("menuitem", { name: "Stop fight-background audition", exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Play menu cursor sound" })).toBeVisible();
   await page.getByRole("button", { name: "Application menu" }).click();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => readProjectFile(page, bkgPath)).toEqual(BKG_EDITED);
   await page.getByRole("button", { name: `Close ${bkgPath}` }).click();
   await openProjectFile(page, bkgPath);
@@ -345,7 +345,7 @@ test("saving a linked status effect refreshes both move views without dropping t
   await hp.blur();
   await expect(status.getByText("Restores 5 HP")).toBeVisible();
   expect(await readProjectFile(page, "StatusE/burn.ste")).toEqual(BURN);
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => readProjectFile(page, "StatusE/burn.ste")).toEqual(STATUS_EDITED);
   expect(await readProjectFile(page, "SpcMove/fireball.spc"), "editing the link never touched the move's own file").toEqual(FIREBALL);
 
@@ -369,7 +369,7 @@ test("native description Undo after blur and save restores the original binary l
   await field.press("Backspace");
   await expect(field).toHaveValue("AB\nC");
   await field.blur();
-  const save = page.getByRole("button", { name: "Save active editor", exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await expect.poll(() => readProjectFile(page, path)).toEqual(moveBytesWithDescription("AB\nC"));
 
@@ -385,7 +385,7 @@ test("a second description edit uses the separators the previous save actually w
   await openWorkbench(page, [{ path, bytes: moveBytesWithDescription("A\rB\nC") }]);
   await openFile(page, "SpcMove", "empty-line.spc");
   const field = page.getByLabel("Description", { exact: true });
-  const save = page.getByRole("button", { name: "Save active editor", exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await expect(field).toHaveValue("A\nB\nC");
   await field.focus();
   await field.evaluate((textarea: HTMLTextAreaElement) => textarea.setSelectionRange(2, 3));
@@ -423,13 +423,13 @@ test("a value the field cannot hold is refused with its reason, is never saved, 
   await retype(page, "Damage (FP)", "9999999999");
   await expect(editor.getByRole("alert")).toContainText("whole number from -2147483648 to 2147483647");
   // The refused text keeps its place and its reason; nothing is written behind the author's back.
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor.getByRole("alert").filter({ hasText: "Nothing was saved" })).toBeVisible();
   expect(await readProjectFile(page, "SpcMove/fireball.spc")).toEqual(FIREBALL);
   // Discarding it returns the field to the file's value and the file saves normally.
   await editor.getByRole("button", { name: "Discard unapplied text" }).click();
   await expect(editor.getByLabel("Damage (FP)", { exact: true })).toHaveValue("12");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => readProjectFile(page, "SpcMove/fireball.spc")).toEqual(FIREBALL);
 });
 
@@ -449,7 +449,7 @@ test("text a field refused is unsaved work: leaving the page asks until it is di
   await editor.getByRole("button", { name: "Discard unapplied text" }).click();
   await expect(editor.getByLabel("Damage (FP)", { exact: true })).toHaveValue("12");
   expect(await asks(), "discarding is an edit too: Undo can bring the text back").toBe(true);
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(asks).toBe(false);
   expect(await readProjectFile(page, "SpcMove/fireball.spc")).toEqual(FIREBALL);
 });
@@ -468,14 +468,14 @@ test("text one view holds is the document's: the other view shows it, Save refus
   const primary = page.locator('[data-tkr-editor="Special move"]');
   const damage = primary.getByLabel("Damage (FP)", { exact: true });
   await expect(damage, "the primary view shows the text the document holds").toHaveValue("9999999999");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(primary.getByRole("alert").filter({ hasText: "Nothing was saved" })).toBeVisible();
   expect(await readProjectFile(page, "SpcMove/fireball.spc")).toEqual(FIREBALL);
   await damage.fill("-30");
   await damage.blur();
   await toggleSecondView(page);
   await expect(field, "a value typed in either view replaces the held text in both").toHaveValue("-30");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => Buffer.from(await readProjectFile(page, "SpcMove/fireball.spc")).readInt32LE(0x1e)).toBe(-30);
 });
 

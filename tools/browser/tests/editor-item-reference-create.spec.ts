@@ -116,7 +116,7 @@ test("an item reference creates a new program from its row, saves it and reopens
   const itemTab = page.getByRole("tab", { name: /^Item\/chest\.itm(?:, unsaved changes)?$/ });
   await expect(itemEditor.getByLabel("Equip program", { exact: true })).toHaveValue("from-picker.prg");
   await expect(itemTab).toHaveAttribute("aria-label", `${ITEM}, unsaved changes`);
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(itemTab).toHaveAttribute("aria-label", ITEM);
 
   const saved = readItem(new BinaryReader(Uint8Array.from(await readProjectFile(page, folder, ITEM) ?? [])));

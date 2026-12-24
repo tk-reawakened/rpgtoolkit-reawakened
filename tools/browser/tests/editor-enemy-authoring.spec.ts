@@ -143,7 +143,7 @@ test('an enemy authors combat, moves, tactics, rewards and battle art, then save
   await retype(page, 'Rest animation file', ANIMATION);
   await expect(editor.getByText(/Unsaved enemy change|Graphics change recorded/).first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Save active editor', exact: true }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('tab', { name: new RegExp(`^${ENEMY.replaceAll('.', '\\.')}$`) })).toBeVisible();
   const onDisk = saved(await readProjectFile(page, ENEMY));
   expect(onDisk.name).toBe('Fen Wisp');
