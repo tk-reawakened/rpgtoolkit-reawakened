@@ -449,7 +449,7 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   expect(exitBoard.programs[2]!.program).toBe(`send("journey-hall.brd", ${pickedX}, ${pickedY}, 1)`);
   expect(await read(page, JOURNEY_DESTINATION)).toEqual(destinationBefore);
 
-  // C7: atmosphere previews on the canvas while the board stays visible, then one Apply and Save persist it.
+  // C7: atmosphere previews on the canvas while the board stays visible, then Save persists it.
   const settings = inspector().locator("summary", { hasText: "Board settings" });
   await settings.click();
   await expect(inspector().getByText("Appearance", { exact: true })).toBeVisible();
@@ -464,7 +464,6 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await inspector().getByLabel("Background image type", { exact: true }).selectOption("2");
   await inspector().getByLabel("Ambient RGB Red", { exact: true }).fill("40");
   await expect.poll(() => canvasHash()).not.toBe(withAppearance);
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
   await save();
   const atmosphere = isBoard(await read(page, JOURNEY_BOARD));
   expect(atmosphere.properties.backgroundImage).toBe("objects.bmp");
@@ -727,7 +726,7 @@ test("the real board test saves first, names a refused save, launches a fixed sn
   await documentTab(JOURNEY_BOARD).click();
   await inspector().locator("summary", { hasText: "Board settings" }).click();
   await inspector().getByLabel("Ambient RGB Red", { exact: true }).fill("41");
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
+  await page.keyboard.press("Tab");
   await expect(board().locator(".tkr-board-state")).toHaveText("Unsaved changes");
   expect(await describe()).toEqual(first);
   await run().getByRole("button", { name: "Stop", exact: true }).click();

@@ -332,16 +332,14 @@ export async function runVscodeCreatorAcceptanceProof(
   await expect(properties.getByLabel("Start column", { exact: true })).toHaveValue("2");
   await expect(properties.getByLabel("Start row", { exact: true })).toHaveValue("2");
   await expect(properties.getByLabel("Start layer", { exact: true })).toHaveValue("1");
-  const applyStart = properties.getByRole("button", { name: "Apply player start", exact: true });
-  await applyStart.click();
+  await page.keyboard.press("Tab");
   const startMarker = properties.getByRole("status").filter({ hasText: "Player start marker: column 2, row 2, layer 1" });
   await expect(startMarker).toBeVisible();
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await expect(canvas).toHaveAttribute("aria-busy", "false");
   await properties.getByLabel("North link", { exact: true }).fill("north.prg");
   await expect(properties.getByLabel("North link", { exact: true })).toHaveValue("north.prg");
-  const applyProperties = properties.getByRole("button", { name: "Apply", exact: true });
-  await applyProperties.click();
+  await page.keyboard.press("Tab");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await expect(canvas).toHaveAttribute("aria-busy", "false");
   await boardEditor.getByRole("button", { name: "Save", exact: true }).click();

@@ -12,7 +12,6 @@ interface BoardWorkspaceOptions {
   readonly colourPicking: boolean;
   getSnapshot(): BoardDocumentSnapshot;
   chooseStart(revision: number): void;
-  setStart(column: number, row: number, layer: number, revision: number): Promise<boolean>;
   chooseColour(accept: (colour: Colorref) => void): void;
   /** The move/copy offset the board keeps for its selected tiles. */
   readonly tileOffset: { readonly columns: string; readonly rows: string };
@@ -84,7 +83,6 @@ export function useBoardWorkspace(options: BoardWorkspaceOptions) {
       case "remove": return await editor.removeObject() ? OK : FAILED;
       case "move": return await editor.reorderObject(action.index) ? OK : FAILED;
       case "pick-start": current.chooseStart(captured.revision); return OK;
-      case "set-start": return await current.setStart(action.column, action.row, action.layer, captured.revision) ? OK : FAILED;
       case "pick-transparent": return await new Promise((resolve: (result: BoardInspectorResult) => void) => {
         const target = actual.objectSelection;
         const record = target === null ? undefined : latestSnapshot[target.kind][target.index];

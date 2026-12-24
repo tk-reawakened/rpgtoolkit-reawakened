@@ -89,10 +89,6 @@ test("linked-board return appears only for a visit and restores primary editor f
   const originSettings = inspector().locator(".tkr-board-properties");
   if (await originSettings.getAttribute("open") === null) await originSettings.locator("summary").first().click();
   await originSettings.getByLabel("North link", { exact: true }).fill("second-objects-proof.brd");
-  const discardDraft = originSettings.getByRole("button", { name: "Discard properties draft", exact: true });
-  await expect(discardDraft).toBeVisible();
-  await originSettings.getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(discardDraft).toBeHidden();
   await originSettings.getByRole("button", { name: "Open North link", exact: true }).click();
   await expect(page.getByRole("tab", { name: SECOND_BOARD, exact: true })).toHaveAttribute("aria-selected", "true");
   const targetSettings = inspector().locator(".tkr-board-properties");
@@ -387,7 +383,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await expect(inspector().locator(".tkr-board-properties")).toHaveAttribute("open", "");
   const music = inspector().getByLabel("Background music", { exact: true });
   await music.fill("split-only.mid");
-  await inspector().locator(".tkr-board-properties").getByRole("button", { name: "Apply", exact: true }).click();
+  await music.press("Tab");
   const diskBeforeSplitClose = await read(page, OBJECTS_BOARD);
   const nextSession = page.locator("#open-session");
   await nextSession.setInputFiles("docs/spec/examples/versions/main/main_minor4.gam");

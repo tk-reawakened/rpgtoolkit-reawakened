@@ -65,14 +65,13 @@ export function BoardInspector(props: BoardInspectorProps) {
       <span class="tkr-board-inspector-facts">{snapshot.grid.width} × {snapshot.grid.height} cells · {snapshot.layers} {snapshot.layers === 1 ? "layer" : "layers"}</span>
     </header>
     <div class="tkr-board-inspector-content">
-      <BoardPropertiesView doc={doc} disabled={disabled} onEdited={onEdited} pendingEdits={pendingEdits}
+      <BoardPropertiesView doc={doc} disabled={closed} waiting={waiting} onEdited={onEdited} pendingEdits={pendingEdits}
         {...(isLive === undefined ? {} : { isLive })}
         {...(props.onSettingsPreview === undefined ? {} : { onPreview: props.onSettingsPreview })}
         {...(navigation === undefined ? {} : { navigation })}
         {...(audition === undefined ? {} : { audition })}
         open={state.settings} onOpen={(open) => { void invoke({ type: "settings", open }); }}
-        onChooseStart={() => { void invoke({ type: "pick-start" }); }}
-        onSetStart={async (column, row, layer) => (await invoke({ type: "set-start", column, row, layer })).ok} />
+        onChooseStart={() => { void invoke({ type: "pick-start" }); }} />
       {state.mode !== "tiles" || state.settings ? null : state.tileSelection == null
         ? <p class="tkr-board-inspector-hint">Nothing selected</p>
         : <BoardTileSelectionView selection={state.tileSelection} disabled={disabled}

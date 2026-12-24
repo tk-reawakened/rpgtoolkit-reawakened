@@ -8,9 +8,10 @@ import {
   boardSettingsEditable,
   canCreateReference,
   cellOnBoard,
-  createEditTracker,
   pixelToCell,
   referencePath,
+  sameStoredValue,
+  tileBasePoint,
   validateBoardSettings,
   type AssetContent,
   type AssetKind,
@@ -23,12 +24,14 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { BoardDocumentSnapshot, PendingEdits, SetBoardFieldsCommand } from "@tk-reawakened/editor-model";
 import type { DocumentEdited } from "@tk-reawakened/platform-services";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import type { BoardViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import type { AuditionPanel } from "./board-audition.ts";
 import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { DiscardText, useFieldDrafts } from "./field-drafts.tsx";
 import { HelpTip } from "./help-tip.tsx";
+import { NumberInput, typedNumber } from "./number-input.tsx";
 
 const EMPTY_VISIT_SNAPSHOT = { stack: [], canReturn: false } as const;
 const EMPTY_VISITS: Pick<Visits, "getSnapshot" | "subscribe"> = {
@@ -53,31 +56,77 @@ export interface BoardPropertiesNavigation {
   reportNotice?(message: string): void;
 }
 
+type Properties = BoardDocumentSnapshot["properties"];
+type Links = BoardDocumentSnapshot["links"];
+/** The start marker as its boxes show it: one-based cell and layer. */
+interface StartText { readonly column: string; readonly row: string; readonly layer: string }
+/** What the fields can hold: stored properties and links by name, lists as their lines, and the start as typed. */
+interface SettingsDrafts extends Omit<Properties, "start">, Links {
+  readonly threads: string;
+  readonly constants: string;
+  readonly layerTitles: string;
+  readonly start: StartText;
+}
+const LINKS = ["north", "south", "east", "west"] as const satisfies readonly (keyof Links)[];
+const LISTS = ["threads", "constants", "layerTitles"] as const;
+const lines = (text: string): string[] => text === "" ? [] : text.split(/\r?\n/);
+function startText(board: BoardDocumentSnapshot): StartText {
+  const { start } = board.properties;
+  const cell = pixelToCell(board, start.x, start.y);
+  return { column: String(cell === null ? 1 : cell.x + 1), row: String(cell === null ? 1 : cell.y + 1), layer: String(Math.max(1, start.layer)) };
+}
+function storedSettings(board: BoardDocumentSnapshot): SettingsDrafts {
+  return { ...board.properties, ...board.links, threads: board.threads.join("\n"), constants: board.constants.join("\n"), layerTitles: board.layerTitles.join("\n"), start: startText(board) };
+}
+/** The drafts that differ from the board. */
+function changedSettings(drafts: Partial<SettingsDrafts>, board: BoardDocumentSnapshot): Partial<SettingsDrafts> {
+  const stored = storedSettings(board);
+  return Object.fromEntries(Object.entries(drafts).filter(([key, value]) => !sameStoredValue(value, stored[key as keyof SettingsDrafts]))) as Partial<SettingsDrafts>;
+}
+/** The start a changed start names, or null when it is no cell and layer of this board. */
+function startPoint(text: StartText, board: BoardDocumentSnapshot): Properties["start"] | null {
+  const [column, row, layer] = [text.column, text.row, text.layer].map(typedNumber) as [number, number, number];
+  if (![column, row, layer].every(Number.isInteger) || layer < 1 || layer > board.layers || !cellOnBoard(board, column - 1, row - 1)) return null;
+  const point = tileBasePoint(board, { x: column - 1, y: row - 1 });
+  return { x: point.x, y: point.y, layer };
+}
+const BOARD_APPEARANCE = ["backgroundImage", "backgroundDrawType", "backgroundColour", "backgroundMusic", "ambient"] as const;
+const channelFits = (key: "ambient" | "backgroundColour", value: number): boolean => Number.isInteger(value) && value <= 255 && value >= (key === "ambient" ? -255 : 0);
+/** Why the board cannot store a changed field, by field. A stored value nobody changed is left alone, however unusual. */
+function settingProblems(changed: Partial<SettingsDrafts>, board: BoardDocumentSnapshot): Partial<Record<keyof SettingsDrafts, string>> {
+  const problems: Partial<Record<keyof SettingsDrafts, string>> = {};
+  const { start, ...rest } = changed;
+  for (const problem of validateBoardSettings({ ...board.properties, ...(rest as Partial<Properties>) }, { minor: board.minor })) {
+    if (problem.field !== "minor" && problem.field in changed) problems[problem.field] ??= problem.message;
+  }
+  if (start !== undefined && startPoint(start, board) === null) problems.start = "Start column, row and layer must name a cell and layer on this board.";
+  return problems;
+}
+
 export interface BoardPropertiesViewProps {
   readonly doc: BoardViewDocument;
   readonly disabled: boolean;
+  /** The view has not caught up with the board's last change yet. Fields stay usable; what they hold goes in after. */
+  readonly waiting?: boolean;
   readonly onEdited: (event: DocumentEdited) => void;
   readonly navigation?: BoardPropertiesNavigation;
   readonly onChooseStart: () => void;
-  readonly onSetStart: (column: number, row: number, layer: number) => Promise<boolean>;
   readonly pendingEdits: PendingEdits;
   /** The board's background-music audition; without it the properties panel offers no audition. */
   readonly audition?: AuditionPanel;
   readonly isLive?: () => boolean;
   readonly open?: boolean;
   readonly onOpen?: (open: boolean) => void;
-  /** The appearance draft to preview on the board canvas, or `null` when the stored values should show. */
+  /** The appearance being typed, to preview on the board canvas, or `null` when the stored values should show. */
   readonly onPreview?: (appearance: BoardSettingsAppearance | null) => void;
 }
 
 /** Why this board cannot be made the game's first one now, or `true`. */
-export function setInitialReason(state: { readonly disabled: boolean; readonly saving: boolean; readonly hasGame: boolean; readonly open: boolean }): true | string {
-  return !state.hasGame ? "No editable game" : state.disabled ? "Board not editable" : state.saving ? "Save in progress" : state.open || "Open settings first";
+export function setInitialReason(state: { readonly disabled: boolean; readonly hasGame: boolean; readonly open: boolean }): true | string {
+  return !state.hasGame ? "No editable game" : state.disabled ? "Board not editable" : state.open || "Open settings first";
 }
 
-export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onChooseStart, onSetStart, pendingEdits, audition, isLive, open, onOpen, onPreview }: BoardPropertiesViewProps) {
-  const submitted = useRef(createEditTracker());
-  useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
+export function BoardPropertiesView({ doc, disabled, waiting = false, onEdited, navigation, onChooseStart, pendingEdits, audition, isLive, open, onOpen, onPreview }: BoardPropertiesViewProps) {
   const snapshot = doc.getSnapshot();
   const visitSnapshot = useDocumentSnapshot(navigation?.visits ?? EMPTY_VISITS);
   const properties = snapshot.properties;
@@ -87,100 +136,120 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
   const gate = boardSettingsEditable(snapshot.minor);
   const gated = gate !== true;
   const initialCell = pixelToCell(snapshot, properties.start.x, properties.start.y);
-  const initialColumn = String(initialCell === null ? 1 : initialCell.x + 1);
-  const initialRow = String(initialCell === null ? 1 : initialCell.y + 1);
-  const [links, setLinks] = useState<BoardDocumentSnapshot["links"]>(snapshot.links);
   /** The board link or thread the Open command acts on; set by focus or pointer-down before its button runs. */
   const openTarget = useRef<{ readonly role: "board" | "thread"; readonly get: () => string } | null>(null);
-  const linksRef = useRef(links);
-  linksRef.current = links;
-  const [settings, setSettings] = useState<BoardDocumentSnapshot["properties"]>(properties);
-  const [threads, setThreads] = useState(snapshot.threads.join("\n"));
-  const [constants, setConstants] = useState(snapshot.constants.join("\n"));
-  const [layerTitles, setLayerTitles] = useState(snapshot.layerTitles.join("\n"));
-  const [column, setColumn] = useState(initialColumn);
-  const [row, setRow] = useState(initialRow);
-  const [layer, setLayer] = useState(String(Math.max(1, properties.start.layer)));
+  const settingsRef = useRef<SettingsDrafts | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [problems, setProblems] = useState<readonly BoardSettingsProblem[]>([]);
-  const [saving, setSaving] = useState(false);
   const [confirmInitial, setConfirmInitial] = useState(false);
-  const [dirtyDraft, setDirtyDraft] = useState(false);
-  const baseline = useRef(snapshot.revision);
+  const form = useRef<HTMLDetailsElement>(null);
   const initialDialog = useRef<HTMLDialogElement>(null);
   const initialTitle = useId();
-  // Sync a clean draft in the same commit as the board update. A passive reset can still be queued when the next
-  // input marks the draft dirty, and would overwrite that input using the previous render's clean state.
-  useLayoutEffect(() => {
-    if (dirtyDraft) {
-      setSettings((current) => ({ ...current, start: snapshot.properties.start }));
-      return;
-    }
-    baseline.current = snapshot.revision;
-    setLinks(snapshot.links);
-    setSettings(snapshot.properties);
-    setThreads(snapshot.threads.join("\n"));
-    setConstants(snapshot.constants.join("\n"));
-    setLayerTitles(snapshot.layerTitles.join("\n"));
-    setColumn(initialColumn);
-    setRow(initialRow);
-    setLayer(String(Math.max(1, snapshot.properties.start.layer)));
-  }, [snapshot, dirtyDraft, initialColumn, initialRow]);
+  const ids = useId();
+  const fields = useFieldDrafts<SettingsDrafts>({
+    pendingEdits,
+    readOnly: disabled || waiting || gated,
+    changed: (drafts) => changedSettings(drafts, doc.getSnapshot()),
+    storable: (changed) => {
+      const problems = settingProblems(changed, doc.getSnapshot());
+      return Object.fromEntries(Object.entries(changed).filter(([key]) => !(key in problems))) as Partial<SettingsDrafts>;
+    },
+    send: (values) => send(values),
+    refusals: {
+      explicit: "a board setting holds a value the board cannot store; correct it or discard it",
+      guard: "a board setting holds a value that is not on the board yet; correct it or discard it",
+      "package-preflight": "a board setting has an error. Fix it or discard it before packaging",
+    },
+    reverted: () => setMessage(null),
+  });
+  const { stage } = fields;
+  /** Hold a value that was chosen, not typed, so it goes in at once. */
+  const choose = <Key extends keyof SettingsDrafts>(key: Key, value: SettingsDrafts[Key]): void => { fields.choose(); stage(key, value); };
+  const changed = changedSettings(fields.drafts, snapshot);
+  const problems = settingProblems(changed, snapshot);
+  /** The settings as their fields show them. */
+  const settings: SettingsDrafts = { ...storedSettings(snapshot), ...fields.drafts };
+  settingsRef.current = settings;
   useEffect(() => {
     const dialog = initialDialog.current;
     if (dialog === null) return;
     if (confirmInitial && !dialog.open) dialog.showModal();
     else if (!confirmInitial && dialog.open) dialog.close();
   }, [confirmInitial]);
-  // The appearance draft previews on the canvas through the board compositor; every other setting waits for Apply.
-  const appearance = useMemo(
-    () => boardSettingsAppearance(settings),
-    [settings.backgroundImage, settings.backgroundDrawType, settings.backgroundColour, settings.backgroundMusic, settings.ambient],
-  );
+  // What the appearance fields hold shows on the canvas at once, through the board compositor, before it is an edit.
+  const previewing = BOARD_APPEARANCE.some((key) => key in changed && !(key in problems));
+  const shown = { ...snapshot.properties, ...Object.fromEntries(Object.entries(changed).filter(([key]) => !(key in problems) && key !== "start")) };
+  const appearance = useMemo(() => boardSettingsAppearance(shown),
+    [shown.backgroundImage, shown.backgroundDrawType, shown.backgroundColour, shown.backgroundMusic, shown.ambient]);
   useEffect(() => {
-    onPreview?.(dirtyDraft ? appearance : null);
-  }, [appearance, dirtyDraft, onPreview]);
+    onPreview?.(previewing ? appearance : null);
+  }, [appearance, previewing, onPreview]);
   useEffect(() => () => { onPreview?.(null); }, [onPreview]);
-  const setProperty = <K extends keyof BoardDocumentSnapshot["properties"]>(key: K, value: BoardDocumentSnapshot["properties"][K]): void => {
-    setDirtyDraft(true);
-    setSettings((current) => ({ ...current, [key]: value }));
-  };
-  const submit = async (fields: SetBoardFieldsCommand["fields"]): Promise<boolean> => {
-    if (isLive?.() === false) { setMessage("This board view was closed. Nothing was changed."); return false; }
-    const finish = submitted.current.begin();
-    setSaving(true);
-    setMessage(null);
-    try {
-      const result = await doc.apply({ type: "set-board-fields", fields }, { expectedRevision: baseline.current });
-      if (!result.ok) {
-        setMessage(result.rejection.message);
-        return false;
-      }
-      const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
-      onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Edit board properties" });
-      return true;
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
-      return false;
-    } finally {
-      finish();
-      setSaving(false);
+  const send = async (values: Partial<SettingsDrafts>): Promise<string | null> => {
+    const reference = values.backgroundImage?.trim();
+    if (reference !== undefined && boardPictureKind(reference) === "picture" && navigation?.imageExists !== undefined) {
+      const present = await navigation.imageExists(reference);
+      const { properties, minor } = doc.getSnapshot();
+      const missing = validateBoardSettings({ ...properties, backgroundImage: reference }, { minor, imageExists: () => present }).find((found) => found.code === "missing-image");
+      if (missing !== undefined) return missing.message;
     }
+    if (isLive?.() === false) return "This board view was closed. Nothing was changed.";
+    const latest = doc.getSnapshot();
+    const pick = (keys: readonly string[]) => Object.fromEntries(Object.entries(values).filter(([key]) => keys.includes(key)));
+    const links = pick(LINKS);
+    const { start: typedStart, ...others } = values;
+    const properties: Partial<Properties> = { ...pick(Object.keys(others).filter((key) => key in latest.properties)), ...(reference === undefined ? {} : { backgroundImage: reference }) };
+    const start = typedStart === undefined ? null : startPoint(typedStart, latest);
+    if (typedStart !== undefined && start === null) return "Start column, row and layer must name a cell and layer on this board.";
+    const change: SetBoardFieldsCommand["fields"] = {
+      ...(Object.keys(links).length === 0 ? {} : { links: { ...latest.links, ...links } }),
+      ...(Object.keys(properties).length === 0 && start === null ? {} : { properties: { ...latest.properties, ...properties, ...(start === null ? {} : { start }) } }),
+      ...Object.fromEntries(LISTS.flatMap((key) => values[key] === undefined ? [] : [[key, lines(values[key])]])),
+    };
+    const result = await doc.apply({ type: "set-board-fields", fields: change }, { expectedRevision: latest.revision });
+    if (!result.ok) return result.rejection.message;
+    setMessage(null);
+    const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
+    onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Edit board properties" });
+    return null;
   };
-  const input = (label: string, value: string | number, change: (value: string) => void, numeric = false, markDirtyDraft = true): preact.JSX.Element => (
-    <label class="tkr-board-property">{label}{numeric
-      ? <input aria-label={label} type="number" value={String(value)} disabled={disabled || saving} onInput={(event) => { if (markDirtyDraft) setDirtyDraft(true); change(event.currentTarget.value === "" ? String(Number.NaN) : event.currentTarget.value); }} />
-      : <input aria-label={label} type="text" value={String(value)} disabled={disabled || saving} onInput={(event) => { if (markDirtyDraft) setDirtyDraft(true); change(event.currentTarget.value); }} />}</label>
+  /** Put fields back to the board's values. The button goes with the text, so the keyboard returns to where it was typed. */
+  const discard = (keys: readonly (keyof SettingsDrafts)[], keep: Partial<SettingsDrafts> = {}): void => {
+    const boxes = [...form.current?.querySelectorAll<HTMLElement>("[data-draft-field]") ?? []].filter((box) => keys.includes(box.dataset["draftField"] as keyof SettingsDrafts));
+    const box = boxes.find((candidate) => candidate.getAttribute("aria-invalid") === "true") ?? boxes[0];
+    setMessage(null);
+    fields.discard(keys, () => box?.focus(), keep);
+  };
+  /** Put back only what is wrong: a colour's other channels go in. */
+  const discardWrong = (key: keyof SettingsDrafts): void => {
+    if (key !== "ambient" && key !== "backgroundColour") { discard([key]); return; }
+    const channel = (name: "r" | "g" | "b"): number => channelFits(key, settings[key][name]) ? settings[key][name] : snapshot.properties[key][name];
+    discard([key], { [key]: { r: channel("r"), g: channel("g"), b: channel("b") } });
+  };
+  const stuck = [...new Set([...Object.keys(problems) as (keyof SettingsDrafts)[], ...fields.refusal?.fields ?? []])];
+  const refused = (key: keyof SettingsDrafts): boolean => key in problems || fields.refusal?.fields.includes(key) === true;
+  const problemId = (key: keyof SettingsDrafts): string => `${ids}-${key}-problem`;
+  const describedBy = (key: keyof SettingsDrafts): string | undefined => problems[key] === undefined ? undefined : problemId(key);
+  const problem = (key: keyof SettingsDrafts): preact.JSX.Element | null => problems[key] === undefined ? null : <p class="tkr-board-object-problem">
+    <span id={problemId(key)} role="alert">{problems[key]}</span>{" "}
+    <DiscardText disabled={disabled} describedBy={problemId(key)} discard={() => discardWrong(key)} />
+  </p>;
+  const colour = (label: string, key: "ambient" | "backgroundColour"): preact.JSX.Element => (
+    <><fieldset class="tkr-board-color"><legend>{label}</legend>{(["r", "g", "b"] as const).map((channel) => {
+      const name = channel === "r" ? "Red" : channel === "g" ? "Green" : "Blue";
+      const value = settings[key][channel];
+      const wrong = problems[key] !== undefined && !channelFits(key, value);
+      return <label key={channel}>{name}<NumberInput label={`${label} ${name}`} field={key} value={value} disabled={disabled} invalid={wrong}
+        describedBy={describedBy(key)} onText={(text) => stage(key, { ...settings[key], [channel]: typedNumber(text) })} /></label>;
+    })}</fieldset>{problem(key)}</>
   );
-  const colour = (label: string, value: BoardDocumentSnapshot["properties"]["ambient"], apply: (next: BoardDocumentSnapshot["properties"]["ambient"]) => void, invalid = false): preact.JSX.Element => (
-    <fieldset class="tkr-board-color"><legend>{label}</legend>{(["r", "g", "b"] as const).map((channel) => (
-      <label key={channel}>{channel === "r" ? "Red" : channel === "g" ? "Green" : "Blue"}<input aria-label={`${label} ${channel === "r" ? "Red" : channel === "g" ? "Green" : "Blue"}`} type="number" min={-255} max={255} value={value[channel]} aria-invalid={invalid ? true : undefined} disabled={disabled || saving} onInput={(event) => {
-        const next = event.currentTarget.valueAsNumber;
-        if (Number.isInteger(next)) apply({ ...value, [channel]: next });
-      }} /></label>
-    ))}</fieldset>
+  const text = (label: string, key: "backgroundMusic" | "enterPrg" | "battleBackground" | keyof Links): preact.JSX.Element => (
+    <label class="tkr-board-property">{label}<input aria-label={label} data-draft-field={key} type="text" value={settings[key]} disabled={disabled}
+      onInput={(event) => stage(key, event.currentTarget.value)} /></label>
   );
-  const text = (label: string, value: string, update: (next: string) => void): preact.JSX.Element => input(label, value, update);
+  const start = (label: string, part: keyof StartText): preact.JSX.Element => (
+    <label class="tkr-board-property">{label}<NumberInput label={label} field="start" value={settings.start[part]} disabled={disabled}
+      invalid={problems.start !== undefined} describedBy={describedBy("start")} onText={(typed) => stage("start", { ...settings.start, [part]: typed })} /></label>
+  );
   const openReference = async (): Promise<void> => {
     const target = openTarget.current;
     if (target === null) { setMessage("Focus a board link or thread program first."); return; }
@@ -191,24 +260,22 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
   };
   const link = (direction: keyof BoardDocumentSnapshot["links"], label: string): preact.JSX.Element => {
-    const focus = (): void => { openTarget.current = { role: "board", get: () => linksRef.current[direction] }; };
+    const focus = (): void => { openTarget.current = { role: "board", get: () => settingsRef.current?.[direction] ?? "" }; };
     return <div class="tkr-board-link" key={direction}>
-      {text(label, links[direction], (value) => { setDirtyDraft(true); setLinks((current) => ({ ...current, [direction]: value })); })}
+      {text(label, direction)}
       <CommandButton command="board.settings.openReference" aria-label={`Open ${label}`} onPointerDown={focus} onFocus={focus}>Open</CommandButton>
     </div>;
   };
-  const list = (label: string, value: string, update: (value: string) => void): preact.JSX.Element => (
-    <label>{label}<textarea aria-label={label} value={value} disabled={disabled || saving} onInput={(event) => { setDirtyDraft(true); update(event.currentTarget.value); }} /></label>
+  const list = (label: string, key: typeof LISTS[number]): preact.JSX.Element => (
+    <label>{label}<textarea aria-label={label} data-draft-field={key} value={settings[key]} disabled={disabled} onInput={(event) => stage(key, event.currentTarget.value)} /></label>
   );
   const picture = settings.backgroundImage.trim();
   const pictureKind = boardPictureKind(picture);
-  const problemFor = (field: BoardSettingsProblem["field"]): BoardSettingsProblem | null =>
-    problems.find((problem) => problem.field === field) ?? null;
   const chooseBackground = async (): Promise<void> => {
     if (navigation?.pickAsset === undefined) { setMessage("This host has no picture picker; type the reference instead."); return; }
     try {
       const picked = await navigation.pickAsset({ kind: "bitmaps", extensions: BOARD_PICTURE_EXTENSIONS, field: "background image" });
-      if (picked.chosen) setProperty("backgroundImage", picked.reference);
+      if (picked.chosen) choose("backgroundImage", picked.reference);
     } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
   };
   const createBackground = async (): Promise<void> => {
@@ -217,7 +284,7 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     try {
       const outcome = await creation.create({ kind: "bitmaps", extensions: BOARD_PICTURE_EXTENSIONS, field: "background image" });
       if (!outcome.created) { if (outcome.message !== undefined) setMessage(outcome.message); return; }
-      setProperty("backgroundImage", outcome.reference);
+      choose("backgroundImage", outcome.reference);
     } catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
   };
   const openBackground = async (): Promise<void> => {
@@ -227,56 +294,16 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     try { setMessage(await navigation.open(referencePath(navigation.layout ?? { projectFolder: "" }, "bitmaps", picture))); }
     catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
   };
-  const applyAll = (): void => {
-    const lines = (value: string): string[] => value === "" ? [] : value.split(/\r?\n/);
-    void (async () => {
-      const reference = settings.backgroundImage.trim();
-      const exists = navigation?.imageExists;
-      const present = exists !== undefined && boardPictureKind(reference) === "picture" ? await exists(reference) : undefined;
-      const next = validateBoardSettings(
-        { ...settings, backgroundImage: reference, start: doc.getSnapshot().properties.start },
-        { minor: snapshot.minor, ...(present === undefined ? {} : { imageExists: () => present === true }) },
-      );
-      setProblems(next);
-      if (next.length > 0) { setMessage(next[0]!.message); return; }
-      if ([settings.start.x, settings.start.y, settings.start.layer].some((value) => !Number.isFinite(value))) {
-        setMessage("The player start must contain a finite number.");
-        return;
-      }
-      const applied = await submit({
-        links,
-        properties: { ...settings, backgroundImage: reference, start: doc.getSnapshot().properties.start },
-        threads: threads === snapshot.threads.join("\n") ? snapshot.threads : lines(threads),
-        constants: constants === snapshot.constants.join("\n") ? snapshot.constants : lines(constants),
-        layerTitles: layerTitles === snapshot.layerTitles.join("\n") ? snapshot.layerTitles : lines(layerTitles),
-      });
-      if (applied) setDirtyDraft(false);
-    })();
-  };
-  const applyStart = async (): Promise<void> => {
-    const x = Number(column);
-    const y = Number(row);
-    const l = Number(layer);
-    if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(l) || x < 1 || y < 1 || l < 1 || l > snapshot.layers || !cellOnBoard(snapshot, x - 1, y - 1)) {
-      setMessage("Start column, row and layer must name a cell and layer on this board.");
-      return;
-    }
-    if (await onSetStart(x, y, l)) {
-      setColumn(String(x));
-      setRow(String(y));
-      setLayer(String(l));
-    }
-  };
   const commands = useEditorCommands(BOARD_SETTINGS_COMMANDS, {
-    editable: !disabled && !saving && open !== false && !gated,
-    canDiscard: dirtyDraft && !saving,
+    editable: !disabled && open !== false && !gated,
+    canDiscard: stuck.length > 0 && !disabled,
     canReturn,
-    canSetInitial: setInitialReason({ disabled, saving, hasGame: navigation?.setInitialBoard !== undefined, open: open !== false }),
+    canSetInitial: setInitialReason({ disabled, hasGame: navigation?.setInitialBoard !== undefined, open: open !== false }),
     confirming: confirmInitial,
     openReferenceEnabled: navigation?.open === undefined ? "This host cannot open referenced files." : true,
     backgroundPicker: navigation?.pickAsset === undefined ? "This host has no picture picker; type the reference instead."
-      : disabled || saving || open === false || gated ? "Board not editable" : true,
-    backgroundCreator: disabled || saving || open === false || gated ? "Board not editable"
+      : disabled || open === false || gated ? "Board not editable" : true,
+    backgroundCreator: disabled || open === false || gated ? "Board not editable"
       : navigation?.referenceCreation === undefined || !canCreateReference(navigation.referenceCreation, "bitmaps")
         ? "This host cannot create a new bitmap." : true,
     backgroundOpen: navigation?.open === undefined ? "This host cannot open referenced files."
@@ -286,10 +313,8 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
     chooseBackground: () => { void chooseBackground(); },
     createBackground: () => { void createBackground(); },
     openBackground: () => { void openBackground(); },
-    apply: applyAll,
-    discard: () => { setMessage(null); setDirtyDraft(false); },
+    discard: () => discard(stuck),
     pickStart: onChooseStart,
-    applyStart: () => { void applyStart(); },
     returnToOrigin: () => {
       if (navigation?.visits?.getSnapshot().canReturn === true) void navigation.returnFromVisit?.().then(setMessage);
     },
@@ -303,20 +328,20 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
   });
   return (
     <CommandScope commands={commands}>
-    <details class="tkr-board-properties" open={open} onToggle={(event) => { if (open !== undefined && event.currentTarget.open !== open) onOpen?.(event.currentTarget.open); }}>
+    <details ref={form} class="tkr-board-properties" {...fields.events} open={open} onToggle={(event) => { if (open !== undefined && event.currentTarget.open !== open) onOpen?.(event.currentTarget.open); }}>
       <summary>Board settings</summary>
       {gated ? <p class="tkr-board-settings-gate" role="status">{gate}</p> : null}
       <fieldset disabled={gated}><legend>Board</legend>
         <p role="status">{snapshot.sizeX} × {snapshot.sizeY} tiles · {snapshot.grid.width} × {snapshot.grid.height} stored cells · {snapshot.layers} {snapshot.layers === 1 ? "layer" : "layers"}{snapshot.coordType & 2 ? " · isometric (rotated)" : snapshot.coordType & 1 ? " · isometric (stacked)" : " · top-down"}{snapshot.coordType & 4 ? " · pixel coordinates" : ""}</p>
         <div class="tkr-help-line"><p class="tkr-board-help">Board size fixed</p><HelpTip label="Board size"><p class="tkr-board-help">Size and coordinate layout are read-only here. This editor has no board-resize operation: create a new board at the wanted size, or use the reviewed coordinate or legacy upgrade. Resizing and conversions are never silent.</p></HelpTip></div>
-        {list("Layer titles", layerTitles, setLayerTitles)}
+        {list("Layer titles", "layerTitles")}
       </fieldset>
-      <fieldset disabled={disabled || saving || gated}><legend>Appearance</legend>
+      <fieldset disabled={disabled || gated}><legend>Appearance</legend>
         <div class="tkr-board-reference" data-reference-role="image">
           <label class="tkr-board-property">Background image
             <input aria-label="Background image" type="text" value={settings.backgroundImage}
-              aria-invalid={problemFor("backgroundImage") === null ? undefined : true}
-              onInput={(event) => setProperty("backgroundImage", event.currentTarget.value)} />
+              data-draft-field="backgroundImage" aria-invalid={refused("backgroundImage") ? true : undefined} aria-describedby={describedBy("backgroundImage")}
+              onInput={(event) => stage("backgroundImage", event.currentTarget.value)} />
           </label>
           <span class="tkr-board-reference-actions">
             <CommandButton command="board.settings.chooseBackground">Choose image</CommandButton>
@@ -327,59 +352,60 @@ export function BoardPropertiesView({ doc, disabled, onEdited, navigation, onCho
           <p class="tkr-reference-kind" data-reference-kind="picture">{pictureKind === "empty"
             ? "No background image"
             : pictureKind === "picture" ? `Image · ${boardReferenceName(picture)}` : "Not an image"}</p>
-          {problemFor("backgroundImage") === null ? null : <p role="alert">{problemFor("backgroundImage")!.message}</p>}
+          {problem("backgroundImage")}
         </div>
         <label class="tkr-board-property">Background image type
           <select aria-label="Background image type" value={String(settings.backgroundDrawType)}
             disabled={pictureKind === "empty"}
-            aria-invalid={problemFor("backgroundDrawType") === null ? undefined : true}
-            onChange={(event) => setProperty("backgroundDrawType", Number(event.currentTarget.value))}>
+            data-draft-field="backgroundDrawType" aria-invalid={refused("backgroundDrawType") ? true : undefined}
+            onChange={(event) => stage("backgroundDrawType", Number(event.currentTarget.value))}>
             <option value="0">0 · Normal</option>
             <option value="1">1 · Parallax</option>
             <option value="2">2 · Stretch</option>
           </select>
         </label>
-        {problemFor("backgroundDrawType") === null ? null : <p role="alert">{problemFor("backgroundDrawType")!.message}</p>}
+        {problem("backgroundDrawType")}
         <div class="tkr-help-line"><p class="tkr-board-help">Starts top-left</p><HelpTip label="Background image"><p class="tkr-board-help">The image is drawn from the board's top-left (0, 0), and its own size sets its extent. It keeps no position, layer or transparent colour of its own.</p></HelpTip></div>
-        {colour("Background colour", settings.backgroundColour, (value) => setProperty("backgroundColour", value), problemFor("backgroundColour") !== null)}
-        {problemFor("backgroundColour") === null ? null : <p role="alert">{problemFor("backgroundColour")!.message}</p>}
-        {text("Background music", settings.backgroundMusic, (value) => setProperty("backgroundMusic", value))}
-        {colour("Ambient RGB", settings.ambient, (value) => setProperty("ambient", value), problemFor("ambient") !== null)}
-        {problemFor("ambient") === null ? null : <p role="alert">{problemFor("ambient")!.message}</p>}
+        {colour("Background colour", "backgroundColour")}
+        {text("Background music", "backgroundMusic")}
+        {colour("Ambient RGB", "ambient")}
         <div class="tkr-help-line"><p class="tkr-board-help">Tints every tile</p><HelpTip label="Ambient colour"><p class="tkr-board-help">Ambient adds the same three values to every tile's colour, each from −255 to 255. It is not a light and not painted shading; lights and shading stay in their own section and preview through this same canvas.</p></HelpTip></div>
       </fieldset>
       {audition === undefined ? <p>Audio audition is unavailable in this host.</p> : <BackgroundMusicAudition audition={audition} reference={settings.backgroundMusic.trim()} />}
-      <fieldset disabled={disabled || saving || gated}><legend>Start and connections</legend>
+      <fieldset disabled={disabled || gated}><legend>Start and connections</legend>
         <p role="status">{initialCell === null ? "Player start marker is outside this board." : `Player start marker: column ${initialCell.x + 1}, row ${initialCell.y + 1}, layer ${properties.start.layer}`}</p>
-        {input("Start column", column, setColumn, true, false)}
-        {input("Start row", row, setRow, true, false)}
-        {input("Start layer", layer, setLayer, true, false)}
+        {start("Start column", "column")}
+        {start("Start row", "row")}
+        {start("Start layer", "layer")}
+        {problem("start")}
         <CommandButton command="board.settings.pickStart">Set player start</CommandButton>
-        <CommandButton command="board.settings.applyStart">Apply player start</CommandButton>
         {link("north", "North link")}{link("south", "South link")}{link("east", "East link")}{link("west", "West link")}
         {navigation?.setInitialBoard && <CommandButton command="board.settings.setInitial">Set as initial board</CommandButton>}
         {canReturn === true ? <CommandButton command="board.settings.return">Return to board</CommandButton> : null}
       </fieldset>
-      <fieldset disabled={disabled || saving || gated}><legend>Programs and data</legend>
+      <fieldset disabled={disabled || gated}><legend>Programs and data</legend>
         <div class="tkr-help-line"><p class="tkr-board-help">Runs every entry</p><HelpTip label="Board programs"><p class="tkr-board-help">The entry program runs every time the board is entered. Background threads start when the board becomes active. They are separate stored fields.</p></HelpTip></div>
-        {text("Enter program", settings.enterPrg, (value) => setProperty("enterPrg", value))}
-        {list("Board threads", threads, setThreads)}
-        {threads.split(/\r?\n/).map((thread, index) => thread.trim().length === 0 ? null : (
+        {text("Enter program", "enterPrg")}
+        {list("Board threads", "threads")}
+        {settings.threads.split(/\r?\n/).map((thread, index) => thread.trim().length === 0 ? null : (
           <CommandButton key={index} command="board.settings.openReference" aria-label={`Open thread ${index + 1}`}
             onPointerDown={() => { openTarget.current = { role: "thread", get: () => thread }; }}
             onFocus={() => { openTarget.current = { role: "thread", get: () => thread }; }}>Open thread {index + 1}</CommandButton>
         ))}
-        {list("Board constants", constants, setConstants)}
+        {list("Board constants", "constants")}
       </fieldset>
-      <fieldset disabled={disabled || saving || gated}><legend>Encounters and rules</legend>
-        {text("Battle background", settings.battleBackground, (value) => setProperty("battleBackground", value))}
-        {input("Battle skill", settings.battleSkill, (value) => setProperty("battleSkill", Number(value)), true)}
-        {problemFor("battleSkill") === null ? null : <p role="alert">{problemFor("battleSkill")!.message}</p>}
-        <label><input aria-label="Random battles enabled" type="checkbox" checked={settings.allowBattles !== 0} onChange={(event) => setProperty("allowBattles", event.currentTarget.checked ? 1 : 0)} />Random battles enabled</label>
-        <label><input aria-label="Disable saving" type="checkbox" checked={settings.disableSaving !== 0} onChange={(event) => setProperty("disableSaving", event.currentTarget.checked ? 1 : 0)} />Disable saving</label>
+      <fieldset disabled={disabled || gated}><legend>Encounters and rules</legend>
+        {text("Battle background", "battleBackground")}
+        <label class="tkr-board-property">Battle skill<NumberInput label="Battle skill" field="battleSkill" value={settings.battleSkill} disabled={disabled}
+          invalid={problems.battleSkill !== undefined} describedBy={describedBy("battleSkill")} onText={(typed) => stage("battleSkill", typedNumber(typed))} /></label>
+        {problem("battleSkill")}
+        <label><input aria-label="Random battles enabled" type="checkbox" checked={settings.allowBattles !== 0} onChange={(event) => stage("allowBattles", event.currentTarget.checked ? 1 : 0)} />Random battles enabled</label>
+        <label><input aria-label="Disable saving" type="checkbox" checked={settings.disableSaving !== 0} onChange={(event) => stage("disableSaving", event.currentTarget.checked ? 1 : 0)} />Disable saving</label>
       </fieldset>
-      <CommandButton command="board.settings.apply">Apply</CommandButton>
-      {dirtyDraft ? <CommandButton command="board.settings.discard">Discard properties draft</CommandButton> : null}
+      {fields.refusal === null ? null : <p class="tkr-board-object-problem">
+        <span key={fields.refusal.key} role="alert">The change was not made: {fields.refusal.message}</span>{" "}
+        <DiscardText disabled={disabled} discard={() => discard(fields.refusal?.fields ?? [])} />
+      </p>}
       {confirmInitial && (
         <dialog ref={initialDialog} aria-labelledby={initialTitle} onClose={() => setConfirmInitial(false)}
           onCancel={(event) => { event.preventDefault(); commands.execute("board.settings.cancelInitial"); }}>

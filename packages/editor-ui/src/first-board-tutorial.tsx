@@ -122,7 +122,7 @@ const STEPS: readonly Step[] = [
   },
   {
     title: "Set the board and player start",
-    action: "Open Board settings in the board inspector (in VS Code, the Board Inspector view in Explorer). Under Start and connections set a valid Start column, Start row and Start layer (try 2, 2, 1), then choose Apply player start. Choose Set as initial board and confirm. The start marker belongs to this board; the initial board name belongs to the separate main game file.",
+    action: "Open Board settings in the board inspector (in VS Code, the Board Inspector view in Explorer). Under Start and connections set a valid Start column, Start row and Start layer (try 2, 2, 1). Each goes on the board when you leave its box. Choose Set as initial board and confirm. The start marker belongs to this board; the initial board name belongs to the separate main game file.",
     tip: "A board’s player start is saved with the board. Which board opens first is saved with the game’s main file.",
     needs: "write",
   },

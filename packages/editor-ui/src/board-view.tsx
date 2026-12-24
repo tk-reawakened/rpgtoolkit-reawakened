@@ -533,7 +533,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   };
   const inspector = useBoardWorkspace({
     port: workspace, editor, state, objectMode: objectMode.current, snapshot, colourPicking: colourPicker !== null,
-    getSnapshot: () => latest.current.doc.getSnapshot(), chooseStart, setStart: setPlayerStart, chooseColour,
+    getSnapshot: () => latest.current.doc.getSnapshot(), chooseStart, chooseColour,
     tileOffset: moveBy,
     setTileOffset: (columns, rows) => setMoveBy({ columns, rows }),
     moveTiles: (copy) => editor.moveSelectionBy(Number(latestMoveBy.current.columns), Number(latestMoveBy.current.rows), copy),
@@ -1523,7 +1523,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           {...(audition === undefined ? {} : { audition })}
           pendingEdits={pendingEdits}
           onChooseStart={() => chooseStart(doc.getSnapshot().revision)}
-          onSetStart={setPlayerStart}
           onPreview={previewSettings}
         />
         {state.mode === "tiles" && inspector.projection.tileSelection != null ? (
