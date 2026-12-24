@@ -16,9 +16,10 @@ export interface NewWebProjectOptions extends WebProjectOptions {
   readonly element: HTMLElement;
   /**
    * Choose the destination folder: `null` when the person cancels. The browser's own directory picker by default (a
-   * browser without one keeps the project in its own storage); a test supplies its own.
+   * browser without one keeps the project in its own storage). Pass `null` to require browser storage even where
+   * a picker exists.
    */
-  readonly pickDirectory?: () => Promise<FileSystemDirectoryHandle | null>;
+  readonly pickDirectory?: (() => Promise<FileSystemDirectoryHandle | null>) | null;
   /** Where the project is kept when there is no folder picker; browser storage by default (ADR 0048). */
   readonly store?: BrowserProjectStore;
   /** Remember the folder as a stable project (the browser's IndexedDB registry by default); `null` when it cannot. */
@@ -69,7 +70,7 @@ function browserPicker(): (() => Promise<FileSystemDirectoryHandle | null>) | nu
  * no folder picker keeps the project in its own storage under the game name instead (ADR 0048).
  */
 export function newWebProject(options: NewWebProjectOptions): Promise<NewWebProjectResult> {
-  const pick = options.pickDirectory ?? browserPicker();
+  const pick = options.pickDirectory === undefined ? browserPicker() : options.pickDirectory;
   const store = pick === null ? options.store ?? (canStoreBrowserProjects() ? createBrowserProjectStore() : null) : null;
   if (pick === null && store === null) {
     return Promise.resolve({ ok: false, reason: "unsupported", message: "This browser can neither open a folder nor keep a project in its own storage, so it cannot create a project. Use a current version of Chrome, Edge, Firefox or Safari." });

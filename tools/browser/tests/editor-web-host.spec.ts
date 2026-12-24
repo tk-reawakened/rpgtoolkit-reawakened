@@ -1005,6 +1005,41 @@ test("BASIC DEMO run setup and packaging recover from Cancel and unsaved work (#
   await capture("demo-help");
 });
 
+test("creator Help works before opening a project and from each workbench topic offline", async ({ page, context }) => {
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.locator("#welcome-help summary").press("Enter");
+  const create = page.getByRole("button", { name: "Create a project", exact: true });
+  await create.press("Enter");
+  const intro = page.getByRole("dialog", { name: "Create a project" });
+  await expect(intro).toContainText("Starter contents");
+  await intro.press("Escape");
+  await expect(create).toBeFocused();
+
+  await page.locator("#open-session").setInputFiles("docs/spec/examples/game/Main/example.gam");
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await context.setOffline(true);
+  const menu = page.getByRole("button", { name: "Application menu" });
+  for (const [topic, instruction] of [
+    ["Create a project", "Create project"],
+    ["Paint a board", "Choose brush"],
+    ["Characters and townspeople", "Character name"],
+    ["Make and use an item", "Menu HP change"],
+    ["Events and dialogue", "Add Show message"],
+    ["Visible enemy battles", "Activation program"],
+    ["Saving and external file changes", "Save All"],
+    ["Play your saved changes", "Run once"],
+    ["Export and check a game", "Prepare package"],
+  ] as const) {
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Help", exact: true }).click();
+    await page.getByRole("menuitem", { name: topic, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: topic, exact: true });
+    await expect(dialog.getByRole("article")).toContainText(instruction);
+    await dialog.getByRole("button", { name: "Close help" }).press("Enter");
+    await expect(menu).toBeFocused();
+  }
+});
+
 test("browser folder handle and identity survive reload and re-selection", async ({ page }) => {
   await installFolderPicker(page, [{ path: "Games/Only.gam", bytes: validMain }]);
   await page.goto("/tools/browser/editor-web/index.html");

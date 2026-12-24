@@ -1112,8 +1112,8 @@ test("reordering context sources changes the palette command winner", async () =
     });
     return registry;
   };
-  const a = source("A Game");
-  const b = source("B Game");
+  const a = source("First context owner");
+  const b = source("Second context owner");
   const host = createMemoryPlatformServices({ files: FILES });
   const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
   const el = document.createElement("div");
@@ -1133,21 +1133,21 @@ test("reordering context sources changes the palette command winner", async () =
   await click(button(el, "Command palette"));
   const search = el.querySelector<HTMLInputElement>(".tkr-command-palette-input")!;
   await act(() => {
-    search.value = "> B Game";
+    search.value = "> Second context owner";
     search.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await settle();
-  ok(el.querySelector('[role="option"]')?.textContent?.includes("B Game"), "B wins while it is the last source");
+  ok(el.querySelector('[role="option"]')?.textContent?.includes("Second context owner"), "B wins while it is the last source");
   await renderBar([b, a]);
   await act(() => {
-    search.value = "> A Game";
+    search.value = "> First context owner";
     search.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await settle();
   const reordered = el.querySelector<HTMLElement>('[role="option"]');
-  ok(reordered?.textContent?.includes("A Game"), "reordering makes A the command owner");
+  ok(reordered?.textContent?.includes("First context owner"), "reordering makes A the command owner");
   await click(reordered!.querySelector("button")!);
-  deepEqual(runs, ["A Game"], "the reordered winner is the command that executes");
+  deepEqual(runs, ["First context owner"], "the reordered winner is the command that executes");
 });
 test("updating one context command preserves an unrelated native-menu command", async () => {
   const host = createMemoryPlatformServices({ files: FILES });

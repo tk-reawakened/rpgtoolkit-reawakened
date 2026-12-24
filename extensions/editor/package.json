@@ -39,6 +39,14 @@
     "onCommand:tkr.insertProgramCommand",
     "onCommand:tkr.openProgramAuthoringGuide",
     "onCommand:tkr.openWhatsNew",
+    "onCommand:tkr.help.newProject",
+    "onCommand:tkr.help.boardPainting",
+    "onCommand:tkr.help.charactersAndNpcs",
+    "onCommand:tkr.help.items",
+    "onCommand:tkr.help.eventsAndDialogue",
+    "onCommand:tkr.help.visibleEnemyBattles",
+    "onCommand:tkr.help.play",
+    "onCommand:tkr.help.export",
     "onCommand:tkr.help.saving",
     "onCommand:tkr.help.lightsShading",
     "onCommand:tkr.help.bitmapFont",
@@ -183,6 +191,38 @@
       {
         "command": "tkr.openWhatsNew",
         "title": "RPG Toolkit: What's New"
+      },
+      {
+        "command": "tkr.help.newProject",
+        "title": "RPG Toolkit: Help: Create a project"
+      },
+      {
+        "command": "tkr.help.boardPainting",
+        "title": "RPG Toolkit: Help: Paint a board"
+      },
+      {
+        "command": "tkr.help.charactersAndNpcs",
+        "title": "RPG Toolkit: Help: Characters and townspeople"
+      },
+      {
+        "command": "tkr.help.items",
+        "title": "RPG Toolkit: Help: Make and use an item"
+      },
+      {
+        "command": "tkr.help.eventsAndDialogue",
+        "title": "RPG Toolkit: Help: Events and dialogue"
+      },
+      {
+        "command": "tkr.help.visibleEnemyBattles",
+        "title": "RPG Toolkit: Help: Visible enemy battles"
+      },
+      {
+        "command": "tkr.help.play",
+        "title": "RPG Toolkit: Help: Play your saved changes"
+      },
+      {
+        "command": "tkr.help.export",
+        "title": "RPG Toolkit: Help: Export and check a game"
       },
       {
         "command": "tkr.help.saving",

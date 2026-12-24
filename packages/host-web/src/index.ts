@@ -135,7 +135,7 @@ function pageDialogs(): DialogService {
   };
 }
 
-function webPackageExport(doc: Document | null): PackageExportService {
+export function webPackageExport(doc: Document | null): PackageExportService {
   return {
     async sha256(bytes) {
       try {
@@ -225,6 +225,8 @@ export interface ProjectFolderStorage {
   recent(): Promise<PlatformResult<readonly ProjectHandle[]>>;
   /** What this holder can do beyond a writable folder, such as watching it. */
   readonly capabilities?: readonly Capability[];
+  /** Keep document history outside the selected folder; beta originals use page-memory history. */
+  readonly historyStorage?: { readonly fs: Pick<FileSystemService, "read" | "write" | "createFolder" | "list" | "delete">; readonly description: string };
   /** Replace some of the page's dialogs with the holder's own, such as a system save window. */
   readonly dialogs?: (page: DialogService) => DialogService;
   /** Native application-menu service, when the folder is hosted in an Electron shell. */
@@ -300,6 +302,7 @@ export function createStoredFolderProject(storage: ProjectFolderStorage, project
   const workspace = createDocumentWorkspace({
     projectId: project.id,
     services: { fs, dialogs, capabilities },
+    ...(storage.historyStorage === undefined ? {} : { historyStorage: storage.historyStorage }),
     historyPolicy: () => policy,
     revalidateCheckpointCreation: (creationPolicy, targets) => webCheckpointCreationRevalidator(made)(creationPolicy, targets),
     beforeDocumentWrite: async (path, previous, reason, groupId) => {
@@ -815,6 +818,7 @@ export { createDocumentActions, type DocumentActions, type DocumentActionsHost, 
 export type { RunPresenter } from "./run.ts";
 export { createWorkbench, type Workbench, type WorkbenchOptions } from "./workbench.ts";
 export { newWebProject, type NewWebProjectOptions, type NewWebProjectResult } from "./new-project.ts";
+export { openBetaOriginal } from "./beta-original.ts";
 export { canStoreBrowserProjects, createBrowserProjectStore, isBrowserProjectId, type BrowserProjectStore, type BrowserStorageEnvironment } from "./browser-storage.ts";
 export { createFetchPayloadReader, webStarterDefinitions } from "./content-payloads.ts";
 export { createWebFileSystem } from "./filesystem.ts";

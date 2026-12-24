@@ -25,6 +25,71 @@ function retitled(original: Uint8Array, gameTitle: string): Uint8Array {
   return mainBytes({ ...read.value, gameTitle });
 }
 
+test("creator Help opens an offline article and sends its spec link to the system browser", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-help-")));
+  const project = join(base, "project");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main/game.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "Help" }));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    await expect(page.getByLabel("Game title")).toHaveValue("Help");
+    await app.evaluate(({ shell }) => {
+      const opened: string[] = [];
+      Reflect.set(globalThis, "openedHelpLinks", opened);
+      shell.openExternal = async (url) => {
+        opened.push(url);
+        if (opened.length === 3) throw new Error("Browser unavailable");
+      };
+    });
+    const palette = page.getByRole("button", { name: "Command palette", exact: true });
+    const search = page.getByLabel("Search commands and files");
+    const opened: string[] = [];
+    const checkHandoff = async (url: string) => {
+      opened.push(url);
+      await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "openedHelpLinks")), {
+        intervals: [100, 250, 500, 1000],
+      }).toEqual(opened);
+    };
+    const openArticle = async (name: string, firstLink: string, destination: string) => {
+      await palette.press("Enter");
+      await expect(search).toBeFocused();
+      await search.fill(`>${name}`);
+      // Enter runs the selected result, not necessarily the button a locator moves focus to.
+      const matches = page.getByRole("listbox", { name: "Matching commands and files" });
+      await expect(matches.getByRole("option", { selected: true })).toHaveAccessibleName(`Help ${name}`);
+      await page.keyboard.press("Enter");
+      const article = page.getByRole("dialog", { name, exact: true });
+      await expect(article.getByRole("button", { name: "Close help" })).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(article.getByRole("link", { name: firstLink })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await checkHandoff(destination);
+      expect(app.windows()).toHaveLength(1);
+      return article;
+    };
+    const article = await openArticle("Paint a board", "Board dimensions and tile storage",
+      "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/formats/board.md#dimensions-and-tiles");
+    await expect(article).toContainText("starter.tst tile 1");
+    await page.keyboard.press("Escape");
+    await expect(article).toBeHidden();
+    await expect(palette).toBeFocused();
+    const limitation = "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2207";
+    const saving = await openArticle("Saving and external file changes", "known save limitation", limitation);
+    await saving.getByRole("link", { name: "known save limitation" }).click();
+    await checkHandoff(limitation);
+    await expect(page.locator("#host-status")).toHaveText("The Help link could not be opened.");
+    await expect(saving.getByRole("alert")).toHaveText("The Help link could not be opened.");
+    await page.keyboard.press("Escape");
+    await expect(saving).toBeHidden();
+    await expect(palette).toBeFocused();
+    await expect(page.getByLabel("Game title")).toHaveValue("Help");
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
 test("edit the title, save, restart, and keep work when the save is refused", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-tracer-")));
   const project = join(base, "project");

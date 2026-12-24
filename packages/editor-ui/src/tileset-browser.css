@@ -5405,7 +5405,13 @@ fieldset.tkr-web-project-controls {
   box-shadow: var(--tkr-shadow-menu);
 }
 
+.tkr-help-document:modal {
+  overscroll-behavior: contain;
+}
+
 .tkr-help-document::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: color-mix(in srgb, #000 55%, transparent);
   backdrop-filter: blur(2px);
 }
