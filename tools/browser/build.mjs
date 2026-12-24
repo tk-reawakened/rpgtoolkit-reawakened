@@ -166,17 +166,25 @@ await build({
 });
 console.log(`built apps/service-worker.js (version ${version})`);
 
-// Seal only the two shipped shells, not test bundles or stale files left in dist. Staging checks
-// this inventory before promotion, so a partial upload cannot become a smaller "complete" build.
-const releaseFiles = [
-  ...editorShell.map((path) => `tools/browser/editor-web/${path.slice(2)}`),
-  "tools/browser/editor-web/service-worker.js",
-  ...precache.shell.map((path) => path.slice(1)),
-  ...bundled,
-  "apps/service-worker.js",
-  "LICENSE",
-  "THIRD_PARTY_NOTICES",
-];
-const assets = Object.fromEntries(releaseFiles.sort().map((path) => [path, hash("sha256", readFileSync(join(root, path)))]));
-mkdirSync(join(root, "dist"), { recursive: true });
-writeFileSync(join(root, "dist/web-release.json"), JSON.stringify(assets));
+// Take a separate snapshot before the editor and player update proofs replace their live workers.
+if (process.argv.includes("--staging")) {
+  const releaseFiles = [
+    ...editorShell.map((path) => `tools/browser/editor-web/${path.slice(2)}`),
+    "tools/browser/editor-web/service-worker.js",
+    ...precache.shell.map((path) => path.slice(1)),
+    ...bundled,
+    "apps/service-worker.js",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES",
+  ];
+  const output = join(root, "dist/web-release");
+  const inventory = {};
+  for (const path of releaseFiles.sort()) {
+    const bytes = readFileSync(join(root, path));
+    const target = join(output, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, bytes);
+    inventory[path] = hash("sha256", bytes);
+  }
+  writeFileSync(join(output, "inventory.json"), JSON.stringify(inventory));
+}

@@ -7,14 +7,14 @@ Use a private staging machine to check one minor line before public rollout. Thi
 Use a clean, trusted checkout with the locked dependencies installed. On a POSIX host, choose a new or existing owner-only directory on durable storage outside the checkout and outside every web root. Keep it backed up; it is the archive, not a build cache. Only the operator account may write there.
 
 ```sh
-pnpm build && pnpm browser:build
+pnpm build && pnpm browser:build --staging
 archive="$HOME/.tkr-editor-archive"
 node tools/canary/staging.mjs publish "$archive" v1.2.3
 # Keep the printed SHA-256 digest with the release evidence.
 node tools/canary/staging.mjs serve "$archive" v1.2.3
 ```
 
-Open the printed minor link. Create a disposable project with a start board, character and start-up program, edit and save its title, reopen it, then choose **Run**. Check `/release.json` on the same origin. It names the staging tag, exact version, minor link, availability, artifact digest, matching player entry and script digest, and the build’s fixture Help snapshot and link. Follow that link; it is not the live documentation site. Stop the server before changing the origin’s assignment.
+The staging build puts a separate copy of the two shells and their inventory in `dist/web-release/`. Open the printed minor link. Create a disposable project with a start board, character and start-up program, edit and save its title, reopen it, then choose **Run**. Press Enter at the welcome message to reach the board. Check `/release.json` on the same origin. It names the staging tag, exact version, minor link, availability, artifact digest, matching player entry and script digest, and the build’s fixture Help snapshot and link. Follow that link; it is not the live documentation site. Stop the server before changing the origin’s assignment.
 
 To recover the exact asset tree without rebuilding, supply the recorded digest and a new destination outside the archive:
 

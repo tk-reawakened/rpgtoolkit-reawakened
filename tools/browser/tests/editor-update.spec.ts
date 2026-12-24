@@ -17,7 +17,7 @@ const programSource = "// Update safety test\nfunction greet(name) {\n    mwin(n
 const mainFile = Array.from(readFileSync("docs/spec/examples/game/Main/example.gam"));
 const programFile = Array.from(Buffer.from(programSource, "utf8"));
 
-// Run in this file so the worker mutations below cannot race the release inventory check.
+// Publish the separate staging snapshot, not the workers replaced by the live update tests.
 test("a tagged minor serves the saved project in its own player and restores by digest", async ({ page, request }) => {
   const temp = mkdtempSync(join(tmpdir(), "editor-stage-"));
   const archive = join(temp, "private");
@@ -41,8 +41,14 @@ test("a tagged minor serves the saved project in its own player and restores by 
       }
       expect(await (await request.get(origin + record.docs.href)).text()).toBe("Help fixture for 1.2.3");
       for (const name of ["LICENSE", "THIRD_PARTY_NOTICES"]) {
-        expect((await (await request.get(`${origin}/${name}`)).body()).equals(readFileSync(name))).toBe(true);
+        const notice = await request.get(`${origin}/${name}`);
+        expect(notice.headers()["content-type"]).toBe("text/plain; charset=utf-8");
+        expect((await notice.body()).equals(readFileSync(name))).toBe(true);
       }
+      const worker = await request.get(`${origin}/apps/service-worker.js`);
+      expect(worker.status()).toBe(200);
+      expect(worker.headers()["service-worker-allowed"]).toBe("/packages/runner-web/app/");
+      expect((await worker.body()).equals(readFileSync("dist/web-release/apps/service-worker.js"))).toBe(true);
 
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
@@ -66,11 +72,14 @@ test("a tagged minor serves the saved project in its own player and restores by 
       await page.getByRole("button", { name: "Run", exact: true }).click();
       expect(hash("sha256", await (await loaded).body())).toBe(record.player.sha256);
       const game = page.frameLocator('iframe[title="Running game"]').locator("#screen");
-      await game.click();
+      const polling = { intervals: [100, 250, 500, 1000], timeout: 15_000 };
       await expect.poll(() => game.evaluate(() => {
-        const session = Reflect.get(window, "__session") as { tick(): number } | undefined;
-        return session?.tick() ?? 0;
-      }), { intervals: [100, 250, 500, 1000], timeout: 15_000 }).toBeGreaterThan(0);
+        const session = Reflect.get(window, "__session") as { engine: { drawList(): { commands: { kind: string; text?: string }[] } } } | undefined;
+        return session?.engine.drawList().commands.filter((command) => command.kind === "text").map((command) => command.text).join(" ");
+      }), polling).toContain("Welcome to your new game!");
+      await game.press("Enter");
+      await expect.poll(() => game.evaluate(() =>
+        (Reflect.get(window, "__live") as { board?: string } | undefined)?.board), polling).toBe("boards/start.brd");
       expect(await game.evaluate(() => location.origin + location.pathname)).toBe(origin + record.player.entry);
     } finally {
       server.kill();
@@ -83,7 +92,8 @@ test("a tagged minor serves the saved project in its own player and restores by 
       const path = join(file.parentPath, file.name);
       return [path.slice(out.length + 1), hash("sha256", readFileSync(path))];
     }));
-    expect(actual).toEqual(JSON.parse(readFileSync("dist/web-release.json", "utf8")));
+    expect(actual["apps/service-worker.js"]).toBe(hash("sha256", readFileSync("dist/web-release/apps/service-worker.js")));
+    expect(actual).toEqual(JSON.parse(readFileSync("dist/web-release/inventory.json", "utf8")));
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }

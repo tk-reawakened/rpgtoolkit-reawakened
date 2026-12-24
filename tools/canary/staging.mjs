@@ -2,7 +2,7 @@
 import { hash } from "node:crypto";
 import { createServer } from "node:http";
 import {
-  existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync,
+  closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync,
   renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -13,6 +13,23 @@ const PLAYER = "/packages/runner-web/app/index.html";
 const SCRIPT = "apps/browser/player.js";
 const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const sha256 = (bytes) => hash("sha256", bytes);
+
+function syncDirectory(path) {
+  const fd = openSync(path, "r");
+  try {
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+// File flushes do not make the directory entries durable. Persist children before parents.
+function syncTree(directory) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    if (entry.isDirectory()) syncTree(join(directory, entry.name));
+  }
+  syncDirectory(directory);
+}
 
 function checkArchive(archive) {
   const stat = lstatSync(archive);
@@ -28,7 +45,8 @@ function tagFile(archive, tag) {
 
 // The inventory comes from the trusted build. Never walk an upload directory or serve unlisted neighbours.
 function verifyAssets(root, assets, destination) {
-  for (const path of [EDITOR_PATH.slice(1), "tools/browser/editor-web/dist/editor-web.js", PLAYER.slice(1), SCRIPT, "LICENSE", "THIRD_PARTY_NOTICES"]) {
+  for (const path of [EDITOR_PATH.slice(1), "tools/browser/editor-web/dist/editor-web.js", "tools/browser/editor-web/service-worker.js",
+    PLAYER.slice(1), SCRIPT, "apps/service-worker.js", "LICENSE", "THIRD_PARTY_NOTICES"]) {
     if (!Object.hasOwn(assets, path)) throw new Error(`Incomplete build: missing ${path}`);
   }
   const base = realpathSync(root);
@@ -43,24 +61,28 @@ function verifyAssets(root, assets, destination) {
     if (destination) {
       const target = join(destination, path);
       mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, bytes, { flag: "wx" });
+      writeFileSync(target, bytes, { flag: "wx", flush: true });
     }
   }
 }
 
 export function publish(root, archive, tag) {
-  mkdirSync(archive, { recursive: true, mode: 0o700 });
+  if (!existsSync(archive)) {
+    mkdirSync(archive, { mode: 0o700 });
+    syncDirectory(dirname(resolve(archive)));
+  }
   checkArchive(archive);
   const label = tagFile(archive, tag);
   if (existsSync(label)) throw new Error(`Tag already published: ${tag}`);
-  const assets = JSON.parse(readFileSync(join(root, "dist/web-release.json"), "utf8"));
+  const assets = JSON.parse(readFileSync(join(root, "inventory.json"), "utf8"));
   const manifest = JSON.stringify({ tag, channel: "staging", assets });
   const digest = sha256(manifest);
   const release = join(archive, digest);
   const upload = mkdtempSync(join(archive, ".upload-"));
   try {
     verifyAssets(root, assets, join(upload, "assets"));
-    writeFileSync(join(upload, "manifest.json"), manifest, { mode: 0o400 });
+    writeFileSync(join(upload, "manifest.json"), manifest, { mode: 0o400, flush: true });
+    syncTree(upload);
     // No tag points at a partial copy. An interrupted publish after rename can resume by digest.
     if (existsSync(release)) {
       if (sha256(readFileSync(join(release, "manifest.json"))) !== digest) throw new Error("Damaged release manifest");
@@ -68,8 +90,10 @@ export function publish(root, archive, tag) {
     } else {
       renameSync(upload, release);
     }
+    syncDirectory(archive);
     // link is atomic and never overwrites a winning publisher's tag.
     linkSync(join(release, "manifest.json"), label);
+    syncDirectory(archive);
     return digest;
   } finally {
     rmSync(upload, { recursive: true, force: true });
@@ -130,6 +154,9 @@ export async function stage(archive, tag) {
     if (path === record.docs.href) return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(`Help fixture for ${version}`);
     const relative = path.slice(1);
     if (!Object.hasOwn(assets, relative)) return response.writeHead(404).end();
+    if (path === "/LICENSE" || path === "/THIRD_PARTY_NOTICES") {
+      return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(readFileSync(join(root, relative)));
+    }
     serveAsset(request, response, relative, join(root, relative));
   });
   return { server, minor };
@@ -137,7 +164,7 @@ export async function stage(archive, tag) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [, , command, archive, key, out] = process.argv;
-  if (command === "publish") console.log(publish(process.cwd(), archive, key));
+  if (command === "publish") console.log(publish(resolve("dist/web-release"), archive, key));
   else if (command === "restore") restore(archive, key, out);
   else if (command === "serve") {
     const { server, minor } = await stage(archive, key);

@@ -13,13 +13,13 @@ function fixture(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const assets = {};
   for (const path of ["tools/browser/editor-web/index.html", "tools/browser/editor-web/dist/editor-web.js",
-    "packages/runner-web/app/index.html", player, "LICENSE", "THIRD_PARTY_NOTICES", "media/extra.bin"]) {
+    "tools/browser/editor-web/service-worker.js", "packages/runner-web/app/index.html", "apps/service-worker.js",
+    player, "LICENSE", "THIRD_PARTY_NOTICES", "media/extra.bin"]) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), `original ${path}`);
     assets[path] = hash("sha256", `original ${path}`);
   }
-  mkdirSync(join(root, "dist"));
-  writeFileSync(join(root, "dist/web-release.json"), JSON.stringify(assets));
+  writeFileSync(join(root, "inventory.json"), JSON.stringify(assets));
   return { root, archive: join(root, "private"), out: join(root, "restored") };
 }
 
