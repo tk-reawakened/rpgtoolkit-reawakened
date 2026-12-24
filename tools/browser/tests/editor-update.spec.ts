@@ -1,6 +1,10 @@
-import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { execFileSync, spawn } from "node:child_process";
+import { hash, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { createInterface } from "node:readline";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { editorCacheVersion } from "../editor-cache-version.mjs";
 import { editorUpdateCheckIntervalMs } from "../editor-web/update-lifecycle.ts";
@@ -12,6 +16,78 @@ const programPath = "Prg/intro.prg";
 const programSource = "// Update safety test\nfunction greet(name) {\n    mwin(name)\n}\n";
 const mainFile = Array.from(readFileSync("docs/spec/examples/game/Main/example.gam"));
 const programFile = Array.from(Buffer.from(programSource, "utf8"));
+
+// Run in this file so the worker mutations below cannot race the release inventory check.
+test("a tagged minor serves the saved project in its own player and restores by digest", async ({ page, request }) => {
+  const temp = mkdtempSync(join(tmpdir(), "editor-stage-"));
+  const archive = join(temp, "private");
+  const out = join(temp, "restored");
+  try {
+    const cli = "tools/canary/staging.mjs";
+    const digest = execFileSync(process.execPath, [cli, "publish", archive, "v1.2.3"], { encoding: "utf8" }).trim();
+    const server = spawn(process.execPath, [cli, "serve", archive, "v1.2.3"], { stdio: ["ignore", "pipe", "inherit"] });
+    const closed = once(server, "close");
+    try {
+      const lines = createInterface({ input: server.stdout });
+      const first = await lines[Symbol.asyncIterator]().next();
+      if (first.done) throw new Error("The staging process exited without a link");
+      const { origin, pathname: minor } = new URL(first.value);
+      expect(minor).toBe("/1.2/");
+      const record = await (await request.get(`${origin}/release.json`)).json();
+      expect(record).toMatchObject({ version: "1.2.3", tag: "v1.2.3", channel: "staging", minor, available: true, digest });
+      expect((await request.get(`${origin}/1.3/`)).status()).toBe(404);
+      for (const path of [`/${digest}/manifest.json`, `/private/${digest}/assets/apps/browser/player.js`, "/v1.2.3", "/api/game"]) {
+        expect((await request.get(origin + path)).status(), path).toBe(404);
+      }
+      expect(await (await request.get(origin + record.docs.href)).text()).toBe("Help fixture for 1.2.3");
+      for (const name of ["LICENSE", "THIRD_PARTY_NOTICES"]) {
+        expect((await (await request.get(`${origin}/${name}`)).body()).equals(readFileSync(name))).toBe(true);
+      }
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
+      const response = await page.goto(origin + minor);
+      expect(response?.headers()["x-frame-options"]).toBe("DENY");
+      await expect(page).toHaveURL(origin + editorUrl);
+      await page.getByRole("button", { name: "New project…" }).press("Enter");
+      const wizard = page.getByRole("dialog", { name: "New project" });
+      await wizard.getByLabel("Game name").fill("Staging Quest");
+      for (const starter of ["Start-up program", "Empty start board", "Empty first character"]) await wizard.getByLabel(starter).check();
+      await wizard.getByRole("button", { name: "Create project" }).click();
+      const title = page.getByLabel("Game title");
+      await title.fill("Saved on staging");
+      await title.press("Tab");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+      await page.goto(origin + minor);
+      await page.getByRole("button", { name: "Reopen project" }).press("Enter");
+      await expect(title).toHaveValue("Saved on staging");
+      const loaded = page.waitForResponse(origin + record.player.script);
+      await page.getByRole("button", { name: "Run", exact: true }).click();
+      expect(hash("sha256", await (await loaded).body())).toBe(record.player.sha256);
+      const game = page.frameLocator('iframe[title="Running game"]').locator("#screen");
+      await game.click();
+      await expect.poll(() => game.evaluate(() => {
+        const session = Reflect.get(window, "__session") as { tick(): number } | undefined;
+        return session?.tick() ?? 0;
+      }), { intervals: [100, 250, 500, 1000], timeout: 15_000 }).toBeGreaterThan(0);
+      expect(await game.evaluate(() => location.origin + location.pathname)).toBe(origin + record.player.entry);
+    } finally {
+      server.kill();
+      await closed;
+    }
+
+    execFileSync(process.execPath, [cli, "restore", archive, digest, out]);
+    const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((file) => file.isFile());
+    const actual = Object.fromEntries(files.map((file) => {
+      const path = join(file.parentPath, file.name);
+      return [path.slice(out.length + 1), hash("sha256", readFileSync(path))];
+    }));
+    expect(actual).toEqual(JSON.parse(readFileSync("dist/web-release.json", "utf8")));
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
 
 interface UpdateTestWindow extends Window {
   __tkrTestFolder?: FileSystemDirectoryHandle;
