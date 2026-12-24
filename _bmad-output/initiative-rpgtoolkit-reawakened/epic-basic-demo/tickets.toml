@@ -801,3 +801,42 @@ after = []
 hitl = false
 risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5197", "docs/design/basic-demo/adventure-contract.md", "tools/content/starter-audio/README.md"]
+
+[[entry]]
+id = 62
+tracker_id = "#5396"
+type = "bug"
+title = "Keep Woodland visible throughout a post-combat herb pickup"
+description = "An item program reuses the battlefield behind its pickup message instead of the current board."
+verify = "After winning a Woodland encounter, compare map pixels on each tick of a held pickup message through dismissal and check the award."
+covers = ["E2"]
+after = []
+hitl = false
+risk = "medium"
+references = ["docs/spec/engine/main-loop-and-startup.md#reawakened-script-surface-lifecycle", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5396"]
+
+[[entry]]
+id = 63
+tracker_id = "#5397"
+type = "bug"
+title = "Keep recruited Pip off the edge of the board"
+description = "A newly added party member is not a deployed player. Keep Pip in the roster without another map sprite."
+verify = "Recruit Pip, leave and return without duplicate visible sprites, and use Pip in battle."
+covers = ["E2"]
+after = []
+hitl = false
+risk = "medium"
+references = ["docs/spec/engine/movement-and-collision.md#e-20", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5397"]
+
+[[entry]]
+id = 64
+tracker_id = "#5398"
+type = "bug"
+title = "Keep board arrivals clear of blocking items"
+description = "Resolve item overlap during board entry generally, without changing authored Woodland door destinations."
+verify = "Prove clear and obstructed placement, unchanged item collisions, and movement after returning to Woodland."
+covers = ["E2"]
+after = []
+hitl = false
+risk = "medium"
+references = ["docs/spec/engine/movement-and-collision.md#item-blocked-entry", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5398"]
