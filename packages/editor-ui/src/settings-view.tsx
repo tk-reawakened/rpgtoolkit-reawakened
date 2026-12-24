@@ -72,6 +72,8 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
     setDrafting(next);
     if (!next) setHeld(null);
   }, []);
+  // Another view of this document may hold the text, so its going is heard through the document as well.
+  useEffect(() => { if (!pendingEdits.holdsDraft()) setHeld(null); }, [snapshot, pendingEdits]);
   const [resolving, setResolving] = useState(false);
   const [conflictChoicesDismissed, setConflictChoicesDismissed] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
@@ -184,7 +186,7 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
         prefix="tkr-settings"
         stateId={stateId}
         saving={snapshot.saving || (savePending && snapshot.saveError === saveErrorAtStart.current)}
-        dirty={snapshot.dirty}
+        dirty={snapshot.dirty || drafting}
       />
       <CommandButton command="settings.save" data-editor-save="true" class="tkr-settings-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
