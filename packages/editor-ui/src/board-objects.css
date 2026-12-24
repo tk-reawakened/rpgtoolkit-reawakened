@@ -118,6 +118,8 @@
 }
 
 .tkr-board-object-vertex-error { color: var(--tkr-danger); white-space: pre-wrap; }
+.tkr-board-object-problem { margin: 0; }
+.tkr-board-object-problem > [role="status"] { color: var(--tkr-danger); }
 
 .tkr-board-object-form,
 .tkr-board-object-field,

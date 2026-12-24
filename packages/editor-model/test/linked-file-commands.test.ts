@@ -21,10 +21,10 @@ test("a move problem is not offered for fixing while the character cannot be edi
   deepEqual([fix(3, false), fix(3, true), fix(null, false), fix(null, true)], [true, "Editing unavailable", "No hidden problems", "No hidden problems"]);
 });
 
-test("moving or removing a board object waits for a save by name", () => {
-  const board = { saving: true, hasDraft: false, editable: false, locked: false, canRemove: false, canMoveUp: false, canMoveDown: false };
+test("moving or removing a board object says what is in the way", () => {
+  const board = { hasDraft: false, editable: false, locked: false, canRemove: false, canMoveUp: false, canMoveDown: false };
   for (const id of ["remove", "moveUp", "moveDown"]) {
-    equal(answer(BOARD_INSPECTOR_OBJECT_COMMANDS, `board.object.${id}`, board), "Save in progress", id);
-    equal(answer(BOARD_INSPECTOR_OBJECT_COMMANDS, `board.object.${id}`, { ...board, saving: false }), "Board not editable", id);
+    equal(answer(BOARD_INSPECTOR_OBJECT_COMMANDS, `board.object.${id}`, board), "Board not editable", id);
+    equal(answer(BOARD_INSPECTOR_OBJECT_COMMANDS, `board.object.${id}`, { ...board, hasDraft: true }), "Fix text first", id);
   }
 });

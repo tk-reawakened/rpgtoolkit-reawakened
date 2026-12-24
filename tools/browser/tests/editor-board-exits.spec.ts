@@ -144,7 +144,7 @@ test("a recognised interaction exit is edited as fields and its picked arrival a
   await expect(page.getByRole("tab", { name: DESTINATION, exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: new RegExp(`^${OBJECTS_BOARD.replaceAll(".", "\\.")}`) }).click();
 
-  // Picking returns to the interaction with an unapplied draft; the destination bytes stay as they were.
+  // Picking returns to the interaction with the arrival waiting for its own Apply; the destination bytes stay as they were.
   await openInteraction();
   await inspector().getByRole("button", { name: "Pick arrival", exact: true }).click();
   await expect(page.getByRole("tab", { name: DESTINATION, exact: true })).toHaveAttribute("aria-selected", "true");
@@ -160,10 +160,10 @@ test("a recognised interaction exit is edited as fields and its picked arrival a
   await expect(inspector().locator('[data-arrival-picked="true"]')).toBeVisible();
   expect(await read(page, DESTINATION)).toEqual(destinationBefore);
 
-  const pickedX = await inspector().getByLabel("Exit X", { exact: true }).inputValue();
-  const pickedY = await inspector().getByLabel("Exit Y", { exact: true }).inputValue();
   await inspector().getByRole("button", { name: "Apply picked arrival", exact: true }).click();
   await expect(inspector().locator('[data-arrival-picked="true"]')).toHaveCount(0);
+  const pickedX = await inspector().getByLabel("Exit X", { exact: true }).inputValue();
+  const pickedY = await inspector().getByLabel("Exit Y", { exact: true }).inputValue();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(pane().locator(".tkr-board-state")).toHaveText("All changes saved");
   const saved = readBoard(new BinaryReader(await read(page, OBJECTS_BOARD)));

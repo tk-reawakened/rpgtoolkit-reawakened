@@ -93,7 +93,9 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
     await inspector().getByLabel("Stored slot", { exact: true }).selectOption(String(value));
     await host.settle();
   };
-  const apply = async () => { await inspector().getByRole("button", { name: "Apply", exact: true }).click(); await host.settle(); };
+  /** Leaving a field puts its text on the board, as one undo step for each field. */
+  const leave = async () => { await host.page.keyboard.press("Tab"); await host.settle(); };
+  const times = async (count: number, step: () => Promise<void>) => { for (let done = 0; done < count; done += 1) { await step(); await host.settle(); } };
   const canvas = () => editor.locator("canvas.tkr-board-canvas");
   // The board view is as large as the box the editor gives it and scrolls when the board is larger. At 100% a scroll
   // position is the board pixel at the view's corner, so the scroll box says which part of the board is shown.
@@ -219,14 +221,13 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
 
   await mode("vectors"); await slot(1);
   await inspector().getByLabel("Handle", { exact: true }).fill("pending vector handle");
-  await mode("tiles"); await mode("vectors");
-  await inspector().getByRole("button", { name: "Return to draft", exact: true }).click();
+  await mode("tiles"); await mode("vectors"); await slot(1);
   await expect(inspector().getByLabel("Handle", { exact: true })).toHaveValue("pending vector handle");
   await inspector().getByText("Vertices (board pixels)", { exact: true }).click();
-  await inspector().getByLabel("Point 1 X", { exact: true }).fill("72"); await apply();
-  await host.undo(editor); await host.settle();
+  await inspector().getByLabel("Point 1 X", { exact: true }).fill("72"); await leave();
+  await times(2, () => host.undo(editor));
   await expect(inspector().getByLabel("Handle", { exact: true })).toHaveValue("object-vector");
-  await host.redo(editor); await host.settle();
+  await times(2, () => host.redo(editor));
   await expect(inspector().getByLabel("Handle", { exact: true })).toHaveValue("pending vector handle");
   await host.save(editor);
   await expect.poll(async () => (await decode()).vectors[1]?.points[0]?.x).toBe(72);
@@ -246,7 +247,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await dragAndUndo("vectors", 96, 96, { x: 24, y: 32 });
 
   await mode("programs"); await slot(1);
-  await inspector().getByLabel("Repeat distance (pixels)", { exact: true }).fill("24"); await apply();
+  await inspector().getByLabel("Repeat distance (pixels)", { exact: true }).fill("24"); await leave();
   await host.save(editor);
   await dragAndUndo("programs", 96, 96, { x: 32, y: 32 });
   await inspector().getByRole("button", { name: "Open program", exact: true }).click();
@@ -266,7 +267,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await inspector().getByRole("button", { name: "Choose item", exact: true }).click();
   await host.chooseAsset("objects-chest.itm");
   await expect(inspector().getByLabel("Item definition", { exact: true })).toHaveValue("objects-chest.itm");
-  await inspector().getByLabel("Activation program override", { exact: true }).fill("objects-link.prg"); await apply();
+  await inspector().getByLabel("Activation program override", { exact: true }).fill("objects-link.prg"); await leave();
   await inspector().getByRole("button", { name: "Open item", exact: true }).click();
   await host.expectItem(OBJECTS_ITEM, OBJECTS_ITEM_NAME); editor = await host.returnToBoard();
   await expect(editor.locator(".tkr-board-mode-current")).toHaveAttribute("data-board-mode-current", "sprites");
@@ -280,10 +281,11 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await expect(inspector().getByLabel("G", { exact: true })).toHaveValue("10");
   await expect(inspector().getByLabel("B", { exact: true })).toHaveValue("20");
   await inspector().getByLabel("Left (pixels)", { exact: true }).fill("48");
-  await inspector().getByLabel("R", { exact: true }).fill("17"); await apply();
-  await host.undo(editor); await host.settle(); await host.save(editor);
+  await inspector().getByLabel("R", { exact: true }).fill("17"); await leave();
+  // The picked colour, Left and R are three edits.
+  await times(3, () => host.undo(editor)); await host.save(editor);
   await expect.poll(async () => (await decode()).images[1]).toEqual(before.images[1]);
-  await host.redo(editor); await host.settle(); await host.save(editor);
+  await times(3, () => host.redo(editor)); await host.save(editor);
   await expect.poll(async () => (await decode()).images[1]?.left).toBe(48);
   // The off-grid image origin 48 moves toward the midpoint 80, whose increasing-coordinate tie is 96.
   await dragAndUndo("images", 64, 176, { x: 48, y: 32 });
@@ -297,7 +299,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   editor = await host.reopenBoard(OBJECTS_BOARD);
   await mode("images"); await slot(1);
   await expect(inspector().getByLabel("Left (pixels)", { exact: true })).toHaveValue("48");
-  await inspector().getByLabel("Image file", { exact: true }).fill(""); await apply(); await host.save(editor);
+  await inspector().getByLabel("Image file", { exact: true }).fill(""); await leave(); await host.save(editor);
   await expect.poll(async () => (await decode()).images[1]?.file).toBe("");
   result = await decode(); expect(result.images).toHaveLength(2); expect(result.images[1]?.reserved).toBe(75);
 
@@ -320,13 +322,13 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   }
   await canvas().press("Control+Enter"); await host.settle();
   await inspector().getByText("Inline RPGCode source", { exact: true }).click();
-  await inspector().getByLabel("Inline RPGCode", { exact: true }).fill("end()"); await apply();
+  await inspector().getByLabel("Inline RPGCode", { exact: true }).fill("end()"); await leave();
   await mode("sprites");
   const spriteCreation = (await canvasCoordinates())(176, 64);
   await host.page.mouse.click(spriteCreation.x, spriteCreation.y); await host.settle();
   await expect(inspector().getByLabel("X pixel (bottom-centre)", { exact: true })).toHaveValue("176");
   await expect(inspector().getByLabel("Y pixel (bottom-centre)", { exact: true })).toHaveValue("95");
-  await inspector().getByLabel("Item definition", { exact: true }).fill("objects-chest.itm"); await apply();
+  await inspector().getByLabel("Item definition", { exact: true }).fill("objects-chest.itm"); await leave();
   await mode("images");
   const imageCreation = (await canvasCoordinates())(64, 192);
   await host.page.mouse.click(imageCreation.x, imageCreation.y); await host.settle();
@@ -334,7 +336,7 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
   await expect(inspector().getByLabel("Top (pixels)", { exact: true })).toHaveValue("192");
   await inspector().getByLabel("Image file", { exact: true }).fill("objects.bmp");
   await inspector().getByLabel("Left (pixels)", { exact: true }).fill("96");
-  await inspector().getByLabel("Top (pixels)", { exact: true }).fill("192"); await apply(); await host.save(editor);
+  await inspector().getByLabel("Top (pixels)", { exact: true }).fill("192"); await leave(); await host.save(editor);
   await expect.poll(async () => (await decode()).images[2]?.top).toBe(192);
   result = await decode();
   expect(result.programs[2]?.program).toBe("end()");

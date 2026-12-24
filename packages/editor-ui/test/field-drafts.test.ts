@@ -44,6 +44,10 @@ interface Form {
   hold(): () => void;
   /** The document refuses the next send with this reason. */
   refuse(reason: string): void;
+  /** The document refuses every send that holds this name. */
+  refuseName(name: string, reason: string): void;
+  /** How many times the document was asked. */
+  asked(): number;
   /** The document changes by itself, as an undo does. */
   undoTo(values: Partial<Values>): void;
 }
@@ -56,6 +60,8 @@ function form(readOnly = false): Form {
   const edits = createPendingEdits();
   let gate: Promise<void> | null = null;
   let reason: string | null = null;
+  let banned: { readonly name: string; readonly why: string } | null = null;
+  let asked = 0;
   const wrong = (size: number): boolean => !Number.isInteger(size) || size < 1 || size > 9;
   function View() {
     const model = fields.useFieldDrafts<Values>({
@@ -64,10 +70,12 @@ function form(readOnly = false): Form {
       changed: (drafts) => Object.fromEntries(Object.entries(drafts).filter(([key, value]) => !Object.is(stored[key as keyof Values], value))),
       storable: ({ size, ...rest }) => size === undefined || wrong(size) ? rest : { ...rest, size },
       send: async (values) => {
+        asked += 1;
         const waiting = gate;
         gate = null;
         await waiting;
         if (reason !== null) { const why = reason; reason = null; return why; }
+        if (banned !== null && values.name === banned.name) return banned.why;
         sent.push(values);
         stored = { ...stored, ...values };
         return null;
@@ -92,6 +100,8 @@ function form(readOnly = false): Form {
     refusal: () => root.querySelector("#refusal")!.textContent ?? "",
     hold: () => { let open = (): void => {}; gate = new Promise((resolve) => { open = resolve; }); return () => open(); },
     refuse: (why) => { reason = why; },
+    refuseName: (name, why) => { banned = { name, why }; },
+    asked: () => asked,
     undoTo: (values) => { stored = { ...stored, ...values }; render(h(View, null), root); },
   };
 }
@@ -208,7 +218,7 @@ test("the document's own refusal names the fields it was about, and they stay dr
   equal(f.refusal(), "No such letter: name");
   equal(f.name.value, "Bryn");
   ok(f.edits.holdsDraft());
-  leave(f.name);
+  type(f.name, "Bryn"); leave(f.name);
   await settled();
   equal(f.refusal(), "", "taking the text clears the reason");
   deepEqual(f.sent, [{ name: "Bryn" }]);
@@ -274,4 +284,41 @@ test("text typed back to what its box held on arrival is settled on leaving, tho
   await settled();
   deepEqual(f.sent, [{ name: "Bryn" }, { name: "Rowan" }]);
   equal(f.edits.holdsDraft(), false);
+});
+
+test("a value the document refused does not hold back the next field, and is still there to discard (#5015)", async () => {
+  const f = form();
+  f.refuse("Name is taken");
+  type(f.name, "Fen"); leave(f.name);
+  await settled();
+  equal(f.refusal(), "Name is taken: name");
+  type(f.size, "5"); leave(f.size);
+  await settled();
+  deepEqual(f.sent, [{ size: 5 }], "the size goes in without the refused name");
+  equal(f.name.value, "Fen");
+  equal(f.refusal(), "Name is taken: name", "the reason stays while the refused text does");
+  f.refuse("Size is locked");
+  type(f.size, "6"); leave(f.size);
+  await settled();
+  equal(f.refusal(), "Size is locked: name,size", "one Discard reaches both");
+  type(f.name, "Fen"); leave(f.name);
+  await settled();
+  deepEqual(f.sent, [{ size: 5 }, { name: "Fen" }], "the same text typed again is tried again");
+  f.refuse("Size is locked still");
+  equal((await f.edits.settle("explicit")).ok, false, "and a save tries what is left");
+  equal(f.refusal(), "Size is locked still: size");
+  deepEqual(await f.edits.settle("explicit"), { ok: true });
+  deepEqual(f.stored, { name: "Fen", size: 6, round: false });
+});
+
+test("a save beside a refused value gives the document's reason, and asks it only a few times (#5015)", async () => {
+  const f = form();
+  f.refuseName("Fen", "Name is taken");
+  type(f.name, "Fen"); leave(f.name);
+  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "held", message: "Name is taken" }, "while the text is being handed over");
+  ok(f.asked() <= 2, `asked ${f.asked()} times`);
+  type(f.size, "5");
+  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "held", message: "Name is taken" }, "with another field typed beside it");
+  deepEqual(f.sent, [{ size: 5 }]);
+  ok(f.asked() <= 4, `asked ${f.asked()} times`);
 });

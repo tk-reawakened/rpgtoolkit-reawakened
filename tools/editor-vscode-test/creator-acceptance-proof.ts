@@ -364,7 +364,7 @@ export async function runVscodeCreatorAcceptanceProof(
   await clickCanvasCentre();
   await expect(inspector.getByLabel("Stored slot", { exact: true })).toHaveValue("0");
   await inspector.getByLabel("Item definition", { exact: true }).fill("charm.itm");
-  await inspector.getByRole("button", { name: "Apply", exact: true }).click();
+  await inspector.getByLabel("Item definition", { exact: true }).press("Tab");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await expect(canvas).toHaveAttribute("aria-busy", "false");
   await boardEditor.getByRole("button", { name: "Save", exact: true }).click();
@@ -375,7 +375,7 @@ export async function runVscodeCreatorAcceptanceProof(
   await clickCanvasCentre();
   await expect(inspector.getByLabel("Stored slot", { exact: true })).toHaveValue("0");
   await inspector.getByLabel("Image file", { exact: true }).fill("a.gif");
-  await inspector.getByRole("button", { name: "Apply", exact: true }).click();
+  await inspector.getByLabel("Image file", { exact: true }).press("Tab");
   await expect(boardEditor.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await expect(canvas).toHaveAttribute("aria-busy", "false");
   await boardEditor.getByRole("button", { name: "Save", exact: true }).click();

@@ -368,7 +368,7 @@ test("the connected board surface opens and edits a placement in the desktop edi
     await selectChest();
     const inspector = page.locator(".tkr-board-inspector:visible");
     await inspector.getByLabel("X pixel (bottom-centre)", { exact: true }).fill("208");
-    await inspector.getByRole("button", { name: "Apply", exact: true }).click();
+    await page.keyboard.press("Tab");
     await page.locator(".tkr-workbench-save").click();
     await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
     const saved = readBoard(new BinaryReader(new Uint8Array(readFileSync(join(project, JOURNEY_BOARD)))));

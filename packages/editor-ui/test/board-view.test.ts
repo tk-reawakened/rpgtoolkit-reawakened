@@ -147,7 +147,8 @@ test("the view names the board, shows its grid with every cell labelled, and dra
   equal(cell(s.el, 4, 3).getAttribute("aria-label"), "Column 4, row 3: village.tst1");
   ok(s.el.querySelector('canvas[role="img"]') !== null, "the board's picture is shown");
   equal(state(s.el), "All changes saved");
-  equal(save(s.el).disabled, true);
+  // Save stays on for a clean board: it also takes text still being typed (#5015).
+  equal(save(s.el).disabled, false);
   deepEqual(alerts(s.el), []);
 });
 

@@ -42,7 +42,7 @@ interface Setup {
   readonly pendingEdits: ReturnType<typeof createPendingEdits>;
   readonly edited: Array<{ readonly label: string | undefined }>;
   savedBytes(): Uint8Array | undefined;
-  renderView(mode: "vectors" | "programs" | "sprites" | "images", selected: number | null, navigation?: Navigation): void;
+  renderView(mode: "vectors" | "programs" | "sprites" | "images", selected: number | null, navigation?: Navigation, waiting?: boolean): void;
   lock(groups: readonly BoardGuideGroup[]): void;
 }
 
@@ -76,13 +76,13 @@ async function setup(mode: "vectors" | "programs" | "sprites" | "images" = "vect
   let activeSelected = selected;
   let activeNavigation: Parameters<Setup["renderView"]>[2];
   let lockedGuides: readonly BoardGuideGroup[] = [];
-  const renderView = (nextMode: typeof mode, index: number | null, navigation?: Navigation): void => {
+  const renderView = (nextMode: typeof mode, index: number | null, navigation?: Navigation, waiting = false): void => {
     activeMode = nextMode;
     activeSelected = index;
     activeNavigation = navigation;
     const snapshot = doc.getSnapshot();
     render(createElement(BoardObjectsView, {
-      doc: view, snapshot, mode: nextMode, selection: index === null ? null : { kind: nextMode, index }, pointSelection: [], disabled: false, lockedGuides, pendingEdits,
+      doc: view, snapshot, mode: nextMode, selection: index === null ? null : { kind: nextMode, index }, pointSelection: [], disabled: false, waiting, lockedGuides, pendingEdits,
       onEdited: (event) => { const record = doc.getSnapshot().edits.find((entry) => entry.editId === event.editId); edited.push({ label: record?.label }); }, onSelect: (selected) => renderView(activeMode, selected, activeNavigation), onSelectPoints: () => undefined, onCreate: async () => true,
       onReturnToDraft: (selection) => renderView(selection.kind, selection.index, activeNavigation),
       onDelete: async () => {
@@ -106,10 +106,25 @@ async function input(root: HTMLElement, label: string, value: string): Promise<v
   await act(() => {
     const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${label}"]`);
     if (!field) throw new Error(`missing input: ${label}`);
+    field.focus();
     field.value = value;
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+/** Types into a field and leaves it, which puts the text on the board. */
+async function enter(root: HTMLElement, label: string, value: string): Promise<void> {
+  await input(root, label, value);
+  await act(async () => {
+    const field = root.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    field.blur();
+    // One macrotask turn lets the commit's promise chain finish; no clock is read.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
+}
+const refusals = (root: HTMLElement): string[] => [...root.querySelectorAll('[role="status"]')].map((status) => status.textContent ?? "").filter((text) => text.startsWith("Fix point"));
+const discards = (root: HTMLElement): HTMLButtonElement[] => [...root.querySelectorAll("button")].filter((button) => button.textContent === "Discard unapplied text");
 
 async function click(root: HTMLElement, label: string): Promise<void> {
   await act(() => undefined);
@@ -117,41 +132,56 @@ async function click(root: HTMLElement, label: string): Promise<void> {
     const button = [...root.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label);
     if (!button) throw new Error(`missing button: ${label}`);
     button.click();
-    await Promise.resolve();
-    await Promise.resolve();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
   });
+  // `act` draws when it ends, and a chosen value is sent by that drawing: let the answer arrive and be drawn as well.
+  await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 0)); });
 }
 
-test("vector inspector applies numeric points and preserves loaded raw fields", async () => {
+test("a field goes on the board when it is left, each as one undo step, with no Apply (#5015)", async () => {
   const s = await setup();
   const original = s.doc.getSnapshot().vectors[0] as BoardVector;
+  const steps = s.doc.getSnapshot().edits.length;
   await input(s.root, "Point 1 X", "37");
-  await input(s.root, "Handle", "entry");
-  await click(s.root, "Apply");
+  equal(s.doc.getSnapshot().vectors[0]?.points[0]?.x, 1, "text being typed waits for its field to be left");
+  ok(s.pendingEdits.holdsDraft(), "and the host is told of it");
+  await enter(s.root, "Point 1 X", "37");
+  await enter(s.root, "Handle", "entry");
   const saved = s.doc.getSnapshot().vectors[0] as BoardVector;
   equal(saved.points[0]?.x, 37);
   equal(saved.handle, "entry");
   equal(saved.closed, original.closed);
   equal(saved.attributes, original.attributes);
+  equal(s.doc.getSnapshot().edits.length, steps + 2);
+  equal(s.edited.length, 2, "the host hears of each");
+  equal([...s.root.querySelectorAll("button")].some((button) => /^(Apply|Discard)/.test(button.textContent ?? "")), false);
+  await act(() => { s.doc.undo(); });
+  equal(s.root.querySelector<HTMLInputElement>('[aria-label="Handle"]')?.value, original.handle);
+  equal(s.root.querySelector<HTMLInputElement>('[aria-label="Point 1 X"]')?.value, "37");
 });
 
-test("a refused apply reports the refusal and keeps the edited draft", async () => {
+test("a value the board cannot store stays in its field, refuses the save and can be discarded (#5015)", async () => {
   const s = await setup();
-  await input(s.root, "Point 1 X", "2147483648");
-  await click(s.root, "Apply");
-  ok(s.root.querySelector('[role="status"]')?.textContent);
+  await enter(s.root, "Point 1 X", "2147483648");
   equal(s.root.querySelector<HTMLInputElement>('[aria-label="Point 1 X"]')?.value, "2147483648");
   equal(s.doc.getSnapshot().vectors[0]?.points[0]?.x, 1);
+  const settled = await s.pendingEdits.settle("explicit");
+  ok(!settled.ok && settled.message.includes("cannot store"));
+  await enter(s.root, "Handle", "entry");
+  equal(s.doc.getSnapshot().vectors[0]?.handle, "entry", "the other fields still go in");
+  equal(discards(s.root).length, 1);
+  await click(s.root, "Discard unapplied text");
+  const field = s.root.querySelector<HTMLInputElement>('[aria-label="Point 1 X"]')!;
+  equal(field.value, "1");
+  equal(document.activeElement?.getAttribute("aria-label"), "Point 1 X", "the keyboard goes back to the field");
+  equal(discards(s.root).length, 0);
+  deepEqual(await s.pendingEdits.settle("explicit"), { ok: true });
 });
-
-const refusals = (root: HTMLElement): string[] => [...root.querySelectorAll('[role="status"]')].map((status) => status.textContent ?? "").filter((text) => text.startsWith("Fix point"));
 
 test("a program region's bad point is refused the same way (#5292)", async () => {
   const s = await setup("programs");
-  await input(s.root, "Point 2 X", "");
-  await click(s.root, "Apply");
+  await enter(s.root, "Point 2 X", "");
   deepEqual(refusals(s.root), ["Fix point 2 · Number missing"]);
-  ok(document.activeElement === s.root.querySelector('[aria-label="Point 2 X"]'));
   equal(s.doc.getSnapshot().programs[0]?.points[1]?.x, 3, "nothing is stored");
 });
 
@@ -160,69 +190,54 @@ test("an object in a locked group says to unlock the group (#5292)", async () =>
   const reason = (label: string): string => [...s.root.querySelectorAll("button")].find((button) => button.textContent?.trim() === label)!.title;
   await act(() => { s.lock(["walk-behind"]); });
   for (const label of ["Remove slot", "Move up", "Move down"]) equal(reason(label), "Unlock group first", label);
-  equal(reason("Apply"), "No object draft", "unlocking alone would not make Apply work");
   await act(() => { s.lock([]); });
   equal(reason("Move up"), "Cannot move earlier");
-  equal(reason("Apply"), "No object draft");
-  await input(s.root, "Handle", "draft");
-  for (const label of ["Remove slot", "Move up", "Move down"]) equal(reason(label), "Resolve draft first", label);
-  await act(() => { s.lock(["walk-behind"]); });
-  equal(reason("Apply"), "Unlock group first");
+  await enter(s.root, "Layer", "9");
+  for (const label of ["Remove slot", "Move up", "Move down"]) equal(reason(label), "Fix text first", label);
 });
 
-test("a refused point does not come back by itself after it was corrected (#5292)", async () => {
-  const s = await setup();
-  await input(s.root, "Point 1 X", "");
-  await click(s.root, "Apply");
-  deepEqual(refusals(s.root), ["Fix point 1 · Number missing"]);
-  await input(s.root, "Point 1 X", "9");
-  await input(s.root, "Point 1 X", "");
-  deepEqual(refusals(s.root), [], "only another Apply refuses again");
-});
+
 
 test("Discard and Undo show the stored number while the field still has focus (#5292)", async () => {
   const s = await setup();
   const field = (): string => s.root.querySelector<HTMLInputElement>('[aria-label="Point 1 X"]')!.value;
-  await input(s.root, "Point 1 X", "37");
-  await click(s.root, "Discard draft");
+  await enter(s.root, "Point 1 X", "1.5");
+  await click(s.root, "Discard unapplied text");
   equal(field(), "1");
   await input(s.root, "Point 1 X", "37");
-  await click(s.root, "Apply");
+  await act(async () => { await s.pendingEdits.settle("explicit"); });
+  equal(s.doc.getSnapshot().vectors[0]?.points[0]?.x, 37, "a save takes text still being typed");
   await act(() => { s.doc.undo(); });
   equal(field(), "1");
 });
 
-test("an error in the folded Vertices section shows on its heading, and Apply opens it at the field (#5275)", async () => {
+test("an error in the folded Vertices section shows on its heading and beneath it (#5275)", async () => {
   const s = await setup();
   const section = s.root.querySelector<HTMLDetailsElement>("details:has([aria-label='Point 1 X'])")!;
   const heading = section.querySelector("summary")!;
   equal(section.open, false);
   equal(heading.textContent, "Vertices (board pixels)");
   for (const [label, value, point, problem] of [["Point 2 Y", "2147483648", 2, "Outside allowed range"], ["Point 1 X", "", 1, "Number missing"], ["Point 1 X", "1.5", 1, "Whole numbers only"]] as const) {
-    await act(() => { section.open = false; section.dispatchEvent(new Event("toggle")); });
-    await input(s.root, label, value);
+    const before = s.doc.getSnapshot().vectors[0]?.points;
+    await enter(s.root, label, value);
     ok(heading.textContent!.includes(`Fix point ${point} · ${problem}`), "the folded heading names the point and what is wrong");
-    await click(s.root, "Apply");
-    const field = s.root.querySelector<HTMLInputElement>(`[aria-label="${label}"]`)!;
-    equal(section.open, true, "Apply opens the section");
-    ok(document.activeElement === field, "and goes to the field to correct");
-    equal(field.getAttribute("aria-invalid"), "true");
+    equal(s.root.querySelector(`[aria-label="${label}"]`)!.getAttribute("aria-invalid"), "true");
     equal(refusals(s.root).join(), `Fix point ${point} · ${problem}`);
-    equal(s.doc.getSnapshot().vectors[0]?.points[0]?.x, 1, "nothing is stored");
-    await input(s.root, label, "9");
+    equal(section.contains(discards(s.root)[0]!), false, "Discard is in reach while the section is folded");
+    deepEqual(s.doc.getSnapshot().vectors[0]?.points, before, "nothing is stored");
+    await enter(s.root, label, "9");
     equal(heading.textContent, "Vertices (board pixels)", "a corrected point clears the heading");
-    deepEqual(refusals(s.root), [], "and the status line (#5292)");
+    deepEqual(refusals(s.root), []);
   }
-  await click(s.root, "Apply");
   deepEqual(s.doc.getSnapshot().vectors[0]?.points, [{ x: 9, y: 2 }, { x: 3, y: 9 }]);
 });
 
 test("the slot removal dialog and its disabled reason are short and say what happens (#5275)", async () => {
   const s = await setup();
   const remove = [...s.root.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Remove slot")!;
-  await input(s.root, "Handle", "draft");
-  equal(remove.title, "Resolve draft first");
-  await click(s.root, "Discard draft");
+  await enter(s.root, "Layer", "9");
+  equal(remove.title, "Fix text first");
+  await click(s.root, "Discard unapplied text");
   await click(s.root, "Remove slot");
   deepEqual([...s.root.querySelectorAll("dialog p")].map((line) => line.textContent), ["Later slots renumber.", "Undo reverses this."]);
 });
@@ -265,8 +280,7 @@ test("run-once condition uses the native UUID source and persists both condition
   Object.defineProperty(globalThis.crypto, "randomUUID", { configurable: true, value: () => uuid });
   try {
     await click(s.root, "Run once");
-    await click(s.root, "Apply");
-    const saved = s.doc.getSnapshot().programs[0]!;
+      const saved = s.doc.getSnapshot().programs[0]!;
     equal(saved.initialVar, uuid.replaceAll("-", ""));
     equal(saved.initialValue, "");
     equal(saved.finalVar, uuid.replaceAll("-", ""));
@@ -284,7 +298,6 @@ test("toggling one under-vector flag keeps unrelated attribute bits", async () =
     field.checked = true;
     field.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await click(s.root, "Apply");
   equal(s.doc.getSnapshot().vectors[0]?.attributes, 10);
 });
 test("sprite tile coordinates use the stored bottom-centre base point", async () => {
@@ -295,38 +308,57 @@ test("sprite tile coordinates use the stored bottom-centre base point", async ()
     field.value = "tiles";
     field.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await input(s.root, "X tile", "2");
-  await click(s.root, "Apply");
+  await enter(s.root, "X tile", "2");
   equal(s.doc.getSnapshot().sprites[0]?.x, 48);
   equal(s.doc.getSnapshot().sprites[0]?.y, 31);
 });
 
-test("an unapplied draft survives selecting another object kind without rendering it as the wrong record", async () => {
+test("text the board cannot store waits with its own object while another is selected (#5015)", async () => {
   const s = await setup();
   const bytes = s.doc.serialize();
-  await input(s.root, "Handle", "unapplied");
+  await enter(s.root, "Layer", "9");
   await act(() => s.renderView("images", 0));
   equal(s.root.querySelector('[aria-label="Image file"]'), null);
-  await click(s.root, "Return to draft");
-  equal(s.root.querySelector<HTMLInputElement>('[aria-label="Handle"]')?.value, "unapplied");
+  ok(s.root.textContent?.includes("Vector slot 0 has text that is not on the board yet."));
+  await click(s.root, "Return to it");
+  equal(s.root.querySelector<HTMLInputElement>('[aria-label="Layer"]')?.value, "9");
   await act(() => s.renderView("images", 0));
-  await click(s.root, "Discard draft");
+  await click(s.root, "Discard unapplied text");
   equal(s.root.querySelector<HTMLInputElement>('[aria-label="Image file"]')?.value, "sample.png");
   deepEqual(s.doc.serialize(), bytes);
   equal(s.doc.getSnapshot().dirty, false);
 });
-test("staged handle refuses to overwrite intervening geometry and can be retried after discard", async () => {
+
+test("text typed just before another object is selected goes to the object it was typed for (#5015)", async () => {
+  const s = await setup();
+  const first = s.doc.getSnapshot().vectors[0] as BoardVector;
+  const added = await s.doc.apply({ type: "set-board-fields", fields: { vectors: [first, { ...first, handle: "second" }] } });
+  ok(added.ok);
+  await act(() => s.renderView("vectors", 1));
+  await input(s.root, "Handle", "typed");
+  await act(async () => {
+    const field = s.root.querySelector<HTMLInputElement>('[aria-label="Handle"]')!;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    field.blur();
+    s.renderView("vectors", 0);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  });
+  deepEqual(s.doc.getSnapshot().vectors.map((vector) => vector.handle), ["reserved-handle", "typed"]);
+  equal(s.root.querySelector<HTMLInputElement>('[aria-label="Handle"]')?.value, "reserved-handle");
+});
+
+test("text typed while the object changed underneath is refused, and can be tried again after discard", async () => {
   const s = await setup();
   await input(s.root, "Handle", "staged");
   const latest = s.doc.getSnapshot().vectors[0] as BoardVector;
   const result = await s.doc.apply({ type: "set-board-fields", fields: { vectors: [{ ...latest, points: [{ x: 27, y: 2 }, ...latest.points.slice(1)] }] } });
   ok(result.ok);
-  await click(s.root, "Apply");
-  ok(s.root.querySelector('[role="status"]')?.textContent);
-  equal((s.doc.getSnapshot().vectors[0] as BoardVector).points[0]?.x, 27);
-  await click(s.root, "Discard draft");
-  await input(s.root, "Handle", "retry");
-  await click(s.root, "Apply");
+  await enter(s.root, "Handle", "staged");
+  ok(s.root.textContent?.includes("This object changed while the text was being typed."));
+  equal([...s.root.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Remove slot")!.title, "Fix text first");
+  equal((s.doc.getSnapshot().vectors[0] as BoardVector).handle, latest.handle);
+  await click(s.root, "Discard unapplied text");
+  await enter(s.root, "Handle", "retry");
   equal((s.doc.getSnapshot().vectors[0] as BoardVector).handle, "retry");
   equal((s.doc.getSnapshot().vectors[0] as BoardVector).points[0]?.x, 27);
 });
@@ -340,8 +372,7 @@ test("inline RPGCode textarea preserves comments and newlines through Save and r
   await s.doc.save();
   await act(() => s.renderView("programs", 0));
   const value = "say \"updated\"\n// keep this comment\nwait 2";
-  await input(s.root, "Inline RPGCode", value);
-  await click(s.root, "Apply");
+  await enter(s.root, "Inline RPGCode", value);
   await s.doc.save();
   const bytes = s.savedBytes();
   ok(bytes);
@@ -356,11 +387,9 @@ test("changed invalid layer is refused while an untouched unusual loaded layer r
   const seeded = await s.doc.apply({ type: "set-board-fields", fields: { vectors: [{ ...original, layer: 9 }] } });
   ok(seeded.ok);
   await act(() => s.renderView("vectors", 0));
-  await input(s.root, "Handle", "allowed");
-  await click(s.root, "Apply");
+  await enter(s.root, "Handle", "allowed");
   equal((s.doc.getSnapshot().vectors[0] as BoardVector).layer, 9);
-  await input(s.root, "Layer", "3");
-  await click(s.root, "Apply");
+  await enter(s.root, "Layer", "3");
   ok(s.root.querySelector('[role="status"]')?.textContent);
   equal((s.doc.getSnapshot().vectors[0] as BoardVector).layer, 9);
 });
@@ -370,8 +399,7 @@ test("changed invalid stairs target layer is refused", async () => {
   const seeded = await s.doc.apply({ type: "set-board-fields", fields: { vectors: [{ ...vector, type: 8, attributes: 1 }] } });
   ok(seeded.ok);
   await act(() => s.renderView("vectors", 0));
-  await input(s.root, "Stairs target layer", "3");
-  await click(s.root, "Apply");
+  await enter(s.root, "Stairs target layer", "3");
   ok(s.root.querySelector('[role="status"]')?.textContent);
   equal((s.doc.getSnapshot().vectors[0] as BoardVector).attributes, 1);
 });
@@ -384,11 +412,10 @@ test("choosing Stairs requires a valid newly interpreted target layer", async ()
     type.value = "8";
     type.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await click(s.root, "Apply");
+  ok(s.root.textContent?.includes("Use a layer from 1 to 2"), "the target layer it still needs is asked for");
   equal(s.doc.getSnapshot().vectors[0]!.type, 2);
   equal(s.doc.getSnapshot().vectors[0]!.attributes, 8);
-  await input(s.root, "Stairs target layer", "1");
-  await click(s.root, "Apply");
+  await enter(s.root, "Stairs target layer", "1");
   equal(s.doc.getSnapshot().vectors[0]!.type, 8);
   equal(s.doc.getSnapshot().vectors[0]!.attributes, 1);
 });
@@ -400,7 +427,7 @@ test("raster image Open is unavailable while tile-bitmap Open remains available"
   s.renderView("images", 0, navigation);
   const open = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Open image");
   ok(open?.disabled);
-  await input(s.root, "Image file", "Boards/picture.tbm");
+  await enter(s.root, "Image file", "Boards/picture.tbm");
   const currentOpen = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Open image");
   ok(currentOpen && !currentOpen.disabled);
   await click(s.root, "Open image");
@@ -417,7 +444,7 @@ test("Undoing slot renumbering prevents a draft from overwriting the restored re
   await act(() => s.renderView("vectors", 0));
   await input(s.root, "Handle", "staged survivor");
   ok((await s.doc.undo()).ok);
-  await click(s.root, "Apply");
+  await enter(s.root, "Handle", "staged survivor");
   ok(s.root.querySelector('[role="status"]')?.textContent);
   equal((s.doc.getSnapshot().vectors[0] as BoardVector).handle, first.handle);
   equal((s.doc.getSnapshot().vectors[1] as BoardVector).handle, "second");
@@ -435,9 +462,8 @@ for (const [layout, field, value, expected] of [
       units.value = "tiles";
       units.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    await input(s.root, field, value);
-    await click(s.root, "Apply");
-    const sprite = s.doc.getSnapshot().sprites[0]!;
+    await enter(s.root, field, value);
+      const sprite = s.doc.getSnapshot().sprites[0]!;
     deepEqual({ x: sprite.x, y: sprite.y }, expected);
   });
 }
@@ -448,12 +474,7 @@ test("immediate Save waits for the inspector acknowledgement and writes the acce
   s.view.apply = (command) => new Promise((resolve) => {
     acknowledge = () => resolve(s.doc.apply(command));
   });
-  await input(s.root, "Handle", "saved after acknowledgement");
-  await act(() => {
-    const apply = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Apply");
-    ok(apply);
-    apply.click();
-  });
+  await enter(s.root, "Handle", "saved after acknowledgement");
   let saved = false;
   const save = s.pendingEdits.settle().then(() => s.doc.save()).then((result) => { ok(result.ok); saved = true; });
   // Let the in-memory save drain its microtasks without acknowledging the edit.
@@ -619,10 +640,23 @@ test("the interaction inspector groups Name, When, Then, Only if and Placement a
   const order = [...s.root.querySelectorAll("[data-inspector-section]")].map((element) => element.getAttribute("data-inspector-section"));
   deepEqual(order, ["name", "when", "then", "only-if", "placement"]);
   equal(s.root.querySelector('[data-board-exit="recognised"]') !== null, true);
-  await input(s.root, "Exit X", "4");
-  await click(s.root, "Apply");
+  await enter(s.root, "Exit X", "4");
   equal(s.doc.getSnapshot().programs[0]!.program, '#  send( "second.brd" ,4, 1 ) ;');
   equal(s.edited.length, 1);
+  const open = (): HTMLButtonElement => s.root.querySelector<HTMLButtonElement>('[data-command="board.object.openDestination"]')!;
+  equal(open().disabled, false);
+  await input(s.root, "Exit destination", "village.prg");
+  equal(open().disabled, true, "Open destination follows the destination as it is typed");
+});
+
+test("text typed while the view is catching up with the board goes in once it has (#5015)", async () => {
+  const s = await setup();
+  await act(() => s.renderView("vectors", 0, undefined, true));
+  equal(s.root.querySelector<HTMLInputElement>('[aria-label="Handle"]')!.disabled, false, "the field being typed in keeps the keyboard");
+  await enter(s.root, "Handle", "entry");
+  equal(s.doc.getSnapshot().vectors[0]?.handle, "reserved-handle");
+  await act(async () => { s.renderView("vectors", 0); await new Promise<void>((resolve) => setTimeout(resolve, 0)); });
+  equal(s.doc.getSnapshot().vectors[0]?.handle, "entry");
 });
 
 test("an opaque inline program stays source and shows no exit fields", async () => {
@@ -638,7 +672,7 @@ test("an opaque inline program stays source and shows no exit fields", async () 
   equal(s.root.querySelector<HTMLTextAreaElement>('[aria-label="Inline RPGCode"]')?.value, 'say("hello")\nend()');
 });
 
-test("picking an arrival keeps it a draft and applies the point to the originating interaction only", async () => {
+test("a picked arrival waits for its own Apply, which changes the point to the originating interaction only", async () => {
   const s = await setup("programs", 0);
   const base = s.doc.getSnapshot().programs[0]!;
   const seeded = await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 1, 1)' }] } });
@@ -707,7 +741,7 @@ test("an arrival that returns after the interaction changed is refused instead o
   ok(status.includes("changed while the arrival was being picked"));
 });
 
-test("a draft's commands and the reference buttons give a true reason (#5306)", async () => {
+test("an arrival's commands and the reference buttons give a true reason (#5306)", async () => {
   const s = await setup("programs", 0);
   const base = s.doc.getSnapshot().programs[0]!;
   ok((await s.doc.apply({ type: "set-board-fields", fields: { programs: [{ ...base, program: 'send("second.brd", 1, 1)' }, base] } })).ok);
@@ -723,10 +757,12 @@ test("a draft's commands and the reference buttons give a true reason (#5306)", 
   equal(reason("applyArrival"), "Unlock group first", "an arrival is picked, so that is not what is missing");
   await act(() => { s.lock([]); });
   await act(() => s.renderView("programs", 1, navigation));
-  equal(s.root.querySelector<HTMLButtonElement>('[data-command="board.object.returnToDraft"]')?.disabled, false);
-  ok((await s.doc.apply({ type: "set-tile", layer: 0, x: 0, y: 0, tile: "a.tst1" })).ok);
-  await act(() => s.renderView("programs", 1, navigation));
-  equal(reason("returnToDraft"), "Board has changed");
+  equal(s.root.querySelector("[data-arrival-picked]"), null, "the arrival is offered only with its own interaction");
+  await act(() => s.renderView("programs", 0, navigation));
+  await click(s.root, "Cancel picked arrival");
+  equal(s.root.querySelector("[data-arrival-picked]"), null);
+  await enter(s.root, "Exit X", "1.5");
+  equal(reason("pickArrival"), "Correct or discard the unapplied text before picking an arrival.");
 });
 
 test("a reference that cannot be chosen or opened says so shortly (#5306)", async () => {
@@ -734,6 +770,73 @@ test("a reference that cannot be chosen or opened says so shortly (#5306)", asyn
   const reason = (id: string): string | undefined => s.root.querySelector<HTMLButtonElement>(`[data-command="board.object.${id}"]`)?.title;
   equal(reason("chooseItem"), "Type reference instead");
   equal(reason("openItem"), "Opening unavailable here");
-  await input(s.root, "Item definition", "");
+  await enter(s.root, "Item definition", "");
   equal(reason("openItem"), "Choose file first");
+});
+
+test("Discard drops only the wrong number, and the other points go in (#5015)", async () => {
+  const s = await setup();
+  await enter(s.root, "Point 1 X", "1.5");
+  await enter(s.root, "Point 2 Y", "44");
+  await click(s.root, "Discard unapplied text");
+  deepEqual(s.doc.getSnapshot().vectors[0]?.points, [{ x: 1, y: 2 }, { x: 3, y: 44 }]);
+});
+
+test("wrong text in a field that is not shown still has its reason and Discard (#5015)", async () => {
+  const s = await setup("sprites");
+  const units = async (value: string): Promise<void> => {
+    await act(() => {
+      const select = s.root.querySelector<HTMLSelectElement>('[aria-label="Position units"]')!;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  await units("tiles");
+  await enter(s.root, "X tile", "");
+  equal(discards(s.root).length, 1);
+  await units("pixels");
+  equal(discards(s.root).length, 1);
+  await click(s.root, "Discard unapplied text");
+  deepEqual(await s.pendingEdits.settle("explicit"), { ok: true });
+});
+
+test("text discarded while its exit is still being checked never goes in, nor onto another object (#5015)", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const inline = { ...base, program: 'send("second.brd", 1, 1)' };
+  ok((await s.doc.apply({ type: "set-board-fields", fields: { programs: [inline, { ...inline, handle: "second" }] } })).ok);
+  let answer = (): void => {};
+  const checked = new Promise<void>((resolve) => { answer = resolve; });
+  const navigation: Navigation = {
+    open: async () => null,
+    pickAsset: async () => null,
+    describeBoard: async () => { await checked; return { ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }; },
+  };
+  await act(() => s.renderView("programs", 0, navigation));
+  await enter(s.root, "Exit X", "4");
+  await act(() => s.renderView("programs", 1, navigation));
+  await click(s.root, "Discard unapplied text");
+  await input(s.root, "Run if variable", "seen");
+  await act(async () => { answer(); await new Promise<void>((resolve) => setTimeout(resolve, 0)); });
+  equal(s.root.textContent?.includes("The change was not made"), false, "nor is anything said about it");
+  await enter(s.root, "Run if variable", "seen");
+  deepEqual(s.doc.getSnapshot().programs.map(({ program, initialVar }) => [program, initialVar]), [[inline.program, ""], [inline.program, "seen"]]);
+});
+
+test("a wrong stairs layer does not go along to another type (#5015)", async () => {
+  const s = await setup();
+  const type = async (value: string): Promise<void> => {
+    await act(async () => {
+      const select = s.root.querySelector<HTMLSelectElement>('[aria-label="Type"]')!;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
+  };
+  await type("8");
+  equal(s.doc.getSnapshot().vectors[0]?.type, 2);
+  await enter(s.root, "Stairs target layer", "9");
+  await type("1");
+  equal(s.doc.getSnapshot().vectors[0]?.type, 1);
+  equal(s.doc.getSnapshot().vectors[0]?.attributes, 8);
 });

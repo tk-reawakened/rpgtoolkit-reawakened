@@ -60,16 +60,16 @@ A destination that cannot be opened or read is reported in a sentence and no fie
 
 Changing a structured field rewrites only that argument in the inline text. The leading `#`, the spacing between tokens, the quote characters, an omitted layer, a trailing `;` and every other character stay as they were. When a layer is added to a source that omitted it, the call gains `, layer` before `)`. Clearing the layer field removes the argument and its introducing comma.
 
-The fields appear only in a host that can read the destination board (`describeBoard`); a host that cannot read it leaves the recognised call editable as source instead of offering fields it cannot check. Apply reads the destination again and validates the point and layer against that board's own coordinate mode and shape.
+The fields appear only in a host that can read the destination board (`describeBoard`); a host that cannot read it leaves the recognised call editable as source instead of offering fields it cannot check. Leaving a changed field reads the destination again and validates the point and layer against that board's own coordinate mode and shape. A refused value stays in its field with the reason, and nothing is written.
 
-One Apply writes one undoable `set-board-fields` edit on the originating board. When only the call's text changed, its precondition is the captured `programs` array; a change to any other field of the same record uses the board revision, so a board or slot that changed while the draft was open refuses either way. Its history label names the interaction. Nothing is written to the destination board.
+Each field left with a change writes one undoable `set-board-fields` edit on the originating board. When only the call's text changed, its precondition is the captured `programs` array; a change to any other field of the same record uses the board revision, so a board or slot that changed while the text was being typed refuses either way. Its history label names the interaction. Nothing is written to the destination board.
 
 ## Pick arrival
 
-**Pick arrival** opens the destination board in its own tab (the #2609 visit contract) and asks for one point on it. The board canvas is in pick mode: a click selects the arrival and changes no document. The current destination layer is offered beside the picked point and can be changed there. Picking is offered only while the originating draft has no other unapplied change. A picked point is validated by the rules above before it can be applied.
+**Pick arrival** opens the destination board in its own tab (the #2609 visit contract) and asks for one point on it. The board canvas is in pick mode: a click selects the arrival and changes no document. The current destination layer is offered beside the picked point and can be changed there. Picking is offered only while no field of the inspector holds text the board cannot store or has refused. The picked arrival is a proposal beside the fields, which keep the stored values until it is applied. A picked point is validated by the rules above before it can be applied.
 
-- **Apply** writes the originating interaction only, through the one undoable edit above. The destination board's player-start marker, links, entry program and every other field are untouched; no reverse link is created.
-- **Cancel** discards the picked arrival and the draft made with it. Closing the pick or pressing Escape changes nothing.
+- **Apply picked arrival** writes the originating interaction only, through the one undoable edit above. The destination board's player-start marker, links, entry program and every other field are untouched; no reverse link is created.
+- **Cancel picked arrival** discards the picked arrival. Closing the pick or pressing Escape changes nothing.
 - The pick task captures the origin's document path, slot index, stored source text and revision. A focus or selection change, a closed or deleted origin, or a project switch during picking makes the result refuse with a reason rather than write to another board.
 - Cancelling, closing the destination tab or losing the pick changes nothing. The exact numeric fields remain available without picking, so the task is reachable with a keyboard and a screen reader.
 

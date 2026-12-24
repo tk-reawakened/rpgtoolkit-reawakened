@@ -172,7 +172,7 @@ export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
     const remote = active === null ? undefined : documents.get(active)?.remote;
     if (remote === undefined) return;
     event.preventDefault();
-    void remote.pendingEdits.settle().then(async (settled) => {
+    void remote.pendingEdits.settle("explicit").then(async (settled) => {
       if (!settled.ok) { notice(settled.message); return; }
       const result = await remote.save();
       if (!result.ok) notice(result.failure.message);

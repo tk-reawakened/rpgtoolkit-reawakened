@@ -69,7 +69,9 @@ export function createDocumentActions(host: DocumentActionsHost): DocumentAction
   });
   const save = activeCommand(async (shown, active) => {
     // Typing a code editor has buffered is handed to the document first (#2613): a save never leaves out the last words.
-    await shown.project.workspace.pendingEdits(active).settle();
+    // Text the document cannot store refuses the save instead of being left out of it.
+    const settled = await shown.project.workspace.pendingEdits(active).settle("explicit");
+    if (!settled.ok) return error(`Not saved: ${settled.message}`);
     const saved = await active.save();
     return saved.ok ? null : error(saved.failure.message);
   });
