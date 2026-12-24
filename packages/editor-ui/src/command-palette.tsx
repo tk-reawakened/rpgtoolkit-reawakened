@@ -16,7 +16,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import type { FileSystemService, NativeMenuService, NativeMenuSnapshot } from "@tk-reawakened/platform-services";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
-import { AUTHORING_GUIDE_MARKDOWN, BITMAP_FONT_HELP_MARKDOWN, DRAWING_TILES_HELP_MARKDOWN, EFFECTS_HELP_MARKDOWN, LIGHTS_SHADING_HELP_MARKDOWN, SAVING_HELP_MARKDOWN, TESTING_PACKAGING_HELP_MARKDOWN, WHATS_NEW_MARKDOWN } from "./help-content.generated.ts";
+import { AUTHORING_GUIDE_MARKDOWN, BITMAP_FONT_HELP_MARKDOWN, CREATOR_HELP, DRAWING_TILES_HELP_MARKDOWN, EFFECTS_HELP_MARKDOWN, LIGHTS_SHADING_HELP_MARKDOWN, SAVING_HELP_MARKDOWN, TESTING_PACKAGING_HELP_MARKDOWN, WHATS_NEW_MARKDOWN } from "./help-content.generated.ts";
 import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
 import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
@@ -374,6 +374,12 @@ export function WorkbenchCommandBar({
         label: "Open RPGCode authoring guide",
         run: () => setHelpDocument({ title: "RPGCode program authoring", markdown: AUTHORING_GUIDE_MARKDOWN }),
       },
+      ...Object.entries(CREATOR_HELP).map(([key, topic]): WorkbenchCommand => ({
+        id: `help.${key}`,
+        category: "Help",
+        label: topic.title,
+        run: () => setHelpDocument(topic),
+      })),
       {
         id: "help.saving",
         category: "Help",

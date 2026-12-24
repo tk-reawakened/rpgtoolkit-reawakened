@@ -1,6 +1,6 @@
 import { canStoreBrowserProjects, createBrowserProjectStore, createDocumentActions, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
 import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, createSessionMessageLog, createSessionNotificationCenter, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
-import { aboutCommands, createNotificationCommands, createOpenOutputCommand, firstBoardHelpCommands, mountAboutDialog, mountFirstBoardTutorial, mountNotifications, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type NotificationFocusReturn, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { aboutCommands, createNotificationCommands, createOpenOutputCommand, firstBoardHelpCommands, mountAboutDialog, mountFirstBoardTutorial, mountNotifications, newProjectHelpCommand, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type NotificationFocusReturn, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
 import { registerEditorUpdateLifecycle } from "./update-lifecycle.ts";
@@ -196,6 +196,11 @@ registerEditorUpdateLifecycle({
   registerCommand: (command) => pageCommands.register(command),
   executeCommand: (id) => { pageCommands.execute(id); },
 });
+const projectHelpButton = document.querySelector<HTMLButtonElement>("#new-project-help")!;
+const projectHelp = newProjectHelpCommand(document.querySelector<HTMLElement>("#welcome-article")!, projectHelpButton);
+let unregisterWelcomeHelp = pageCommands.register(projectHelp);
+projectHelpButton.textContent = projectHelp.label;
+projectHelpButton.addEventListener("click", () => { pageCommands.execute(projectHelp.id); });
 tutorialGuideButton?.addEventListener("click", () => { pageCommands.execute("help.firstBoard"); });
 dailyTipButton?.addEventListener("click", () => { pageCommands.execute("help.dailyTip"); });
 document.querySelector<HTMLButtonElement>("#about")?.addEventListener("click", () => { pageCommands.execute("help.about"); });
@@ -929,6 +934,9 @@ function replaceShown(next: Shown | null): void {
   }
   if (previous !== next) {
     if (welcomeHelp !== null) welcomeHelp.hidden = next !== null;
+    // The workbench owns the same Help command while open, including its menu focus target.
+    if (previous === null) unregisterWelcomeHelp();
+    if (next === null) unregisterWelcomeHelp = pageCommands.register(projectHelp);
     if (tutorialView !== null) closeFirstBoardHelp();
   }
   publishPageCommands();

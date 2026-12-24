@@ -25,6 +25,36 @@ function retitled(original: Uint8Array, gameTitle: string): Uint8Array {
   return mainBytes({ ...read.value, gameTitle });
 }
 
+test("creator Help opens an offline article and sends its spec link to the system browser", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-help-")));
+  const project = join(base, "project");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main/game.gam"), mainBytes({ ...newProjectMainFile(), gameTitle: "Help" }));
+  let running: ElectronApplication | null = null;
+  try {
+    const { app, page } = await launchEditor(project, join(base, "user-data"));
+    running = app;
+    await expect(page.getByLabel("Game title")).toHaveValue("Help");
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = async (url) => { Reflect.set(globalThis, "openedSpec", url); };
+    });
+    await page.getByRole("button", { name: "Command palette", exact: true }).click();
+    await page.getByLabel("Search commands and files").fill(">Paint a board");
+    await page.getByRole("button", { name: "Help Paint a board", exact: true }).click();
+    const article = page.getByRole("dialog", { name: "Paint a board" });
+    await expect(article).toContainText("starter.tst tile 1");
+    await article.getByRole("link", { name: "Board dimensions and tile storage" }).press("Enter");
+    await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "openedSpec")), {
+      intervals: [100, 250, 500, 1000],
+    }).toBe("https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/formats/board.md#dimensions-and-tiles");
+    expect(app.windows()).toHaveLength(1);
+    await article.getByRole("button", { name: "Close help" }).click();
+    await expect(page.getByLabel("Game title")).toHaveValue("Help");
+  } finally {
+    await finishEditor(running, base);
+  }
+});
+
 test("edit the title, save, restart, and keep work when the save is refused", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-tracer-")));
   const project = join(base, "project");

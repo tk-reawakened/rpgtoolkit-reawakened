@@ -4,7 +4,7 @@ export { mountCreatorTests, mountCheckpoints, mount, mountAssetPicker, mountImag
 export type { OpenCurationReview } from "./curation-history.ts";
 export { createNotificationCommands, createOpenOutputCommand, type NotificationFocusReturn, type NotificationsViewProps } from "./notifications.tsx";
 export { mountTerrainScene } from "./mount.ts";
-export { mountFirstBoardTutorial } from "./mount.ts";
+export { mountFirstBoardTutorial, newProjectHelpCommand } from "./mount.ts";
 export { mountAboutDialog } from "./mount.ts";
 export { ABOUT_COMMAND_ID, aboutCommands, type AboutBuild, type AboutDialogProps } from "./about-dialog.tsx";
 export { ABOUT_LINKS, ABOUT_LINK_COMMAND_IDS } from "./about-links.ts";

@@ -5,6 +5,7 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
 import type { PlatformResult } from "@tk-reawakened/platform-services";
 
 import { CHANNELS, type EditorBridge, type ProjectEntryCandidate, type ProjectEntryNotice, type ProjectFileChange } from "./ipc.ts";
+import { openHelpDocumentLink } from "./help-links.ts";
 
 const entryListeners = new Set<(notice: ProjectEntryNotice) => void>();
 let pendingEntryNotices: ProjectEntryNotice[] = [];
@@ -50,6 +51,11 @@ window.addEventListener("drop", (event) => {
     else dispatchEntryNotice({ kind: "rejected", message: result.error.message });
   }).catch(() => {
     dispatchEntryNotice({ kind: "rejected", message: "The dropped item could not be opened." });
+  });
+});
+window.addEventListener("click", (event) => {
+  openHelpDocumentLink(event, (url) => {
+    void ipcRenderer.invoke(CHANNELS.openAboutLink, url);
   });
 });
 

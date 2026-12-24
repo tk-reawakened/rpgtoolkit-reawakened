@@ -1,6 +1,7 @@
 import { platformError, platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
 
 import { isAllowedAboutLink } from "./security.ts";
+import { isAllowedSpecLink } from "./help-links.ts";
 
 export interface AboutIpcDependencies<Event> {
   readonly isTrusted: (event: Event) => boolean;
@@ -22,7 +23,7 @@ export function createAboutIpcHandlers<Event>(dependencies: AboutIpcDependencies
     },
     async openLink(event, value) {
       if (!dependencies.isTrusted(event)) return refused();
-      if (!isAllowedAboutLink(value)) return platformError("invalid-request", "That About link is not approved.");
+      if (!isAllowedAboutLink(value) && !isAllowedSpecLink(value)) return platformError("invalid-request", "That external link is not approved.");
       try {
         await dependencies.openExternal(value);
         return platformOk(undefined);
