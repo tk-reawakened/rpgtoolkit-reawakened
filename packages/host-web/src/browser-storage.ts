@@ -31,8 +31,8 @@ export interface BrowserStorageEnvironment {
 
 export interface BrowserProjectStore extends ProjectStoreService {
   create(name: string): Promise<PlatformResult<StoredProjectDraft & { readonly root: FileSystemDirectoryHandle }>>;
-  /** The folder of a stored project, now the most recently opened; `null` when it is no longer there. */
-  open(id: string): Promise<{ readonly handle: ProjectHandle; readonly root: FileSystemDirectoryHandle } | null>;
+  /** Look up the stored folder. Recovery must not mark a project as recently opened. */
+  open(id: string, intent?: "edit" | "recover"): Promise<{ readonly handle: ProjectHandle; readonly root: FileSystemDirectoryHandle } | null>;
 }
 
 const pageEnvironment: BrowserStorageEnvironment = {
@@ -109,12 +109,12 @@ export function createBrowserProjectStore(environment: BrowserStorageEnvironment
       try { return platformOk(await environment.persist()); }
       catch (error) { return unavailable("This browser could not be asked to keep the storage", error); }
     },
-    async open(id) {
+    async open(id, intent = "edit") {
       const handle = (await stored())?.find((project) => project.id === id);
       if (handle === undefined) return null;
       try {
         const root = await (await environment.directory()).getDirectoryHandle(folderName(id));
-        await environment.records.put(handle);
+        if (intent === "edit") await environment.records.put(handle);
         return { handle, root };
       } catch (error) {
         reportHostError("browserStorage.open", error);
