@@ -93,3 +93,16 @@ after = [4]
 hitl = false
 risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5404", "docs/web-editor-staging.md"]
+
+[[entry]]
+id = 8
+tracker_id = "#5407"
+type = "story"
+title = "Harden private withdrawal records and beta exporter selection"
+description = "Bind receipts to verified release identity, preserve safe service after metadata damage and use an eligible older recovery exporter when needed."
+verify = "Damage a label and remove a digest manifest separately. Never enable withdrawn assets or block healthy launches. With no usable beta and an older safe exporter, exercise recovery through the page's actual controls."
+covers = ["WR-5"]
+after = [5]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5407", "docs/web-editor-staging.md"]
