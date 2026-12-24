@@ -1,7 +1,7 @@
 import { projectLayoutOwnerForDocumentPath, projectLayoutOfMain, resolveReservedFolderPath, type ProjectLayout } from "@tk-reawakened/editor-model";
 import type { CurationRequest, CurationSnapshot, TilesetCurationPort } from "@tk-reawakened/editor-model";
 import { clipboardFromApi, platformError, type Capability, type PlatformResult } from "@tk-reawakened/platform-services";
-import { mount, mountTilesetCuration, type SpriteViewDocument, type ViewContext, type ViewHandle } from "@tk-reawakened/editor-ui";
+import { keepTypedTextUndo, mount, mountTilesetCuration, type SpriteViewDocument, type ViewContext, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { RemoteDocument, canVisitPath, isSpriteSnapshot, type BridgeMessage } from "./document-bridge.js";
 import { parseTilesetCurationBridgeRequest } from "./tileset-curation-bridge.js";
 import { boardCanvasPort, startBoardShelf, type EditorPageApi } from "./board-inspector-webview.js";
@@ -165,6 +165,9 @@ window.addEventListener("message", async (event: MessageEvent<ViewMessage>) => {
   remoteDocument?.receive(event.data);
 });
 api.postMessage({ type: "ready" });
+
+// VS Code undoes the document for every Undo key; a field with typed text undoes that text first (story 35.8).
+keepTypedTextUndo(document);
 
 // Ctrl/Cmd+S while a field is focused belongs to this editor: VS Code's Save All only visits dirty documents, so a clean
 // one with a field still being typed in would otherwise be skipped. The focused view's own Save applies the field first.

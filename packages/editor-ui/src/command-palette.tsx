@@ -1,3 +1,4 @@
+import { historyKey, keepsHistoryKey, typedTextTaken, watchTypedText } from "./field-undo.ts";
 import { ABOUT_LINK_COMMAND_IDS } from "./about-links.ts";
 import {
   COMMAND_CATEGORIES,
@@ -208,6 +209,7 @@ export function WorkbenchCommandBar({
 
   const bindKeyboard = () => {
     if (typeof window === "undefined") return;
+    watchTypedText(document);
     const onKeyDown = (event: KeyboardEvent): void => {
       const keyboardTarget = event.target instanceof Element ? event.target : document.activeElement;
       const cmdOrCtrl = event.ctrlKey || event.metaKey;
@@ -267,15 +269,15 @@ export function WorkbenchCommandBar({
           event.stopPropagation();
           registry.execute("file.close");
         }
-      } else if (cmdOrCtrl && !event.altKey && !event.isComposing && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
-        // The workbench's own undo and redo, except where the browser or the code editor owns the key: a text field keeps
-        // its native undo, and a Monaco surface keeps its own stack.
+      } else if (historyKey(event) !== null) {
+        // The workbench's own undo and redo, except where the browser or the code editor owns the key.
+        const direction = historyKey(event)!;
         const target = event.target instanceof Element ? event.target : null;
-        if (target !== null && target.closest("input, textarea, select, [contenteditable='true'], .monaco-editor") === null) {
-          const redo = event.key.toLowerCase() === "y" || (event.shiftKey && event.key.toLowerCase() === "z");
+        if (target !== null && !keepsHistoryKey(target, direction === "redo")) {
           event.preventDefault();
           event.stopPropagation();
-          registry.execute(redo ? "edit.redo" : "edit.undo");
+          typedTextTaken(document);
+          registry.execute(direction === "redo" ? "edit.redo" : "edit.undo");
         }
       } else if (event.key === "Escape" && menuOpen) {
         event.preventDefault();

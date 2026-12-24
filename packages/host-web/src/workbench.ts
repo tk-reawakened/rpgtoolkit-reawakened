@@ -94,7 +94,7 @@ import { webTilesetCurationPort } from "./tileset-curation.ts";
 import { projectFilePath, rootFolderOf } from "./language.ts";
 
 import { createBrowserSplitState } from "./browser-split.ts";
-import { mountBoardInspectorDock, type BoardInspectorDock, type BoardWorkspacePort } from "@tk-reawakened/editor-ui";
+import { DOCUMENT_FIELDS_ATTRIBUTE, mountBoardInspectorDock, type BoardInspectorDock, type BoardWorkspacePort } from "@tk-reawakened/editor-ui";
 import { platformError, platformOk, type PlatformResult } from "@tk-reawakened/platform-services";
 
 /** The setting that keeps the layout: panel identifiers, sides, visibility and sizes only (ADR 0022 D7.1). */
@@ -302,6 +302,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const supplied = options.boardWorkspaceForView?.(key, document);
     if (supplied !== undefined) return supplied;
     const inspector = element.ownerDocument.createElement("div");
+    inspector.setAttribute(DOCUMENT_FIELDS_ATTRIBUTE, "");
     boardInspectorElements.set(key, inspector);
     return { kind: "local", inspector, reveal: () => {
       if (activeBoardViewKey === key) boardInspectorDock?.reveal();
@@ -578,6 +579,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     const characterInspector = document.kind === "character" || document.kind === "item" || document.kind === "enemy" || document.kind === "program" || document.kind === "tileset"
       ? element.ownerDocument.createElement("div")
       : undefined;
+    characterInspector?.setAttribute(DOCUMENT_FIELDS_ATTRIBUTE, "");
     if (characterInspector !== undefined) characterInspectorElements.set(viewKey, characterInspector);
     return mountView(project, document, container, owner.layout, async (visit) => {
       const result = await visitFrom(document, visit.path, viewKey);

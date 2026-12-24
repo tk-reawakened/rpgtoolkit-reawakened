@@ -1,3 +1,4 @@
+import { typedBack, typedTextTaken } from "./field-undo.ts";
 import { createEditTracker, defineCommands, type PendingEdits } from "@tk-reawakened/editor-model";
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -178,6 +179,8 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
           return;
         }
         if (Object.keys(stillRefused()).length === 0) accept();
+        // Only this form's own box: another form may be typed in by now.
+        if (Object.keys(latest.current).length === 0 && typingIn.current !== null && typingIn.current === document.activeElement) typedTextTaken(document);
       })
       .catch((error: unknown) => refuse(error instanceof Error ? error.message : String(error), sent))
       .finally(() => {
@@ -249,7 +252,8 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     events: {
       // Capture phase: a browser runs the re-render, and with it the check above, between the field's own listener and a
       // bubbling one, so the box must be marked before the field stages its text.
-      onInputCapture: (event) => { typingIn.current = event.target; },
+      // Text brought back to its start is no draft to keep: it would stay on top of what a document Undo does next.
+      onInputCapture: (event) => { typingIn.current = typedBack(event.target) ? null : event.target; },
       onChange: () => { typingIn.current = null; commit(); },
       // A browser sends no change event for text typed back to what its box held on arrival, and the document may hold
       // something else by then.

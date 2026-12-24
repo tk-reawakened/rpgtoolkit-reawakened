@@ -1,3 +1,4 @@
+import { heldText } from "./field-undo.ts";
 import { createEditTracker, defineCommands, previewArtworkSource, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkPixelPreviewResult, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
 import { whileFieldsWait } from "./field-drafts.tsx";
 import { usePropertyFields } from "./property-fields.tsx";
@@ -171,7 +172,7 @@ function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, cropMode,
     {axes.map((axis, index) => <label key={axis}>
       {axis}{" "}<input type="number" name={axis.toLowerCase()} min={axis === "Width" || axis === "Height" ? 1 : 0}
         max={canvas[axis === "X" || axis === "Width" ? 0 : 1]}
-        value={value(axis, rect[index]!)} disabled={disabled} onInput={(event) => setValue(axis, event.currentTarget.value)} />
+        value={value(axis, rect[index]!)} disabled={disabled} {...heldText(value(axis, rect[index]!) !== String(rect[index]))} onInput={(event) => setValue(axis, event.currentTarget.value)} />
     </label>)}
     <CommandButton command="artworkSource.applyRegionCrop">Apply crop</CommandButton>
     {stale && <p role="status">This crop changed elsewhere. Your draft is preserved; discard it explicitly before re-entering the crop.</p>}
@@ -222,7 +223,7 @@ function CanvasGrowthEditor({ canvas, disabled, value, revision, hasDraft, basel
     <legend>Canvas size</legend>
     {CANVAS_AXES.map((axis, index) => <label key={axis}>
       {axis}{" "}<input type="number" name={`canvas-${axis.toLowerCase()}`} aria-label={`Canvas ${axis.toLowerCase()}`}
-        min={canvas[index]!} max={8192} value={value(axis, canvas[index]!)} disabled={disabled}
+        min={canvas[index]!} max={8192} value={value(axis, canvas[index]!)} disabled={disabled} {...heldText(value(axis, canvas[index]!) !== String(canvas[index]))}
         onInput={(event) => setValue(axis, event.currentTarget.value)} />
     </label>)}
     <p>Add space at the right and bottom. Existing artwork and named crops keep their positions and sizes.</p>
@@ -576,6 +577,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     return <label>
       {label} (JSON)
       <textarea rows={8} value={value(key, JSON.stringify(actual, null, 2))} disabled={disabled} spellcheck={false}
+        {...heldText(drafts[key] !== undefined)}
         onInput={(event) => {
           invalidateRecipePreview();
           revisions.current[key] = (revisions.current[key] ?? 0) + 1;

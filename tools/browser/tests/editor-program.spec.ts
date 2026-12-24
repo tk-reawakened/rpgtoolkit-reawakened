@@ -722,6 +722,7 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
   await expect(pane.getByRole("alert")).toContainText(/X must be at least 1/);
   await expect.poll(text).toContain('text(5, 13, "Canvas proof")');
   await pane.getByLabel("Placed X").fill("2");
+  await expect(pane.getByLabel("Placed X"), "text not applied yet keeps the browser's own Undo (#5020)").toHaveAttribute("data-tkr-held-text", "");
   await pane.getByLabel("Placed Y").fill("2");
   await pane.getByRole("button", { name: "Apply placement" }).click();
   await expect.poll(text).toContain('text(2, 2, "Canvas proof")');

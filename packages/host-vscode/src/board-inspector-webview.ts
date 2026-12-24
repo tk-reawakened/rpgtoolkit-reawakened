@@ -1,4 +1,4 @@
-import { type BoardViewDocument, type BoardInspectorAction, type BoardInspectorResult, type BoardInspectorState, type BoardWorkspacePort, showBoardInspector } from "@tk-reawakened/editor-ui";
+import { type BoardViewDocument, type BoardInspectorAction, type BoardInspectorResult, type BoardInspectorState, type BoardWorkspacePort, keepTypedTextUndo, showBoardInspector } from "@tk-reawakened/editor-ui";
 import { isBoardBookmark, type BoardCanvasMessage, type BoardCanvasRequest, type BoardShelfMessage, type BoardShelfRequest } from "./board-inspector-wire.ts";
 import { RemoteDocument, type EditorHostRequest, type VscodeApi } from "./document-bridge.ts";
 import type { VisitSnapshot } from "@tk-reawakened/editor-model";
@@ -167,6 +167,7 @@ export function startBoardShelf(root: HTMLElement, api: EditorPageApi): void {
       }
     } else if (message.type === "board-shelf-notice") notice(message.message);
   });
+  keepTypedTextUndo(document);
   window.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== "s") return;
     const remote = active === null ? undefined : documents.get(active)?.remote;
