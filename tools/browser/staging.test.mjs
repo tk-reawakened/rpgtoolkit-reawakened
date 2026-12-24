@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { publish, restore, stage } from "../staging.mjs";
+import { publish, restore, stage } from "./staging.mjs";
 
 const tag = "v1.2.3";
 const player = "apps/browser/player.js";

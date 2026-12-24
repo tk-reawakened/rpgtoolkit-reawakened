@@ -7,8 +7,9 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { EDITOR_PATH } from "./assemble.mjs";
+import { serveAsset } from "./serve.mjs";
 
+const EDITOR_PATH = "/tools/browser/editor-web/index.html";
 const PLAYER = "/packages/runner-web/app/index.html";
 const SCRIPT = "apps/browser/player.js";
 const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
@@ -137,7 +138,6 @@ export async function stage(archive, tag) {
     player: { entry: PLAYER, script: `/${SCRIPT}`, sha256: assets[SCRIPT] },
     docs: { snapshot: `fixture-${tag}`, href: `/help/${tag}/` },
   };
-  const { serveAsset } = await import("../browser/serve.mjs");
   const server = createServer((request, response) => {
     response.setHeader("cache-control", "no-store");
     response.setHeader("x-content-type-options", "nosniff");
