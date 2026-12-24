@@ -236,7 +236,7 @@ function CustomStanceRow({ formId, entry, customKey, name, disabled, supported, 
     select,
     rename,
     remove,
-    canRename: supported && !disabled && name.trim() !== "" && name.trim() !== entry.label,
+    canRename: supported && !disabled && name.trim() !== entry.label,
     canRemove: supported && !disabled,
   });
   return <CommandScope commands={commands} as="div" class="tkr-sprite-custom" data-stance={entry.id}>
@@ -885,7 +885,12 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   const renameRow = async (entry: SpriteStanceEntry, draft: string): Promise<void> => {
     const stance = snapshot.customStances[entry.index];
     const name = draft.trim();
-    if (stance === undefined || name === "" || name === stance.handle) return;
+    if (stance !== undefined && name === "") {
+      appearanceDraftFailures.current.set(nameKeyFor(entry), { value: draft, message: "Enter a stance name." });
+      setDrafts((drafted) => ({ ...drafted }));
+      return;
+    }
+    if (stance === undefined || name === stance.handle) return;
     const success = await submit({ type: "rename-custom-stance", index: entry.index, name }, nameKeyFor(entry), draft);
     if (success) clearDraft(nameKeyFor(entry), draft);
   };
@@ -905,7 +910,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
         const name = current[nameKey];
         const stance = snapshot.customStances[entry.index];
         if (name !== undefined && stance !== undefined && name.trim() === stance.handle) clearDraft(nameKey, name);
-        else if (name !== undefined && name.trim() !== "") void renameRow(entry, name);
+        else if (name !== undefined) void renameRow(entry, name);
       }
     }
   };
@@ -1005,7 +1010,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       {selected && animationSource.kind !== "empty" && <p class="tkr-sprite-source">Source: {animationSource.label}</p>}
       <label for={`${formId}-${entry.group}-${entry.index}-animation`}>{characterPresentation ? <span class="tkr-sr-only">{label}</span> : label}
         <input id={`${formId}-${entry.group}-${entry.index}-animation`} type="text" value={value} placeholder="hero_walk_s.anm or hero.gif" aria-label={`${entry.label} animation file`} disabled={disabled || !entry.supported} onFocus={() => { setSelectedGroupId(entry.group); setSelectedStanceId(entry.id); }} onInput={(event) => setDraft(key, event.currentTarget.value)} onBlur={() => {
-          if (value !== entry.file && entry.supported && !disabled) void submit({ type: "set-sprite-animation", group: entry.group, index: entry.index, file: value.trim() }).then((success) => { if (success) clearDraft(key, value); });
+          if (value !== entry.file && entry.supported && !disabled) void submit({ type: "set-sprite-animation", group: entry.group, index: entry.index, file: value.trim() }, key, value).then((success) => { if (success) clearDraft(key, value); });
         }} />
       </label>
       {!characterPresentation && <small>Project-relative animation file (.anm or animated .gif).</small>}

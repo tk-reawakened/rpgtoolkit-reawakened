@@ -429,3 +429,22 @@ test("the board's own reason for refusing a light's number is shown at its box, 
   deepEqual([...s.root.querySelectorAll("[role='alert']")].map((alert) => [alert.textContent, alert.closest(".tkr-board-light") !== null]),
     [["Board unchanged · The host went away.", true]]);
 });
+
+test("a refused number does not move to another light when one before it is removed (#5400)", async () => {
+  const s = await setup();
+  for (let light = 0; light < 3; light += 1) await click(s.root, "Add spotlight");
+  await change(s.root, "Light 2 Centre X (pixels)", "1.5");
+  await click(s.root, "Remove"); // light 1, the first of the three
+  equal(s.doc.getSnapshot().lights.length, 2);
+  equal(input(s.root, "Light 2 Centre X (pixels)").value, "64");
+  equal(s.root.querySelector(".tkr-board-light [role='alert']"), null);
+  // Undo puts the first one back, which shifts them the other way.
+  await change(s.root, "Light 1 Centre X (pixels)", "20");
+  await click(s.root, "Remove"); // light 1
+  await change(s.root, "Light 1 Centre X (pixels)", "1.5");
+  await act(async () => { await s.doc.undo(); });
+  s.renderView();
+  await act(async () => { await Promise.resolve(); });
+  equal(input(s.root, "Light 1 Centre X (pixels)").value, "20");
+  equal(s.root.querySelector(".tkr-board-light [role='alert']"), null);
+});

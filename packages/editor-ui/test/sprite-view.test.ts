@@ -1348,3 +1348,37 @@ test("a polygon number left unfinished gives its reason and can be discarded (#5
     s.el.remove();
   }
 });
+
+test("a refused animation file and a blank stance name give their reason and Discard when left (#5400)", async () => {
+  const s = await setup("character", "Chrs/file-discard.tem", exampleCharacter());
+  const { handle } = await showAppearance(s);
+  const discard = (): HTMLButtonElement | null => s.el.querySelector(".tkr-discard-text");
+  const alerts = (): (string | null)[] => [...s.el.querySelectorAll("[role='alert']")].map((alert) => alert.textContent);
+  const leave = async (selector: string, text: string): Promise<HTMLInputElement> => {
+    const box = (): HTMLInputElement => s.el.querySelector<HTMLInputElement>(selector)!;
+    await act(() => box().focus());
+    await input(s.el, selector, text);
+    await act(() => box().blur());
+    return box();
+  };
+  try {
+    const file = 'input[aria-label="South animation file"]';
+    const stored = s.el.querySelector<HTMLInputElement>(file)!.value;
+    await leave(file, "\u2603 bad");
+    equal(alerts().length, 1);
+    await act(() => discard()!.click());
+    equal(s.el.querySelector<HTMLInputElement>(file)!.value, stored);
+    equal(discard(), null);
+    const added = await s.doc.apply({ type: "add-custom-stance", name: "Wave", file: "" });
+    ok(added.ok);
+    await act(() => [...s.el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.startsWith("Custom"))?.click());
+    const name = [...s.el.querySelectorAll<HTMLInputElement>("input")].find((box) => box.value === "Wave")!;
+    await leave(`#${name.id}`, "");
+    deepEqual(alerts(), ["Enter a stance name."]);
+    await act(() => discard()!.click());
+    equal(s.el.querySelector<HTMLInputElement>(`#${name.id}`)!.value, "Wave");
+  } finally {
+    handle.dispose();
+    s.el.remove();
+  }
+});

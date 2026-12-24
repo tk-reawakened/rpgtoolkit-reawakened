@@ -259,6 +259,15 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board, pendingEdits
     },
     noun: (key) => `a number of light ${Number(key.split(":")[0]) + 1}`,
   });
+  // A light's boxes are known by its place, so text left in one would show under another light once the list shifts.
+  const lightsSeen = useRef(snapshot.lights);
+  useEffect(() => {
+    const before = lightsSeen.current;
+    lightsSeen.current = snapshot.lights;
+    if (before.length === snapshot.lights.length) return;
+    const moved = before.findIndex((light, index) => JSON.stringify(light) !== JSON.stringify(snapshot.lights[index]));
+    if (moved >= 0) lightFields.drop((key) => Number(key.split(":")[0]) >= moved);
+  }, [snapshot.lights]);
   const number = (label: string, value: number, change: (next: number) => void, min?: number, max?: number): preact.JSX.Element => (
     <label class="tkr-board-property">{label}
       <input aria-label={label} type="number" value={value} disabled={locked} {...(min === undefined ? {} : { min })} {...(max === undefined ? {} : { max })}
@@ -324,7 +333,7 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board, pendingEdits
                 </div>
               ))}
               <CommandAction command="boardLighting.convertLight" description="Show what converting this light to shading would add. Nothing changes until Apply; Cancel keeps the light as it is." disabled={locked} run={() => startConvert(index)} attributes={{ "data-light-convert": index, "aria-label": `Convert ${name} to shading…`, title: "Shows what converting this light would do. Nothing changes until you press Apply; Cancel keeps the light as it is." }}>Convert to shading…</CommandAction>
-              <CommandAction command="boardLighting.removeLight" description="Remove this light from the board as one undoable edit. Nothing is saved until Save." disabled={locked} run={() => { lightFields.drop((key) => key.startsWith(`${index}:`)); editLights(removeLight(doc.getSnapshot(), index)); }} attributes={{ "aria-label": `Remove ${name}` }}>Remove</CommandAction>
+              <CommandAction command="boardLighting.removeLight" description="Remove this light from the board as one undoable edit. Nothing is saved until Save." disabled={locked} run={() => { lightFields.drop((key) => Number(key.split(":")[0]) >= index); editLights(removeLight(doc.getSnapshot(), index)); }} attributes={{ "aria-label": `Remove ${name}` }}>Remove</CommandAction>
               {review !== null && review.index === index ? (
                 <div class="tkr-board-light-review" role="group" aria-labelledby={`tkr-light-review-${index}`}
                   onKeyDown={keepKeyInReview}>
