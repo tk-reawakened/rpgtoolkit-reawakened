@@ -315,10 +315,10 @@ test("a save beside a refused value gives the document's reason, and asks it onl
   const f = form();
   f.refuseName("Fen", "Name is taken");
   type(f.name, "Fen"); leave(f.name);
-  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "refused", message: "Name is taken" }, "while the text is being handed over");
+  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "held", message: "Name is taken" }, "while the text is being handed over");
   ok(f.asked() <= 2, `asked ${f.asked()} times`);
   type(f.size, "5");
-  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "refused", message: "Name is taken" }, "with another field typed beside it");
+  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "held", message: "Name is taken" }, "with another field typed beside it");
   deepEqual(f.sent, [{ size: 5 }]);
   ok(f.asked() <= 4, `asked ${f.asked()} times`);
 });
