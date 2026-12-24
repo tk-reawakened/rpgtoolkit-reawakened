@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { editorCacheVersion } from "../editor-cache-version.mjs";
 import { editorUpdateCheckIntervalMs } from "../editor-web/update-lifecycle.ts";
-import { evaluateStoredRead } from "./support/stored-file.ts";
+import { evaluateStoredRead, readStoredBytes } from "./support/stored-file.ts";
 import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 const editorUrl = "/tools/browser/editor-web/index.html";
@@ -118,7 +118,8 @@ function publishNewMinor(cli: string, archive: string): void {
       const after = change(before);
       expect(after !== before).toBe(true);
       writeFileSync(join(root, path), after);
-      return inventory[path] = hash("sha256", after);
+      inventory[path] = hash("sha256", after);
+      return inventory[path];
     };
     const fingerprint = replace("index.html", (html) => html.replace("</head>", '<meta name="fixture-minor" content="1.3"></head>'));
     replace("service-worker.js", (worker) => worker.replace(/(tkr-editor-shell-\$\{")[0-9a-f]{16}/, (_, start: string) => start + fingerprint.slice(0, 16)));
@@ -202,7 +203,7 @@ for (const storage of ["folder", "browser storage"] as const) {
         await expect(current).toHaveURL(`${origin}/builds/1.3.0${editorUrl}`);
         await expect(current.locator('meta[name="fixture-minor"]')).toHaveAttribute("content", "1.3");
         await expect.poll(() => current.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state), polling).toBe("activated");
-        const caches = await Promise.all([page, pin, current].map((tab) => getWorkerCacheVersion(tab, "active")));
+        const caches = await Promise.all([page, pin, current].map((tab) => getWorkerCacheVersion(tab, "active", tab.url())));
         expect(new Set(caches).size).toBe(3);
         await expect(pin).toHaveURL(`${origin}/builds/1.2.4${editorUrl}`);
         await page.bringToFront();
@@ -360,29 +361,29 @@ async function stageUpdate(page: Page, originalWorker: string): Promise<{ oldCac
   return update;
 }
 
-async function getWorkerCacheVersion(page: Page, kind: "active" | "waiting"): Promise<string> {
-  return page.evaluate((workerKind) => new Promise<string>((resolve, reject) => {
-    void navigator.serviceWorker.getRegistration().then((registration) => {
-      const worker = registration?.[workerKind];
-      if (worker === null || worker === undefined) {
-        reject(new Error(`The editor ${workerKind} worker is missing.`));
-        return;
-      }
-      const channel = new MessageChannel();
-      const timeout = window.setTimeout(() => reject(new Error("The worker cache-version reply timed out.")), 5_000);
-      channel.port1.onmessage = (event: MessageEvent<{ readonly type?: string; readonly version?: string }>) => {
-        window.clearTimeout(timeout);
-        channel.port1.close();
-        const data = event.data;
-        if (data.type !== "EDITOR_CACHE_VERSION" || data.version === undefined) {
-          reject(new Error("The worker returned no cache version."));
-          return;
-        }
-        resolve(data.version);
-      };
-      worker.postMessage({ type: "GET_EDITOR_CACHE_VERSION" }, [channel.port2]);
-    }).catch(reject);
-  }), kind);
+async function getWorkerCacheVersion(page: Page, kind: "active" | "waiting", clientUrl = editorUrl): Promise<string> {
+  return page.evaluate(async ({ workerKind, clientUrl }) => {
+    const registration = await navigator.serviceWorker.getRegistration(clientUrl);
+    const worker = registration?.[workerKind];
+    if (!worker) throw new Error(`The editor ${workerKind} worker is missing.`);
+    const channel = new MessageChannel();
+    let timeout: number | undefined;
+    try {
+      return await new Promise<string>((resolve, reject) => {
+        timeout = window.setTimeout(() => reject(new Error("The worker cache-version reply timed out.")), 5_000);
+        channel.port1.onmessage = (event: MessageEvent<{ readonly type?: string; readonly version?: string }>) => {
+          const data = event.data;
+          if (data.type !== "EDITOR_CACHE_VERSION" || data.version === undefined) {
+            reject(new Error("The worker returned no cache version."));
+          } else resolve(data.version);
+        };
+        worker.postMessage({ type: "GET_EDITOR_CACHE_VERSION" }, [channel.port2]);
+      });
+    } finally {
+      window.clearTimeout(timeout);
+      channel.port1.close();
+    }
+  }, { workerKind: kind, clientUrl });
 }
 async function watchWaitingWorkerActivation(page: Page): Promise<void> {
   await page.evaluate(async () => {
