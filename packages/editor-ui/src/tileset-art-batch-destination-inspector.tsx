@@ -184,7 +184,7 @@ export function TilesetArtBatchDestinationInspector({ id, service, items, source
     <CommandButton command="tilesetBatchDestination.review" id={`${id}-review`}>Review destination</CommandButton>
     {review === null ? null : <>
       <p role="status">Reviewed {review.review.path}. {review.review.tileCount} tile{review.review.tileCount === 1 ? "" : "s"}; revision {review.review.revision ?? "new file"}.</p>
-      {identityCurrent && validSlot ? <p>{`Save ${count} tile${count === 1 ? "" : "s"} as slots ${start}–${start + count - 1} in ${review.review.path}; existing slots in that range are replaced.`}</p> : null}
+      {identityCurrent && validSlot ? <p>{`Copy ${count} tile${count === 1 ? "" : "s"} as slots ${start}–${start + count - 1} in ${review.review.path}; existing slots in that range are replaced.`}</p> : null}
       <CommandButton command="tilesetBatchDestination.save" id={`${id}-save`}>Copy Tiles to Tileset</CommandButton>
     </>}
     <CommandButton command="tilesetBatchDestination.back" id={`${id}-back`}>Back to extraction</CommandButton>

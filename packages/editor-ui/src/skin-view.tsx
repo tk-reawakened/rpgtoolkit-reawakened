@@ -241,7 +241,8 @@ export function NativeSkinView({ doc, capabilities, pendingEdits, onEdited, fs, 
   };
   const save = async (): Promise<void> => {
     try {
-      await pendingEdits.settle();
+      const settled = await pendingEdits.settle("explicit");
+      if (!settled.ok) { setMessage(`Not saved: ${settled.message}`); return; }
       const result = await doc.save();
       setMessage(result.ok ? saveState.note("Native skin saved.") : result.failure.message);
     } catch (error) { setMessage(problem(error)); }

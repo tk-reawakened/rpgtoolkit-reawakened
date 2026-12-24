@@ -962,7 +962,7 @@ test("BASIC DEMO run setup and packaging recover from Cancel and unsaved work (#
   const picker = page.getByRole("combobox", { name: "Run setup" });
   await edit.press("Enter");
   await form.getByRole("textbox", { name: "Setup name" }).fill("Late");
-  await form.getByRole("button", { name: "Save", exact: true }).press("Enter");
+  await form.getByRole("button", { name: "Save Run Setup", exact: true }).press("Enter");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__setupHeld"))).toBe(true);
   await form.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
   await expect(form).toHaveCount(0);

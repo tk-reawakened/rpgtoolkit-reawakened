@@ -190,7 +190,8 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
   };
   const save = async (): Promise<boolean> => {
     try {
-      await pendingEdits.settle();
+      const settled = await pendingEdits.settle("explicit");
+      if (!settled.ok) { setMessage(`Not saved: ${settled.message}`); return false; }
       const result = await doc.save();
       if (!result.ok) { setMessage(result.failure.message); return false; }
       setMessage(saveState.note("Animation saved."));

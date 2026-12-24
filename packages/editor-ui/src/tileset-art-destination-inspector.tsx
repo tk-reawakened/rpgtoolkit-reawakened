@@ -156,7 +156,7 @@ export function TilesetArtDestinationInspector({ id, service, raster, sourceRevi
         value={slotText} aria-invalid={slotText !== "" && !validSlot} aria-describedby={`${id}-slot-help`} disabled={pending}
         onInput={(event) => setSlotText(event.currentTarget.value)} />
       <p id={`${id}-slot-help`}>{destinationCount < 32767 ? `Choose 1–${destinationCount + 1}; ${destinationCount + 1} appends.` : "Tileset is full; choose 1–32,767 to replace a tile."}</p>
-      {identityCurrent && validSlot ? <p>{slot <= destinationCount ? `Replace tile ${slot} in ${review.review.path}.` : `Save as tile ${slot} in ${review.review.path}.`}</p> : null}
+      {identityCurrent && validSlot ? <p>{slot <= destinationCount ? `Replace tile ${slot} in ${review.review.path}.` : `Copy to tile ${slot} in ${review.review.path}.`}</p> : null}
       <CommandButton command="tilesetDestination.save" id={`${id}-save`}>Copy Tile to Tileset</CommandButton>
     </>}
     <CommandButton command="tilesetDestination.cancel">Cancel</CommandButton>

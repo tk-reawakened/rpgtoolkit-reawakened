@@ -110,10 +110,10 @@ test("each global action has one name, and Save means writing the document's fil
   deepEqual(nameOf("file.close"), ["Close Tab"]);
   deepEqual(nameOf("board.savePng"), ["Export PNG…"]);
   deepEqual(nameOf("tilesetSheet.saveBrush"), ["Make Brush from Selection"]);
-  deepEqual([...nameOf("tilesetDestination.open"), ...nameOf("tilesetDestination.save")], ["Copy Tile to Tileset", "Copy Tile to Tileset"]);
+  deepEqual([...nameOf("tilesetDestination.open"), ...nameOf("tilesetDestination.save")], ["Copy Tile to Tileset…", "Copy Tile to Tileset"]);
   deepEqual(nameOf("tilesetBatchDestination.save"), ["Copy Tiles to Tileset"]);
   const saves = [...names].flatMap(([id, labels]) => [...labels].filter((label) => /^save\b/i.test(label)).map((label) => ({ id, label })));
-  deepEqual(saves.filter(({ label }) => label !== "Save").map(({ id }) => id).sort(), ["file.saveAll", "file.saveAs", "runView.saveAndRun", "visualFixtures.saveAndRun"]);
+  deepEqual(saves.filter(({ label }) => label !== "Save").map(({ id }) => id).sort(), ["file.saveAll", "file.saveAs", "runView.save", "runView.saveAndRun", "visualFixtures.saveAndRun"]);
   ok(saves.length > 12, "the editors' own Save commands were read");
 });
 
