@@ -1070,6 +1070,7 @@ export {
 export { PAGE_COMMANDS, type PageCommandContext } from "./page-commands.ts";
 export { IMAGE_VIEWER_COMMANDS, type ImageViewerCommandContext } from "./image-view-commands.ts";
 export {
+  archiveSavedProject,
   importProjectArchive,
   prepareProjectArchive,
   type ImportProjectArchiveOptions,

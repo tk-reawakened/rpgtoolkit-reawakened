@@ -15,7 +15,7 @@ import { assertContentCurrent } from "@tk-reawakened/content-tools/gate";
 import { build } from "esbuild";
 import { assertOnlyBundledDecoderWasm } from "../decoder-wasm-guard.mjs";
 import { bundleOptions } from "./bundle-options.mjs";
-import { copyDeferredPayloads, copyEditorStatics, editorBundles, editorWebDist, runnerBundles, runnerEntries } from "./bundles.mjs";
+import { copyDeferredPayloads, copyEditorStatics, editorAliases, editorBundles, editorWebDist, runnerBundles, runnerEntries } from "./bundles.mjs";
 import { writeClosingManifest } from "../closing/manifest.mjs";
 import { assertNoBuildOutputCollisions, hostBuildOutput } from "../build-outputs.mjs";
 
@@ -186,6 +186,18 @@ if (process.argv.includes("--staging")) {
     writeFileSync(target, bytes);
     inventory[path] = hash("sha256", bytes);
   }
+  // The retirement page must be able to export local copies without loading a retired editor.
+  const recovery = "tools/browser/beta-recovery.js";
+  const result = await build({
+    ...bundleOptions,
+    alias: editorAliases(root),
+    entryPoints: [join(here, "editor-web/beta-recovery.ts")],
+    outfile: join(output, recovery),
+    write: false,
+  });
+  const script = result.outputFiles[0].contents;
+  writeFileSync(join(output, recovery), script);
+  inventory[recovery] = hash("sha256", script);
   const layoutPath = "tools/browser/staging-layout.json";
   const layout = Buffer.from('{"assetPrefix":"build-version"}');
   const layoutTarget = join(output, layoutPath);

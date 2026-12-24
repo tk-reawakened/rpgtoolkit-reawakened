@@ -1,5 +1,6 @@
-// One staging origin, with a verified editor + player pair for every admitted build. See docs/web-editor-staging.md.
+// Verified staging builds and isolated beta launches. See docs/web-editor-staging.md#rehearse-opt-in-betas.
 import { hash } from "node:crypto";
+import { once } from "node:events";
 import { createServer } from "node:http";
 import {
   closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync,
@@ -15,7 +16,9 @@ const PLAYER = "/packages/runner-web/app/index.html";
 const SCRIPT = "apps/browser/player.js";
 const LAYOUT_MARKER = "tools/browser/staging-layout.json";
 const LAYOUT_CAPABILITY = '{"assetPrefix":"build-version"}';
-const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const RECOVERY_SCRIPT = "tools/browser/beta-recovery.js";
+const LOOPBACK = "127.0.0.1";
+const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.([1-9]\d*))?$/;
 const sha256 = (bytes) => hash("sha256", bytes);
 
 function syncDirectory(path) {
@@ -42,9 +45,14 @@ function checkArchive(archive) {
   }
 }
 
-function tagFile(archive, tag) {
-  if (!TAG.test(tag)) throw new Error("Expected staging tag vMAJOR.MINOR.PATCH");
-  return join(archive, tag);
+function tagParts(tag) {
+  const match = TAG.exec(tag);
+  if (!match) throw new Error("Expected staging tag vMAJOR.MINOR.PATCH or named beta vMAJOR.MINOR.PATCH-beta.N");
+  return match;
+}
+
+function requireRecovery(assets) {
+  if (!Object.hasOwn(assets, RECOVERY_SCRIPT)) throw new Error(`Incomplete build: missing ${RECOVERY_SCRIPT}`);
 }
 
 // The inventory comes from the trusted build. Never walk an upload directory or serve unlisted neighbours.
@@ -76,10 +84,12 @@ export function publish(root, archive, tag) {
     syncDirectory(dirname(resolve(archive)));
   }
   checkArchive(archive);
-  const label = tagFile(archive, tag);
+  const beta = tagParts(tag)[4] !== undefined;
+  const label = join(archive, tag);
   if (existsSync(label)) throw new Error(`Tag already published: ${tag}`);
   const assets = JSON.parse(readFileSync(join(root, "inventory.json"), "utf8"));
-  const manifest = JSON.stringify({ tag, channel: "staging", assets });
+  if (beta) requireRecovery(assets);
+  const manifest = JSON.stringify({ tag, channel: beta ? "beta" : "staging", assets });
   const digest = sha256(manifest);
   const release = join(archive, digest);
   const upload = mkdtempSync(join(archive, ".upload-"));
@@ -111,7 +121,8 @@ function releaseByDigest(archive, digest) {
   const bytes = readFileSync(join(directory, "manifest.json"));
   if (sha256(bytes) !== digest) throw new Error("Damaged release manifest");
   const manifest = JSON.parse(bytes);
-  if (sha256(readFileSync(tagFile(archive, manifest.tag))) !== digest) throw new Error("Release not promoted");
+  tagParts(manifest.tag);
+  if (sha256(readFileSync(join(archive, manifest.tag))) !== digest) throw new Error("Release not promoted");
   return { ...manifest, root: join(directory, "assets") };
 }
 
@@ -126,33 +137,76 @@ export function restore(archive, digest, destination) {
   }
 }
 
-function newer(candidate, current) {
+function newer(candidate, current, components = candidate.parts.length) {
   if (!current) return true;
-  for (let i = 0; i < candidate.parts.length; i++) {
+  for (let i = 0; i < components; i++) {
     if (candidate.parts[i] !== current.parts[i]) return candidate.parts[i] > current.parts[i];
   }
   return false;
 }
 
-export async function stage(archive, tag, ...moreTags) {
-  const builds = new Map();
+function loopbackOrigin(server) {
+  const address = server.address();
+  return address && `http://${LOOPBACK}:${address.port}`;
+}
+
+function retiredEditor(response, version, stableOrigin) {
+  response.writeHead(410, {
+    "content-type": "text/html; charset=utf-8",
+    "content-security-policy": "default-src 'none'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "x-frame-options": "DENY",
+  }).end(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beta ${version} retired</title>
+  <script defer src="/recover.js"></script>
+</head>
+<body>
+<main>
+  <h1>Beta ${version} retired</h1>
+  <p>The target stable release has shipped. This beta no longer starts.</p>
+  <p>If you still have the beta open, download your project ZIP before closing that tab.</p>
+  <p>To recover a saved beta copy, download its Project ZIP below. Extract it into a new folder and open that folder in the
+  ${stableOrigin ? `<a href="${stableOrigin}/" target="_blank" rel="noopener noreferrer">stable editor</a>` : "stable editor once it is available"}.
+  If your browser uses browser storage instead of folders, choose Import project ZIP in stable. Do not overwrite your original.</p>
+  <section id="beta-recovery"></section>
+</main>
+</body>
+</html>`);
+}
+
+function prepareStage(archive, tag, moreTags, withBeta) {
+  const stableBuilds = new Map();
+  const betaBuilds = withBeta ? new Map() : null;
   const pins = new Map();
-  let latest;
+  let latestStable;
+  let latestBeta;
+
+  // A later stable release also ends earlier cycles. The highest beta sorts by target first,
+  // so if it has retired, there cannot be a lower beta from a cycle that is still active.
+  const retired = (build) => !newer(build, latestStable, 3);
+  const activeBeta = () => latestBeta && !retired(latestBeta) ? latestBeta : undefined;
 
   function promote(tag) {
     checkArchive(archive);
-    const label = tagFile(archive, tag);
+    const [, major, minorVersion, patch, sequence] = tagParts(tag);
+    const beta = sequence !== undefined;
+    if (beta && !withBeta) throw new Error("Beta tags require serve-channels");
+    const builds = beta ? betaBuilds : stableBuilds;
     const version = tag.slice(1);
     if (builds.has(version)) throw new Error(`Tag already selected: ${tag}`);
-    const digest = sha256(readFileSync(label));
+    const digest = sha256(readFileSync(join(archive, tag)));
     const { tag: archivedTag, root, assets, channel } = releaseByDigest(archive, digest);
-    if (archivedTag !== tag || channel !== "staging") throw new Error("Staging tag or channel mismatch");
+    if (archivedTag !== tag || channel !== (beta ? "beta" : "staging")) throw new Error("Staging tag or channel mismatch");
+    if (beta) requireRecovery(assets);
     verifyAssets(root, assets);
     if (!Object.hasOwn(assets, LAYOUT_MARKER) || readFileSync(join(root, LAYOUT_MARKER), "utf8") !== LAYOUT_CAPABILITY) {
       throw new Error("Release does not support version-prefixed staging layout");
     }
 
-    const minor = `/${version.slice(0, version.lastIndexOf("."))}/`;
+    const minor = beta ? undefined : `/${major}.${minorVersion}/`;
     const prefix = `/builds/${version}`;
     const record = {
       tag, version, channel, minor, digest, available: true,
@@ -160,74 +214,113 @@ export async function stage(archive, tag, ...moreTags) {
       player: { entry: prefix + PLAYER, script: `${prefix}/${SCRIPT}`, sha256: assets[SCRIPT] },
       docs: { snapshot: `fixture-${tag}`, href: `/help/${tag}/` },
     };
-    const build = { record, json: JSON.stringify(record), parts: version.split(".").map(BigInt), prefix, root, assets };
+    const parts = [BigInt(major), BigInt(minorVersion), BigInt(patch)];
+    if (beta) parts.push(BigInt(sequence));
+    const build = { record, json: JSON.stringify(record), parts, prefix, root, assets };
 
     // Commit the admission and selectors together only after the complete release has been verified.
     builds.set(version, build);
+    if (beta) {
+      if (newer(build, latestBeta)) latestBeta = build;
+      return record.editor;
+    }
     if (newer(build, pins.get(minor))) pins.set(minor, build);
-    if (newer(build, latest)) latest = build;
+    if (newer(build, latestStable)) latestStable = build;
     return minor;
   }
 
+  if (withBeta && tagParts(tag)[4] !== undefined) throw new Error("The first tag must be a stable staging tag");
   const minor = promote(tag);
   for (const extra of moreTags) promote(extra);
-  const server = createServer((request, response) => {
-    response.setHeader("cache-control", "no-store");
-    response.setHeader("x-content-type-options", "nosniff");
-    response.setHeader("referrer-policy", "no-referrer");
-    if (!["GET", "HEAD"].includes(request.method)) return response.writeHead(405, { allow: "GET, HEAD" }).end();
-    let path;
-    try {
-      // Do not normalize dot segments: requests into one exact build must never resolve into another.
+
+  function openChannel(beta, builds) {
+    return createServer((request, response) => {
+      response.setHeader("cache-control", "no-store");
+      response.setHeader("x-content-type-options", "nosniff");
+      response.setHeader("referrer-policy", "no-referrer");
+      if (!["GET", "HEAD"].includes(request.method)) return response.writeHead(405, { allow: "GET, HEAD" }).end();
       const query = request.url.indexOf("?");
-      path = decodeURIComponent(query === -1 ? request.url : request.url.slice(0, query));
-    } catch {
-      return response.writeHead(400).end();
-    }
-    if (path === "/release.json" || path.endsWith("/release.json")) {
-      const selected = path === "/release.json" ? latest : pins.get(path.slice(0, -"release.json".length));
-      if (selected) return response.writeHead(200, { "content-type": "application/json" }).end(selected.json);
-    }
+      const rawPath = query === -1 ? request.url : request.url.slice(0, query);
+      let path;
+      try {
+        // Do not normalize dot segments: requests into one exact build must never resolve into another.
+        path = decodeURIComponent(rawPath);
+      } catch {
+        return response.writeHead(400).end();
+      }
+      if (path === "/release.json" || (!beta && path.endsWith("/release.json"))) {
+        const selected = path === "/release.json" ? (beta ? activeBeta() : latestStable) : pins.get(path.slice(0, -"release.json".length));
+        if (selected) return response.writeHead(200, { "content-type": "application/json" }).end(selected.json);
+      }
+      if (beta && path === "/recover.js") {
+        // Existing stable releases can predate beta recovery. Every verified beta contains the standalone exporter.
+        const source = Object.hasOwn(latestStable.assets, RECOVERY_SCRIPT) ? latestStable : latestBeta;
+        if (!source) return response.writeHead(404).end();
+        return serveAsset(request, response, RECOVERY_SCRIPT, join(source.root, RECOVERY_SCRIPT));
+      }
+      if (!beta) {
+        const selected = path === "/" ? latestStable : pins.get(path);
+        if (selected) return response.writeHead(302, { location: selected.record.editor }).end();
+      }
 
-    const selected = path === "/" ? latest : pins.get(path);
-    if (selected) return response.writeHead(302, { location: selected.record.editor }).end();
+      const help = /^\/help\/v([^/]+)\/$/.exec(path);
+      if (help && builds.has(help[1])) {
+        return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(`Help fixture for ${help[1]}`);
+      }
 
-    const help = /^\/help\/v([^/]+)\/$/.exec(path);
-    if (help && builds.has(help[1])) {
-      return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(`Help fixture for ${help[1]}`);
-    }
+      const exact = /^\/builds\/([^/]+)\/(.+)$/s.exec(path);
+      const build = exact && builds.get(exact[1]);
+      if (!build) return response.writeHead(404).end();
+      const relative = exact[2];
+      if (relative === "release.json") {
+        const json = beta && retired(build) ? JSON.stringify({ ...build.record, available: false }) : build.json;
+        return response.writeHead(200, { "content-type": "application/json" }).end(json);
+      }
+      if (!Object.hasOwn(build.assets, relative)) return response.writeHead(404).end();
+      if (beta && path === build.record.editor) {
+        // The browser identifies a beta from its exact pathname, not a decoded alias.
+        if (rawPath !== path) return response.writeHead(404).end();
+        if (retired(build)) return retiredEditor(response, build.record.version, loopbackOrigin(server));
+      }
+      if (relative === "LICENSE" || relative === "THIRD_PARTY_NOTICES") {
+        return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(readFileSync(join(build.root, relative)));
+      }
+      serveAsset(request, response, relative, join(build.root, relative), null, build.prefix);
+    });
+  }
 
-    const exact = /^\/builds\/([^/]+)\/(.+)$/s.exec(path);
-    const build = exact && builds.get(exact[1]);
-    if (!build) return response.writeHead(404).end();
-    const relative = exact[2];
-    if (relative === "release.json") return response.writeHead(200, { "content-type": "application/json" }).end(build.json);
-    if (!Object.hasOwn(build.assets, relative)) return response.writeHead(404).end();
-    if (relative === "LICENSE" || relative === "THIRD_PARTY_NOTICES") {
-      return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(readFileSync(join(build.root, relative)));
-    }
-    serveAsset(request, response, relative, join(build.root, relative), null, build.prefix);
-  });
+  const server = openChannel(false, stableBuilds);
+  const betaServer = withBeta ? openChannel(true, betaBuilds) : undefined;
+  return { server, minor, promote, betaServer, activeBeta };
+}
+
+export async function stage(archive, tag, ...moreTags) {
+  const { server, minor, promote } = prepareStage(archive, tag, moreTags, false);
   return { server, minor, promote };
+}
+
+export async function stageChannels(archive, stableTag, ...moreTags) {
+  const { server, minor, promote, betaServer } = prepareStage(archive, stableTag, moreTags, true);
+  return { server, minor, promote, betaServer };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [, , command, archive, key, out] = process.argv;
   if (command === "publish") console.log(publish(resolve("dist/web-release"), archive, key));
   else if (command === "restore") restore(archive, key, out);
-  else if (command === "serve") {
-    const { server, minor, promote } = await stage(archive, key, ...process.argv.slice(5));
-    server.listen(0, "127.0.0.1", () => {
-      console.log(`http://127.0.0.1:${server.address().port}${minor}`);
-      createInterface({ input: process.stdin, crlfDelay: Infinity }).on("line", (line) => {
-        const tag = line.trim();
-        try {
-          promote(tag);
-          console.log(`Selected ${tag}`);
-        } catch (error) {
-          console.log(`Refused ${tag}: ${error.message}`);
-        }
-      });
+  else if (command === "serve" || command === "serve-channels") {
+    const { server, minor, promote, betaServer, activeBeta } = prepareStage(archive, key, process.argv.slice(5), command === "serve-channels");
+    await Promise.all((betaServer ? [server, betaServer] : [server]).map((listener) => once(listener.listen(0, LOOPBACK), "listening")));
+    console.log(loopbackOrigin(server) + minor);
+    if (betaServer) console.log(loopbackOrigin(betaServer) + (activeBeta()?.record.editor ?? ""));
+    createInterface({ input: process.stdin, crlfDelay: Infinity }).on("line", (line) => {
+      const tag = line.trim();
+      try {
+        promote(tag);
+        console.log(`Selected ${tag}`);
+      } catch (error) {
+        console.log(`Refused ${tag}: ${error.message}`);
+      }
     });
-  } else throw new Error("Expected publish, restore or serve; see docs/web-editor-staging.md");
+  } else throw new Error("Expected publish, restore, serve or serve-channels; see docs/web-editor-staging.md");
 }

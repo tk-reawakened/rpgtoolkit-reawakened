@@ -76,6 +76,17 @@ export function copyEditorStatics(root) {
   return statics;
 }
 
+/** Keep the page and standalone recovery export on the same source versions. */
+export function editorAliases(root) {
+  return {
+    ...bundleOptions.alias,
+    "@tk-reawakened/host-web": join(root, "packages/host-web/src/index.ts"),
+    "@tk-reawakened/editor-model": join(root, "packages/editor-model/src/index.ts"),
+    "@tk-reawakened/editor-ui/monaco": join(root, "packages/editor-ui/src/monaco-surface.ts"),
+    "@tk-reawakened/editor-ui": join(root, "packages/editor-ui/src/index.ts"),
+  };
+}
+
 /** The editor's bundles. */
 export function editorBundles(root) {
   return [
@@ -99,13 +110,7 @@ export function editorBundles(root) {
         ...bundleOptions,
         loader: { ".ttf": "file" },
         assetNames: "[name]",
-        alias: {
-          ...bundleOptions.alias,
-          "@tk-reawakened/host-web": join(root, "packages/host-web/src/index.ts"),
-          "@tk-reawakened/editor-model": join(root, "packages/editor-model/src/index.ts"),
-          "@tk-reawakened/editor-ui/monaco": join(root, "packages/editor-ui/src/monaco-surface.ts"),
-          "@tk-reawakened/editor-ui": join(root, "packages/editor-ui/src/index.ts"),
-        },
+        alias: editorAliases(root),
       },
     },
     // Monaco's editor worker and the language server's worker are classic same-origin scripts, one IIFE each, so the page
