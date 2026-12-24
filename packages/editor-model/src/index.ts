@@ -83,6 +83,7 @@ export {
   validateNewProject,
   type CreateProjectResult,
   type NewProjectPlan,
+  type NewProjectProgress,
   type NewProjectProblem,
   type NewProjectSettings,
   type NewProjectStorage,

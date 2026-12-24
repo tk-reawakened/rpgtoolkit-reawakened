@@ -1,4 +1,4 @@
-import { createNewProject, createProjectWizardHistory, type NewProjectSettings, type StarterDefinition } from "@tk-reawakened/editor-model";
+import { createNewProject, createProjectWizardHistory, type NewProjectProgress, type NewProjectSettings, type StarterDefinition } from "@tk-reawakened/editor-model";
 import type { ProjectHandle } from "@tk-reawakened/platform-services";
 import { mountNewProject, type ViewHandle } from "@tk-reawakened/editor-ui";
 import { canStoreBrowserProjects, createBrowserProjectStore, type BrowserProjectStore } from "./browser-storage.ts";
@@ -113,7 +113,7 @@ export function newWebProject(options: NewWebProjectOptions): Promise<NewWebProj
     resolve(result);
   };
   /** Make the project in browser storage; a failure removes what was written, so the same name can be tried again. */
-  const createStored = async (target: BrowserProjectStore, settings: NewProjectSettings) => {
+  const createStored = async (target: BrowserProjectStore, settings: NewProjectSettings, report: (progress: NewProjectProgress) => void) => {
     const draft = await target.create(settings.gameName.trim());
     if (!draft.ok) {
       return { ok: false as const, message: draft.error.code === "already-exists" ? `${draft.error.message} Choose another game name, or delete that project first.` : draft.error.message };
@@ -121,8 +121,9 @@ export function newWebProject(options: NewWebProjectOptions): Promise<NewWebProj
     const { fs, project, root } = draft.value;
     let kept = false;
     try {
-      const created = await createNewProject(fs, settings, options.starters, createProjectWizardHistory(fs, project.id));
+      const created = await createNewProject(fs, settings, options.starters, createProjectWizardHistory(fs, project.id), report);
       if (!created.ok) return refused(created);
+      report({ label: "Opening the project…" });
       const committed = await draft.value.commit();
       if (!committed.ok) return { ok: false as const, message: committed.error.message };
       kept = true;
@@ -141,13 +142,14 @@ export function newWebProject(options: NewWebProjectOptions): Promise<NewWebProj
       return chosen.name;
     },
     onCancel: () => close({ ok: false, reason: "cancelled", message: "No project was created." }),
-    onCreate: async (settings: NewProjectSettings) => {
-      if (store !== null) return createStored(store, settings);
+    onCreate: async (settings, report) => {
+      if (store !== null) return createStored(store, settings, report);
       const root = destination;
       if (root === null) return { ok: false, message: "Choose the folder to make the project in." };
       const files = createWebFileSystem(root, STAGING_ID);
-      const created = await createNewProject(files, settings, options.starters, createProjectWizardHistory(files, STAGING_ID));
+      const created = await createNewProject(files, settings, options.starters, createProjectWizardHistory(files, STAGING_ID), report);
       if (!created.ok) return refused(created);
+      report({ label: "Opening the project…" });
       const registered = await (options.register ?? registerWebProject)(root);
       if (registered === null) {
         close({ ok: false, reason: "unregistered", message: `The project was created in ${root.name}, but this browser could not remember the folder. Open it with "Open project folder".` });

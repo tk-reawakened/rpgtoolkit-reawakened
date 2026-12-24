@@ -4,6 +4,7 @@ import {
   STARTER_DEFINITIONS,
   suggestedMainFile,
   validateNewProject,
+  type NewProjectProgress,
   type NewProjectSettings,
   type StarterDefinition,
 } from "@tk-reawakened/editor-model";
@@ -39,7 +40,7 @@ export interface NewProjectViewProps {
    * Make the project in the chosen folder. A failure is shown here and the wizard stays open with what was typed; `details`
    * lists each path or item the message is about.
    */
-  readonly onCreate: (settings: NewProjectSettings) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string; readonly details?: readonly string[] }>;
+  readonly onCreate: (settings: NewProjectSettings, report: (progress: NewProjectProgress) => void) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string; readonly details?: readonly string[] }>;
   readonly onCancel: () => void;
 }
 
@@ -64,7 +65,8 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
   const [destination, setDestination] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [attempted, setAttempted] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<NewProjectProgress | null>(null);
+  const busy = progress !== null;
   const [failure, setFailure] = useState<{ readonly message: string; readonly details: readonly string[] } | null>(null);
   const first = useRef<HTMLInputElement>(null);
   useEffect(() => first.current?.focus(), []);
@@ -100,12 +102,12 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
     event.preventDefault();
     setAttempted(true);
     if (problems.length > 0 || (chooseDestination !== null && destination === null) || busy || choosing) return;
-    setBusy(true);
+    setProgress({ label: "Preparing the project folder…" });
     setFailure(null);
-    void onCreate(settings)
+    void onCreate(settings, setProgress)
       .then((result) => { if (!result.ok) setFailure({ message: result.message, details: result.details ?? [] }); })
       .catch((error: unknown) => setFailure({ message: error instanceof Error ? error.message : String(error), details: [] }))
-      .finally(() => setBusy(false));
+      .finally(() => setProgress(null));
   };
 
   const error = (id: string, field: keyof NewProjectSettings) => (shown(field) === undefined ? null : <p id={`${ids}-${id}-error`} class="tkr-new-project-error" role="alert">{shown(field)}</p>);
@@ -123,15 +125,15 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
       <h2 class="tkr-new-project-heading">New project</h2>
       <div class="tkr-new-project-row">
         <label for={`${ids}-name`}>Game name</label>
-        <input id={`${ids}-name`} ref={first} type="text" maxLength={NEW_PROJECT_MAX_NAME + 20} value={name} aria-invalid={shown("gameName") === undefined ? undefined : true} aria-describedby={described("name", "gameName")} onInput={(event) => rename(event.currentTarget.value)} />
+        <input id={`${ids}-name`} disabled={busy} ref={first} type="text" maxLength={NEW_PROJECT_MAX_NAME + 20} value={name} aria-invalid={shown("gameName") === undefined ? undefined : true} aria-describedby={described("name", "gameName")} onInput={(event) => rename(event.currentTarget.value)} />
         {error("name", "gameName")}
       </div>
       <div class="tkr-new-project-row">
         <label for={`${ids}-main`}>Main file</label>
-        <input id={`${ids}-main`} type="text" value={mainFile} aria-invalid={shown("mainFile") === undefined ? undefined : true} aria-describedby={described("main", "mainFile")} onInput={(event) => { setMainTyped(true); setMainFile(event.currentTarget.value); }} />
+        <input id={`${ids}-main`} disabled={busy} type="text" value={mainFile} aria-invalid={shown("mainFile") === undefined ? undefined : true} aria-describedby={described("main", "mainFile")} onInput={(event) => { setMainTyped(true); setMainFile(event.currentTarget.value); }} />
         {error("main", "mainFile")}
       </div>
-      <fieldset class="tkr-new-project-starters">
+      <fieldset class="tkr-new-project-starters" disabled={busy}>
         <legend>Starter contents</legend>
         <p class="tkr-new-project-note" role="status">{chosen.length === 0 ? "Blank project" : `${chosen.length} selected`}</p>
         {starters.map((item) => {
@@ -178,6 +180,13 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         </div>
       )}
       <div class="tkr-new-project-actions">
+        <div class="tkr-new-project-progress">
+          <span role="status" id={`${ids}-progress`}>{progress?.label}</span>
+          {progress !== null && <>
+            {progress.total !== undefined && <span>{progress.completed} of {progress.total}</span>}
+            <progress aria-labelledby={`${ids}-progress`} max={progress.total} value={progress.completed} />
+          </>}
+        </div>
         <button type="submit" class="tkr-new-project-create" disabled={busy || choosing}>Create project</button>
         <CommandButton command="newProject.cancel" class="tkr-new-project-cancel">Cancel</CommandButton>
       </div>

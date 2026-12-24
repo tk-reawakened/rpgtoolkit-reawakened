@@ -28,6 +28,7 @@ import {
   validateNewProject,
   type ContentCatalog,
   type ContentPack,
+  type NewProjectProgress,
   type NewProjectSettings,
   type StarterDefinition,
 } from "../src/index.ts";
@@ -99,10 +100,14 @@ test("the optional extras pack is selectable, installs its whole manifest, and i
     equal(blank.bytesOf("Notices/people-creatures-extras.md"), undefined);
   }
   const demo = createMemoryPlatformServices({ files: {} });
-  const demoCreated = await createNewProject(demo.fs, settings({ starters: ["basic-demo"] }));
+  const progress: NewProjectProgress[] = [];
+  const demoCreated = await createNewProject(demo.fs, settings({ starters: ["basic-demo"] }), undefined, undefined, (phase) => progress.push(phase));
   ok(demoCreated.ok, demoCreated.ok ? "" : demoCreated.message);
   const demoPack = diskPack(join(repoRoot, "content", "basic-demo", "opening"));
   if (demoCreated.ok) assertInstalled(demo, demoCreated.written, demoPack);
+  const imports = progress.filter(({ label }) => label === "Importing starter content…");
+  deepEqual(imports.map(({ completed, total }) => [completed, total]), demoPack.files.map((_, i) => [i, demoPack.files.length]));
+  equal(progress.at(-1)?.label, "Saving the main file…");
   const both = createMemoryPlatformServices({ files: {} });
   const bothCreated = await createNewProject(both.fs, settings({ starters: ["basic-demo", "people-creatures-extras"] }));
   ok(bothCreated.ok, bothCreated.ok ? "" : bothCreated.message);
@@ -311,7 +316,9 @@ async function folderKinds(host: MemoryPlatformServices): Promise<Record<string,
 
 test("creating a blank project makes the 14 reserved folders empty, and the main file resolves", async () => {
   const host = createMemoryPlatformServices();
-  const created = await createNewProject(host.fs, settings());
+  const phases = new Set<string>();
+  const created = await createNewProject(host.fs, settings(), undefined, undefined, ({ label }) => phases.add(label));
+  deepEqual([...phases], ["Checking the project folder…", "Creating project folders…", "Saving the main file…"]);
   deepEqual(created, { ok: true, mainPath: "Main/MyQuest.gam", written: ["Main/MyQuest.gam"] });
   const kinds = await folderKinds(host);
   for (const folder of Object.values(ASSET_FOLDERS)) equal(kinds[folder], "directory", `${folder} exists`);
