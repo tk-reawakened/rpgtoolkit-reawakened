@@ -16,6 +16,7 @@ interface ProofWindow extends Window {
   __tkrTestFolder?: FileSystemDirectoryHandle;
   __tkrSlowReadStarted?: boolean;
   __tkrReleaseSlowRead?: () => void;
+  __tkrResumeCreation?: () => void;
   __tkrDeleteTestFile?: (path: string) => Promise<void>;
   __tkrDenyFileRead?: (name: string, successfulReadsAllowed?: number) => void;
   __tkrWriteTestFile?: (path: string, bytes: readonly number[]) => Promise<void>;
@@ -1753,7 +1754,7 @@ test("Run hands focus to the current game tab, then leaves it when the creator s
   await expect(frame).not.toBeFocused();
 });
 
-test("browser workbench creates a new project in the chosen folder, copies only the ticked starter contents, and opens its main file", async ({ page }) => {
+test("browser workbench creates a new project in the chosen folder, copies only the ticked starter contents, and opens its main file", async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     window.addEventListener("securitypolicyviolation", (event) => {
       const target = window as ProofWindow;
@@ -1778,7 +1779,62 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await wizard.getByLabel("Default tiles").check();
   await wizard.getByRole("button", { name: "Choose folder…" }).click();
   await expect(wizard.getByRole("status").filter({ hasText: /^TkrTest-/ })).toBeVisible();
-  await wizard.getByRole("button", { name: "Create project" }).click();
+  const submit = wizard.getByRole("button", { name: "Create project" });
+  await page.evaluate(() => (window as ProofWindow).__tkrWriteTestFile!("Font", [1]));
+  await submit.click();
+  await expect(wizard.getByRole("alert")).toContainText("Font is a file");
+  await expect(wizard.getByRole("progressbar")).toHaveCount(0);
+  await expect(submit).toBeEnabled();
+  await expect(wizard.getByLabel("Game name")).toBeFocused();
+  await page.evaluate(() => (window as ProofWindow).__tkrDeleteTestFile!("Font"));
+  // Delay real writes at the storage boundary; no timer or fabricated UI state.
+  await page.evaluate(() => {
+    const pause = () => new Promise<void>((resolve) => {
+      const target = window as ProofWindow;
+      target.__tkrResumeCreation = () => { delete target.__tkrResumeCreation; resolve(); };
+    });
+    const directory = FileSystemDirectoryHandle.prototype.getDirectoryHandle;
+    FileSystemDirectoryHandle.prototype.getDirectoryHandle = async function (name, options) {
+      if (options?.create && name === "Boards") {
+        FileSystemDirectoryHandle.prototype.getDirectoryHandle = directory;
+        await pause();
+      }
+      return directory.call(this, name, options);
+    };
+    const writable = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = async function (options) {
+      if (this.name === "start.brd") {
+        FileSystemFileHandle.prototype.createWritable = writable;
+        await pause();
+      }
+      return writable.call(this, options);
+    };
+  });
+  await wizard.getByLabel("Game name").press("Enter");
+  const folders = wizard.getByRole("progressbar", { name: "Creating project folders…" });
+  await expect(folders).toBeInViewport();
+  await expect(folders).toHaveJSProperty("max", 15);
+  const status = wizard.getByRole("status").filter({ hasText: "Creating project folders…" });
+  await expect(status).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(status).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(status).toBeFocused();
+  await expect(submit).toBeDisabled();
+  await expect(wizard.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(wizard.getByLabel("Game name")).toBeDisabled();
+  await page.waitForFunction(() => (window as ProofWindow).__tkrResumeCreation !== undefined);
+  await expect(folders).toHaveJSProperty("value", 1);
+  await expect(status).toContainText("1 of 15");
+  await page.evaluate(() => (window as ProofWindow).__tkrResumeCreation!());
+  const importing = wizard.getByRole("progressbar", { name: "Importing starter content…" });
+  await expect(importing).toBeInViewport();
+  await expect(importing).toHaveJSProperty("value", 1);
+  await expect(importing).toHaveJSProperty("max", 4);
+  await expect(wizard.getByText("1 of 4", { exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("starter-import.png") });
+  await page.waitForFunction(() => (window as ProofWindow).__tkrResumeCreation !== undefined);
+  await page.evaluate(() => (window as ProofWindow).__tkrResumeCreation!());
   await expect(page.getByLabel("Game title")).toHaveValue("Quest");
   await expect(wizard).toHaveCount(0);
 
