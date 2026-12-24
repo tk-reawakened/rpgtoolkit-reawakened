@@ -592,6 +592,7 @@ function handle(): void {
   });
   ipcMain.handle(CHANNELS.aboutVersion, (event) => aboutIpc.version(event));
   ipcMain.handle(CHANNELS.openAboutLink, (event, value: unknown) => aboutIpc.openLink(event, value));
+  ipcMain.handle(CHANNELS.openHelpLink, (event, value: unknown) => aboutIpc.openHelpLink(event, value));
   ipcMain.handle(CHANNELS.associationGuidance, async (event) => {
     if (!fromEditor(event)) return refused();
     const xdgDataHome = process.env.XDG_DATA_HOME || join(app.getPath("home"), ".local", "share");

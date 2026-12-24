@@ -35,6 +35,7 @@ describe("browser shell lifecycle races", { concurrency: false }, () => {
   try {
     document.body.innerHTML = `<button id="open-project"></button><button id="new-project"></button><main></main><input id="open-session" type="file"><label id="project-game-label"></label><select id="project-game"></select><button id="open-selected-game"></button><label id="recent-project-label"></label><select id="recent-project"></select><button id="reopen-project"></button><button id="delete-project"></button><button id="import-project"></button><input id="import-project-file" type="file"><div id="document-actions" hidden><button id="undo"></button><button id="redo"></button><button id="save-as"></button><button id="save-all"></button><button id="revert"></button><button id="close"></button></div><p id="host-status"></p><div id="host-notifications"></div><section id="settings"></section>`;
     document.body.insertAdjacentHTML("beforeend", '<fieldset id="project-open-controls"></fieldset>');
+    document.body.insertAdjacentHTML("beforeend", '<details id="welcome-help"><button id="new-project-help"></button></details><div id="welcome-article"></div>');
     document.body.insertAdjacentHTML("beforeend", '<button id="mirror-view"></button><section id="mirror"></section><section id="run"></section>');
     const hostUrl = pathToFileURL(resolve("packages/host-web/dist/index.js")).href;
     const fixtureUrl = pathToFileURL(resolve("docs/spec/examples/game/Main/example.gam")).href;
@@ -152,6 +153,7 @@ test("failed and later opens clean stale documents only after same-workspace acq
   try {
     document.body.innerHTML = `<button id="open-project"></button><button id="new-project"></button><main></main><input id="open-session" type="file"><label id="project-game-label"></label><select id="project-game"></select><button id="open-selected-game"></button><label id="recent-project-label"></label><select id="recent-project"></select><button id="reopen-project"></button><button id="delete-project"></button><button id="import-project"></button><input id="import-project-file" type="file"><div id="document-actions" hidden><button id="undo"></button><button id="redo"></button><button id="save-as"></button><button id="save-all"></button><button id="revert"></button><button id="close"></button></div><p id="host-status"></p><div id="host-notifications"></div><section id="settings"></section>`;
     document.body.insertAdjacentHTML("beforeend", '<fieldset id="project-open-controls"></fieldset>');
+    document.body.insertAdjacentHTML("beforeend", '<details id="welcome-help"><button id="new-project-help"></button></details><div id="welcome-article"></div>');
     document.body.insertAdjacentHTML("beforeend", '<button id="mirror-view"></button><section id="mirror"></section><section id="run"></section>');
     const hostUrl = pathToFileURL(resolve("packages/host-web/dist/index.js")).href;
     const fixtureUrl = pathToFileURL(resolve("docs/spec/examples/game/Main/example.gam")).href;
@@ -339,6 +341,7 @@ test("a stale same-project candidate cannot activate after the newer open fails"
   try {
     document.body.innerHTML = `<button id="open-project"></button><button id="new-project"></button><main></main><input id="open-session" type="file"><label id="project-game-label"></label><select id="project-game"></select><button id="open-selected-game"></button><label id="recent-project-label"></label><select id="recent-project"></select><button id="reopen-project"></button><button id="delete-project"></button><button id="import-project"></button><input id="import-project-file" type="file"><div id="document-actions" hidden><button id="undo"></button><button id="redo"></button><button id="save-as"></button><button id="save-all"></button><button id="revert"></button><button id="close"></button></div><p id="host-status"></p><div id="host-notifications"></div><section id="settings"></section>`;
     document.body.insertAdjacentHTML("beforeend", '<fieldset id="project-open-controls"></fieldset>');
+    document.body.insertAdjacentHTML("beforeend", '<details id="welcome-help"><button id="new-project-help"></button></details><div id="welcome-article"></div>');
     document.body.insertAdjacentHTML("beforeend", '<button id="mirror-view"></button><section id="mirror"></section><section id="run"></section>');
     const hostUrl = pathToFileURL(resolve("packages/host-web/dist/index.js")).href;
     const fixtureUrl = pathToFileURL(resolve("docs/spec/examples/game/Main/example.gam")).href;
@@ -437,6 +440,7 @@ test("same stable project id in separate workspaces does not share pending-open 
   try {
     document.body.innerHTML = `<button id="open-project"></button><button id="new-project"></button><main></main><input id="open-session" type="file"><label id="project-game-label"></label><select id="project-game"></select><button id="open-selected-game"></button><label id="recent-project-label"></label><select id="recent-project"></select><button id="reopen-project"></button><button id="delete-project"></button><button id="import-project"></button><input id="import-project-file" type="file"><div id="document-actions" hidden><button id="undo"></button><button id="redo"></button><button id="save-as"></button><button id="save-all"></button><button id="revert"></button><button id="close"></button></div><p id="host-status"></p><div id="host-notifications"></div><section id="settings"></section>`;
     document.body.insertAdjacentHTML("beforeend", '<fieldset id="project-open-controls"></fieldset>');
+    document.body.insertAdjacentHTML("beforeend", '<details id="welcome-help"><button id="new-project-help"></button></details><div id="welcome-article"></div>');
     document.body.insertAdjacentHTML("beforeend", '<button id="mirror-view"></button><section id="mirror"></section>');
     const hostUrl = pathToFileURL(resolve("packages/host-web/dist/index.js")).href;
     const platformUrl = pathToFileURL(resolve("packages/platform-services/dist/index.js")).href;

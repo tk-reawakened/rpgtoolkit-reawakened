@@ -185,6 +185,7 @@ export function HelpDocument({ title, markdown, invoker, onClose }: HelpDocument
         <CommandButton command="helpDocument.close" class="tkr-help-document-close" autofocus>Close help</CommandButton>
       </CommandScope>
       <article class="tkr-help-document-body">{renderMarkdown(markdown)}</article>
+      <div class="tkr-help-link-error" role="alert" />
     </dialog>
   );
 }
