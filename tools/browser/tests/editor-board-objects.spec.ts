@@ -386,6 +386,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   const music = inspector().getByLabel("Background music", { exact: true });
   await music.fill("split-only.mid");
   await music.press("Tab");
+  await expect(onlySplit.locator(".tkr-board-state"), "its tab is closed, so the pane says it").toHaveText("Unsaved changes");
   const diskBeforeSplitClose = await read(page, OBJECTS_BOARD);
   const nextSession = page.locator("#open-session");
   await nextSession.setInputFiles("docs/spec/examples/versions/main/main_minor4.gam");

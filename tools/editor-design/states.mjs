@@ -23,6 +23,9 @@ async function backingBytes(page) {
     return Array.from(new Uint8Array(await (await file.getFile()).arrayBuffer()));
   }));
 }
+/** The active tab is the one place the workbench marks unsaved changes. */
+const activeTab = (page) => page.locator(".tkr-tab-active");
+
 async function editTitle(page, text) {
   const editor = page.locator(".tkr-editor-pane:visible");
   const title = editor.getByLabel("Game title", { exact: true });
@@ -30,8 +33,7 @@ async function editTitle(page, text) {
   await title.press("ControlOrMeta+a");
   await page.keyboard.type(text);
   await title.press("Tab");
-  await expect(editor.locator(".tkr-settings-state")).toHaveText("Unsaved changes");
-  await editor.locator(".tkr-settings-state").scrollIntoViewIfNeeded();
+  await expect(activeTab(page)).toHaveAccessibleName(/, unsaved changes$/);
 }
 
 export async function captureOpeningStates(page, output, observe) {
@@ -98,7 +100,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
   } finally {
     await page.evaluate(() => Reflect.get(window, "__designReleaseSaving")()).catch((error) => console.error("Could not release owned save gate:", error));
   }
-  await expect(editor.locator(".tkr-settings-state")).toHaveText("All changes saved");
+  await expect(activeTab(page)).not.toHaveAccessibleName(/, unsaved changes$/);
   const savedHash = sha256(await backingBytes(page));
   expect(savedHash).not.toBe(originalHash);
   records.push(await snapshot(page, output, "saved", { owner: "Main/example.gam active document", backingSha256: savedHash, presentation: "candidate dark common roles; actual native write completed" }, observe));
@@ -136,7 +138,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
     await page.waitForFunction(() => Reflect.get(window, "__designNativeWriteError")?.name === "NoModificationAllowedError", undefined, { timeout: 5_000, polling: 100 });
     const failure = editor.locator(".tkr-settings-error");
     await expect(failure).toBeVisible();
-    await expect(editor.locator(".tkr-settings-state")).toHaveText("Unsaved changes");
+    await expect(activeTab(page)).toHaveAccessibleName(/, unsaved changes$/);
     await expect(title).toHaveValue("Retained failed-write draft");
     expect(sha256(await backingBytes(page))).toBe(savedHash);
     await failure.scrollIntoViewIfNeeded();
@@ -145,7 +147,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
     await page.evaluate(() => Reflect.get(window, "__designReleaseWriteLock")());
   }
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(editor.locator(".tkr-settings-state")).toHaveText("All changes saved");
+  await expect(activeTab(page)).not.toHaveAccessibleName(/, unsaved changes$/);
   expect(sha256(await backingBytes(page))).not.toBe(savedHash);
   const recoveredHash = sha256(await backingBytes(page));
   await editTitle(page, "Discard post-failure readback control");
@@ -175,7 +177,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
   expect(sha256(await backingBytes(page))).toBe(outsideHash);
   records.push(await snapshot(page, output, "save-refused", { owner: "Main/example.gam draft versus actual external disk version", backingSha256: outsideHash, presentation: "candidate dark common roles; real changed-on-disk refusal preserves both versions" }, observe));
   await conflict.getByRole("button", { name: "Use the version on disk", exact: true }).click();
-  await expect(editor.locator(".tkr-settings-state")).toHaveText("All changes saved");
+  await expect(activeTab(page)).not.toHaveAccessibleName(/, unsaved changes$/);
 
   const history = page.getByRole("region", { name: "Document history", exact: true });
   const show = page.getByRole("button", { name: "Show History panel", exact: true });

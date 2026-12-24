@@ -90,7 +90,7 @@ test("edit the title, save, restart, and keep work when the save is refused", as
     await reopened.getByLabel("Game title").press("Tab");
     await reopened.locator(".tkr-workbench-save").click();
     await expect(reopened.getByRole("alert")).toContainText("refused");
-    await expectUnsaved(page);
+    await expectUnsaved(reopened);
     await expect(reopened.getByLabel("Game title")).toHaveValue("Refused");
     expect(new Uint8Array(readFileSync(gam))).toEqual(saved);
 

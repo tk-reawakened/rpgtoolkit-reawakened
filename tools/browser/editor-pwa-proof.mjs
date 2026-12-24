@@ -118,8 +118,11 @@ try {
   await openProject();
   await gameTitle.fill(title);
   await gameTitle.press("Tab");
+  // The document's tab is the one unsaved marker (story 35.10).
+  const unsavedTab = app.getByRole("tab", { name: /, unsaved changes$/ });
+  await unsavedTab.waitFor();
   await app.getByRole("button", { name: "Save", exact: true }).click();
-  await app.getByRole("status").filter({ hasText: "All changes saved" }).waitFor();
+  await unsavedTab.waitFor({ state: "detached" });
   const stored = await browserPage.evaluate(async () => {
     const storage = await navigator.storage.getDirectory();
     const root = await storage.getDirectoryHandle("pwa-proof");

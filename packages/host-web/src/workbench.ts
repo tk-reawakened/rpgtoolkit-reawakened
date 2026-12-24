@@ -573,7 +573,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
     options.onActiveBoardView?.(active);
   };
 
-  const mountLiveView = (document: AnyDocument, container: HTMLElement, owner: ProjectLayoutOwner, viewKey: string): DocumentView => {
+  const mountLiveView = (document: AnyDocument, container: HTMLElement, owner: ProjectLayoutOwner, viewKey: string, underTab: boolean): DocumentView => {
     const boardWorkspace = boardWorkspaceFor(viewKey, document);
     // These views provide content for the same focus-following drawer.
     const characterInspector = document.kind === "character" || document.kind === "item" || document.kind === "enemy" || document.kind === "program" || document.kind === "tileset"
@@ -702,7 +702,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const command = boardUpgradeCommands.find(({ id }) => id === `board.upgrade.${operation}`);
       if (command !== undefined) void command.run();
     }, auditionFor(document), () => freshOwnerForPath(document.identity.path).then((current) => current.layout), boardWorkspace, owner,
-    resolveCurationOwner, characterInspector, true);
+    resolveCurationOwner, characterInspector, underTab);
   };
 
   /** Bring the editors in line with the tabs: the active tab's editor is in the slot, the others are hidden, a closed tab's is gone. */
@@ -740,7 +740,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           const container = slot.ownerDocument.createElement("div");
           container.className = "tkr-editor-pane";
           slot.append(container);
-          entry = { viewKey, document, view: mountLiveView(document, container, owner, viewKey), shownIn: container };
+          entry = { viewKey, document, view: mountLiveView(document, container, owner, viewKey, true), shownIn: container };
           views.set(tab.key, entry);
         } else if (entry.shownIn === null) {
           const container = slot.ownerDocument.createElement("div");
@@ -774,7 +774,8 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
           const container = splitSlot.ownerDocument.createElement("div");
           container.className = "tkr-editor-pane";
           const lease = workspace.attachView(document);
-          const view = mountLiveView(document, container, owner, split.viewKey);
+          // The second pane has no tab above it, and its document's tab may be closed: this view says so itself.
+          const view = mountLiveView(document, container, owner, split.viewKey, false);
           splitEntry = { viewKey: split.viewKey, document, view, lease, container };
         }
         if (splitEntry.container.parentElement !== splitSlot) splitSlot.append(splitEntry.container);
