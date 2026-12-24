@@ -719,6 +719,7 @@ function makeCodec(kind: SpriteActorKind): DocumentCodec<SpriteActor, SpriteComm
     kind,
     read,
     write,
+    formatVersion: (model) => `${model.major}.${model.minor}`,
     readOnlyReason(model, bytes): ReadOnlyReason | null {
       if (isEnemy(model)) {
         const version = enemyVersionReason(model.minor);

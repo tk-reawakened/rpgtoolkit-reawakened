@@ -2,13 +2,13 @@ import { execFileSync, spawn } from "node:child_process";
 import { hash, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { constants, cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { editorCacheVersion } from "../editor-cache-version.mjs";
 import { editorUpdateCheckIntervalMs } from "../editor-web/update-lifecycle.ts";
-import { evaluateStoredRead } from "./support/stored-file.ts";
+import { evaluateStoredRead, readStoredBytes } from "./support/stored-file.ts";
 import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 const editorUrl = "/tools/browser/editor-web/index.html";
@@ -41,21 +41,23 @@ test("a tagged minor serves the saved project in its own player and restores by 
         expect((await request.get(origin + path)).status(), path).toBe(404);
       }
       expect(await (await request.get(origin + record.docs.href)).text()).toBe("Help fixture for 1.2.3");
+      const prefix = "/builds/1.2.3";
       for (const name of ["LICENSE", "THIRD_PARTY_NOTICES"]) {
-        const notice = await request.get(`${origin}/${name}`);
+        const notice = await request.get(`${origin}${prefix}/${name}`);
         expect(notice.headers()["content-type"]).toBe("text/plain; charset=utf-8");
         expect((await notice.body()).equals(readFileSync(name))).toBe(true);
       }
-      const worker = await request.get(`${origin}/apps/service-worker.js`);
+      const worker = await request.get(`${origin}${prefix}/apps/service-worker.js`);
       expect(worker.status()).toBe(200);
-      expect(worker.headers()["service-worker-allowed"]).toBe("/packages/runner-web/app/");
+      expect(worker.headers()["service-worker-allowed"]).toBe(`${prefix}/packages/runner-web/app/`);
       expect((await worker.body()).equals(readFileSync("dist/web-release/apps/service-worker.js"))).toBe(true);
 
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
       const response = await page.goto(origin + minor);
       expect(response?.headers()["x-frame-options"]).toBe("DENY");
-      await expect(page).toHaveURL(origin + editorUrl);
+      await expect(page).toHaveURL(origin + prefix + editorUrl);
+      await expect(page.locator("#build-badge")).toHaveText("Editor 1.2.3");
       await page.getByRole("button", { name: "New project…" }).press("Enter");
       const wizard = page.getByRole("dialog", { name: "New project" });
       await wizard.getByLabel("Game name").fill("Staging Quest");
@@ -100,6 +102,202 @@ test("a tagged minor serves the saved project in its own player and restores by 
     rmSync(temp, { recursive: true, force: true });
   }
 });
+
+// Make the new minor observably different. Identical shell hashes would hide cross-version cache eviction.
+function publishNewMinor(cli: string, archive: string): void {
+  const source = "dist/web-release";
+  const cwd = mkdtempSync(join(tmpdir(), "editor-promotion-"));
+  try {
+    const root = join(cwd, source);
+    cpSync(source, root, { recursive: true, mode: constants.COPYFILE_FICLONE });
+    const inventoryPath = join(root, "inventory.json");
+    const inventory = JSON.parse(readFileSync(inventoryPath, "utf8")) as Record<string, string>;
+    const replace = (file: string, change: (old: string) => string): string => {
+      const path = `tools/browser/editor-web/${file}`;
+      const before = readFileSync(join(root, path), "utf8");
+      const after = change(before);
+      expect(after !== before).toBe(true);
+      writeFileSync(join(root, path), after);
+      inventory[path] = hash("sha256", after);
+      return inventory[path];
+    };
+    const fingerprint = replace("index.html", (html) => html.replace("</head>", '<meta name="fixture-minor" content="1.3"></head>'));
+    replace("service-worker.js", (worker) => worker.replace(/(tkr-editor-shell-\$\{")[0-9a-f]{16}/, (_, start: string) => start + fingerprint.slice(0, 16)));
+    writeFileSync(inventoryPath, JSON.stringify(inventory));
+    execFileSync(process.execPath, [resolve(cli), "publish", archive, "v1.3.0"], { cwd });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+for (const storage of ["folder", "browser storage"] as const) {
+  test(`stable minor updates preserve an open editor and refuse incompatible writes in ${storage}`, async ({ context, page }) => {
+    test.setTimeout(120_000);
+    const archive = mkdtempSync(join(tmpdir(), "editor-pins-"));
+    const cli = "tools/browser/staging.mjs";
+    const folder = `PinTest-${randomUUID()}`;
+    const main = "Main/PinTest.gam";
+    const dirty = "My pending title";
+    const badge = page.locator("#build-badge");
+    const title = page.getByLabel("Game title");
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    const polling = { intervals: [100, 250, 500, 1000], timeout: 15_000 };
+    // Only the OS folder picker is substituted. Both modes write real files and persist the host's recent-project entry.
+    await context.addInitScript(({ storage, folder }) => {
+      if (storage === "browser storage") Reflect.deleteProperty(window, "showDirectoryPicker");
+      else Object.defineProperty(window, "showDirectoryPicker", {
+        configurable: true,
+        value: async () => (await navigator.storage.getDirectory()).getDirectoryHandle(folder, { create: true }),
+      });
+    }, { storage, folder });
+    try {
+      for (const tag of ["v1.2.3", "v1.2.4"]) execFileSync(process.execPath, [cli, "publish", archive, tag]);
+      publishNewMinor(cli, archive);
+      const server = spawn(process.execPath, [cli, "serve", archive, "v1.2.3"], { stdio: ["pipe", "pipe", "inherit"] });
+      const closed = once(server, "close");
+      try {
+        const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
+        const first = await lines.next();
+        if (first.done) throw new Error("Missing initial staging link");
+        const { origin } = new URL(first.value);
+        await page.goto(`${origin}/`);
+        await expect(badge).toHaveText("Editor 1.2.3");
+        await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state), polling).toBe("activated");
+        await page.reload();
+        await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL), polling)
+          .toBe(`${origin}/builds/1.2.3/tools/browser/editor-web/service-worker.js`);
+        await page.getByRole("button", { name: "New project…" }).press("Enter");
+        const wizard = page.getByRole("dialog", { name: "New project" });
+        await wizard.getByLabel("Game name").fill("Pin Test");
+        for (const starter of ["Start-up program", "Empty start board", "Empty first character"]) await wizard.getByLabel(starter).check();
+        if (storage === "folder") await wizard.getByRole("button", { name: "Choose folder…" }).click();
+        await wizard.getByRole("button", { name: "Create project" }).click();
+        await expect(title).toHaveValue("Pin Test");
+        const project = await page.locator("#recent-project").inputValue();
+        const directory = storage === "folder" ? folder : `tkr-editor-browser-projects/${project.slice("browser:".length)}`;
+        const [folderName, ...nested] = directory.split("/");
+        const file = { folderName: folderName!, path: [...nested, main].join("/") };
+        const readBack = async () => {
+          const bytes = await readStoredBytes(page, file);
+          if (bytes === null) throw new Error(`Missing ${main}`);
+          return Array.from(bytes);
+        };
+        const original = await readBack();
+        await title.fill(dirty);
+        await title.press("Tab");
+        await expect(page.getByRole("tab", { name: `${main}, unsaved changes` })).toBeVisible();
+
+        for (const tag of ["v1.2.4", "v1.3.0"]) {
+          server.stdin.write(`${tag}\n`);
+          expect((await lines.next()).value).toBe(`Selected ${tag}`);
+        }
+        const pin = await context.newPage();
+        await pin.goto(`${origin}/1.2/`);
+        await expect(pin.locator("#build-badge")).toContainText("Editor 1.2.4");
+        await expect(pin).toHaveURL(`${origin}/builds/1.2.4${editorUrl}`);
+        await expect.poll(() => pin.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state), polling).toBe("activated");
+        const next = context.waitForEvent("page");
+        await pin.getByRole("button", { name: "Open stable 1.3.0 in a new tab" }).click();
+        const current = await next;
+        await expect(current.locator("#build-badge")).toHaveText("Editor 1.3.0");
+        await expect(current).toHaveURL(`${origin}/builds/1.3.0${editorUrl}`);
+        await expect(current.locator('meta[name="fixture-minor"]')).toHaveAttribute("content", "1.3");
+        await expect.poll(() => current.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.active?.state), polling).toBe("activated");
+        const caches = await Promise.all([page, pin, current].map((tab) => getWorkerCacheVersion(tab, "active", tab.url())));
+        expect(new Set(caches).size).toBe(3);
+        await expect(pin).toHaveURL(`${origin}/builds/1.2.4${editorUrl}`);
+        await page.bringToFront();
+        await expect(badge).toContainText("Editor 1.2.3");
+        await expect(title).toHaveValue(dirty);
+        expect(await readBack()).toEqual(original);
+        // Running intentionally saves this tab's pending change. Promotion must not substitute the latest player's assets.
+        const script = page.waitForResponse((response) => response.url().endsWith("/apps/browser/player.js"));
+        await page.getByRole("button", { name: "Run", exact: true }).click();
+        expect((await script).url()).toBe(`${origin}/builds/1.2.3/apps/browser/player.js`);
+        const screen = page.frameLocator('iframe[title="Running game"]').locator("#screen");
+        await expect.poll(() => screen.evaluate(() => Reflect.has(window, "__session")), polling).toBe(true);
+        await page.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop" }).click();
+
+        for (const [editor, before, after] of [[current, dirty, "Saved from new"], [pin, "Saved from new", "Saved from pin"]] as const) {
+          await editor.bringToFront();
+          await editor.getByRole("button", { name: "Reopen project" }).press("Enter");
+          const field = editor.getByLabel("Game title");
+          await expect(field).toHaveValue(before);
+          await field.fill(after);
+          await field.press("Tab");
+          await editor.getByRole("button", { name: "Save", exact: true }).click();
+          await expect(editor.getByRole("tab", { name: main, exact: true })).toBeVisible();
+          expect((await readBack()).slice(14, 18)).toEqual(original.slice(14, 18));
+        }
+        await page.reload();
+        await page.getByRole("button", { name: "Reopen project" }).press("Enter");
+        await expect(title).toHaveValue("Saved from pin");
+        await title.fill(dirty);
+        await title.press("Tab");
+        // Follow the notice from the dirty tab itself. The opened editor, not the fixture, replaces the backing file.
+        const opened = context.waitForEvent("page");
+        await page.getByRole("button", { name: "Open stable 1.3.0 in a new tab" }).click();
+        const replacement = await opened;
+        await expect(replacement.locator("#build-badge")).toHaveText("Editor 1.3.0");
+        await expect(title).toHaveValue(dirty);
+        await expect(page.getByRole("tab", { name: `${main}, unsaved changes` })).toBeVisible();
+        // A readable minor-9 file whose list bounds cannot be reproduced by this writer (ADR 0022 D2.1).
+        const incompatible = Array.from(readFileSync("docs/spec/examples/versions/main/main_minor9.gam"));
+        incompatible[1820] = 0;
+        await replacement.evaluate(async ({ directory, incompatible }) => {
+          let root = await navigator.storage.getDirectory();
+          for (const part of directory.split("/")) root = await root.getDirectoryHandle(part);
+          const main = await root.getDirectoryHandle("Main");
+          const file = await main.getFileHandle("incoming.gam", { create: true });
+          const writer = await file.createWritable();
+          await writer.write(Uint8Array.from(incompatible));
+          await writer.close();
+        }, { directory, incompatible });
+        await replacement.getByRole("button", { name: "Reopen project" }).press("Enter");
+        await replacement.getByLabel("Game in project").selectOption("Main/incoming.gam");
+        await replacement.getByRole("button", { name: "Open selected game" }).click();
+        await expect(replacement.getByLabel("Game title")).toBeDisabled();
+        await replacement.getByRole("button", { name: "Application menu" }).click();
+        await replacement.getByRole("menuitem", { name: /Save As/i }).click();
+        const copy = replacement.getByRole("dialog", { name: "Save Main/incoming.gam as" });
+        await copy.getByRole("textbox").fill(main);
+        await copy.getByRole("button", { name: "Save", exact: true }).click();
+        await replacement.getByRole("button", { name: "Replace", exact: true }).click();
+        await expect.poll(readBack, polling).toEqual(incompatible);
+
+        await page.bringToFront();
+        await save.click();
+        const conflict = page.getByRole("group", { name: "Changed on disk" });
+        await conflict.getByRole("button", { name: /^(Save|Keep) my version$/ }).click();
+        await expect(conflict).toContainText(/writer|reproduce|read.only/i);
+        await expect(title).toHaveValue(dirty);
+        await expect(page.getByRole("tab", { name: `${main}, unsaved changes` })).toBeVisible();
+        expect(await readBack()).toEqual(incompatible);
+
+        await pin.reload();
+        await pin.getByRole("button", { name: "Reopen project" }).press("Enter");
+        await pin.getByLabel("Game in project").selectOption(main);
+        await pin.getByRole("button", { name: "Open selected game" }).click();
+        await expect(pin.getByLabel("Game title")).toBeDisabled();
+        await expect(pin.getByText(/does not reproduce this main file/)).toBeVisible();
+        expect(await readBack()).toEqual(incompatible);
+
+        // The newer worker must not have purged this installation's shell.
+        await context.setOffline(true);
+        await pin.reload();
+        await expect(pin.locator("#build-badge")).toHaveText("Editor 1.2.4");
+        await expect(pin.locator('meta[name="fixture-minor"]')).toHaveCount(0);
+        await expect(pin.getByRole("button", { name: "Reopen project" })).toBeVisible();
+        await expect(title).toHaveValue(dirty);
+      } finally {
+        server.kill();
+        await closed;
+      }
+    } finally {
+      rmSync(archive, { recursive: true, force: true });
+    }
+  });
+}
 
 interface UpdateTestWindow extends Window {
   __tkrTestFolder?: FileSystemDirectoryHandle;
@@ -163,29 +361,29 @@ async function stageUpdate(page: Page, originalWorker: string): Promise<{ oldCac
   return update;
 }
 
-async function getWorkerCacheVersion(page: Page, kind: "active" | "waiting"): Promise<string> {
-  return page.evaluate((workerKind) => new Promise<string>((resolve, reject) => {
-    void navigator.serviceWorker.getRegistration("/tools/browser/editor-web/index.html").then((registration) => {
-      const worker = registration?.[workerKind];
-      if (worker === null || worker === undefined) {
-        reject(new Error(`The editor ${workerKind} worker is missing.`));
-        return;
-      }
-      const channel = new MessageChannel();
-      const timeout = window.setTimeout(() => reject(new Error("The worker cache-version reply timed out.")), 5_000);
-      channel.port1.onmessage = (event: MessageEvent<{ readonly type?: string; readonly version?: string }>) => {
-        window.clearTimeout(timeout);
-        channel.port1.close();
-        const data = event.data;
-        if (data.type !== "EDITOR_CACHE_VERSION" || data.version === undefined) {
-          reject(new Error("The worker returned no cache version."));
-          return;
-        }
-        resolve(data.version);
-      };
-      worker.postMessage({ type: "GET_EDITOR_CACHE_VERSION" }, [channel.port2]);
-    }).catch(reject);
-  }), kind);
+async function getWorkerCacheVersion(page: Page, kind: "active" | "waiting", clientUrl = editorUrl): Promise<string> {
+  return page.evaluate(async ({ workerKind, clientUrl }) => {
+    const registration = await navigator.serviceWorker.getRegistration(clientUrl);
+    const worker = registration?.[workerKind];
+    if (!worker) throw new Error(`The editor ${workerKind} worker is missing.`);
+    const channel = new MessageChannel();
+    let timeout: number | undefined;
+    try {
+      return await new Promise<string>((resolve, reject) => {
+        timeout = window.setTimeout(() => reject(new Error("The worker cache-version reply timed out.")), 5_000);
+        channel.port1.onmessage = (event: MessageEvent<{ readonly type?: string; readonly version?: string }>) => {
+          const data = event.data;
+          if (data.type !== "EDITOR_CACHE_VERSION" || data.version === undefined) {
+            reject(new Error("The worker returned no cache version."));
+          } else resolve(data.version);
+        };
+        worker.postMessage({ type: "GET_EDITOR_CACHE_VERSION" }, [channel.port2]);
+      });
+    } finally {
+      window.clearTimeout(timeout);
+      channel.port1.close();
+    }
+  }, { workerKind: kind, clientUrl });
 }
 async function watchWaitingWorkerActivation(page: Page): Promise<void> {
   await page.evaluate(async () => {

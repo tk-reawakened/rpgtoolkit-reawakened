@@ -81,7 +81,7 @@ export function servedFile(pathname) {
 }
 
 /** The headers a served file carries besides its type and length. */
-export function pageHeaders(relative) {
+export function pageHeaders(relative, prefix = "") {
   const extraHeaders = {};
   if (relative.toLowerCase() === "tools/browser/editor-web/index.html") {
     // `frame-ancestors` is ignored in meta-delivered CSP; keep this page's framing restriction in a response header.
@@ -90,7 +90,7 @@ export function pageHeaders(relative) {
   }
   if (relative === "apps/service-worker.js") {
     // Keep the registered script URL stable so existing PWA installs can update to this build.
-    extraHeaders["service-worker-allowed"] = "/packages/runner-web/app/";
+    extraHeaders["service-worker-allowed"] = `${prefix}/packages/runner-web/app/`;
   }
   return extraHeaders;
 }
@@ -140,11 +140,11 @@ export function handleRequest(request, response) {
 }
 
 /** Serve an already selected file. Each host owns its allowlist and root. */
-export function serveAsset(request, response, relative, full, servedBytes = null) {
+export function serveAsset(request, response, relative, full, servedBytes = null, prefix = "") {
   const type = TYPES[extname(full)] ?? "application/octet-stream";
   const size = servedBytes?.byteLength ?? statSync(full).size;
   const header = request.headers.range;
-  const extraHeaders = pageHeaders(relative);
+  const extraHeaders = pageHeaders(relative, prefix);
   if (header === undefined || request.headers["if-range"] !== undefined) {
     // No validators (ETag / Last-Modified) are issued, so a conditional If-Range can never match: serve the whole file.
     response.writeHead(200, { "content-type": type, "content-length": size, "accept-ranges": "bytes", ...extraHeaders });

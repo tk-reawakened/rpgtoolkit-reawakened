@@ -1,5 +1,6 @@
 import { type AudioCue, type InputRecord } from "@tk-reawakened/core";
 import { parseClosingPlan, type ClosingFiles } from "@tk-reawakened/runner-harness";
+import { defaultWorkletUrl } from "../src/audio-sink.ts";
 import { createBlobHost, createIndexedDbBlobBackend, type BlobHost } from "../src/blob-host.ts";
 import { createDecodeAhead, DECODE_WORKER_URL } from "../src/decode-ahead.ts";
 import type { DecodeAhead } from "../src/decode-types.ts";
@@ -79,6 +80,11 @@ declare global {
 /** The VS Code webview injects this API; the ordinary browser player never accesses it. */
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 const vscodeApi = document.body.dataset.tkrHost === "vscode" ? acquireVsCodeApi() : null;
+
+// The player document, not the embedding editor or launch payload, pins this build's assets.
+const buildPrefix = /^\/builds\/\d+\.\d+\.\d+(?=\/)/.exec(location.pathname)?.[0] ?? "";
+const bundledListingUrl = `${buildPrefix}/apps/browser/bundled.json`;
+const browserAudioWorkletUrl = `${buildPrefix}${defaultWorkletUrl()}`;
 
 let editorChannel: MessagePort | null = null;
 const canvas = document.querySelector<HTMLCanvasElement>("#screen");
@@ -170,12 +176,12 @@ async function boot(context: WebGL2RenderingContext, screen: HTMLCanvasElement, 
       await bootParityPackage(context, report, params, pack);
       return;
     }
-    const planText = await (await fetch("/golden/closing/plan.json")).text();
+    const planText = await (await fetch(`${buildPrefix}/golden/closing/plan.json`)).text();
     const game = params.get("game") ?? "demo";
     let files: ClosingFiles;
-    if (pack === null) files = await fetchGame("", `fixtures/legacy/${game}`);
-    else files = distributionPackage(pack.split("/").at(-1) ?? "game.tpk", new Uint8Array(await (await fetch(`/${pack}`)).arrayBuffer())).files;
-    const bundled = await fetchBundled("", parseClosingPlan(planText).bundled);
+    if (pack === null) files = await fetchGame(buildPrefix, `fixtures/legacy/${game}`);
+    else files = distributionPackage(pack.split("/").at(-1) ?? "game.tpk", new Uint8Array(await (await fetch(`${buildPrefix}/${pack}`)).arrayBuffer())).files;
+    const bundled = await fetchBundled(buildPrefix, parseClosingPlan(planText).bundled);
     if (tracer) {
       const result = runScriptedFrame({ planText, game, files, bundled, gl: context, fonts: fontProvider(bundled) });
       window.__report = { game, package: pack, ...result };
@@ -219,16 +225,18 @@ async function durableBlobs(report: HTMLPreElement): Promise<BlobHost | null> {
 
 /** Everything the player needs from a package before it can start: the validated source, the load state and the bundled files. */
 async function loadPackage(params: URLSearchParams, report: HTMLPreElement, pack: string) {
-  window.__worker ??= registerPlayerWorker();
+  // The standalone worker's script, scope and caches belong only to the unversioned host.
+  if (buildPrefix === "") window.__worker ??= registerPlayerWorker();
   const packageName = pack.split("/").at(-1) ?? "game.tpk";
-  const descriptorResponse = await fetch(`/${pack}.json`);
+  const packageUrl = `${buildPrefix}/${pack}`;
+  const descriptorResponse = await fetch(`${packageUrl}.json`);
   if (!descriptorResponse.ok) throw new Error(`package descriptor unavailable: ${descriptorResponse.status}`);
   const descriptor: unknown = await descriptorResponse.json();
   const root = await opfsRoot();
   const requested = params.get("mode");
   const threshold = params.get("threshold");
   const controller = createLoadController({
-    url: `/${pack}`,
+    url: packageUrl,
     descriptor,
     ...(root === null ? {} : { staging: createOpfsStaging(root), durable: createOpfsPackageStore(root) }),
     storage: navigator.storage,
@@ -240,12 +248,12 @@ async function loadPackage(params: URLSearchParams, report: HTMLPreElement, pack
     if (state.phase === "failed") showReportError(report, describeLoad(packageName, state));
     else report.textContent = describeLoad(packageName, state);
   });
-  const listing = fetch("/apps/browser/bundled.json").then(async (response) => {
-    if (!response.ok) throw new Error(`apps/browser/bundled.json answered ${response.status}`);
+  const listing = fetch(bundledListingUrl).then(async (response) => {
+    if (!response.ok) throw new Error(`${bundledListingUrl} answered ${response.status}`);
     return (await response.json()) as { readonly files: readonly string[] };
   });
   const [source, listed] = await Promise.all([controller.load(), listing]);
-  const bundled = await fetchBundledFiles("", listed.files);
+  const bundled = await fetchBundledFiles(buildPrefix, listed.files);
   return { controller, source, bundled };
 }
 
@@ -255,7 +263,7 @@ async function loadPackage(params: URLSearchParams, report: HTMLPreElement, pack
  * controlled page hits the service worker's precache and runs identically online and offline.
  */
 // A worker factory retained across restarts, with one page-lifetime object URL.
-async function prepareDecode(workerUrl = DECODE_WORKER_URL): Promise<{ readonly create: (outputRateHz: number) => DecodeAhead | null; readonly dispose: () => void }> {
+async function prepareDecode(workerUrl = `${buildPrefix}${DECODE_WORKER_URL}`): Promise<{ readonly create: (outputRateHz: number) => DecodeAhead | null; readonly dispose: () => void }> {
   let blobUrl: string | null = null;
   try {
     const response = await fetch(workerUrl);
@@ -266,7 +274,7 @@ async function prepareDecode(workerUrl = DECODE_WORKER_URL): Promise<{ readonly 
   return {
     create(outputRateHz) {
       try {
-        const decode = createDecodeAhead({ outputRateHz, ...(blobUrl === null ? {} : { workerUrl: blobUrl }) });
+        const decode = createDecodeAhead({ outputRateHz, workerUrl: blobUrl ?? workerUrl });
         window.__decodeAhead = decode;
         return decode;
       } catch (error) {
@@ -284,12 +292,13 @@ async function prepareDecode(workerUrl = DECODE_WORKER_URL): Promise<{ readonly 
 /** The closing-plan recipe over the tiered package source: the lane's proof that the production source reaches the baseline. */
 async function bootParityPackage(context: WebGL2RenderingContext, report: HTMLPreElement, params: URLSearchParams, pack: string): Promise<void> {
   const game = params.get("game") ?? "demo";
-  const planText = await (await fetch("/golden/closing/plan.json")).text();
+  const planText = await (await fetch(`${buildPrefix}/golden/closing/plan.json`)).text();
   const { controller, source, bundled } = await loadPackage(params, report, pack);
   const clock = window.__playerClock ?? ((): number => performance.now());
   const decode = await prepareDecode();
   window.addEventListener("pagehide", decode.dispose, { once: true });
   const session = await createLiveSession({ planText, gameName: game, source, bundled, gl: context, clock, decode: decode.create,
+    audioWorkletUrl: browserAudioWorkletUrl,
     ...(window.__tkrAudioCueObserver === undefined ? {} : { onAudioCue: window.__tkrAudioCueObserver }),
   });
   window.__session = session;
@@ -348,6 +357,7 @@ async function bootInteractive(
         clock,
         ...(blobs === null ? {} : { blobs }),
         decode: decode.create,
+        audioWorkletUrl: browserAudioWorkletUrl,
         onLoadChange: () => {
           if (!stopped && sessionGeneration === generation) overlay?.update();
         },
@@ -475,13 +485,13 @@ async function bootEditorGame(
   const stage = document.querySelector<HTMLElement>("#stage");
   if (stage === null) throw new Error("player: the page is missing its viewport stage");
   let bundled: ReadonlyMap<string, Uint8Array>;
-  let audioWorkletUrl: string | undefined;
+  let audioWorkletUrl = browserAudioWorkletUrl;
   let decodeWorkerUrl: string | undefined;
   if (vscode === null) {
-    const listing = await fetch("/apps/browser/bundled.json");
+    const listing = await fetch(bundledListingUrl);
     if (!listing.ok) throw new Error(`bundled assets unavailable: ${listing.status}`);
     const listed = await listing.json() as { readonly files: readonly string[] };
-    bundled = await fetchBundledFiles("", listed.files);
+    bundled = await fetchBundledFiles(buildPrefix, listed.files);
   } else {
     if (!("bundled" in payload) || !Array.isArray(payload.bundled)
       || !("workletUrl" in payload) || typeof payload.workletUrl !== "string"
@@ -536,7 +546,7 @@ async function bootEditorGame(
     ...(scene === undefined ? {} : { scene }),
     bundled, gl: context, hostViewport, clock,
     decode: decode.create,
-    ...(audioWorkletUrl === undefined ? {} : { audioWorkletUrl }),
+    audioWorkletUrl,
     ...(blobs === null ? {} : { blobs }),
     onQuit,
   });

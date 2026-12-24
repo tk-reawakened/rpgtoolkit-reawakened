@@ -133,6 +133,7 @@ export const animationCodec: DocumentCodec<Animation, AnimationCommand, Animatio
   read: (bytes, path) => readAnimation(new BinaryReader(bytes, path)),
   write: writeAnimation,
   readOnlyReason,
+  formatVersion: (model) => `${model.major}.${model.minor}`,
   isCommand: isAnimationCommand,
   apply,
   label: (command) => {

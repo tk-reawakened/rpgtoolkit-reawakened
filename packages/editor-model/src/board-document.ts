@@ -776,6 +776,7 @@ export const boardCodec: DocumentCodec<Board, BoardCommand, BoardDocumentFields>
   read: (bytes, path) => readBoard(new BinaryReader(bytes, path)),
   write: writeBoard,
   readOnlyReason,
+  formatVersion: (model) => `${model.major}.${model.minor}`,
   isCommand: (value): value is BoardCommand => {
     if (typeof value !== "object" || value === null || !("type" in value)) return false;
     if (value.type === "set-tile") return isAssignment(value);

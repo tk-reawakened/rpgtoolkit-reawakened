@@ -68,12 +68,12 @@ export interface ExternalChange {
   readonly message: string;
 }
 
-/** How the user settles an external change: keep the local version (the next save replaces the file) or load the file's. */
+/** How the user settles an external change: keep the local version (the next save may replace the file) or load the file's. */
 export type ConflictChoice = "keep-local" | "reload";
 
 export type ConflictResult =
   | { readonly ok: true }
-  | { readonly ok: false; readonly reason: "no-conflict" | "cannot-reload"; readonly message: string };
+  | { readonly ok: false; readonly reason: "no-conflict" | "cannot-keep-local" | "cannot-reload"; readonly message: string };
 
 /**
  * What `checkExternal` found: the file is as the document last read or wrote it; it changed and the clean document now
@@ -174,8 +174,8 @@ export interface EditorDocument<Snapshot extends DocumentSnapshot<unknown>, Comm
    */
   checkExternal(): Promise<ExternalCheck>;
   /**
-   * Settle a waiting external change. `keep-local` makes the next save replace the file (the version on disk is kept in
-   * history first, D12.10 item 5); `reload` shows the file's version, and when the document holds unsaved work and has a
+   * Settle a waiting external change. `keep-local` allows the next save to replace a compatible file (kept in history
+   * first, D12.10 item 5); `reload` shows the file's version, and when the document holds unsaved work and has a
    * history sink it first keeps that work, so the answer is then a promise that settles after the record exists.
    */
   resolveConflict(choice: ConflictChoice): ConflictResult | Promise<ConflictResult>;
@@ -254,6 +254,12 @@ export interface DocumentCodec<Model, Command, Fields extends object = Record<ne
   write(model: Model): Result<Uint8Array>;
   /** `null` when the writer reproduces `bytes` exactly, which is what a same-version writer means (ADR 0022 D2.1). */
   readOnlyReason(model: Model, bytes: Uint8Array): ReadOnlyReason | null;
+  /** The persisted revision, when a format has multiple versions. Only compared when replacing an external file. */
+  formatVersion?(model: Model): string | number | undefined;
+  /** A persisted revision from a recognizable header, even when this reader does not support the revision. */
+  formatVersionInBytes?(bytes: Uint8Array): string | number | undefined;
+  /** A distinguishable on-disk representation, for example binary versus text under one extension. */
+  formatRepresentationInBytes?(bytes: Uint8Array): string | undefined;
   /** Whether `value`, which arrived from a webview or a script, has the shape of this kind's commands; a value that does not is never applied. */
   isCommand(value: unknown): value is Command;
   /** Capture an immutable, standalone command that must never coalesce; return null for ordinary edits. */
@@ -415,9 +421,16 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   /** Failed bytes are attributable to our write only until a newer disk baseline is accepted. */
   #failedWriteMatchesBaseline = false;
   /** A change on disk waiting for the user's choice, with the bytes found (`null`: the file is gone). */
-  #external: { readonly bytes: Uint8Array | null; readonly change: ExternalChange } | null = null;
+  #external: {
+    readonly bytes: Uint8Array | null;
+    readonly change: ExternalChange;
+    readonly refusal: string | null;
+    readonly version: string | number | undefined;
+  } | null = null;
   /** The user chose to keep this document's version over a changed file: the next write keeps the other version first (D12.10 item 5). */
   #keptLocalOverExternal = false;
+  /** Revision accepted by Keep Local; later undo/restore must not convert it on write. */
+  #keptLocalOverExternalVersion: string | number | undefined;
   /** Saves asked for and not yet finished. */
   #pending = 0;
   #reviewedSaveActive = false;
@@ -675,6 +688,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     // The revision this save writes is fixed now, when it is asked for: the commands in force, identified by the last
     // one's id, and the bytes they make. Edits made after this call are not part of it and stay dirty (ADR 0022 D3.3).
     const revision = this.#applied;
+    const outgoingVersion = this.#codec.formatVersion?.(this.#model);
     this.#sealedAt = revision;
     const head = this.#stack[revision - 1]?.editId ?? null;
     const unsaved = this.#codec.unsaved?.(this.#model) ?? null;
@@ -694,7 +708,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#publish();
     // `#write` settles every outcome into a `SaveResult`, so the chain never holds a rejection and the next save runs.
     const groupId = options.groupId ?? null;
-    const run = this.#queue.then(() => this.#write(path, bytes, revision, head, reason, groupId, reviewedDisk));
+    const run = this.#queue.then(() => this.#write(path, bytes, revision, head, outgoingVersion, reason, groupId, reviewedDisk));
     this.#queue = run;
     return run;
   }
@@ -713,6 +727,12 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     const external = this.#external;
     if (external === null) return { ok: false, reason: "no-conflict", message: `${path} has no change on disk waiting for a choice.` };
     if (choice === "keep-local") {
+      // D2.1 also protects a replacement discovered after open: choosing which edits to keep is not a format conversion.
+      const externalVersion = external.version ?? (external.bytes === null ? undefined : this.#codec.formatVersionInBytes?.(external.bytes));
+      const refusal = external.refusal ?? differingFormatVersions(this.#codec.formatVersion?.(this.#model), externalVersion);
+      if (refusal !== null) {
+        return { ok: false, reason: "cannot-keep-local", message: `Cannot save your version over ${path}: ${refusal} Keep the file on disk and save your edits to a separate file.` };
+      }
       // The file now holds the other version: the next save replaces it, by the user's choice. Until then no revision of
       // this document is on disk, so it is dirty even if undo comes back to what was saved before. The other version is
       // kept in history before that write (D12.10 item 5).
@@ -720,6 +740,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       this.#failedWriteMatchesBaseline = false;
       this.#external = null;
       this.#keptLocalOverExternal = true;
+      this.#keptLocalOverExternalVersion = externalVersion;
       if (this.#readOnly === null) this.#savedAt = null;
       this.#publish();
       return { ok: true };
@@ -755,7 +776,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
         reason: "cannot-reload",
         message: external.bytes === null
           ? `${path} is no longer on disk, so there is no version to load; keep yours or close the document.`
-          : `The version of ${path} on disk is not a main file this editor reads, so it cannot be loaded; keep yours or close the document.`,
+          : `This editor cannot read the version of ${path} on disk. Your work is still open; save it to a separate file if you want to keep it.`,
       };
     }
     this.#publish();
@@ -801,17 +822,27 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       }
       bytes = encoded.value;
     }
-    let previousBytes: Uint8Array | null = null;
-    try {
-      const previous = await storage.readProject(target.projectId, destination);
-      if (previous.ok) previousBytes = previous.value;
-      else if (previous.error.code !== "not-found") return { ok: false, failure: { document: destination, kind: "write", code: previous.error.code, message: `Could not save ${destination}: its existing content could not be checked: ${previous.error.message}` } };
-    } catch (thrown) {
-      return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: its existing content could not be checked: ${thrown instanceof Error ? thrown.message : String(thrown)}` } };
-    }
-    if (storage.history !== undefined && previousBytes !== null) {
-      const kept = await storage.history.keepBeforeWrite(destination, previousBytes, "checkpoint", null);
-      if (!kept.ok) return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: history could not keep the version it would replace, so nothing was written: ${kept.message}` } };
+    // A read-only Save As intentionally copies the original bytes, but never replaces another incompatible file.
+    const version = this.#codec.formatVersion?.(this.#model);
+    const previous = await this.#readDisk(storage, target);
+    if (!previous.ok) return { ok: false, failure: { document: destination, kind: "write", code: previous.error.code, message: `Could not save ${destination}: its existing content could not be checked: ${previous.error.message}` } };
+    if (previous.bytes !== null) {
+      const read = this.#codec.read(previous.bytes, destination);
+      const representation = this.#codec.formatRepresentationInBytes?.(bytes);
+      const existingRepresentation = this.#codec.formatRepresentationInBytes?.(previous.bytes);
+      const refusal = !read.ok
+        ? `This editor cannot read the file on disk: ${read.error.message}.`
+        : this.#replacementRefusal(read, previous.bytes)
+          ?? differingFormatVersions(version, this.#codec.formatVersion?.(read.value))
+          ?? differingRepresentations(representation, existingRepresentation);
+      if (refusal !== null) return { ok: false, failure: { document: destination, kind: "read-only", code: null, message: `Cannot replace ${destination}: ${refusal} Choose a separate file.` } };
+      if (storage.history !== undefined) {
+        const kept = await storage.history.keepBeforeWrite(destination, previous.bytes, "checkpoint", null);
+        if (!kept.ok) return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: history could not keep the version it would replace, so nothing was written: ${kept.message}` } };
+        const current = await this.#readDisk(storage, target);
+        if (!current.ok) return { ok: false, failure: { document: destination, kind: "write", code: current.error.code, message: `Could not save ${destination}: its existing content could not be checked: ${current.error.message}` } };
+        if (!sameContent(current.bytes, previous.bytes)) return { ok: false, failure: { document: destination, kind: "conflict", code: null, message: `${destination} changed while its previous version was being kept. Nothing was written.` } };
+      }
     }
     let written: PlatformResult<void>;
     try {
@@ -830,7 +861,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return { ok: true };
   }
 
-  async #write(path: string, bytes: Uint8Array, revision: number, head: string | null, reason: HistoryReason, groupId: string | null, reviewedDisk: { readonly bytes: Uint8Array | null } | null): Promise<SaveResult> {
+  async #write(path: string, bytes: Uint8Array, revision: number, head: string | null, outgoingVersion: string | number | undefined, reason: HistoryReason, groupId: string | null, reviewedDisk: { readonly bytes: Uint8Array | null } | null): Promise<SaveResult> {
     try {
       this.#saveError = null;
       if (reviewedDisk === null && this.#savedAt === revision && this.#isRevision(revision, head)) return { ok: true };
@@ -867,9 +898,24 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
         }
       }
       const sink = this.#storage.history;
+      if (reviewedDisk === null && this.#keptLocalOverExternalVersion !== undefined
+        && differingFormatVersions(outgoingVersion, this.#keptLocalOverExternalVersion) !== null) {
+        return this.#fail({
+          document: path,
+          kind: "conflict",
+          code: null,
+          message: `Cannot save ${path}: the version you chose on disk uses format ${this.#keptLocalOverExternalVersion}, but the pending edits use format ${outgoingVersion}. Nothing was saved.`,
+        });
+      }
       if (sink !== undefined && onDisk.bytes !== null) {
         const kept = await sink.keepBeforeWrite(path, onDisk.bytes, this.#keptLocalOverExternal ? "before-conflict-resolution" : "checkpoint", groupId);
         if (!kept.ok) return this.#fail({ document: path, kind: "write", code: null, message: `Could not save ${path}: history could not keep the version it would replace, so nothing was written: ${kept.message}` });
+        // History can yield to a different writer. Do not replace a version that changed during that capture.
+        if (reviewedDisk === null) {
+          const current = await this.#readDisk();
+          if (!current.ok) return this.#fail({ document: path, kind: "write", code: current.error.code, message: `Could not save ${path}: the file on disk could not be checked first: ${current.error.message}` });
+          if (!sameContent(current.bytes, onDisk.bytes)) return this.#fail(this.#conflictFailure(this.#raise(current.bytes)));
+        }
       }
       let written: PlatformResult<void>;
       try {
@@ -883,6 +929,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       // A failed record leaves the file durable and the document clean, and is reported by the sink (D12.10 item 4).
       await this.#storage.history?.recorded(path, bytes, reason, groupId);
       this.#keptLocalOverExternal = false;
+      this.#keptLocalOverExternalVersion = undefined;
       this.#external = null;
       this.#disk = bytes;
       this.#failedWrite = null;
@@ -999,6 +1046,8 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     this.#applied = 0;
     this.#savedAt = clearFailedWrite || this.#failedWrite === null ? 0 : null;
     this.#recoveryRequiresWrite = false;
+    this.#keptLocalOverExternal = false;
+    this.#keptLocalOverExternalVersion = undefined;
     this.#disk = this.#opened;
     this.#failedWriteMatchesBaseline = false;
     if (clearFailedWrite) this.#failedWrite = null;
@@ -1008,10 +1057,10 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
   }
 
   /** Read the file: its bytes, `null` when it does not exist, or the host's error. A throwing host is an error too. */
-  async #readDisk(): Promise<{ readonly ok: true; readonly bytes: Uint8Array | null } | { readonly ok: false; readonly error: PlatformError }> {
+  async #readDisk(storage = this.#storage, identity = this.identity): Promise<{ readonly ok: true; readonly bytes: Uint8Array | null } | { readonly ok: false; readonly error: PlatformError }> {
     let read: PlatformResult<Uint8Array>;
     try {
-      read = await this.#storage.readProject(this.identity.projectId, this.identity.path);
+      read = await storage.readProject(identity.projectId, identity.path);
     } catch (thrown) {
       return { ok: false, error: { code: "io-error", message: thrown instanceof Error ? thrown.message : String(thrown) } };
     }
@@ -1020,10 +1069,23 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     return { ok: false, error: read.error };
   }
 
+  #replacementRefusal(read: Result<Model>, bytes: Uint8Array): string | null {
+    if (!read.ok) return null;
+    return this.#codec.readOnlyReason(read.value, bytes)?.message ?? null;
+  }
+
   /** Keep the version found on disk beside the local one until the user chooses (D3.5). */
   #raise(bytes: Uint8Array | null): ExternalChange {
     const path = this.identity.path;
     const read = bytes === null ? null : this.#codec.read(bytes, path);
+    // A failed local write may truncate the file. Only its exact prefix is eligible for explicit recovery, not some
+    // other unreadable file that arrived after the failure (such as a newer format this reader does not understand).
+    const truncatedWrite = bytes !== null && this.#failedWriteMatchesBaseline && this.#failedWrite !== null
+      && bytes.length < this.#failedWrite.length && firstDifference(bytes, this.#failedWrite) === bytes.length;
+    const refusal = bytes === null || truncatedWrite
+      ? null
+      : read === null || !read.ok ? `This editor cannot read the file on disk: ${read?.error.message ?? "the file is not readable"}.`
+        : this.#replacementRefusal(read, bytes);
     const change: ExternalChange = bytes === null
       ? { document: path, kind: "deleted", externalTitle: null, message: `${path} was deleted on disk by another program. Your version is kept; keep it to save it again, or close the document.` }
       : {
@@ -1032,7 +1094,14 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
           externalTitle: read?.ok === true ? this.#codec.summary(read.value) : null,
           message: `${path} was changed on disk by another program. Your version and the one on disk are both kept until you choose.`,
         };
-    this.#external = { bytes: bytes === null ? null : bytes.slice(), change };
+    this.#external = {
+      bytes: bytes === null ? null : bytes.slice(),
+      change,
+      refusal,
+      version: !truncatedWrite && read?.ok === true
+        ? this.#codec.formatVersion?.(read.value)
+        : !truncatedWrite && bytes !== null ? this.#codec.formatVersionInBytes?.(bytes) : undefined,
+    };
     return change;
   }
 
@@ -1163,4 +1232,16 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 /** Equal file states: the same bytes, or both absent. */
 function sameContent(a: Uint8Array | null, b: Uint8Array | null): boolean {
   return a === null || b === null ? a === b : sameBytes(a, b);
+}
+
+function differingFormatVersions(local: string | number | undefined, external: string | number | undefined): string | null {
+  return local !== undefined && external !== undefined && local !== external
+    ? `The file on disk uses format version ${external}, but your version uses ${local}.`
+    : null;
+}
+
+function differingRepresentations(local: string | undefined, external: string | undefined): string | null {
+  return local !== undefined && external !== undefined && local !== external
+    ? `The file on disk uses the ${external} representation, but your version uses ${local}.`
+    : null;
 }

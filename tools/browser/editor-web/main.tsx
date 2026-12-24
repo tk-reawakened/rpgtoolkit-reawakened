@@ -4,6 +4,7 @@ import { aboutCommands, createNotificationCommands, createOpenOutputCommand, fir
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
 import { registerEditorUpdateLifecycle } from "./update-lifecycle.ts";
+import { runningVersion, showRelease } from "./release.ts";
 
 const persistentUserSettings: Storage | null = (() => {
   try {
@@ -30,8 +31,10 @@ const helpSettings: Pick<SettingsService, "get" | "set"> = createWebSettings(nul
  */
 /** The code editor the page entry (`page.ts`) chose before this module ran; none leaves programs in a plain text area. */
 const codeEditor = (globalThis as { __tkrCodeEditor?: WebProjectOptions["codeEditor"] }).__tkrCodeEditor;
+const version = runningVersion(location.pathname);
+const buildRoot = version === undefined ? "" : `/builds/${version}`;
 const playerOptions = {
-  playerUrl: "/packages/runner-web/app/index.html",
+  playerUrl: `${buildRoot}/packages/runner-web/app/index.html`,
   languageWorkerUrl: "./dist/language-worker.js",
   userSettings: userSettingsStorage,
   createAudioOutput: () => createWebAudioOutput({
@@ -166,9 +169,10 @@ let aboutView: ViewHandle | null = null;
 function openAbout(): void {
   if (aboutElement === null || aboutView !== null) return;
   aboutView = mountAboutDialog(aboutElement, {
-    build: buildCommit === undefined ? { channel: "development" } : { channel: "canary", commit: buildCommit },
-    licenseUrl: "/LICENSE",
-    noticesUrl: "/THIRD_PARTY_NOTICES",
+    build: version !== undefined ? { channel: "release", version }
+      : buildCommit === undefined ? { channel: "development" } : { channel: "canary", commit: buildCommit },
+    licenseUrl: `${buildRoot}/LICENSE`,
+    noticesUrl: `${buildRoot}/THIRD_PARTY_NOTICES`,
     onClose: () => {
       const view = aboutView;
       aboutView = null;
@@ -178,6 +182,7 @@ function openAbout(): void {
 }
 
 const pageCommands = createCommandRegistry([...firstBoardHelpCommands(openFirstBoardHelp), ...aboutCommands(openAbout)]);
+if (version !== undefined) showRelease(version, pageCommands);
 const getNotificationLayout = () => shown?.workbench.layout ?? null;
 const getNotificationWorkbenchElement = () => shown?.element ?? null;
 const notificationFocusReturn: NotificationFocusReturn = { current: null, focusPopover: null, focusOutput: null };

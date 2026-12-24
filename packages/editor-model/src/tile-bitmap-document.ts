@@ -206,6 +206,7 @@ export const tileBitmapCodec: DocumentCodec<TileBitmap, TileBitmapCommand, TileB
   read: (bytes, path) => readTileBitmap(new BinaryReader(bytes, path)),
   write: writeTileBitmap,
   readOnlyReason,
+  formatVersion: (model) => `${model.major}.${model.minor}`,
   isCommand: (value): value is TileBitmapCommand => {
     if (typeof value !== "object" || value === null || !("type" in value)) return false;
     const numeric = (name: string): boolean => name in value && typeof (value as Record<string, unknown>)[name] === "number";
