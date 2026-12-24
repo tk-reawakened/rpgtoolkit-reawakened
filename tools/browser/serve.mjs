@@ -132,11 +132,16 @@ export function handleRequest(request, response) {
     return;
   }
   const { relative, full } = served;
-  const type = TYPES[extname(full)] ?? "application/octet-stream";
   const instrumentedWorklet = relative === "apps/browser/audio-worklet.js" && hasWorkletProvenanceFlag && workletProvenanceBanner !== null;
   const servedBytes = instrumentedWorklet
     ? Buffer.concat([workletProvenanceBanner, Buffer.from("\n"), readFileSync(full)])
     : null;
+  serveAsset(request, response, relative, full, servedBytes);
+}
+
+/** Serve an already selected file. Each host owns its allowlist and root. */
+export function serveAsset(request, response, relative, full, servedBytes = null) {
+  const type = TYPES[extname(full)] ?? "application/octet-stream";
   const size = servedBytes?.byteLength ?? statSync(full).size;
   const header = request.headers.range;
   const extraHeaders = pageHeaders(relative);

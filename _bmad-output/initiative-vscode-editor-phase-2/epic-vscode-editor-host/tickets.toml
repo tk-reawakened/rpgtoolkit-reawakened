@@ -44,9 +44,9 @@ tracker_id = "#4935"
 type = "story"
 title = "Prove the go-live editor kinds in VS Code and vscode.dev"
 description = "Runs the same per-kind acceptance cases as the browser and desktop hosts in VS Code desktop and vscode.dev, and records the deferred VS Code halves of 13.19 and 22.9 without reopening those go-live tickets."
-verify = "Every go-live editor kind passes open/edit/undo/save/reopen, unsaved-change tracking, external change and recovery in both VS Code builds; the 13.19 VS Code results are recorded per retained T-ID and artwork journey; 22.9 highlighting and outline integration passes in host-vscode including vscode.dev; real-workbench proofs are paced and not flaky; unsupported behaviour is reported, never claimed as success."
+verify = "Every go-live editor kind passes open/edit/undo/save/reopen, unsaved-change tracking, external change and recovery in both VS Code builds, including the pre-delivery close proof (#2652) and native Save All and Close matrix (#3477); the 13.19 VS Code results are recorded per retained T-ID and artwork journey; 22.9 highlighting and outline integration passes in host-vscode including vscode.dev; real-workbench proofs are paced and not flaky; unsupported behaviour is reported, never claimed as success."
 covers = ["CAP-15", "CAP-18"]
-after = [1, 3]
+after = [1, 3, 7, 8]
 hitl = false
 risk = "high"
 
@@ -73,3 +73,29 @@ covers = ["CAP-18"]
 after = []
 hitl = false
 risk = "low"
+
+[[entry]]
+id = 7
+tracker_id = "#2652"
+type = "bug"
+title = "Protect character edits in transit when a VS Code view closes"
+description = "A submitted character edit can still be in transit when VS Code closes a clean-looking tab. Retaining hidden views and posting edits without waiting for earlier acknowledgements do not prove delivery before disposal."
+verify = "In the packaged host, hold an edit before delivery and prove the provider has not received it when Close runs. Separately hold only the acknowledgement of an accepted edit. In both cases exercise disposal of the submitting view, including a nonfinal split close. Prove that submitted values survive save and reopen or the user can prevent loss."
+covers = ["CAP-18"]
+after = [1]
+hitl = false
+risk = "high"
+references = ["ADR 0049 HOST-4", "ADR 0022 D3.7", "Original evidence and remaining transport boundary: #2652"]
+
+[[entry]]
+id = 8
+tracker_id = "#3477"
+type = "bug"
+title = "Protect typed and staged work in VS Code Save All and Close"
+description = "Native Save All and Close can skip work still held by a custom editor on an otherwise clean document. Keep the shared commit-on-leave rule and distinguish ordinary fields from reviewed proposals."
+verify = "Re-baseline every editor in #3477 against the shipped forms. In the packaged VS Code web client, type in an ordinary field on a clean document without blurring. Native Save All must write the intended value or refuse with a reason and no write. Separately stage a reviewed proposal: neither Save All nor Close with Save may accept it without Apply. Verify explicit Apply then save, refusal without loss, Don't Save and Cancel, checking retained drafts and reopened bytes. Preserve the battle-form exception."
+covers = ["CAP-15", "CAP-18"]
+after = [1]
+hitl = false
+risk = "high"
+references = ["ADR 0049 HOST-4", "ADR 0022 owner amendment 2026-12-23", "Per-editor matrix: #3477"]

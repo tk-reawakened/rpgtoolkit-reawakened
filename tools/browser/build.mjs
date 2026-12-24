@@ -6,7 +6,7 @@
 // `apps/`. The bundle list lives in `bundles.mjs`; `dev.mjs` watches the same list (#3744). This build also makes the
 // service workers and manifests, which only a release needs.
 
-import { createHash } from "node:crypto";
+import { createHash, hash } from "node:crypto";
 import { editorCacheVersion } from "./editor-cache-version.mjs";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -165,3 +165,26 @@ await build({
   },
 });
 console.log(`built apps/service-worker.js (version ${version})`);
+
+// Take a separate snapshot before the editor and player update proofs replace their live workers.
+if (process.argv.includes("--staging")) {
+  const releaseFiles = [
+    ...editorShell.map((path) => `tools/browser/editor-web/${path.slice(2)}`),
+    "tools/browser/editor-web/service-worker.js",
+    ...precache.shell.map((path) => path.slice(1)),
+    ...bundled,
+    "apps/service-worker.js",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES",
+  ];
+  const output = join(root, "dist/web-release");
+  const inventory = {};
+  for (const path of releaseFiles.sort()) {
+    const bytes = readFileSync(join(root, path));
+    const target = join(output, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, bytes);
+    inventory[path] = hash("sha256", bytes);
+  }
+  writeFileSync(join(output, "inventory.json"), JSON.stringify(inventory));
+}
