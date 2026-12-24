@@ -51,17 +51,22 @@ test("party actor selection updates linked sprite control without reordering spr
   const actors = createActorsSection();
   const one = addActor(actors, { kind: "party", source: "one.tem", name: "One" });
   const two = addActor(actors, { kind: "party", source: "two.tem", name: "Two" });
-  const section = createSpritesSection();
-  section.players = [
-    { id: "sprite-one", actorId: one.id, index: 0, controlled: true },
-    { id: "sprite-two", actorId: two.id, index: 1, controlled: false },
-  ] as never;
-  section.selectedPlayer = "sprite-one";
+  const section = hydrateSprites({
+    board: board(),
+    players: [
+      { id: "sprite-one", actorId: one.id, kind: "player", source: one.source, x: 48, y: 63, layer: 1, controlled: true },
+      { id: "sprite-two", actorId: two.id, kind: "player", source: two.source, x: 80, y: 63, layer: 1, controlled: false },
+    ],
+  });
   const before = section.players.map((player) => player.id);
   equal(selectActor(section, two.id), true);
   deepEqual(section.players.map((player) => player.id), before);
   equal(section.selectedPlayer, "sprite-two");
   deepEqual(section.players.map((player) => player.controlled), [false, true]);
+  deepEqual(spriteDraws(section).filter((draw) => draw.key === "player").map(({ id, x }) => [id, x]), [
+    ["sprite-one", 48],
+    ["sprite-two", 80],
+  ], "an explicitly deployed follower stays on the board, and selecting it does not relocate it");
   equal(selectActor(section, null), true);
   equal(section.selectedPlayer, null);
   deepEqual(section.players.map((player) => player.controlled), [false, false]);

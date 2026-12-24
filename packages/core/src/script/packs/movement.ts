@@ -278,7 +278,8 @@ function moveEffect(_name: string, args: readonly Arg[]): CommandEffect { return
 
 function stanceResult(view: CommandView, id: string, kind: "player" | "item", stance: string, args: readonly Arg[]): CommandResult {
   const effects: CommandEffect[] = [moveEffect("stance", args)];
-  if (actor(view, id, kind) === null) return { value: null, effects };
+  const target = actor(view, id, kind);
+  if (target === null || (kind === "player" && !target.visible)) return { value: null, effects };
   return {
     value: null,
     effects,
@@ -326,7 +327,18 @@ function pathCommand(name: "playerpath" | "itempath"): BuiltinSpec {
     return movementResult(view, id, kind, points.length, flags, args, true);
   } };
 }
-const PLAYER_LOCATION: BuiltinSpec = { name: "playerlocation", aliases: [], params: [{ name: "handle", optional: false, byRef: false, variadic: false }, { name: "x", optional: false, byRef: true, variadic: false }, { name: "y", optional: false, byRef: true, variadic: false }, { name: "layer", optional: false, byRef: true, variadic: false }], doc: docs("Read where a player is now. Pixel x/y and the one-based layer are written through the references.", "Returns the player's current pixel x,y and one-based layer immediately through by-reference outputs."), call: (view, args) => { const value = actor(view, playerId(view, args[0]?.value as number | string ?? ""), "player"); return { value: value?.x ?? 0, out: [...output(args, 1, value?.x ?? 0), ...output(args, 2, value?.y ?? 0), ...output(args, 3, (value?.layer ?? 0) + 1)] }; } };
+const PLAYER_LOCATION: BuiltinSpec = {
+  name: "playerlocation", aliases: [],
+  params: [{ name: "handle", optional: false, byRef: false, variadic: false }, { name: "x", optional: false, byRef: true, variadic: false }, { name: "y", optional: false, byRef: true, variadic: false }, { name: "layer", optional: false, byRef: true, variadic: false }],
+  doc: docs("Read where a player is now. Pixel x/y and the one-based layer are written through the references.", "Returns the player's current pixel x,y and one-based layer immediately through by-reference outputs."),
+  call: (view, args) => {
+    const player = actor(view, playerId(view, args[0]?.value as number | string ?? ""), "player");
+    const x = player?.visible ? player.x : 0;
+    const y = player?.visible ? player.y : 0;
+    const layer = player?.visible === false ? 0 : (player?.layer ?? 0) + 1;
+    return { value: x, out: [...output(args, 1, x), ...output(args, 2, y), ...output(args, 3, layer)] };
+  },
+};
 const ITEM_LOCATION: BuiltinSpec = { ...PLAYER_LOCATION, name: "itemlocation", doc: docs("Read where an item is now. Pixel x/y and the one-based layer are written through the references.", "Returns the item's current pixel x,y and one-based layer immediately through by-reference outputs.", undefined, ITEM_GROUPS), call: (view, args) => { const value = actor(view, itemId(view, args[0]?.value as number | string ?? ""), "item"); return { value: value?.x ?? 0, out: [...output(args, 1, value?.x ?? 0), ...output(args, 2, value?.y ?? 0), ...output(args, 3, (value?.layer ?? 0) + 1)] }; } };
 const ACTIVE_PLAYER: BuiltinSpec = { name: "activeplayer", aliases: [], params: [{ name: "handle", optional: false, byRef: false, variadic: false }], doc: docs("Choose or read the active player. Selection is stored by stable player handle.", "Resolves the supplied stable player handle and commits the selected actor id through the party owner."), call: (view, args) => {
   const party = view.state?.party;
@@ -846,17 +858,19 @@ export function applySpriteEffect(state: GameState, name: string, args: readonly
     const file = String(args[0] ?? "");
     const character = args[1] as unknown as Character;
     const member = state.actors.actors.find((value) => value.kind === "party" && value.source === file);
-    const board = state.world.board;
-    if (member === undefined || board === null || board === undefined || state.sprites.players.some((value) => value.actorId === member.id)) return member !== undefined;
+    if (member === undefined || state.sprites.players.some((value) => value.actorId === member.id)) return member !== undefined;
+    const board = state.world.board ?? null;
+    const selected = state.party.selected === member.id;
     createInitialPlayer(state.sprites, board, {
       id: `player:${member.id}`,
       actorId: member.id,
       kind: "player",
       source: file,
-      x: board.start?.x ?? 64,
-      y: board.start?.y ?? 64,
-      layer: board.start?.layer ?? 1,
-      controlled: state.party.selected === member.id,
+      x: board?.start?.x ?? 64,
+      y: board?.start?.y ?? 64,
+      layer: board?.start?.layer ?? 1,
+      controlled: selected,
+      visible: selected,
       character,
     });
     return true;
@@ -884,7 +898,7 @@ export function applySpriteEffect(state: GameState, name: string, args: readonly
     return true;
   }
   const actor = playerCommand
-    ? state.sprites.players.find((value) => value.id === id)
+    ? state.sprites.players.find((value) => value.id === id && (value.visible || name === "playerdirection" || name === "playerspeed"))
     : itemCommand
       ? state.sprites.items.find((value) => value.id === id)
       : [...state.sprites.players, ...state.sprites.items].find((value) => value.id === id || String(value.handle) === id);

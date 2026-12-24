@@ -315,6 +315,129 @@ function offBoard(actor: SpriteActor, board: WorldBoard, x: number, y: number): 
 function free(section: SpritesSection, actor: SpriteActor, board: WorldBoard, x: number, y: number): boolean {
   return boardHit(actor, board, x, y) === null && spriteHit(section, actor, x, y) === null && offBoard(actor, board, x, y) === null;
 }
+// Entry runs synchronously. An open polyline can intersect every anchor in a board,
+// without a convex run we can skip. Bound both sparse and geometry-heavy searches.
+const MAX_ENTRY_ANCHORS = 65_536;
+const ENTRY_POINT_BUDGET = 4_194_304;
+function entryProbeLimit(section: SpritesSection, player: SpriteActor, board: WorldBoard): number {
+  let points = 0;
+  for (const vector of board.vectors ?? []) {
+    if (vector.layer === player.layer && vector.type === SOLID) points += vector.points.length;
+  }
+  for (const group of [section.players, section.items]) {
+    for (const sprite of group) {
+      if (sprite.id !== player.id && sprite.visible && sprite.layer === player.layer) points += sprite.collisionBase.points.length;
+    }
+  }
+  return Math.max(1, Math.min(MAX_ENTRY_ANCHORS, Math.floor(ENTRY_POINT_BUDGET / points)));
+}
+
+/**
+ * E-19 (#5398): only an item occupying the arrival base justifies moving the player.
+ * Return a pixel override, never move the blocker or weaken ordinary step collision.
+ */
+export function unblockedEntry(
+  section: SpritesSection, player: SpriteActor, board: WorldBoard, origin: SpritePoint, layer: number, pixelMovement: number,
+): SpritePoint | null {
+  if (section.items.length === 0) return null;
+  const shape = translateBase(player, fixed(origin.x), fixed(origin.y));
+  if (!section.items.some((item) => item.visible && item.layer === layer &&
+    polygonsOverlap(shape, translateBase(item, fixed(item.x), fixed(item.y))))) return null;
+
+  const actor = player.layer === layer ? player : { ...player, layer };
+  const step = pixelMovement === 0 ? STEP_TILE : STEP_PIXEL;
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const point of actor.collisionBase.points) {
+    left = Math.min(left, point.x);
+    top = Math.min(top, point.y);
+    right = Math.max(right, point.x);
+    bottom = Math.max(bottom, point.y);
+  }
+  const minX = -left;
+  const minY = -top;
+  const maxX = board.width - right;
+  const maxY = board.height - bottom;
+  if (minX > maxX || minY > maxY) return null;
+  const canWalk = (x: number, y: number, dx: number, dy: number): boolean => {
+    const endX = fixed(x + dx * step);
+    const endY = fixed(y + dy * step);
+    let walker = actor;
+    // Tile input preflights the destination on the current layer before every advance (R-63).
+    // Only a stair can change that result during this read-only probe.
+    if (!free(section, walker, board, endX, endY)) return false;
+    for (let distance = ADVANCE / FP; distance < step; distance += ADVANCE / FP) {
+      const nextX = fixed(x + dx * distance);
+      const nextY = fixed(y + dy * distance);
+      if (!free(section, walker, board, nextX, nextY)) return false;
+      const stair = stairAt(board, walker.layer, translateBase(walker, nextX, nextY));
+      if (stair !== undefined && stair.attributes !== walker.layer) {
+        walker = { ...walker, layer: stair.attributes };
+        if (!free(section, walker, board, endX, endY)) return false;
+      }
+    }
+    return true;
+  };
+  const xDistance = origin.x < minX ? minX - origin.x : origin.x > maxX ? origin.x - maxX : 0;
+  const yDistance = origin.y < minY ? minY - origin.y : origin.y > maxY ? origin.y - maxY : 0;
+  const minRadius = Math.max(1, Math.ceil(xDistance / step) + Math.ceil(yDistance / step));
+  const maxXDistance = Math.max(Math.abs(minX - origin.x), Math.abs(maxX - origin.x));
+  const maxYDistance = Math.max(Math.abs(minY - origin.y), Math.abs(maxY - origin.y));
+  const limit = Math.ceil(maxXDistance / step) + Math.ceil(maxYDistance / step);
+  let first: SpritePoint | null = null;
+  let remaining = entryProbeLimit(section, actor, board);
+  // Walk each diamond clockwise from north, visiting only anchors whose collision bases fit the board.
+  for (let radius = minRadius; radius <= limit; radius += 1) {
+    for (let side = 0; side < 4; side += 1) {
+      const startX = origin.x + (side === 1 ? radius * step : side === 3 ? -radius * step : 0);
+      const startY = origin.y + (side === 0 ? -radius * step : side === 2 ? radius * step : 0);
+      const dx = side === 0 || side === 3 ? step : -step;
+      const dy = side < 2 ? step : -step;
+      let low = 0;
+      let high = radius - 1;
+      const minXIndex = (minX - startX) / dx;
+      const maxXIndex = (maxX - startX) / dx;
+      const minYIndex = (minY - startY) / dy;
+      const maxYIndex = (maxY - startY) / dy;
+      low = Math.max(low, Math.ceil(Math.min(minXIndex, maxXIndex)), Math.ceil(Math.min(minYIndex, maxYIndex)));
+      high = Math.min(high, Math.floor(Math.max(minXIndex, maxXIndex)), Math.floor(Math.max(minYIndex, maxYIndex)));
+      for (let i = low; i <= high; i += 1) {
+        if (remaining === 0) return first;
+        remaining -= 1;
+        const x = startX + dx * i;
+        const y = startY + dy * i;
+        const solid = boardHit(actor, board, fixed(x), fixed(y));
+        if (solid !== null && solid.closed === 0) continue;
+        const sprite = solid === null ? spriteHit(section, actor, fixed(x), fixed(y)) : null;
+        if (solid !== null || sprite !== null) {
+          // For a closed base, each separating-axis test is an interval in the side index.
+          // Their intersection is one interval too. Skip its entire blocked prefix, even
+          // on a huge solid board. Open polylines above have no such guarantee.
+          if (i === high) continue;
+          const obstacle = sprite !== null
+            ? translateBase(sprite, fixed(sprite.x), fixed(sprite.y)) : vectorPoints(solid!);
+          const overlaps = (index: number): boolean => polygonsOverlap(
+            translateBase(actor, fixed(startX + dx * index), fixed(startY + dy * index)), obstacle,
+          );
+          if (overlaps(high)) break;
+          let clear = high;
+          while (clear - i > 1) {
+            const mid = Math.floor((i + clear) / 2);
+            if (overlaps(mid)) i = mid;
+            else clear = mid;
+          }
+          continue;
+        }
+        if (canWalk(x, y, 0, -1) || canWalk(x, y, 1, 0) || canWalk(x, y, 0, 1) || canWalk(x, y, -1, 0)) return { x, y };
+        first ??= { x, y };
+      }
+    }
+  }
+  return first;
+}
+
 /** E-138: only the input-selected player is compared with the board's extent. */
 function isSelectedPlayer(actor: SpriteActor): boolean {
   return actor.kind === "player" && actor.controlled === true;
@@ -414,18 +537,19 @@ function resolveCollision(section: SpritesSection, actor: SpriteActor, blocker: 
   replaceActor(section, { ...frozen, state: "frozen", frozenUntil: tick + FREEZE_TICKS, movement: { ...cloneMovement(frozen.movement), active: null, waitTicks: 0 } });
   event(tick, "sprite-collision", { actor: actor.id, winner: winner.id, loser: loser.id, blocker: blocker.id }, sink);
 }
+function stairAt(board: WorldBoard, layer: number, shape: readonly [number, number][]): WorldVector | undefined {
+  for (const vector of board.vectors ?? []) {
+    if (vector.layer === layer && vector.type === STAIRS && shapeHitsVector(shape, vector)) return vector;
+  }
+  return undefined;
+}
 function applyPosition(actor: SpriteActor, x: number, y: number, facing: Facing | null, board: WorldBoard, tick: number, sink?: (event: MovementEvent) => void): SpriteActor {
   const nextX = px(x);
   const nextY = px(y);
-  let nextLayer = actor.layer;
   const shape = translateBase(actor, x, y);
-  for (const vector of board.vectors ?? []) {
-    if (vector.layer === actor.layer && vector.type === STAIRS && shapeHitsVector(shape, vector)) {
-      nextLayer = vector.attributes;
-      if (nextLayer !== actor.layer) event(tick, "layer-change", { actor: actor.id, from: actor.layer, to: nextLayer, vector: vector.handle }, sink);
-      break;
-    }
-  }
+  const stair = stairAt(board, actor.layer, shape);
+  const nextLayer = stair?.attributes ?? actor.layer;
+  if (stair !== undefined && nextLayer !== actor.layer) event(tick, "layer-change", { actor: actor.id, from: actor.layer, to: nextLayer, vector: stair.handle }, sink);
   const under = (board.vectors ?? []).filter((vector) => vector.layer === nextLayer && vector.type === UNDER && shapeHitsVector(shape, vector)).map((vector) => vector.handle);
   for (const id of under) if (!actor.movement.under.includes(id)) event(tick, "under-enter", { actor: actor.id, vector: id }, sink);
   for (const id of actor.movement.under) if (!under.includes(id)) event(tick, "under-leave", { actor: actor.id, vector: id }, sink);

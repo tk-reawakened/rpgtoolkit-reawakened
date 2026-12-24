@@ -98,6 +98,8 @@ export type GameSession = {
   globals(): Readonly<Record<string, unknown>>;
   /** Every text the current frame draws, in draw order (the message window, labels, menus). */
   drawnText(): readonly string[];
+  /** Visible picture blits in the current draw list, including repeated uses of the same asset. */
+  drawnPictures(): readonly AssetKey[];
   /** The screen the player sees now. */
   screen(): DecodedTexture;
   /**
@@ -267,6 +269,8 @@ export async function startGameSession(options: GameSessionOptions): Promise<Gam
     menuScreens: () => state().menu.screens.length,
     globals: () => state().vm.globals as Readonly<Record<string, unknown>>,
     drawnText: () => engine.drawList(0, INCLUDE).commands.flatMap((command) => (command.kind === "text" ? [command.text] : [])),
+    drawnPictures: () => engine.drawList(0, INCLUDE).commands.flatMap((command) =>
+      command.kind === "blit" && "asset" in command.source ? [command.source.asset] : []),
     screen: () => {
       for (let rev = 0; rev < 4096; rev += 1) {
         const surface = engine.surfacePixels(0 as SurfaceId, rev);

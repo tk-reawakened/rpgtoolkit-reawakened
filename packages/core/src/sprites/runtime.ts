@@ -125,6 +125,22 @@ export function createInitialPlayer(
   return player;
 }
 
+function playerAtRest(player: SpriteActor, point: SpritePoint, layer: number): SpriteActor {
+  const placed = {
+    ...player,
+    x: point.x,
+    y: point.y,
+    layer,
+    state: "waiting" as const,
+    prev: null,
+    frozenUntil: null,
+    queue: { moves: [], waypoint: null },
+    movement: createSpriteMovement(),
+  };
+  delete placed.advanced;
+  return placed;
+}
+
 /** Place the selected player at rest, preserving its actor identity. */
 export function placeSelectedPlayer(
   section: SpritesSection,
@@ -137,21 +153,8 @@ export function placeSelectedPlayer(
 ): boolean {
   const index = section.players.findIndex((player) => player.id === section.selectedPlayer);
   if (index < 0) return false;
-  const player = section.players[index]!;
   const point = unit === "pixel" ? { x, y } : tileToPixel(layout, sizeX, x, y);
-  section.players = section.players.map((actor, current) => current === index
-    ? {
-      ...actor,
-      x: point.x,
-      y: point.y,
-      layer,
-      state: "waiting",
-      prev: null,
-      frozenUntil: null,
-      queue: { moves: [], waypoint: null },
-      movement: createSpriteMovement(),
-    }
-    : actor);
+  section.players[index] = playerAtRest(section.players[index]!, point, layer);
   return true;
 }
 
@@ -174,23 +177,49 @@ export function removeItem(section: SpritesSection, id: string | number, vm?: Vm
   return setItemVisible(section, id, false, vm, null, cleanup);
 }
 
+function changeSelectedPlayer(section: SpritesSection, selected: SpriteActor | null): void {
+  const previousId = section.selectedPlayer;
+  const deploy = selected?.visible === false;
+  const origin = deploy ? section.players.find((player) => player.id === previousId) ?? selected : null;
+  section.selectedPlayer = selected?.id ?? null;
+  section.players = section.players.map((player) => {
+    if (player === selected) {
+      // A reserve takes the leader's place. Already deployed players keep their own position.
+      if (origin !== null) {
+        return playerAtRest({ ...player, visible: true, controlled: true }, origin, origin.layer);
+      }
+      return player.controlled ? player : { ...player, controlled: true };
+    }
+    if (player.id === previousId && (deploy || selected === null)) {
+      // Neither movement nor animation advances a hidden actor. Release waits on both.
+      const visual = player.visual.stance === null ? player.visual : {
+        ...player.visual, stance: null, stanceHeld: false, stanceComplete: false,
+        animation: null, file: null, frame: 0, frameTicks: 0,
+      };
+      return { ...playerAtRest(player, player, player.layer), visual, visible: false, controlled: false, state: "hidden" };
+    }
+    return player.controlled ? { ...player, controlled: false } : player;
+  });
+}
+
 /** Select a player by stable id; no roster data is copied into the sprites section. */
 export function selectPlayer(section: SpritesSection, id: string): boolean {
-  if (!section.players.some((player) => player.id === id)) return false;
-  section.selectedPlayer = id;
-  section.players = section.players.map((player) => ({ ...player, controlled: player.id === id }));
+  const player = section.players.find((candidate) => candidate.id === id);
+  if (player === undefined) return false;
+  changeSelectedPlayer(section, player);
   return true;
 }
 
 /** Select the sprite linked to a stable party actor id without changing sprite order. */
 export function selectActor(section: SpritesSection, actorId: ActorId | null): boolean {
   if (actorId === null) {
-    section.selectedPlayer = null;
-    section.players = section.players.map((player) => ({ ...player, controlled: false }));
+    changeSelectedPlayer(section, null);
     return true;
   }
   const player = section.players.find((candidate) => candidate.actorId === actorId);
-  return player === undefined ? false : selectPlayer(section, player.id);
+  if (player === undefined) return false;
+  changeSelectedPlayer(section, player);
+  return true;
 }
 /** Replace only the selected actor's sprite presentation while preserving its identity and runtime position. */
 export function changePlayerGraphics(section: SpritesSection, board: WorldBoard, actorId: ActorId, file: string, character: Character): boolean {
@@ -327,7 +356,7 @@ function drawFor(actor: SpriteActor, drawId: number, frameSource?: SpriteFrameSo
 /** Build SpriteDraw data in stable player-before-item category order. */
 export function spriteDraws(section: SpritesSection, frameSource?: SpriteFrameSource, tick?: number): SpriteDraw[] {
   const playerCount = section.players.length;
-  const players = section.players.map((actor) => drawFor(actor, actor.index, frameSource, tick));
+  const players = section.players.filter((actor) => actor.visible).map((actor) => drawFor(actor, actor.index, frameSource, tick));
   const items = section.items.filter((item) => item.visible).map((actor) => drawFor(actor, playerCount + actor.index, frameSource, tick));
   return [...players, ...items];
 }
