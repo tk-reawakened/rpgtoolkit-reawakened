@@ -150,6 +150,56 @@ test("a value with an error stays in its field, marked and explained, and never 
   equal(s.doc.getSnapshot().settings.gameSpeed, -3);
 });
 
+test("text the file cannot store can be discarded, in a field and in a list (#5013)", async () => {
+  const s = await shown();
+  const discards = (): readonly HTMLButtonElement[] => [...s.el.querySelectorAll("button")].filter((node) => node.textContent === "Discard unapplied text");
+  const speed = field(s.el, "Game speed (−4 to +4)");
+  const stored = speed.value;
+  equal(discards().length, 0);
+  await enter(speed, "9");
+  equal(discards().length, 1);
+  equal(document.getElementById(discards()[0]!.getAttribute("aria-describedby") ?? "")?.classList.contains("tkr-settings-issues"), true, "the button is described by its field's reason");
+  await click(discards()[0]!);
+  equal(speed.value, stored);
+  equal(speed.getAttribute("aria-invalid"), null);
+  equal(document.activeElement?.id, speed.id);
+  equal(discards().length, 0);
+
+  const skill = field(s.el, "Skill level 1");
+  const level = skill.value;
+  await enter(skill, "1.5");
+  equal(discards().length, 1);
+  await click(discards()[0]!);
+  equal(field(s.el, "Skill level 1").value, level);
+  equal(document.activeElement?.closest("fieldset")?.querySelector("legend")?.textContent, "Enemy pool", "the keyboard stays in the list");
+  equal(s.doc.getSnapshot().edits.length, 0, "discarding is not an edit");
+});
+
+test("Save takes text still being typed, and refuses text the file cannot store until it is discarded (#5013)", async () => {
+  const s = await shown();
+  const save = button(s.el, "Save");
+  equal(save.disabled, true, "there is nothing to save");
+  await type(field(s.el, "Initial board"), "forest.brd");
+  equal(save.disabled, false, "typed text can be saved without leaving its field");
+  await click(save);
+  equal(s.doc.getSnapshot().settings.initBoard, "forest.brd");
+  equal(s.doc.getSnapshot().dirty, false);
+  const written = s.host.bytesOf(PATH);
+  ok(Buffer.from(written!).includes("forest.brd"));
+
+  await choose(field(s.el, "Full screen"), true);
+  await enter(field(s.el, "Game speed (−4 to +4)"), "9");
+  await click(save);
+  const alerts = (): readonly (string | null)[] => [...s.el.querySelectorAll('[role="alert"]')].map((node) => node.textContent);
+  deepEqual(alerts(), ["Not saved: a game setting holds a value this file cannot store; correct it or discard it"]);
+  deepEqual(s.host.bytesOf(PATH), written, "nothing is written");
+  equal(s.doc.getSnapshot().dirty, true);
+  await click(button(s.el, "Discard unapplied text"));
+  deepEqual(alerts(), [], "the reason goes with the text");
+  await click(save);
+  equal(s.doc.getSnapshot().dirty, false);
+});
+
 test("movement keys are captured as physical keys, conflicts are warned about, and Unbind clears a direction", async () => {
   const s = await shown();
   const east = field(s.el, "East");

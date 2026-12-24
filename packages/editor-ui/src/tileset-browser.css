@@ -4758,6 +4758,9 @@ fieldset.tkr-web-project-controls {
   color: var(--tkr-fg-primary);
 }
 
+/* A field's column stretches its controls; this one is as wide as its words. */
+.tkr-discard-text { align-self: start; }
+
 .tkr-settings-owner {
   margin: 0;
   font-size: 0.6875rem;

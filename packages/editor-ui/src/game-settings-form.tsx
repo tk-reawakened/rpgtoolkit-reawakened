@@ -5,7 +5,6 @@ import {
   type GameSettingsWorkspaceCommandContext,
   changedSettings,
   defineCommands,
-  createEditTracker,
   DEBUG_DRAWING_BITS,
   DEFAULT_CURSOR,
   ENEMY_SLOTS,
@@ -20,7 +19,6 @@ import {
   settingsErrors,
   settingStored,
   settingsWarnings,
-  type ApplyResult,
   type MainDocumentSnapshot,
   type MainSettingKey,
   type MainSettings,
@@ -33,6 +31,7 @@ import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { DiscardText, useFieldDrafts } from "./field-drafts.tsx";
 import { HelpTip } from "./help-tip.tsx";
 import type { ViewDocument } from "./mount.ts";
 
@@ -66,6 +65,8 @@ export interface GameSettingsFormProps {
   readonly onEdited: (event: DocumentEdited) => void;
   /** Told the open section, so the view's document header can name it in its trail. */
   readonly onSection?: (label: string) => void;
+  /** Told whether a field holds text the document does not, so Save can take it or refuse it. */
+  readonly onDrafting?: (drafting: boolean) => void;
 }
 
 type Colour = MainSettings["pathColor"];
@@ -92,40 +93,54 @@ function shown(key: MainSettingKey, value: MainSettings[MainSettingKey]): string
  * shown (UX review 2026-12, F30); a setting this file's version does not store is disabled and says which value the
  * game uses instead.
  */
-export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, onEdited, onSection }: GameSettingsFormProps) {
-  const [staged, setStaged] = useState<MainSettingsChanges>({});
-  const applying = useRef(false);
-  const commitAgain = useRef(false);
-  const [refusal, setRefusal] = useState<{ readonly message: string; readonly key: number } | null>(null);
+export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, onEdited, onSection, onDrafting }: GameSettingsFormProps) {
   const [opened, setOpened] = useState<Readonly<Record<"extKeys" | "enemies" | "commandPlugins", readonly number[]>>>({ extKeys: [], enemies: [], commandPlugins: [] });
   const [packageDraft, setPackageDraft] = useState("");
   const [added, setAdded] = useState<string | null>(null);
   const [cursorImage, setCursorImage] = useState(false);
   const [keyProblem, setKeyProblem] = useState<string | null>(null);
-  const submitted = useRef(createEditTracker());
-  const stagedRef = useRef(staged);
-  stagedRef.current = staged;
-  const currentRef = useRef(snapshot.settings);
-  currentRef.current = snapshot.settings;
-  useLayoutEffect(() => pendingEdits.register({
-    busy: () => submitted.current.busy(),
-    holdsDraft: () => Object.keys(changedSettings(stagedRef.current, currentRef.current)).length > 0,
-    // Only a value with an error is still staged once idle has committed the rest.
-    refusal: (reason) => {
-      if (Object.keys(changedSettings(stagedRef.current, currentRef.current)).length === 0) return null;
-      if (reason === "explicit") return "a game setting holds a value this file cannot store; correct it or undo it";
-      if (reason === "guard") return "a game setting holds a value that is not part of the document yet; correct it or undo it";
-      if (reason === "package-preflight") return "a game setting has an error. Fix it or undo the change before packaging";
+  const minor = snapshot.minor;
+  const current = snapshot.settings;
+  // Read when a draft is judged, which can be after this render: a host's save runs outside one.
+  const stored = useRef({ settings: current, minor });
+  stored.current = { settings: current, minor };
+  const fields = useFieldDrafts<MainSettings>({
+    pendingEdits,
+    readOnly,
+    changed: (drafts) => changedSettings(drafts, stored.current.settings),
+    storable: (changed) => {
+      const wrongIn = (values: MainSettingsChanges): ReadonlySet<MainSettingKey> =>
+        new Set(settingsErrors(values, stored.current.settings, stored.current.minor).map((issue) => issue.key));
+      let ready: MainSettingsChanges = changed;
+      // Leaving one value out can make another wrong, so judge what is left again.
+      for (let pass = 0; pass < 3; pass += 1) {
+        const wrong = wrongIn(ready);
+        if (wrong.size === 0) return ready;
+        ready = Object.fromEntries(Object.entries(ready).filter(([key]) => !wrong.has(key as MainSettingKey))) as MainSettingsChanges;
+      }
+      return wrongIn(ready).size === 0 ? ready : {};
+    },
+    send: async (changes) => {
+      const result = await doc.apply({ type: "apply-settings", changes });
+      if (!result.ok) return result.rejection.message;
+      const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
+      onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Change game settings" });
       return null;
     },
-    idle: async (reason) => {
-      // A typed value still in its field (Ctrl+S keeps focus) goes in before a save, autosave, save guard or package
-      // check reads the document. A query or a revert does not commit: text being typed stays a draft until it is left.
-      if (reason === "explicit" || reason === "autosave" || reason === "guard" || reason === "package-preflight") commitRef.current();
-      await submitted.current.idle(reason);
-      if (reason === "revert") cancel();
+    refusals: {
+      explicit: "a game setting holds a value this file cannot store; correct it or discard it",
+      guard: "a game setting holds a value that is not part of the document yet; correct it or discard it",
+      "package-preflight": "a game setting has an error. Fix it or discard it before packaging",
     },
-  }), [pendingEdits]);
+    reverted: () => {
+      setOpened({ extKeys: [], enemies: [], commandPlugins: [] });
+      setAdded(null);
+      setPackageDraft("");
+      setCursorImage(false);
+      setKeyProblem(null);
+    },
+  });
+  const { stage, refusal } = fields;
 
   // Sections, as in the character editor: one shown at a time; every field stays mounted so staged edits survive.
   const [section, setSection] = useState<SettingsCategory>(DEFAULT_GAME_SETTINGS_SECTION);
@@ -156,89 +171,21 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     else tablist.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
   };
 
-  const minor = snapshot.minor;
-  const currentMinor = useRef(minor);
-  currentMinor.current = minor;
-  const typingIn = useRef<EventTarget | null>(null);
-  const current = snapshot.settings;
-  const pending = changedSettings(staged, current);
+  const pending = changedSettings(fields.drafts, current);
+  const drafting = Object.keys(pending).length > 0;
+  useLayoutEffect(() => { onDrafting?.(drafting); }, [drafting, onDrafting]);
   const merged = { ...current, ...pending } as MainSettings;
   const issues: SettingIssue[] = [...settingsErrors(pending, current, minor), ...settingsWarnings(merged, minor)];
 
-  const stage = <Key extends MainSettingKey>(key: Key, value: MainSettings[Key]): void => {
-    const next = { ...stagedRef.current, [key]: value };
-    stagedRef.current = next;
-    setStaged(next);
-  };
   const fieldId = (key: string): string => `${ids}-${key}`;
   const disabled = (key: MainSettingKey): boolean => readOnly || !settingStored(key, minor);
 
-  /**
-   * Sends every staged value that has no error to the document as one command; a value with an error stays staged in
-   * its field. Runs when a field is left or a choice is made, and before a save. One commit runs at a time; a change
-   * made while one runs is committed after it.
-   */
-  const commit = (): void => {
-    if (readOnly) return;
-    if (applying.current) { commitAgain.current = true; return; }
-    const minorNow = currentMinor.current;
-    let ready = changedSettings(stagedRef.current, currentRef.current);
-    for (let pass = 0; pass < 3; pass += 1) {
-      const wrong = new Set(settingsErrors(ready, currentRef.current, minorNow).map((issue) => issue.key));
-      if (wrong.size === 0) break;
-      ready = Object.fromEntries(Object.entries(ready).filter(([key]) => !wrong.has(key as MainSettingKey))) as MainSettingsChanges;
-    }
-    if (settingsErrors(ready, currentRef.current, minorNow).length > 0 || Object.keys(ready).length === 0) return;
-    const sent = ready;
-    const command = { type: "apply-settings" as const, changes: sent };
-    const finishApply = submitted.current.begin();
-    applying.current = true;
-    const finish = (result: ApplyResult): void => {
-      if (!result.ok) {
-        setRefusal({ message: result.rejection.message, key: (refusal?.key ?? 0) + 1 });
-        return;
-      }
-      setRefusal(null);
-      // Drop only what went in unchanged; a field edited again while this ran keeps its newer draft.
-      const next = Object.fromEntries(Object.entries(stagedRef.current).filter(([key, value]) => !(key in sent) || sent[key as MainSettingKey] !== value)) as MainSettingsChanges;
-      stagedRef.current = next;
-      setStaged(next);
-      const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
-      onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Change game settings" });
-    };
-    void Promise.resolve()
-      .then(() => doc.apply(command))
-      .then(finish)
-      .catch((error: unknown) => setRefusal({ message: error instanceof Error ? error.message : String(error), key: (refusal?.key ?? 0) + 1 }))
-      .finally(() => {
-        finishApply();
-        applying.current = false;
-        if (commitAgain.current) { commitAgain.current = false; commit(); }
-      });
-  };
-
-  const commitRef = useRef(commit);
-  commitRef.current = commit;
-
-  // A choice commits at once; a value typed into a setting's text box waits until the box is left (its change event).
-  // The box being typed in is the target of the last input event; a button that stages a value (Add package) clears
-  // it, because some browsers leave focus in the text box beside a clicked button.
-  useLayoutEffect(() => {
-    if (Object.keys(staged).length === 0) return;
-    if (typingIn.current !== null && typingIn.current === document.activeElement) return;
-    typingIn.current = null;
-    commit();
-  }, [staged]);
-
-  const cancel = (): void => {
-    stagedRef.current = {};
-    setStaged({});
-    setOpened({ extKeys: [], enemies: [], commandPlugins: [] });
-    setRefusal(null);
-    setAdded(null);
-    setPackageDraft("");
-    setCursorImage(false);
-    setKeyProblem(null);
+  /** Discard a setting's text. Its button goes with the text, so the keyboard moves to the setting's first control. */
+  const discard = (keys: readonly MainSettingKey[]): void => {
+    const key = keys[0]!;
+    fields.discard(keys, () => {
+      (document.getElementById(fieldId(key)) ?? document.getElementById(fieldId(`${key}-list`))?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)"))?.focus();
+    });
   };
 
   /**
@@ -270,6 +217,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
               ))}
             </ul>
           )}
+          {key in pending && own.some((issue) => issue.severity === "error") ? <DiscardText disabled={readOnly} describedBy={issueId} discard={() => discard([key])} /> : null}
         </>
       ),
     };
@@ -391,7 +339,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     const codes = merged.movementScanCodes;
     const setSlot = (slot: number, code: number): void => stage("movementScanCodes", codes.map((was, index) => (index === slot ? code : was)));
     return (
-      <fieldset class="tkr-settings-keys" key="movementScanCodes" aria-describedby={info.describedBy}>
+      <fieldset class="tkr-settings-keys" key="movementScanCodes" id={fieldId("movementScanCodes-list")} aria-describedby={info.describedBy}>
         <legend>{MAIN_SETTINGS.movementScanCodes.label}</legend>
         <div class="tkr-help-line">
           <p class="tkr-settings-hint">Select box · Press key</p>
@@ -451,7 +399,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     const update = (slot: number, row: MainSettings["extKeys"][number]): void => stage("extKeys", rows.map((was, index) => (index === slot ? row : was)));
     const off = disabled("extKeys");
     return (
-      <fieldset class="tkr-settings-list" key="extKeys" aria-describedby={info.describedBy}>
+      <fieldset class="tkr-settings-list" key="extKeys" id={fieldId("extKeys-list")} aria-describedby={info.describedBy}>
         <legend>{MAIN_SETTINGS.extKeys.label}</legend>
         {shownSlots("extKeys", (slot) => !empty(slot), rows.length).map((slot) => {
           const row = rows[slot]!;
@@ -463,11 +411,11 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
               <label for={fieldId(`ext-${slot}-program`)}>Program {slot + 1}</label>
               <input id={fieldId(`ext-${slot}-program`)} type="text" value={row.program} disabled={off}
                 onInput={(event) => update(slot, { ...row, program: event.currentTarget.value })} />
-              <SettingsAction command="gameSettings.removeRunTimeKey" disabled={off} run={() => update(slot, { asciiKey: 0, program: "" })} description="Remove this run-time key from the staged settings. Nothing is written until Apply and Save.">Remove key {slot + 1}</SettingsAction>
+              <SettingsAction command="gameSettings.removeRunTimeKey" disabled={off} run={() => update(slot, { asciiKey: 0, program: "" })} description="Remove this run-time key from the game settings. Nothing is written until Save.">Remove key {slot + 1}</SettingsAction>
             </div>
           );
         })}
-        <SettingsAction command="gameSettings.addRunTimeKey" disabled={off} run={() => addSlot("extKeys", rows, EXT_KEY_SLOTS, empty, { asciiKey: 0, program: "" })} description="Open one more run-time key slot in the staged settings. Nothing is written until Apply and Save.">Add run-time key</SettingsAction>
+        <SettingsAction command="gameSettings.addRunTimeKey" disabled={off} run={() => addSlot("extKeys", rows, EXT_KEY_SLOTS, empty, { asciiKey: 0, program: "" })} description="Open one more run-time key slot in the game settings. Nothing is written until Save.">Add run-time key</SettingsAction>
         {info.node}
       </fieldset>
     );
@@ -480,7 +428,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     const update = (slot: number, row: MainSettings["enemies"][number]): void => stage("enemies", rows.map((was, index) => (index === slot ? row : was)));
     const off = disabled("enemies");
     return (
-      <fieldset class="tkr-settings-list" key="enemies" aria-describedby={info.describedBy}>
+      <fieldset class="tkr-settings-list" key="enemies" id={fieldId("enemies-list")} aria-describedby={info.describedBy}>
         <legend>{MAIN_SETTINGS.enemies.label}</legend>
         {shownSlots("enemies", (slot) => !empty(slot), rows.length).map((slot) => {
           const row = rows[slot]!;
@@ -492,11 +440,11 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
               <label for={fieldId(`enemy-${slot}-skill`)}>Skill level {slot + 1}</label>
               <input id={fieldId(`enemy-${slot}-skill`)} type="number" step={1} value={Number.isNaN(row.skillLevel) ? "" : String(row.skillLevel)} disabled={off}
                 onInput={(event) => update(slot, { ...row, skillLevel: event.currentTarget.value.trim() === "" ? Number.NaN : Number(event.currentTarget.value) })} />
-              <SettingsAction command="gameSettings.removeEnemy" disabled={off} run={() => update(slot, { enemyFile: "", skillLevel: 0 })} description="Remove this enemy slot from the staged settings. Nothing is written until Apply and Save.">Remove enemy {slot + 1}</SettingsAction>
+              <SettingsAction command="gameSettings.removeEnemy" disabled={off} run={() => update(slot, { enemyFile: "", skillLevel: 0 })} description="Remove this enemy slot from the game settings. Nothing is written until Save.">Remove enemy {slot + 1}</SettingsAction>
             </div>
           );
         })}
-        <SettingsAction command="gameSettings.addEnemy" disabled={off} run={() => addSlot("enemies", rows, ENEMY_SLOTS, empty, { enemyFile: "", skillLevel: 0 })} description="Open one more enemy slot in the staged settings. Nothing is written until Apply and Save.">Add enemy</SettingsAction>
+        <SettingsAction command="gameSettings.addEnemy" disabled={off} run={() => addSlot("enemies", rows, ENEMY_SLOTS, empty, { enemyFile: "", skillLevel: 0 })} description="Open one more enemy slot in the game settings. Nothing is written until Save.">Add enemy</SettingsAction>
         {info.node}
       </fieldset>
     );
@@ -509,16 +457,16 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     const update = (slot: number, name: string): void => stage("commandPlugins", rows.map((was, index) => (index === slot ? name : was)));
     const off = disabled("commandPlugins");
     return (
-      <fieldset class="tkr-settings-list" key="commandPlugins" aria-describedby={info.describedBy}>
+      <fieldset class="tkr-settings-list" key="commandPlugins" id={fieldId("commandPlugins-list")} aria-describedby={info.describedBy}>
         <legend>{MAIN_SETTINGS.commandPlugins.label}</legend>
         {shownSlots("commandPlugins", (slot) => !empty(slot), rows.length).map((slot) => (
           <div class="tkr-settings-row" key={slot}>
             <label for={fieldId(`plugin-${slot}`)}>Command plugin {slot + 1}</label>
             <input id={fieldId(`plugin-${slot}`)} type="text" value={rows[slot]} disabled={off} onInput={(event) => update(slot, event.currentTarget.value)} />
-            <SettingsAction command="gameSettings.removeCommandPlugin" disabled={off} run={() => update(slot, "")} description="Remove this command plugin from the staged settings. Nothing is written until Apply and Save.">Remove command plugin {slot + 1}</SettingsAction>
+            <SettingsAction command="gameSettings.removeCommandPlugin" disabled={off} run={() => update(slot, "")} description="Remove this command plugin from the game settings. Nothing is written until Save.">Remove command plugin {slot + 1}</SettingsAction>
           </div>
         ))}
-        <SettingsAction command="gameSettings.addCommandPlugin" disabled={off} run={() => addSlot("commandPlugins", rows, Number.MAX_SAFE_INTEGER, empty, "")} description="Open one more command plugin slot in the staged settings. Nothing is written until Apply and Save.">Add command plugin</SettingsAction>
+        <SettingsAction command="gameSettings.addCommandPlugin" disabled={off} run={() => addSlot("commandPlugins", rows, Number.MAX_SAFE_INTEGER, empty, "")} description="Open one more command plugin slot in the game settings. Nothing is written until Save.">Add command plugin</SettingsAction>
         {info.node}
       </fieldset>
     );
@@ -531,7 +479,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     const add = (): void => {
       const name = packageDraft.trim();
       if (name === "") return;
-      typingIn.current = null;
+      fields.choose();
       stage("packages", [...names, name]);
       setPackageDraft("");
       const description = KNOWN_PACKAGES[name.replace(/[A-Z]/g, (letter) => letter.toLowerCase())];
@@ -540,20 +488,20 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
         : `Added "${name}": ${description}`);
     };
     return (
-      <fieldset class="tkr-settings-list" key="packages" aria-describedby={info.describedBy}>
+      <fieldset class="tkr-settings-list" key="packages" id={fieldId("packages-list")} aria-describedby={info.describedBy}>
         <legend>{MAIN_SETTINGS.packages.label}</legend>
         <ol class="tkr-settings-packages">
           {names.map((name, index) => (
             <li key={`${index}-${name}`}>
               <span>{name}</span>
-              <SettingsAction command="gameSettings.removePackage" disabled={off} run={() => stage("packages", names.filter((_name, at) => at !== index))} description="Remove this package from the staged settings. Nothing is written until Apply and Save.">Remove package {name}</SettingsAction>
+              <SettingsAction command="gameSettings.removePackage" disabled={off} run={() => stage("packages", names.filter((_name, at) => at !== index))} description="Remove this package from the game settings. Nothing is written until Save.">Remove package {name}</SettingsAction>
             </li>
           ))}
         </ol>
         <label for={fieldId("package-new")}>Package to add</label>
         <input id={fieldId("package-new")} type="text" value={packageDraft} disabled={off} onInput={(event) => setPackageDraft(event.currentTarget.value)}
           onKeyDown={(event) => { if (event.key === "Enter") add(); }} />
-        <SettingsAction command="gameSettings.addPackage" disabled={off || packageDraft.trim() === ""} run={add} description="Add the typed package name to the staged settings. Nothing is written until Apply and Save.">Add package</SettingsAction>
+        <SettingsAction command="gameSettings.addPackage" disabled={off || packageDraft.trim() === ""} run={add} description="Add the typed package name to the game settings. Nothing is written until Save.">Add package</SettingsAction>
         {added === null ? null : <p class="tkr-settings-added" role="status">{added}</p>}
         {info.node}
       </fieldset>
@@ -640,10 +588,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
       class="tkr-settings-form"
       role="group"
       aria-label="All game settings"
-      // Capture phase: a browser runs the re-render (and its commit check) between the field's listener and a bubbling
-      // one, so the mark must be set before the field stages its value.
-      onInputCapture={(event) => { typingIn.current = event.target; }}
-      onChange={() => { typingIn.current = null; commit(); }}
+      {...fields.events}
     >
       {snapshot.notes.length === 0 ? null : (
         <details class="tkr-settings-notes">
@@ -701,7 +646,8 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
       </CommandScope>
       {refusal === null ? null : (
         <p key={refusal.key} class="tkr-settings-error" role="alert">
-          The change was not saved: {refusal.message}
+          The change was not saved: {refusal.message}{" "}
+          <DiscardText disabled={readOnly} discard={() => discard(refusal.fields)} />
         </p>
       )}
     </div>

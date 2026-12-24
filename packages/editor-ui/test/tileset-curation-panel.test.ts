@@ -278,7 +278,7 @@ test("draft commands use the real session and cancellation preserves source byte
   try {
     ok(!button(view.root, "Blank").disabled, button(view.root, "Blank").title);
     await click(view, "Blank");
-    ok(!button(view.root, "Undo").disabled, "Blank should create a real model-backed draft operation.");
+    ok(!button(view.root, "Undo curation").disabled, "Blank should create a real model-backed draft operation.");
     await click(view, "Cancel");
     equal(view.closeCount, 1);
     deepEqual(f.services.bytesOf(A), original);
@@ -292,7 +292,7 @@ test("draft commands review and publish the actual model-backed tile bytes", asy
   const view = await mountPanel(f.port);
   try {
     await click(view, "Blank");
-    ok(!button(view.root, "Undo").disabled);
+    ok(!button(view.root, "Undo curation").disabled);
     await click(view, "Review");
     ok(view.root.querySelector(".tkr-curation-review"), view.root.querySelector('[role="status"]')?.textContent ?? view.root.textContent);
     for (const checkbox of [...view.root.querySelectorAll<HTMLInputElement>('.tkr-curation-review input[type="checkbox"]')]) {
@@ -479,7 +479,7 @@ test("model-driven undo and final-page deletion synchronize the pane page input"
     await flush(view);
     await click(view, "Delete");
     equal(left.querySelector(".tkr-curation-pages span")?.textContent, "64–64 of 64");
-    await click(view, "Undo");
+    await click(view, "Undo curation");
     equal(left.querySelector(".tkr-curation-pages span")?.textContent, "65–65 of 65");
     await act(() => button(left, "Show page").click());
     await flush(view);
@@ -782,7 +782,7 @@ test("GPH insertion previews ordered decoded pages and cancel keeps the existing
     equal(view.snapshots.at(-1)?.staged, true);
     equal(view.snapshots.at(-1)?.canUndo, true);
     deepEqual(f.services.bytesOf(A), original);
-    await click(view, "Undo");
+    await click(view, "Undo curation");
     equal(view.snapshots.at(-1)?.staged, false);
     deepEqual(f.services.bytesOf(A), original);
   } finally { view.dispose(); }
@@ -803,7 +803,7 @@ test("accepting a GPH preview creates one undoable draft operation", async () =>
     equal(view.snapshots.at(-1)?.insertionPreview, null);
     equal(view.snapshots.at(-1)?.staged, true);
     equal(view.snapshots.at(-1)?.canUndo, true);
-    await click(view, "Undo");
+    await click(view, "Undo curation");
     equal(view.snapshots.at(-1)?.staged, false);
     equal(view.snapshots.at(-1)?.canUndo, false);
     deepEqual(f.services.bytesOf(A), original);

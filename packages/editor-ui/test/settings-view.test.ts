@@ -419,7 +419,7 @@ test("Enter does not commit the title by itself; leaving the field (its change e
   equal(s.host.editedEvents.length, 1);
 });
 
-test("a pending asynchronous commit keeps the title editable, blocks Save, and reports exactly one accepted edit", async () => {
+test("a pending asynchronous commit keeps the title editable, makes Save wait, and reports exactly one accepted edit", async () => {
   const s = await setup();
   let releaseApply: () => void = () => undefined;
   const delayed: ViewDocument = {
@@ -435,9 +435,12 @@ test("a pending asynchronous commit keeps the title editable, blocks Save, and r
   await type(s.el, "First title");
   equal(s.doc.getSnapshot().gameTitle, "Example Game");
   equal(input(s.el).disabled, false, "the field is not locked while the edit is handed over");
-  equal(button(s.el).disabled, true, "Save cannot race the pending edit");
+  const untouched = s.host.bytesOf(PATH);
+  await save(s);
+  deepEqual(s.host.bytesOf(PATH), untouched, "Save waits for the pending edit instead of writing without it");
   await act(async () => { releaseApply(); await new Promise((resolve) => setTimeout(resolve, 0)); });
   equal(s.doc.getSnapshot().gameTitle, "First title");
+  equal(titleOf(s.host.bytesOf(PATH) ?? new Uint8Array()), "First title", "then writes it");
   equal(s.host.editedEvents.length, 1);
   equal(input(s.el).disabled, false);
   await type(s.el, "Second title");
@@ -468,9 +471,7 @@ test("Save is disabled and the state says Saving while a save is in flight", asy
   });
   await type(s.el, "Slow");
   equal(button(s.el).disabled, false);
-  await act(() => {
-    button(s.el).click();
-  });
+  await save(s);
   equal(slow.document.getSnapshot().saving, true);
   equal(status(s.el), "Saving…");
   equal(button(s.el).disabled, true, "a second click cannot start another save");
@@ -665,6 +666,36 @@ test("keeping a conflict without auto-save capability does not dispatch a save",
   equal(s.doc.getSnapshot().conflict, null);
   equal(s.doc.getSnapshot().dirty, true);
   equal(titleOf(s.host.bytesOf(PATH) ?? new Uint8Array()), "External version");
+});
+
+test("answering a conflict first asks the fields: text the file cannot store keeps it open, and the disk version drops it (#5013)", async () => {
+  const s = await setup(exampleMain(9), ["folderWrite", "conflictReload", "conflictAutoSave"]);
+  show(s);
+  await type(s.el, "Local version");
+  const speed = [...s.el.querySelectorAll<HTMLInputElement>("input[type=number]")].find((field) => field.id.endsWith("-gameSpeed"))!;
+  const stored = speed.value;
+  await act(async () => {
+    speed.focus();
+    speed.value = "9";
+    speed.dispatchEvent(new Event("input", { bubbles: true }));
+    speed.dispatchEvent(new Event("change", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  s.host.seed(PATH, withTitle(exampleMain(9), "External version"));
+  await act(async () => { await s.doc.checkExternal(); });
+  const answer = async (choice: string): Promise<void> => act(async () => {
+    s.el.querySelector<HTMLButtonElement>(choice)!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await answer(".tkr-settings-keep");
+  match(s.el.querySelector(".tkr-settings-conflict .tkr-settings-error")?.textContent ?? "", /^Not saved: a game setting holds a value/);
+  equal(s.doc.getSnapshot().conflict?.externalTitle, "External version", "the choice is still open");
+  equal(titleOf(s.host.bytesOf(PATH) ?? new Uint8Array()), "External version", "nothing is written");
+  await answer(".tkr-settings-reload");
+  equal(s.doc.getSnapshot().conflict, null);
+  equal(input(s.el).value, "External version");
+  equal(speed.value, stored, "the text goes with the version it was typed against");
+  equal(s.pending.holdsDraft(), false);
 });
 
 test("conflict with reload capability offers Use disk", async () => {
