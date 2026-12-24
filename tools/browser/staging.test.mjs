@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { hash } from "node:crypto";
 import { once } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -16,7 +16,7 @@ const player = "apps/browser/player.js";
 const editor = "/tools/browser/editor-web/index.html";
 const entry = "/packages/runner-web/app/index.html";
 const build = (version) => `/builds/${version}`;
-const layoutMarker = '{"assetPrefix":"build-version"}';
+const layoutMarker = '{"assetPrefix":"build-version","onlineLaunch":true}';
 function fixture(t, { layout = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), "editor-release-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -75,6 +75,15 @@ test("a legacy release restores unchanged but cannot be promoted to the prefixed
   assert.equal(readFileSync(join(out, player), "utf8"), `original ${player}`);
   await assert.rejects(stage(archive, tag), /version-prefixed staging layout/);
   assert.equal(existsSync(join(archive, tag)), true);
+});
+
+test("a cache-first archive can be restored but cannot be admitted as an online-checked release", async (t) => {
+  const { root, archive, out, setAsset } = fixture(t);
+  setAsset("tools/browser/staging-layout.json", '{"assetPrefix":"build-version"}');
+  const digest = publish(root, archive, tag);
+  await assert.rejects(stage(archive, tag), /online launch checks/);
+  restore(archive, digest, out);
+  assert.equal(readFileSync(join(out, player), "utf8"), `original ${player}`);
 });
 
 test("a damaged archive cannot start a player or leave a partial restoration", async (t) => {
@@ -266,6 +275,9 @@ test("stable builds predating beta recovery remain selectable; a beta must suppl
   assert.equal((await (await fetch(`${older}/release.json`)).json()).version, "1.2.4");
   assert.equal((await fetch(`${retired}/builds/1.2.3-beta.1${editor}`)).status, 410);
   assert.equal(await (await fetch(`${retired}/recover.js`)).text(), "document.querySelector('#beta-recovery').textContent = 'Download project ZIP';");
+  const { withdraw } = await import("./staging.mjs");
+  withdraw(archive, "v1.2.3-beta.1", "unsafe beta exporter");
+  assert.equal((await fetch(`${retired}/recover.js`)).status, 410);
   assert.throws(() => publish(root, archive, "v1.4.0-beta.1"), /missing .*beta-recovery\.js/);
 });
 
@@ -298,4 +310,250 @@ for (const command of ["serve", "serve-channels"]) test(`${command} prints origi
   assert.equal((await lines.next()).value, "Selected v1.2.4");
   assert.equal(await tagAt("/1.2/release.json"), "v1.2.4");
   assert.equal(await tagAt("/release.json"), "v1.3.0");
+});
+
+test("withdraw records a private immutable receipt and blocks exact launch URLs on the next request", async (t) => {
+  const { withdraw } = await import("./staging.mjs");
+  const { userInfo } = await import("node:os");
+  const { root, archive, out, setAsset } = fixture(t);
+  const css = "/tools/browser/editor-web/dist/editor-web.css";
+  setAsset(css.slice(1), ".editor { color: navy; }");
+  const digest = publish(root, archive, tag);
+  const prefix = build("1.2.3");
+  const reason = "INC-42: incompatible save";
+  const receiptName = `withdrawn-${tag}.json`;
+  const receiptPath = join(archive, receiptName);
+
+  chmodSync(archive, 0o755);
+  try {
+    assert.throws(() => withdraw(archive, tag, reason), /owner-only/);
+    assert.equal(existsSync(receiptPath), false);
+  } finally {
+    chmodSync(archive, 0o700);
+  }
+  const { server } = await stage(archive, tag);
+  const origin = await listen(t, server);
+  const second = await listen(t, (await stage(archive, tag)).server);
+  for (const listener of [origin, second]) {
+    const live = await fetch(listener + prefix + editor);
+    assert.equal(live.status, 200);
+    assert.equal(await live.text(), `original ${editor.slice(1)}`);
+  }
+
+  for (const command of ["withdraw", "restore"]) {
+    const denied = await fetch(`${origin}/${command}`, { method: "POST", body: JSON.stringify({ tag, reason, digest }) });
+    assert.equal(denied.status, 405, command);
+    assert.equal(denied.headers.get("allow"), "GET, HEAD");
+    assert.equal((await fetch(`${origin}/${command}?tag=${tag}&digest=${digest}`)).status, 404, command);
+  }
+  assert.equal(existsSync(receiptPath), false);
+  assert.equal((await (await fetch(origin + "/release.json")).json()).available, true);
+
+  const cli = fileURLToPath(new URL("./staging.mjs", import.meta.url));
+  const child = spawn(process.execPath, [cli, "withdraw", archive, tag, reason], { stdio: ["ignore", "ignore", "pipe"] });
+  const errors = [];
+  child.stderr.on("data", (chunk) => errors.push(chunk));
+  const [code, signal] = await once(child, "close");
+  assert.deepEqual([code, signal], [0, null], Buffer.concat(errors).toString());
+
+  const receiptBytes = readFileSync(receiptPath, "utf8");
+  const receipt = JSON.parse(receiptBytes);
+  assert.deepEqual(receipt, { tag, digest, operator: userInfo().username, at: receipt.at, reason });
+  assert.match(receipt.at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/);
+  assert.ok(Number.isFinite(Date.parse(receipt.at)));
+  const stat = statSync(receiptPath);
+  assert.equal(stat.uid, process.getuid());
+  assert.equal(stat.mode & 0o077, 0);
+  assert.throws(() => withdraw(archive, tag, "different incident"), /already withdrawn|EEXIST/i);
+  assert.equal(readFileSync(receiptPath, "utf8"), receiptBytes);
+
+  for (const [listener, path, options] of [
+    [second, prefix + editor],
+    [origin, prefix + editor + "?from=installed"],
+    [origin, prefix + entry],
+    [origin, prefix + "/" + player, { headers: { Range: "bytes=0-5" } }],
+    [origin, prefix + "/tools/browser/editor-web/dist/editor-web.js"],
+    [origin, prefix + css],
+    [origin, prefix + "/tools/browser/editor-web/service-worker.js"],
+    [origin, prefix + "/apps/service-worker.js"],
+    [origin, prefix + "/tools/browser/beta-recovery.js"],
+    [origin, prefix + "/media/extra.bin"],
+    [origin, "/%62uilds/1.2.3" + editor],
+    [origin, prefix + editor.replace("index.html", "index%2ehtml"), { method: "HEAD" }],
+  ]) {
+    const blocked = await fetch(listener + path, options);
+    assert.equal(blocked.status, 410, `${listener}${path}`);
+    assert.equal(blocked.headers.get("cache-control"), "no-store", path);
+    const body = await blocked.text();
+    for (const privateText of [reason, archive]) assert.ok(!body.includes(privateText), path);
+  }
+
+  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  const restarted = await listen(t, (await stage(archive, tag)).server);
+  assert.equal((await fetch(restarted + prefix + editor)).status, 410);
+  const exact = await fetch(restarted + prefix + "/release.json");
+  assert.equal(exact.status, 200);
+  const record = await exact.json();
+  assert.equal(record.available, false);
+  assert.equal(record.digest, digest);
+  assert.equal(record.tag, tag);
+  assert.equal(JSON.stringify(record).includes(reason), false);
+  assert.equal(record.docs.href, `/help/${tag}/`);
+  const help = await fetch(restarted + record.docs.href);
+  assert.equal(help.status, 200);
+  assert.equal(await help.text(), "Help fixture for 1.2.3");
+
+  for (const path of [`/${receiptName}`, `/${digest}/manifest.json`, `/${digest}/assets/${player}`]) {
+    assert.equal((await fetch(restarted + path)).status, 404, path);
+  }
+  restore(archive, receipt.digest, out);
+  for (const [path, expected] of Object.entries(JSON.parse(readFileSync(join(root, "inventory.json"), "utf8")))) {
+    assert.equal(hash("sha256", readFileSync(join(out, path))), expected, path);
+  }
+});
+
+test("a damaged withdrawn release retains its refusal and Help without preventing a healthy restart", async (t) => {
+  const { withdraw } = await import("./staging.mjs");
+  const { root, archive } = fixture(t);
+  const digest = publish(root, archive, tag);
+  publish(root, archive, "v1.2.4");
+  writeFileSync(join(archive, digest, "assets", player), "damaged");
+  await assert.rejects(stage(archive, tag, "v1.2.4"), /Changed asset/);
+  withdraw(archive, tag, "damage confirmed");
+  const origin = await listen(t, (await stage(archive, tag, "v1.2.4")).server);
+  assert.equal((await fetch(origin + "/1.2/")).url, origin + build("1.2.4") + editor);
+  assert.equal((await fetch(origin + build("1.2.3") + editor)).status, 410);
+  assert.equal((await fetch(origin + build("1.2.3") + "/" + player)).status, 410);
+  assert.equal((await fetch(origin + `/help/${tag}/`)).status, 200);
+});
+
+test("withdraw keeps minor pins on their own lines and a new compatible patch restores service", async (t) => {
+  const { withdraw } = await import("./staging.mjs");
+  const { root, archive, setAsset } = fixture(t);
+  for (const version of ["1.2.2", "1.2.3", "1.3.0"]) publish(root, archive, `v${version}`);
+  const { server, promote } = await stage(archive, tag, "v1.3.0", "v1.2.2");
+  const origin = await listen(t, server);
+
+  for (const { incident, publishPatch, routes } of [
+    { routes: [{ path: "/", version: "1.3.0" }, { path: "/1.2/", version: "1.2.3" }] },
+    { incident: tag, routes: [{ path: "/", version: "1.3.0" }, { path: "/1.2/", version: "1.2.2" }] },
+    { incident: "v1.3.0", routes: [
+      { path: "/", version: "1.2.2", fallback: true }, { path: "/1.3/", safeVersion: "1.2.2" },
+    ] },
+    { incident: "v1.2.2", routes: [{ path: "/" }, { path: "/1.3/" }] },
+    { publishPatch: true, routes: [{ path: "/", version: "1.3.1" }, { path: "/1.3/", version: "1.3.1" }] },
+  ]) {
+    if (incident) withdraw(archive, incident, `Incident affecting ${incident}`);
+    if (publishPatch) {
+      setAsset(player, "compatible patch player");
+      publish(root, archive, "v1.3.1");
+      promote("v1.3.1");
+    }
+    for (const { path, version, fallback = false, safeVersion } of routes) {
+      const page = await fetch(origin + path, { redirect: "manual" });
+      assert.equal(page.status, version ? 302 : 410, `${incident ?? "no incident"} ${path}`);
+      assert.equal(page.headers.get("cache-control"), "no-store", path);
+      if (version) {
+        assert.equal(page.headers.get("location"), build(version) + editor, path);
+      } else {
+        const body = await page.text();
+        assert.match(body, /withdrawn|unavailable/i, path);
+        if (safeVersion) {
+          const link = /\bhref=["']([^"']+)["']/.exec(body)?.[1];
+          assert.ok(link, "unavailable pin should link to a safe stable build");
+          assert.equal(link, "/", "the safe editor stays on the same storage origin, including localhost");
+          const destination = new URL(link, origin);
+          assert.equal(destination.origin, origin);
+          const safePage = await fetch(destination);
+          assert.equal(safePage.status, 200);
+          assert.equal(new URL(safePage.url).pathname, build(safeVersion) + editor);
+          await safePage.body.cancel();
+        }
+      }
+      const metadata = await fetch(origin + path + "release.json");
+      assert.equal(metadata.status, 200, path);
+      const record = await metadata.json();
+      assert.equal(record.available, Boolean(version), path);
+      if (version) assert.equal(record.tag, `v${version}`, path);
+      if (path === "/" && version) assert.equal(record.fallback ?? false, fallback);
+    }
+  }
+
+  assert.equal((await fetch(origin + "/9.9/")).status, 404);
+  assert.equal((await fetch(origin + build("1.3.0") + editor)).status, 410);
+  const patched = await (await fetch(origin + "/1.3/release.json")).json();
+  assert.equal(await (await fetch(origin + patched.player.script)).text(), "compatible patch player");
+  assert.equal(await (await fetch(origin + patched.docs.href)).text(), "Help fixture for 1.3.1");
+});
+
+test("withdraw is independent by channel and a stable fallback does not revive a retired beta", async (t) => {
+  const { withdraw } = await import("./staging.mjs");
+  const { root, archive, setAsset } = fixture(t);
+  const firstBeta = "v1.3.0-beta.1";
+  const secondBeta = "v1.3.0-beta.2";
+  const target = "v1.3.0";
+  const first = build(firstBeta.slice(1));
+  const second = build(secondBeta.slice(1));
+  const recovery = "tools/browser/beta-recovery.js";
+  publish(root, archive, tag);
+  publish(root, archive, firstBeta);
+  publish(root, archive, secondBeta);
+  setAsset(recovery, "target stable recovery script");
+  publish(root, archive, target);
+  const { server, betaServer, promote } = await stageChannels(archive, tag, firstBeta, secondBeta);
+  const stableOrigin = await listen(t, server);
+  const betaOrigin = await listen(t, betaServer);
+  assert.equal((await (await fetch(betaOrigin + "/release.json")).json()).tag, secondBeta);
+
+  withdraw(archive, secondBeta, "beta-only incident");
+  assert.equal((await (await fetch(stableOrigin + "/release.json")).json()).tag, tag);
+  assert.equal((await fetch(betaOrigin + first + editor)).status, 200);
+  assert.equal((await (await fetch(betaOrigin + "/release.json")).json()).tag, firstBeta);
+  for (const path of [second + editor, second + entry, `${second}/${player}`]) {
+    assert.equal((await fetch(betaOrigin + path)).status, 410, path);
+  }
+  const withdrawnBeta = await fetch(betaOrigin + second + "/release.json");
+  assert.equal(withdrawnBeta.status, 200);
+  assert.equal((await withdrawnBeta.json()).available, false);
+  const help = await fetch(betaOrigin + `/help/${secondBeta}/`);
+  assert.equal(help.status, 200);
+  assert.equal(await help.text(), `Help fixture for ${secondBeta.slice(1)}`);
+
+  promote(target);
+  assert.equal((await fetch(betaOrigin + first + editor)).status, 410);
+  assert.equal(await (await fetch(betaOrigin + "/recover.js")).text(), "target stable recovery script");
+  withdraw(archive, target, "target stable incident");
+  assert.equal((await (await fetch(stableOrigin + "/release.json")).json()).tag, tag);
+  const restarted = await listen(t, (await stageChannels(archive, tag, firstBeta, secondBeta, target)).betaServer);
+  for (const listener of [betaOrigin, restarted]) {
+    const retired = await fetch(listener + first + editor);
+    assert.equal(retired.status, 410);
+    assert.match(await retired.text(), /beta.+retired/i);
+    assert.equal((await fetch(listener + "/release.json")).status, 404);
+    const safeRecovery = await fetch(listener + "/recover.js");
+    assert.equal(safeRecovery.status, 200);
+    assert.equal(await safeRecovery.text(), `original ${recovery}`);
+  }
+
+  withdraw(archive, tag, "remaining stable incident");
+  assert.equal(await (await fetch(betaOrigin + "/recover.js")).text(), `original ${recovery}`);
+  assert.match(await (await fetch(betaOrigin + first + editor)).text(), /Download|download/);
+  withdraw(archive, firstBeta, "no safe exporter left");
+  assert.doesNotMatch(await (await fetch(betaOrigin + first + editor)).text(), /recover\.js/);
+  const unavailableRecovery = await fetch(betaOrigin + "/recover.js");
+  assert.equal(unavailableRecovery.status, 410);
+  assert.doesNotMatch(await unavailableRecovery.text(), /target stable recovery script|original tools\/browser\/beta-recovery\.js/);
+});
+
+test("withdraw receipts still allow private restoration of a pre-incident-layout build", async (t) => {
+  const { withdraw } = await import("./staging.mjs");
+  const { root, archive, out } = fixture(t, { layout: false });
+  const digest = publish(root, archive, tag);
+  const receipt = withdraw(archive, tag, "old builds cannot enforce an online refusal");
+  assert.equal(receipt.digest, digest);
+  assert.deepEqual(JSON.parse(readFileSync(join(archive, `withdrawn-${tag}.json`), "utf8")), receipt);
+  await assert.rejects(stage(archive, tag), /layout|worker/i);
+  restore(archive, receipt.digest, out);
+  assert.equal(existsSync(join(out, "tools/browser/staging-layout.json")), false);
+  assert.equal(readFileSync(join(out, player), "utf8"), `original ${player}`);
 });

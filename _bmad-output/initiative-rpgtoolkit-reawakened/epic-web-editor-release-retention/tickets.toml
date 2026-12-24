@@ -80,3 +80,16 @@ hitl = true
 risk = "high"
 references = ["https://github.com/tk-reawakened/website/issues/5 — actual content republishing for public activation.", "#5117 and .github/workflows/canary.yml — temporary canary redirect to remove before handover."]
 plan_checkpoint = true
+
+[[entry]]
+id = 7
+tracker_id = "#5404"
+type = "story"
+title = "Compare beta originals with the revision checked by the document model"
+description = "Do not adopt a same-format external replacement as the host baseline between model comparison and the guarded write."
+verify = "Replace the destination between the model and host reads. Saving reports a conflict, preserves the external revision, and keeps the unsaved edit."
+covers = ["WR-4"]
+after = [4]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5404", "docs/web-editor-staging.md"]

@@ -75,6 +75,9 @@ export function showRelease(version: string, commands: CommandRegistry): void {
   badge.textContent = `Editor ${version}`;
   const offer = releaseInvitation(badge, commands);
   const running = buildVersion.exec(version)!;
+  const fallback = document.createElement("span");
+  fallback.setAttribute("role", "status");
+  badge.append(fallback);
   let checking = false;
   async function check(): Promise<void> {
     if (checking || document.hidden) return;
@@ -82,7 +85,13 @@ export function showRelease(version: string, commands: CommandRegistry): void {
     let latest: ReleaseOffer | null = null;
     try {
       const response = await fetch("/release.json", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
-      if (response.ok) latest = newerRelease(await response.json(), running);
+      if (response.ok) {
+        const record: unknown = await response.json();
+        latest = newerRelease(record, running);
+        const older = !running[4] && typeof record === "object" && record !== null && "fallback" in record && record.fallback === true
+          && "version" in record && record.version === version;
+        fallback.textContent = older ? " · A newer stable release was withdrawn." : "";
+      }
     } catch (error) {
       // An installed shell can start without a network or while deployment metadata is unavailable.
       if (!(error instanceof TypeError || error instanceof SyntaxError || error instanceof DOMException)) throw error;
