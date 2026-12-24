@@ -395,6 +395,6 @@ test("an unusual stored value nobody changed raises no complaint and holds nothi
   ok((await s.doc.apply({ type: "set-board-fields", fields: { properties: { ...properties, backgroundDrawType: 7 } } })).ok);
   await act(async () => { await settled(); });
   await enter(s.root, "Background music", "theme.mid");
-  equal(s.root.querySelector('[role="alert"]'), null);
+  equal(s.root.querySelector('[role="alert"]')?.textContent, undefined);
   deepEqual([s.doc.getSnapshot().properties.backgroundMusic, s.doc.getSnapshot().properties.backgroundDrawType], ["theme.mid", 7]);
 });
