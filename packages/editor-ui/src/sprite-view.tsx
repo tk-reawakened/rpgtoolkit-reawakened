@@ -5,7 +5,7 @@ import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
-import { DiscardText, useFieldDrafts } from "./field-drafts.tsx";
+import { DiscardText, useFieldDrafts, whileFieldsWait } from "./field-drafts.tsx";
 import { NumberInput } from "./number-input.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
@@ -939,9 +939,13 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       setFeedback(result.ok ? "Conflict resolved; local edits are ready to save." : result.message ?? "Could not keep local changes.");
     },
     reload: async () => {
-      const result = await Promise.resolve(doc.resolveConflict("reload"));
+      const result = await whileFieldsWait(edits, async () => {
+        const answered = await doc.resolveConflict("reload");
+        // Text typed against the version being replaced goes with it.
+        if (answered.ok) { setDrafts({}); timingFields.discard(TIMING_FIELDS); }
+        return answered;
+      });
       setFeedback(result.ok ? "Reloaded the file from disk." : result.message ?? "Could not reload the file.");
-      if (result.ok) { setDrafts({}); timingFields.discard(TIMING_FIELDS); }
     },
   });
 

@@ -137,6 +137,11 @@ test("each clip field is one undo step, and a wrong one stops the save until it 
     await press("Add colour key");
     const { clip, edits: steps } = model.getSnapshot();
     deepEqual([clip.canvas, clip.frames[0]?.sound, clip.colourKey, steps.length], [{ width: 48, height: 64 }, "step.wav", { r: 255, g: 0, b: 255 }, 4]);
+    for (const [label, wrong, reason] of [["Red", "300", /0 to 255/], ["Delay (seconds)", "-3", /zero or more/], ["Sound reference", "", /Remove sound reference/], ["Canvas width (pixels)", "1.5", /at least 1/]] as const) {
+      await enter(label, wrong);
+      ok(reason.test(root.querySelector('[role="alert"]')?.textContent ?? ""), label);
+      await press("Discard unapplied text");
+    }
     for (const wrong of ["", "-4"]) {
       await enter("Canvas width (pixels)", wrong);
       equal(model.getSnapshot().clip.canvas.width, 48);
@@ -146,6 +151,34 @@ test("each clip field is one undo step, and a wrong one stops the save until it 
       equal(box("Canvas width (pixels)").value, "48");
       deepEqual(await edits.settle("explicit"), { ok: true });
     }
+  } finally {
+    handle.dispose();
+    root.remove();
+  }
+});
+
+test("the version on disk replaces clip text typed before the conflict (#5018)", async () => {
+  const path = "Misc/walk.tkranm";
+  const text = "contract: animation-clip\nversion: 1.0.0-pre.1\ncanvas: {width: 32, height: 32}\ndelay: 0.1\nframes:\n  - image: bitmap/walk.png\n";
+  const host = createMemoryPlatformServices({ files: { [path]: new TextEncoder().encode(text) } });
+  const opened = await openNativeClipDocument(host.fs, createDocumentIdentity("memory-project", path));
+  ok(opened.ok);
+  const root = document.createElement("div");
+  document.body.append(root);
+  const handle = mount(root, { nativeRegionBrushAuthoring: null, document: opened.document, services: host });
+  try {
+    const delay = root.querySelector<HTMLInputElement>('[aria-label="Delay (seconds)"]')!;
+    ok((await host.fs.writeProject("memory-project", path, new TextEncoder().encode(text.replace("0.1\n", "0.2\n")))).ok);
+    await act(() => { opened.document.apply({ type: "set-native-clip-property", path: ["canvas", "width"], value: 48 }); });
+    await act(() => { delay.focus(); delay.value = "0.5"; delay.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => { equal(await opened.document.checkExternal(), "conflict"); });
+    await act(async () => {
+      delay.dispatchEvent(new Event("change", { bubbles: true }));
+      delay.blur();
+      [...root.querySelectorAll("button")].find((button) => button.textContent === "Use the version on disk")!.click();
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    });
+    deepEqual([opened.document.getSnapshot().clip.delay, opened.document.getSnapshot().dirty, delay.value], [0.2, false, "0.2"]);
   } finally {
     handle.dispose();
     root.remove();

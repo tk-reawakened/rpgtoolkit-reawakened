@@ -708,6 +708,85 @@ test("Duplicate frame takes a name still being typed (#5017)", async () => {
   }
 });
 
+test("a crop typed on a frame that an undo took away does not stop the save (#5017)", async () => {
+  const s = await setup();
+  try {
+    s.gate.delayed = false;
+    const duplicate = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Duplicate frame");
+    await act(() => duplicate!.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.frames.length === 2);
+    const copy = s.model.getSnapshot().artwork.frames[1]!;
+    const width = s.root.querySelector<HTMLInputElement>(`[data-artwork-frame="${copy.id}"] input[name="width"]`)!;
+    await type(width, "1");
+    equal((await s.pending.settle("explicit")).ok, false);
+    ok(s.root.textContent?.includes(`is not applied yet (${copy.name})`), "the line says which frame holds it");
+    await act(() => { s.model.undo(); });
+    equal(s.save.disabled, false);
+    equal(s.root.textContent?.includes("is not applied yet"), false);
+    ok((await s.pending.settle("explicit")).ok);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("a name the document refuses does not hold another field back (#5017)", async () => {
+  const s = await setup();
+  try {
+    s.gate.delayed = false;
+    const apply = s.view.apply.bind(s.view);
+    Object.assign(s.view, { apply: (command: ArtworkSourceCommand) => "value" in command && command.value === "Bad"
+      ? Promise.resolve({ ok: false, rejection: { reason: "invalid", message: "Bad is taken." } }) : apply(command) });
+    // Both are left while a first change is on its way, so they are sent together.
+    s.gate.delayed = true;
+    const region = scalarControls(s.root, "regions").input;
+    await type(region, "First");
+    await leave(region);
+    await settleUntil(() => s.gate.release !== undefined);
+    for (const [input, text] of [[s.name, "Bad"], [scalarControls(s.root, "frames").input, "Good"]] as const) { await type(input, text); await leave(input); }
+    await act(async () => { s.gate.release!(); await new Promise<void>((resolve) => setTimeout(resolve, 10)); });
+    equal(s.model.getSnapshot().artwork.frames[0]?.name, "Good");
+    deepEqual([...s.root.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent), ["Bad is taken."]);
+    equal(s.name.value, "Bad");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+for (const choice of ["Use the version on disk", "Save my version"] as const) {
+  test(`${choice}: text typed before the conflict ${choice === "Save my version" ? "is saved too" : "goes with the old version"} (#5017)`, async () => {
+    const s = await setup();
+    try {
+      s.gate.delayed = false;
+      const theirs = SOURCE.replace("Ink", "Theirs");
+      await act(() => { s.model.apply({ type: "set-artwork-source-property", collection: "regions", recordId: "bank", property: "name", value: "Edited" }); });
+      ok((await s.services.fs.writeProject("memory-project", PATH, new TextEncoder().encode(theirs))).ok);
+      await type(s.name, "Mine");
+      await act(async () => { equal(await s.model.checkExternal(), "conflict"); });
+      const button = [...s.root.querySelectorAll("button")].find((candidate) => candidate.textContent === choice);
+      ok(button);
+      await leave(s.name);
+      // Not in `act`, which would hold every redraw back until the end. A reload reaches the view after the document
+      // has already changed, as it does from a slower host.
+      const answer = s.view.resolveConflict.bind(s.view);
+      Object.assign(s.view, { resolveConflict: async (which: "keep-local" | "reload") => {
+        const result = await answer(which);
+        if (which === "reload") await new Promise<void>((resolve) => setTimeout(resolve, 5));
+        return result;
+      } });
+      button.click();
+      await new Promise<void>((resolve) => setTimeout(resolve, 40));
+      const { artwork, dirty, conflict } = s.model.getSnapshot();
+      deepEqual([artwork.layers[0]?.name, dirty, conflict], [choice === "Save my version" ? "Mine" : "Theirs", false, null]);
+      equal(s.name.value, artwork.layers[0]?.name);
+    } finally {
+      s.handle.dispose();
+      s.root.remove();
+    }
+  });
+}
+
 test("registered crop commands preserve every axis draft edited during delayed acceptance", async () => {
   const s = await setup();
   try {

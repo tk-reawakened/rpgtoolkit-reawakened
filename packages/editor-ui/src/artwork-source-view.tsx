@@ -1,4 +1,5 @@
 import { createEditTracker, defineCommands, previewArtworkSource, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkPixelPreviewResult, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
+import { whileFieldsWait } from "./field-drafts.tsx";
 import { usePropertyFields } from "./property-fields.tsx";
 import { platformError, type Capability, type DocumentEdited, type FileSystemService, type ReadSignal } from "@tk-reawakened/platform-services";
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -70,6 +71,21 @@ type ArtworkCollection = "layers" | "regions" | "frames";
 /** Proposals only: a crop, a canvas size and a recipe are previewed and applied whole. Single properties are `usePropertyFields`. */
 type Drafts = Readonly<Record<string, string>>;
 const draftKey = (namespace: string, recordId: string, property: string): string => JSON.stringify([namespace, recordId, property]);
+/**
+ * What the proposals not applied yet belong to: a frame ID each, or null for the canvas. One whose frame or crop is gone,
+ * by an undo say, has no box left to discard it in, so it counts for nothing until a redo brings that back.
+ */
+const openProposals = (artwork: ArtworkSourceSnapshot["artwork"], drafts: Drafts): (string | null)[] => {
+  const homes = new Map<string, string | null>([[JSON.stringify(["geometry", "@canvas"]), null]]);
+  for (const { id, regions } of artwork.frames) {
+    homes.set(JSON.stringify(["structured", id]), id);
+    for (const { region } of regions) homes.set(JSON.stringify(["geometry", `${id}:${region}`]), id);
+  }
+  return Object.keys(drafts).flatMap((key) => {
+    const home = homes.get(JSON.stringify((JSON.parse(key) as string[]).slice(0, 2)));
+    return home === undefined ? [] : [home];
+  });
+};
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
 const isFiniteJsonValue = (value: unknown): boolean => {
   if (typeof value === "number") return Number.isFinite(value);
@@ -305,9 +321,9 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   };
   useLayoutEffect(() => pendingEdits.register({
     busy: () => submitted.current.busy(),
-    holdsDraft: () => Object.keys(draftsRef.current).length > 0,
+    holdsDraft: () => openProposals(doc.getSnapshot().artwork, draftsRef.current).length > 0,
     refusal: (reason) => (reason === "explicit" || reason === "guard" || reason === "package-preflight")
-      && Object.keys(draftsRef.current).length > 0
+      && openProposals(doc.getSnapshot().artwork, draftsRef.current).length > 0
       ? "Apply or discard the crop, canvas or recipe changes before saving or packaging."
       : null,
     idle: async (reason) => {
@@ -340,7 +356,12 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       const record = doc.getSnapshot().artwork[collection].find((candidate) => candidate.id === recordId);
       return record === undefined ? null : (record as unknown as Record<string, string | number>)[property] ?? null;
     },
-    numberProblem: (_key, number) => Number.isInteger(number) ? null : "Enter a whole number.",
+    problem: (key, value) => {
+      if (typeof value === "string") return value.trim() === "" ? "Enter a name." : null;
+      const property = (JSON.parse(key) as [ArtworkCollection, string, string])[2];
+      if (property === "opacity") return Number.isInteger(value) && value >= 0 && value <= 255 ? null : "Enter a whole number from 0 to 255.";
+      return Number.isInteger(value) && value > 0 ? null : "Enter a whole number of at least 1.";
+    },
     send: async (key, next) => {
       const [collection, recordId, property] = JSON.parse(key) as [ArtworkCollection, string, string];
       let reason: string | null = null;
@@ -359,7 +380,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     return queued;
   };
   const save = async (): Promise<void> => {
-    if (snapshot.pixelSaveBlocked !== null) { setMessage(snapshot.pixelSaveBlocked); return; }
+    const blocked = doc.getSnapshot().pixelSaveBlocked;
+    if (blocked !== null) { setMessage(blocked); return; }
     try {
       const settled = await pendingEdits.settle("explicit");
       if (!settled.ok) { setMessage(`Not saved: ${settled.message}`); return; }
@@ -370,20 +392,22 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const resolve = async (choice: "keep-local" | "reload"): Promise<void> => {
     setResolving(true);
     try {
-      const result = await doc.resolveConflict(choice);
+      const result = await whileFieldsWait(pendingEdits, async () => {
+        const answered = await doc.resolveConflict(choice);
+        // Text typed against the version being replaced goes with it.
+        if (answered.ok && choice === "reload") { discardDrafts(); properties.drop(); }
+        return answered;
+      });
       if (!result.ok) setMessage(result.message);
-      else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
-        const saved = await doc.save();
-        setMessage(saved.ok ? "Artwork source saved." : saved.failure.message);
-      } else {
-        if (choice === "reload") { discardDrafts(); properties.drop(); }
-        setMessage(null);
-      }
+      else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) await save();
+      else setMessage(null);
     } catch (error) { setMessage(problem(error)); }
     finally { setResolving(false); }
   };
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
   const artwork = snapshot.artwork;
+  const proposals = openProposals(snapshot.artwork, drafts);
+  const proposalFrames = snapshot.artwork.frames.filter(({ id }) => proposals.includes(id)).map(({ name }) => name);
   const value = (key: string, actual: string | number): string => drafts[key] ?? String(actual);
   const structuredDraftValues = (targetFrameId: string) => {
     const recipeKey = draftKey("structured", targetFrameId, "recipe");
@@ -475,7 +499,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   };
   const selectedFrame = artwork.frames.find((candidate) => candidate.id === sharedFrameId);
   const canDuplicateFrame = !disabled && snapshot.pixelSaveBlocked === null && selectedFrame !== undefined
-    && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy();
+    && proposals.length === 0 && !submitted.current.busy() && !pendingEdits.busy();
   const duplicateFrame = async (): Promise<void> => {
     if (!canDuplicateFrame || selectedFrame === undefined || !await fieldsSettled()) return;
     const current = doc.getSnapshot().artwork;
@@ -633,7 +657,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   }, []);
   const nativeBrushEnabled = nativeRegionBrushAuthoring !== null && !disabled && !snapshot.dirty && !nativeBrushCreating
     && !submitted.current.busy() && !pendingEdits.busy() && !pendingEdits.holdsDraft()
-    && Object.keys(drafts).length === 0 && pendingRegionNames.current.size === 0;
+    && proposals.length === 0 && pendingRegionNames.current.size === 0;
   const createNativeBrush = (frameId: string, regionId: string, fileName: string): void => {
     const authoring = nativeRegionBrushAuthoring;
     const selected = nativeSelection.current;
@@ -717,10 +741,10 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     onUse: useNativeBrush,
   };
   const commands = useEditorCommands(ARTWORK_SOURCE_COMMANDS, {
-    canSave: !snapshot.saving && snapshot.readOnly === null && snapshot.pixelSaveBlocked === null && Object.keys(drafts).length === 0,
+    canSave: !snapshot.saving && snapshot.readOnly === null && snapshot.pixelSaveBlocked === null && proposals.length === 0,
     canDuplicateFrame,
     canUpgradePre2: !disabled && snapshot.pixelSaveBlocked === null && /pre\.1(?:\+|$)/.test(artwork.version ?? "")
-      && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy(),
+      && proposals.length === 0 && !submitted.current.busy() && !pendingEdits.busy(),
     canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
     canReload: reloadReason({ conflict: snapshot.conflict, busy: resolving, canReload: capabilities.has("conflictReload") }),
     canPreviewRecipeDraft: recipeDraftReady,
@@ -757,7 +781,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       <CommandButton command="artworkSource.keepMine">{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</CommandButton>
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandButton command="artworkSource.useDisk">Use the version on disk</CommandButton>}
     </section>}
-    {Object.keys(drafts).length > 0 && <p role="status">A crop, canvas or recipe change is not applied yet. Apply or discard it before saving.</p>}
+    {proposals.length > 0 && <p role="status">A crop, canvas or recipe change is not applied yet{proposalFrames.length === 0 ? "" : ` (${proposalFrames.join(", ")})`}. Apply or discard it before saving.</p>}
     <ArtworkRegionMap artwork={artwork} preview={loadPreview} frameId={sharedFrameId} onFrameChange={selectFrame} inspectEnabled={!disabled} mutationsEnabled={!disabled}
       cropDraftRegions={cropDraftRegions} regionMapVisible={activeMode === "regions"} {...(nativeBrushRail === undefined ? {} : { nativeBrushRail })} onSelectionChange={onNativeSelectionChange}
       onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>

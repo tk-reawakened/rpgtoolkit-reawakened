@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandAction } from "./command-action.tsx";
+import { whileFieldsWait } from "./field-drafts.tsx";
 import { usePropertyFields } from "./property-fields.tsx";
 
 export type NativeClipViewDocument = ViewDocument<NativeClipSnapshot, NativeClipCommand>;
@@ -30,6 +31,18 @@ function storedAt(clip: NativeClipSnapshot["clip"], path: Path): string | number
     if (at === undefined) return depth === path.length - 1 && part === "sound" ? "" : null;
   }
   return typeof at === "string" || typeof at === "number" ? at : null;
+}
+
+/** Why a clip cannot hold this value (docs/spec/formats/native-animation-clip.md#what-a-clip-says). */
+function clipProblem(path: Path, value: string | number): string | null {
+  const name = path.at(-1);
+  if (typeof value === "string") {
+    if (value.trim() !== "") return null;
+    return name === "sound" ? "Enter a sound, or use Remove sound reference." : "Enter an image reference.";
+  }
+  if (name === "delay") return value >= 0 ? null : "Enter zero or more seconds.";
+  if (name === "width" || name === "height") return Number.isInteger(value) && value >= 1 ? null : "Enter a whole number of at least 1.";
+  return Number.isInteger(value) && value >= 0 && value <= 255 ? null : "Enter a whole number from 0 to 255.";
 }
 
 /** Story 27.6: edit only supported native clip properties; the model owns authored-text preservation and validation. */
@@ -63,7 +76,7 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
     pendingEdits,
     readOnly: snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving,
     stored: (key) => storedAt(doc.getSnapshot().clip, JSON.parse(key) as Path),
-    numberProblem: () => null,
+    problem: (key, value) => clipProblem(JSON.parse(key) as Path, value),
     send: async (key, value) => {
       let reason: string | null = null;
       const accepted = await run({ type: "set-native-clip-property", path: JSON.parse(key) as Path, value }, (message) => { reason = message; });
@@ -82,15 +95,15 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
   const resolve = async (choice: "keep-local" | "reload"): Promise<void> => {
     setResolving(true);
     try {
-      const result = await doc.resolveConflict(choice);
+      const result = await whileFieldsWait(pendingEdits, async () => {
+        const answered = await doc.resolveConflict(choice);
+        // Text typed against the version being replaced goes with it.
+        if (answered.ok && choice === "reload") fields.drop();
+        return answered;
+      });
       if (!result.ok) setMessage(result.message);
-      else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
-        const saved = await doc.save();
-        setMessage(saved.ok ? "Native clip saved." : saved.failure.message);
-      } else {
-        if (choice === "reload") fields.drop();
-        setMessage(null);
-      }
+      else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) await save();
+      else setMessage(null);
     } catch (error) { setMessage(problem(error)); }
     finally { setResolving(false); }
   };

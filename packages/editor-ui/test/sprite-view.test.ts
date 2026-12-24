@@ -1030,10 +1030,13 @@ test("conflict reload discards filename drafts and a later blur cannot restore t
     field.dispatchEvent(new Event("input", { bubbles: true }));
     field.focus();
   });
-  equal(await s.doc.checkExternal(), "conflict");
+  const speed = s.el.querySelector<HTMLInputElement>('[aria-label="Speed (seconds per step)"]')!;
+  await act(() => { speed.focus(); speed.value = "0.75"; speed.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { equal(await s.doc.checkExternal(), "conflict"); });
+  await act(() => { speed.dispatchEvent(new Event("change", { bubbles: true })); speed.blur(); });
   const reload = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Reload from disk");
   ok(reload !== undefined);
-  await act(async () => { reload.click(); await Promise.resolve(); });
+  await act(async () => { reload.click(); await new Promise<void>((resolve) => setTimeout(resolve, 20)); });
   equal(s.doc.getSnapshot().conflict, null);
   equal(s.doc.getSnapshot().dirty, false);
   equal(s.doc.getSnapshot().speed, 1.25);

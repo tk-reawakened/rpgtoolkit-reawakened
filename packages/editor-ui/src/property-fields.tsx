@@ -10,8 +10,8 @@ export interface PropertyFieldRules {
   readonly readOnly: boolean;
   /** What the document holds for this key now, or null when nothing of that name is left to edit. */
   stored(key: string): string | number | null;
-  /** Why the document cannot store this number, before it is asked. */
-  numberProblem(key: string, value: number): string | null;
+  /** Why the document cannot store this value, before it is asked. */
+  problem(key: string, value: string | number): string | null;
   /** Send one property as one edit. Resolves with null when the document took it, else with its reason. */
   send(key: string, value: string | number): Promise<string | null>;
   /** What the fields belong to, as in "an artwork field". */
@@ -30,9 +30,11 @@ export interface PropertyFields {
 export function usePropertyFields(rules: PropertyFieldRules): PropertyFields {
   const id = useId();
   const boxes = useRef(new Map<string, HTMLElement>());
+  /** The document's reason for each box it refused. */
+  const reasons = useRef(new Map<string, string>());
   const problemOf = (key: string, text: string): string | null => {
-    if (typeof rules.stored(key) !== "number") return null;
-    return text.trim() === "" || !Number.isFinite(Number(text)) ? "Enter a number." : rules.numberProblem(key, Number(text));
+    if (typeof rules.stored(key) !== "number") return rules.problem(key, text);
+    return text.trim() === "" || !Number.isFinite(Number(text)) ? "Enter a number." : rules.problem(key, Number(text));
   };
   const fields = useFieldDrafts<Record<string, string>>({
     pendingEdits: rules.pendingEdits,
@@ -43,11 +45,15 @@ export function usePropertyFields(rules: PropertyFieldRules): PropertyFields {
     })),
     storable: (changed) => Object.fromEntries(Object.entries(changed).filter(([key, text]) => problemOf(key, text!) === null)),
     send: async (values) => {
+      // One at a time, and a refused one never holds the others back.
+      const refused: string[] = [];
       for (const [key, text] of Object.entries(values)) {
         const problem = await rules.send(key, typeof rules.stored(key) === "number" ? Number(text) : text!);
-        if (problem !== null) return problem;
+        if (problem === null) continue;
+        refused.push(key);
+        reasons.current.set(key, problem);
       }
-      return null;
+      return refused.length === 0 ? null : { message: reasons.current.get(refused[0]!)!, refused };
     },
     refusals: {
       explicit: `${rules.noun} holds a value the file cannot store; correct it or discard it`,
@@ -61,7 +67,7 @@ export function usePropertyFields(rules: PropertyFieldRules): PropertyFields {
     field: (key, label, stored, disabled) => {
       const draft = fields.drafts[key];
       const refused = fields.refusal?.fields.includes(key) === true ? fields.refusal : null;
-      const problem = (draft === undefined ? null : problemOf(key, draft)) ?? refused?.message ?? null;
+      const problem = (draft === undefined ? null : problemOf(key, draft)) ?? (refused === null ? null : reasons.current.get(key) ?? refused.message);
       const problemId = `${id}-${key}`;
       const box = (element: HTMLElement | null): void => { if (element === null) boxes.current.delete(key); else boxes.current.set(key, element); };
       return <span ref={box} class="tkr-property-field">
