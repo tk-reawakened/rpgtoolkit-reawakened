@@ -398,3 +398,21 @@ test("an unusual stored value nobody changed raises no complaint and holds nothi
   equal(s.root.querySelector('[role="alert"]')?.textContent, undefined);
   deepEqual([s.doc.getSnapshot().properties.backgroundMusic, s.doc.getSnapshot().properties.backgroundDrawType], ["theme.mid", 7]);
 });
+
+test("correcting a wrong start column keeps a layer the board was given meanwhile (#5016)", async () => {
+  const s = await setup();
+  await enter(s.root, "Start column", "99");
+  const { properties } = s.doc.getSnapshot();
+  await act(async () => { await s.doc.apply({ type: "set-board-fields", fields: { properties: { ...properties, start: { ...properties.start, layer: 2 } } } }); await settled(); });
+  await enter(s.root, "Start column", "2");
+  equal(s.doc.getSnapshot().properties.start.layer, 2);
+});
+
+test("a start that is off the board shows no cell, and 1, 1 can be typed for it (#5016)", async () => {
+  const s = await setup();
+  const { properties } = s.doc.getSnapshot();
+  await act(async () => { await s.doc.apply({ type: "set-board-fields", fields: { properties: { ...properties, start: { x: 9999, y: 9999, layer: 0 } } } }); await settled(); });
+  deepEqual(["Start column", "Start row", "Start layer"].map((label) => input(s.root, label).value), ["", "", "0"]);
+  for (const label of ["Start column", "Start row", "Start layer"]) await enter(s.root, label, "1");
+  deepEqual(s.doc.getSnapshot().properties.start, { ...tileBasePoint(s.doc.getSnapshot(), { x: 0, y: 0 }), layer: 1 });
+});

@@ -75,7 +75,7 @@ board view. The image's own editor edits the shared file; this page stores the r
 A setting goes on the board when its field is left (a choice at once), as one undo step. There is no Apply (story 35.4;
 [One rule for edits and saves](../../editor-features.md)). A value stays in its field, with the reason and **Discard
 unapplied text** beside it, and changes nothing when any of the following holds. The field is marked invalid, a save
-refuses while it stands, and the other settings still go in. A stored value nobody changed is never refused.
+refuses while it stands, and the other settings still go in. A stored value nobody changed is never refused. Of a colour or the start, only the boxes typed in are held; the others follow the board. A start that is off the board shows an empty column and row.
 
 | Refusal | Rule |
 |---|---|

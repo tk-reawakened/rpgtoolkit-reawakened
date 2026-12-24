@@ -67,36 +67,52 @@ interface SettingsDrafts extends Omit<Properties, "start">, Links {
   readonly layerTitles: string;
   readonly start: StartText;
 }
+/** What a creator has typed. Of a start or a colour it holds only the boxes typed in, so the others follow the board. */
+type HeldSettings = Partial<Omit<SettingsDrafts, "start" | ColourKey> & { readonly start: Partial<StartText> } & Readonly<Record<ColourKey, Partial<Properties["ambient"]>>>>;
+type ColourKey = "ambient" | "backgroundColour";
 const LINKS = ["north", "south", "east", "west"] as const satisfies readonly (keyof Links)[];
 const LISTS = ["threads", "constants", "layerTitles"] as const;
 const lines = (text: string): string[] => text === "" ? [] : text.split(/\r?\n/);
 function startText(board: BoardDocumentSnapshot): StartText {
   const { start } = board.properties;
   const cell = pixelToCell(board, start.x, start.y);
-  return { column: String(cell === null ? 1 : cell.x + 1), row: String(cell === null ? 1 : cell.y + 1), layer: String(Math.max(1, start.layer)) };
+  // A start that is off the board has no column or row to show.
+  return { column: cell === null ? "" : String(cell.x + 1), row: cell === null ? "" : String(cell.y + 1), layer: String(start.layer) };
 }
 function storedSettings(board: BoardDocumentSnapshot): SettingsDrafts {
   return { ...board.properties, ...board.links, threads: board.threads.join("\n"), constants: board.constants.join("\n"), layerTitles: board.layerTitles.join("\n"), start: startText(board) };
 }
 /** The drafts that differ from the board. */
-function changedSettings(drafts: Partial<SettingsDrafts>, board: BoardDocumentSnapshot): Partial<SettingsDrafts> {
+function changedSettings(drafts: HeldSettings, board: BoardDocumentSnapshot): HeldSettings {
   const stored = storedSettings(board);
-  return Object.fromEntries(Object.entries(drafts).filter(([key, value]) => !sameStoredValue(value, stored[key as keyof SettingsDrafts]))) as Partial<SettingsDrafts>;
+  const shown = shownSettings(drafts, board);
+  return Object.fromEntries(Object.entries(drafts).filter(([key]) => !sameStoredValue(shown[key as keyof SettingsDrafts], stored[key as keyof SettingsDrafts]))) as HeldSettings;
 }
-/** The start a changed start names, or null when it is no cell and layer of this board. */
-function startPoint(text: StartText, board: BoardDocumentSnapshot): Properties["start"] | null {
-  const [column, row, layer] = [text.column, text.row, text.layer].map(typedNumber) as [number, number, number];
-  if (![column, row, layer].every(Number.isInteger) || layer < 1 || layer > board.layers || !cellOnBoard(board, column - 1, row - 1)) return null;
+/** The settings as their fields show them. */
+function shownSettings(drafts: HeldSettings, board: BoardDocumentSnapshot): SettingsDrafts {
+  const stored = storedSettings(board);
+  return { ...stored, ...drafts, start: { ...stored.start, ...drafts.start },
+    ambient: { ...stored.ambient, ...drafts.ambient }, backgroundColour: { ...stored.backgroundColour, ...drafts.backgroundColour } };
+}
+/** The start the typed boxes name, or null when it is no cell and layer of this board. A box nobody typed in keeps what is stored. */
+function startPoint(typed: Partial<StartText>, board: BoardDocumentSnapshot): Properties["start"] | null {
+  const stored = board.properties.start;
+  const layer = typed.layer === undefined ? stored.layer : typedNumber(typed.layer);
+  if (typed.layer !== undefined && (!Number.isInteger(layer) || layer < 1 || layer > board.layers)) return null;
+  if (typed.column === undefined && typed.row === undefined) return { ...stored, layer };
+  const text = { ...startText(board), ...typed };
+  const [column, row] = [typedNumber(text.column), typedNumber(text.row)];
+  if (!Number.isInteger(column) || !Number.isInteger(row) || !cellOnBoard(board, column - 1, row - 1)) return null;
   const point = tileBasePoint(board, { x: column - 1, y: row - 1 });
   return { x: point.x, y: point.y, layer };
 }
 const BOARD_APPEARANCE = ["backgroundImage", "backgroundDrawType", "backgroundColour", "backgroundMusic", "ambient"] as const;
-const channelFits = (key: "ambient" | "backgroundColour", value: number): boolean => Number.isInteger(value) && value <= 255 && value >= (key === "ambient" ? -255 : 0);
+const channelFits = (key: ColourKey, value: number): boolean => Number.isInteger(value) && value <= 255 && value >= (key === "ambient" ? -255 : 0);
 /** Why the board cannot store a changed field, by field. A stored value nobody changed is left alone, however unusual. */
-function settingProblems(changed: Partial<SettingsDrafts>, board: BoardDocumentSnapshot): Partial<Record<keyof SettingsDrafts, string>> {
+function settingProblems(changed: HeldSettings, board: BoardDocumentSnapshot): Partial<Record<keyof SettingsDrafts, string>> {
   const problems: Partial<Record<keyof SettingsDrafts, string>> = {};
-  const { start, ...rest } = changed;
-  for (const problem of validateBoardSettings({ ...board.properties, ...(rest as Partial<Properties>) }, { minor: board.minor })) {
+  const { start } = changed;
+  for (const problem of validateBoardSettings({ ...shownSettings(changed, board), start: board.properties.start }, { minor: board.minor })) {
     if (problem.field !== "minor" && problem.field in changed) problems[problem.field] ??= problem.message;
   }
   if (start !== undefined && startPoint(start, board) === null) problems.start = "Start column, row and layer must name a cell and layer on this board.";
@@ -145,13 +161,13 @@ export function BoardPropertiesView({ doc, disabled, waiting = false, onEdited, 
   const initialDialog = useRef<HTMLDialogElement>(null);
   const initialTitle = useId();
   const ids = useId();
-  const fields = useFieldDrafts<SettingsDrafts>({
+  const fields = useFieldDrafts<Required<HeldSettings>>({
     pendingEdits,
     readOnly: disabled || waiting || gated,
     changed: (drafts) => changedSettings(drafts, doc.getSnapshot()),
     storable: (changed) => {
       const problems = settingProblems(changed, doc.getSnapshot());
-      return Object.fromEntries(Object.entries(changed).filter(([key]) => !(key in problems))) as Partial<SettingsDrafts>;
+      return Object.fromEntries(Object.entries(changed).filter(([key]) => !(key in problems))) as HeldSettings;
     },
     send: (values) => send(values),
     refusals: {
@@ -163,11 +179,10 @@ export function BoardPropertiesView({ doc, disabled, waiting = false, onEdited, 
   });
   const { stage } = fields;
   /** Hold a value that was chosen, not typed, so it goes in at once. */
-  const choose = <Key extends keyof SettingsDrafts>(key: Key, value: SettingsDrafts[Key]): void => { fields.choose(); stage(key, value); };
+  const choose = <Key extends keyof HeldSettings>(key: Key, value: Required<HeldSettings>[Key]): void => { fields.choose(); stage(key, value); };
   const changed = changedSettings(fields.drafts, snapshot);
   const problems = settingProblems(changed, snapshot);
-  /** The settings as their fields show them. */
-  const settings: SettingsDrafts = { ...storedSettings(snapshot), ...fields.drafts };
+  const settings = shownSettings(fields.drafts, snapshot);
   settingsRef.current = settings;
   useEffect(() => {
     const dialog = initialDialog.current;
@@ -177,14 +192,14 @@ export function BoardPropertiesView({ doc, disabled, waiting = false, onEdited, 
   }, [confirmInitial]);
   // What the appearance fields hold shows on the canvas at once, through the board compositor, before it is an edit.
   const previewing = BOARD_APPEARANCE.some((key) => key in changed && !(key in problems));
-  const shown = { ...snapshot.properties, ...Object.fromEntries(Object.entries(changed).filter(([key]) => !(key in problems) && key !== "start")) };
-  const appearance = useMemo(() => boardSettingsAppearance(shown),
-    [shown.backgroundImage, shown.backgroundDrawType, shown.backgroundColour, shown.backgroundMusic, shown.ambient]);
+  const shown = shownSettings(Object.fromEntries(Object.entries(changed).filter(([key]) => !(key in problems))) as HeldSettings, snapshot);
+  const appearance = useMemo(() => boardSettingsAppearance({ ...shown, start: snapshot.properties.start }),
+    [shown.backgroundImage, shown.backgroundDrawType, JSON.stringify(shown.backgroundColour), shown.backgroundMusic, JSON.stringify(shown.ambient)]);
   useEffect(() => {
     onPreview?.(previewing ? appearance : null);
   }, [appearance, previewing, onPreview]);
   useEffect(() => () => { onPreview?.(null); }, [onPreview]);
-  const send = async (values: Partial<SettingsDrafts>): Promise<string | null> => {
+  const send = async (values: HeldSettings): Promise<string | null> => {
     const reference = values.backgroundImage?.trim();
     if (reference !== undefined && boardPictureKind(reference) === "picture" && navigation?.imageExists !== undefined) {
       const present = await navigation.imageExists(reference);
@@ -194,7 +209,8 @@ export function BoardPropertiesView({ doc, disabled, waiting = false, onEdited, 
     }
     if (isLive?.() === false) return "This board view was closed. Nothing was changed.";
     const latest = doc.getSnapshot();
-    const pick = (keys: readonly string[]) => Object.fromEntries(Object.entries(values).filter(([key]) => keys.includes(key)));
+    const whole = shownSettings(values, latest);
+    const pick = (keys: readonly string[]) => Object.fromEntries(Object.entries(whole).filter(([key]) => key in values && keys.includes(key)));
     const links = pick(LINKS);
     const { start: typedStart, ...others } = values;
     const properties: Partial<Properties> = { ...pick(Object.keys(others).filter((key) => key in latest.properties)), ...(reference === undefined ? {} : { backgroundImage: reference }) };
@@ -213,7 +229,7 @@ export function BoardPropertiesView({ doc, disabled, waiting = false, onEdited, 
     return null;
   };
   /** Put fields back to the board's values. The button goes with the text, so the keyboard returns to where it was typed. */
-  const discard = (keys: readonly (keyof SettingsDrafts)[], keep: Partial<SettingsDrafts> = {}): void => {
+  const discard = (keys: readonly (keyof SettingsDrafts)[], keep: HeldSettings = {}): void => {
     const boxes = [...form.current?.querySelectorAll<HTMLElement>("[data-draft-field]") ?? []].filter((box) => keys.includes(box.dataset["draftField"] as keyof SettingsDrafts));
     const box = boxes.find((candidate) => candidate.getAttribute("aria-invalid") === "true") ?? boxes[0];
     setMessage(null);
@@ -222,8 +238,7 @@ export function BoardPropertiesView({ doc, disabled, waiting = false, onEdited, 
   /** Put back only what is wrong: a colour's other channels go in. */
   const discardWrong = (key: keyof SettingsDrafts): void => {
     if (key !== "ambient" && key !== "backgroundColour") { discard([key]); return; }
-    const channel = (name: "r" | "g" | "b"): number => channelFits(key, settings[key][name]) ? settings[key][name] : snapshot.properties[key][name];
-    discard([key], { [key]: { r: channel("r"), g: channel("g"), b: channel("b") } });
+    discard([key], { [key]: Object.fromEntries(Object.entries(fields.drafts[key] ?? {}).filter(([, value]) => channelFits(key, value))) });
   };
   const stuck = [...new Set([...Object.keys(problems) as (keyof SettingsDrafts)[], ...fields.refusal?.fields ?? []])];
   const refused = (key: keyof SettingsDrafts): boolean => key in problems || fields.refusal?.fields.includes(key) === true;
@@ -239,7 +254,7 @@ export function BoardPropertiesView({ doc, disabled, waiting = false, onEdited, 
       const value = settings[key][channel];
       const wrong = problems[key] !== undefined && !channelFits(key, value);
       return <label key={channel}>{name}<NumberInput label={`${label} ${name}`} field={key} value={value} disabled={disabled} invalid={wrong}
-        describedBy={describedBy(key)} onText={(text) => stage(key, { ...settings[key], [channel]: typedNumber(text) })} /></label>;
+        describedBy={describedBy(key)} onText={(text) => stage(key, { ...fields.drafts[key], [channel]: typedNumber(text) })} /></label>;
     })}</fieldset>{problem(key)}</>
   );
   const text = (label: string, key: "backgroundMusic" | "enterPrg" | "battleBackground" | keyof Links): preact.JSX.Element => (
@@ -248,7 +263,7 @@ export function BoardPropertiesView({ doc, disabled, waiting = false, onEdited, 
   );
   const start = (label: string, part: keyof StartText): preact.JSX.Element => (
     <label class="tkr-board-property">{label}<NumberInput label={label} field="start" value={settings.start[part]} disabled={disabled}
-      invalid={problems.start !== undefined} describedBy={describedBy("start")} onText={(typed) => stage("start", { ...settings.start, [part]: typed })} /></label>
+      invalid={problems.start !== undefined} describedBy={describedBy("start")} onText={(typed) => stage("start", { ...fields.drafts.start, [part]: typed })} /></label>
   );
   const openReference = async (): Promise<void> => {
     const target = openTarget.current;
