@@ -268,8 +268,11 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   expect(await colour(heading.getByText("Fix point 1 · Number missing", { exact: true }))).not.toBe(await colour(heading));
   expect(await colour(inspector().locator(".tkr-board-object-form"))).toBe(await colour(inspector().locator(".tkr-board-objects")));
   await page.screenshot({ path: testInfo.outputPath("folded-vertices-error.png") });
-  await inspector().getByRole("button", { name: "Apply", exact: true }).press("Enter");
-  await expect(firstX).toBeFocused();
+  // Save refuses while the board cannot store the point, and Discard is in reach although the section is folded.
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Not saved" }).first()).toBeVisible();
+  await expect(inspector().getByRole("button", { name: "Discard unapplied text", exact: true })).toBeVisible();
+  await heading.press("Enter");
   await expect(firstX).toBeInViewport();
   await firstX.fill("32");
   await expect(heading.getByText("Fix point 1")).toHaveCount(0);
@@ -278,19 +281,16 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
     await firstX.selectText();
     await firstX.pressSequentially(typed);
     await expect(firstX).toHaveValue(stored);
-    await inspector().getByRole("button", { name: "Apply", exact: true }).click();
-    await expect(inspector().getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
+    await firstX.press("Tab");
     await expect(firstX).toHaveValue(stored);
   }
   await inspector().getByLabel("Type", { exact: true }).selectOption("1");
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
   await inspector().getByRole("button", { name: "Add vector", exact: true }).click();
   await showVertices();
   for (const [label, value] of [["Point 1 X", "0"], ["Point 1 Y", "0"], ["Point 2 X", "128"], ["Point 2 Y", "0"], ["Point 3 X", "128"], ["Point 3 Y", "64"], ["Point 4 X", "0"], ["Point 4 Y", "64"]] as const) {
     await inspector().getByLabel(label, { exact: true }).fill(value);
   }
   await inspector().getByLabel("Type", { exact: true }).selectOption("2");
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
   await save();
   const shaped = isBoard(await read(page, JOURNEY_BOARD));
   const wall = shaped.vectors.find((vector) => vector.type === 1 && vector.points[0]?.x === 32 && vector.points[0]?.y === 32);
@@ -318,7 +318,7 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await inspector().getByLabel("Position units", { exact: true }).selectOption("pixels");
   await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).fill("32");
   await inspector().getByLabel("Y pixel (bottom-centre)", { exact: true }).fill("64");
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
+  await page.keyboard.press("Tab");
   await save();
   const placed = isBoard(await read(page, JOURNEY_BOARD));
   expect(placed.sprites.some((sprite) => sprite.itemFile === "objects-chest.itm" && sprite.x === 32 && sprite.y === 64)).toBe(true);
@@ -384,7 +384,7 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await expect(inspector().locator('[data-reference-kind="item"]')).toContainText("This is a character definition");
   await expect(inspector().getByRole("button", { name: "Open item", exact: true })).toBeDisabled();
   await itemField.fill("objects-chest.itm");
-  await inspector().getByRole("button", { name: "Discard draft", exact: true }).click();
+  await itemField.press("Tab");
 
   // C6: the inline send(...) exit is shown as its fields. The destination and the arrival are checked against the
   // destination board's own stored shape (N4), and a pick applies to the origin only.
@@ -401,16 +401,16 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   expect(await openDestination.getAttribute("title")).toContain("not one inline send(...) board exit with a .brd destination");
   await inspector().getByLabel("Exit destination", { exact: true }).fill("missing.brd");
   await openDestination.click();
-  await expect(status()).toContainText("missing.brd");
+  await expect(status().filter({ hasText: "missing.brd" }).last()).toBeVisible();
   await inspector().getByLabel("Exit destination", { exact: true }).fill("journey-hall.brd");
 
-  // N4b, out-of-board arrival: Apply refuses 999 with the destination's own range, and no edit is made.
+  // N4b, out-of-board arrival: leaving the field refuses 999 with the destination's own range, and no edit is made.
   await inspector().getByLabel("Exit X", { exact: true }).fill("999");
   const beforeRefusedApply = await read(page, JOURNEY_BOARD);
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(status()).toContainText("must be between 1 and 8 across");
+  await inspector().getByLabel("Exit X", { exact: true }).press("Tab");
+  await expect(inspector().getByText(/must be between 1 and 8 across/)).toBeVisible();
   expect(await read(page, JOURNEY_BOARD)).toEqual(beforeRefusedApply);
-  await inspector().getByRole("button", { name: "Discard draft", exact: true }).click();
+  await inspector().getByRole("button", { name: "Discard unapplied text", exact: true }).click();
   await outlineRow("Inline program 3").then((row) => row.click());
 
   // N3, closed origin: a pick whose origin board is closed cannot apply to another board. The destination bytes and
@@ -430,7 +430,7 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await openFile(JOURNEY_BOARD);
   await outlineRow("Inline program 3").then((row) => row.click());
 
-  // A successful pick returns to the origin with an unapplied arrival; Apply is one originating edit.
+  // A successful pick returns to the origin with the arrival waiting beside the fields; its Apply is one originating edit.
   await inspector().getByRole("button", { name: "Pick arrival", exact: true }).click();
   await expect(documentTab(JOURNEY_DESTINATION)).toHaveAttribute("aria-selected", "true");
   await expect(hallCanvas).toHaveCount(1);
@@ -440,9 +440,10 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await expect(documentTab(JOURNEY_BOARD)).toHaveAttribute("aria-selected", "true");
   await expect(inspector().locator('[data-arrival-picked="true"]')).toBeVisible();
   expect(await read(page, JOURNEY_DESTINATION), "picking never writes the destination").toEqual(destinationBefore);
+  await inspector().getByRole("button", { name: "Apply picked arrival", exact: true }).click();
+  await expect(inspector().locator('[data-arrival-picked="true"]')).toHaveCount(0);
   const pickedX = await inspector().getByLabel("Exit X", { exact: true }).inputValue();
   const pickedY = await inspector().getByLabel("Exit Y", { exact: true }).inputValue();
-  await inspector().getByRole("button", { name: "Apply picked arrival", exact: true }).click();
   await save();
   const exitBoard = isBoard(await read(page, JOURNEY_BOARD));
   expect(exitBoard.programs[2]!.program).toBe(`send("journey-hall.brd", ${pickedX}, ${pickedY}, 1)`);
@@ -596,7 +597,7 @@ test("focus follows the active board, auxiliary controls keep the target, and tw
   const originalX = await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).inputValue();
   await focusView(first);
   await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).fill("208");
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
+  await page.keyboard.press("Tab");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => isBoard(await read(page, JOURNEY_BOARD)).sprites[1]?.x).toBe(208);
   await focusView(second);
@@ -605,18 +606,17 @@ test("focus follows the active board, auxiliary controls keep the target, and tw
   await expect.poll(async () => isBoard(await read(page, JOURNEY_BOARD)).sprites[1]?.x).toBe(Number(originalX));
   expect(await read(page, JOURNEY_BOARD)).toEqual(originalBytes);
 
-  // A draft belongs to the board and slot that captured it. Focusing the other board does not move it, and nothing is
-  // written to the inactive board. The delayed picker/creation race itself is a component proof in
+  // Text the board cannot store belongs to the board and slot it was typed for. Focusing the other board does not move
+  // it, and nothing is written to the inactive board. The delayed picker/creation race itself is a component proof in
   // packages/editor-ui/test/board-objects-view.test.ts, because this host's picker is modal and cannot change focus.
   await focusView(second);
-  await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).fill("224");
-  await expect(inspector().locator(".tkr-board-objects")).toContainText(/draft belongs to stored slot 1/i).catch(() => undefined);
+  await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).fill("2.5");
   await focusView(first);
   await expect(header()).toHaveAttribute("title", JOURNEY_BOARD);
   expect(await read(page, JOURNEY_BOARD)).toEqual(originalBytes);
   await focusView(second);
-  await expect(inspector().getByLabel("X pixel (bottom-centre)", { exact: true })).toHaveValue("224");
-  await inspector().getByRole("button", { name: "Discard draft", exact: true }).click();
+  await expect(inspector().getByLabel("X pixel (bottom-centre)", { exact: true })).toHaveValue("2.5");
+  await inspector().getByRole("button", { name: "Discard unapplied text", exact: true }).click();
   await page.locator('[data-command="browser.closeSplitView"]').click();
   await expect(page.locator(".tkr-editor-pane:not([hidden]) .tkr-board")).toHaveCount(1);
 

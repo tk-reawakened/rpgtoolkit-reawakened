@@ -633,13 +633,7 @@ test("every definition surface opens, navigates and saves by keyboard, with revi
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("stairs_note.prg");
   await page.keyboard.press("Tab");
-  const apply = inspector.getByRole("button", { name: "Apply", exact: true });
-  // Wait for the draft to make Apply available, then press on the current node: the enabled transition itself can
-  // re-render the control, so focusing it beforehand can lose focus to the page.
-  await expect(apply).toBeEnabled();
-  await apply.press("Enter");
   await expect(activation).toHaveValue("stairs_note.prg");
-  await expect(apply).toBeDisabled();
   // The applied override makes the board dirty before the shared item is visited; the visit must keep it.
   await expect(documentTab(BOARD)).toHaveAccessibleName(new RegExp(", unsaved changes$"));
   const openItem = inspector.getByRole("button", { name: "Open item", exact: true });

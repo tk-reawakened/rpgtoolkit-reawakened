@@ -339,7 +339,6 @@ export async function runConnectedAuthoringProof(host: ConnectedAuthoringProofHo
     await inspector().getByRole("button", { name: "Choose activation program", exact: true }).click();
     await host.chooseAsset("connected-activation-edited.prg");
     await expect(inspector().getByLabel("Activation program override", { exact: true })).toHaveValue("connected-activation-edited.prg");
-    await inspector().getByRole("button", { name: "Apply", exact: true }).click();
     await host.settle();
   });
   await boardStep(board, "Opening the edited activation program", () => inspector().getByRole("button", { name: "Open activation program", exact: true }).click());

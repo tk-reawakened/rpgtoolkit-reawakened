@@ -157,10 +157,9 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
   await groupControl("Walk-behind", "Lock").click();
   await host.settle();
   await inspector().getByLabel("Type", { exact: true }).selectOption("2");
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
   await expect(inspector().getByText(/This change would edit a locked guide/)).toBeVisible();
   await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
-  await inspector().getByRole("button", { name: "Discard draft", exact: true }).click();
+  await inspector().getByRole("button", { name: "Discard unapplied text", exact: true }).click();
   await expect(inspector().getByLabel("Type", { exact: true })).toHaveValue("1");
   await groupControl("Walk-behind", "Lock").click();
   await expect(row(wallLabel)).not.toHaveAccessibleDescription(/Hidden layer/);
@@ -292,7 +291,7 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
     await expect.poll(oldPixel).toEqual(selectedInk);
     await showVertices();
     await text().fill(String(newX));
-    await inspector().getByRole("button", { name: "Apply", exact: true }).click();
+    await text().press("Tab");
     await expect(editor.locator(".tkr-board-state")).toHaveText("Unsaved changes");
     await expect.poll(newPixel).toEqual(selectedInk);
     await expect.poll(oldPixel).not.toEqual(selectedInk);
@@ -377,7 +376,7 @@ export async function runSplitBoardOutlineProof(host: {
   await expect(leftShelf.getByLabel("Type", { exact: true })).toHaveValue("1");
   const changed = "edited from the unlocked sibling";
   await leftShelf.getByLabel("Handle", { exact: true }).fill(changed);
-  await leftShelf.locator(".tkr-board-objects:visible").getByRole("button", { name: "Apply", exact: true }).click();
+  await leftShelf.getByLabel("Handle", { exact: true }).press("Tab");
   await expect(host.second.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await host.save(host.first);
   await expect.poll(async () => {

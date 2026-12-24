@@ -584,7 +584,7 @@ test("real board icon tools, selection and Save are commands without asset-list 
   } finally { disconnect(); }
 });
 
-test("an unapplied object draft survives Tiles mode and can return to its original slot", async (t) => {
+test("text the board cannot store survives Tiles mode and can be returned to (#5015)", async (t) => {
   const s = await setup("2d");
   t.after(() => { s.dispose(); s.el.remove(); });
   await chooseMode(s, "vectors");
@@ -595,24 +595,51 @@ test("an unapplied object draft survives Tiles mode and can return to its origin
   await settle();
   ok((await s.doc.save()).ok);
   const bytes = s.doc.serialize();
-  const storedHandle = s.doc.getSnapshot().vectors[0]!.handle;
   await act(() => {
-    const handle = s.el.querySelector<HTMLInputElement>('[aria-label="Handle"]');
-    ok(handle);
-    handle.value = "retained unapplied handle";
-    handle.dispatchEvent(new Event("input", { bubbles: true }));
+    const layer = s.el.querySelector<HTMLInputElement>('[aria-label="Layer"]');
+    ok(layer);
+    layer.value = "99";
+    layer.dispatchEvent(new Event("input", { bubbles: true }));
+    layer.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await chooseMode(s, "tiles");
   await chooseMode(s, "vectors");
   await settle();
-  const back = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Return to draft");
-  ok(back, "the pending draft has an accessible route back to its stored slot");
+  const back = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Return to it");
+  ok(back, "the text has an accessible route back to its stored slot");
   await act(() => back.click());
   await settle();
-  equal(s.el.querySelector<HTMLInputElement>('[aria-label="Handle"]')?.value, "retained unapplied handle");
-  equal(s.doc.getSnapshot().vectors[0]!.handle, storedHandle);
+  equal(s.el.querySelector<HTMLInputElement>('[aria-label="Layer"]')?.value, "99");
   deepEqual(s.doc.serialize(), bytes);
   equal(s.doc.getSnapshot().dirty, false);
+});
+
+test("the board's own Save writes nothing while an object field holds text the board cannot store (#5015)", async (t) => {
+  const s = await setup("2d");
+  t.after(() => { s.dispose(); s.el.remove(); });
+  await chooseMode(s, "vectors");
+  await settle();
+  const press = async (name: string): Promise<void> => {
+    const button = [...s.el.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === name && !candidate.disabled);
+    ok(button, name);
+    await act(() => button.click());
+    await settle();
+  };
+  await press("Add vector");
+  await act(() => {
+    const layer = s.el.querySelector<HTMLInputElement>('[aria-label="Layer"]')!;
+    layer.value = "99";
+    layer.dispatchEvent(new Event("input", { bubbles: true }));
+    layer.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const alerts = (): string => [...s.el.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent).join();
+  await press("Save");
+  match(alerts(), /Not saved: .*cannot store/);
+  equal(s.doc.getSnapshot().dirty, true);
+  await press("Discard unapplied text");
+  await press("Save");
+  equal(s.doc.getSnapshot().dirty, false);
+  equal(alerts().includes("Not saved"), false);
 });
 
 test("selected tiles appear in the inspector only while tiles are selected, and its Move edits the board once", async () => {

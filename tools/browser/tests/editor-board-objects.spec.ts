@@ -190,7 +190,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   // A real edit saved from one view is undone through the other view's shared document history.
   await focusView(firstView, "sprites");
   await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).fill("208");
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
+  await page.keyboard.press("Tab");
   await settle();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await settle();
@@ -247,7 +247,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   const originalOtherX = await otherX.inputValue();
   const originalOtherBytes = await read(page, SECOND_BOARD);
   await otherX.fill("219");
-  await inspector().getByRole("button", { name: "Apply", exact: true }).click();
+  await page.keyboard.press("Tab");
   await expect(secondView.locator(".tkr-board-state")).not.toHaveText("All changes saved");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => {

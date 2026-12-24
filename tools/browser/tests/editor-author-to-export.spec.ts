@@ -464,7 +464,6 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await picker.getByRole("option", { name: /chest\.itm/ }).click();
   await picker.getByRole("button", { name: /^Use .*chest\.itm/ }).click();
   await page.getByRole("button", { name: "Use it", exact: true }).click();
-  await inspector.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(inspector.getByLabel("Item definition", { exact: true })).toHaveValue(/chest\.itm/);
   await saveActive(page, START_BOARD);
   await expect.poll(async () => {

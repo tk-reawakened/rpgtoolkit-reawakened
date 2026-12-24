@@ -306,6 +306,9 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const [savePending, setSavePending] = useState(false);
   const [importPending, setImportPending] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
+  /** Why the last save wrote nothing: a field holds text the board cannot store. */
+  const [held, setHeld] = useState<string | null>(null);
+  useEffect(() => { if (!pendingEdits.holdsDraft()) setHeld(null); }, [snapshot.revision]);
   const [resolving, setResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
@@ -760,13 +763,23 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     setResolving(true);
     setResolveError(null);
     void Promise.resolve()
-      .then(() => doc.resolveConflict(choice))
+      .then(async () => {
+        // A save follows this choice, so ask the fields first: refused afterwards, the choice would be used up and
+        // nothing written.
+        if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
+          const settled = await pendingEdits.settle("explicit");
+          if (!settled.ok) return { ok: false as const, message: `Not saved: ${settled.message}` };
+        }
+        return doc.resolveConflict(choice);
+      })
       .then(async (result) => {
         if (!result.ok) {
           setResolveError(result.message);
           return;
         }
         if (choice === "keep-local" && capabilities.has("conflictAutoSave")) await doc.save().catch(() => undefined);
+        // Text typed against the version being replaced goes with it.
+        if (choice === "reload") await pendingEdits.settle("revert");
       })
       .catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error)))
       .finally(() => setResolving(false));
@@ -906,13 +919,18 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
 
   const saveBoard = (): void => {
     setSavePending(true);
-    void pendingEdits.settle().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
+    void pendingEdits.settle("explicit").then(async (settled) => {
+      setHeld(settled.ok ? null : settled.message);
+      if (settled.ok) await doc.save();
+    }).catch(() => undefined).finally(() => setSavePending(false));
   };
   const importScene = (): void => {
     if (importAsScene === undefined || importPending) return;
     setImportError(null);
     setImportPending(true);
-    void pendingEdits.settle().then(() => importAsScene.call(doc)).then((result) => {
+    void pendingEdits.settle("explicit").then(async (settled) => {
+      if (!settled.ok) { setImportError(`Not imported: ${settled.message}`); return; }
+      const result = await importAsScene.call(doc);
       if (!result.ok) setImportError(result.error.message);
     }).catch(() => setImportError(`Import failed · ${doc.identity.path}`))
       .finally(() => setImportPending(false));
@@ -1191,6 +1209,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
       ) : null}
       {exportMessage !== null && !exportOpen ? <p class="tkr-board-export-message" role="status">{exportMessage}</p> : null}
       {importError === null ? null : <p class="tkr-board-error" role="alert">{importError}</p>}
+      {held === null ? null : <p class="tkr-board-error" role="alert">Not saved: {held}</p>}
       {conflict === null ? null : (
         <DocumentConflictGroup
           prefix="tkr-board"

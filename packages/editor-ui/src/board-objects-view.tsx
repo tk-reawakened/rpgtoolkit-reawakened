@@ -429,12 +429,11 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   };
   const exitNow: ExitText | null = mode !== "programs" || draft === null ? null : fields.drafts.exit ?? exitTextOf((draft as BoardProgram).program);
   const openExitDestination = async (): Promise<void> => {
-    if (draft === null || mode !== "programs") return;
-    const parsed = parseBoardExit((draft as BoardProgram).program);
-    if (!parsed.ok) { setMessage("This interaction is not a single inline send(...) board exit."); return; }
-    const described = boardReferenceDescriptor("board", parsed.destination);
+    // The destination as its field shows it: it may be typed and not stored yet, or name a board that does not exist.
+    if (exitNow === null) { setMessage("This interaction is not a single inline send(...) board exit."); return; }
+    const described = boardReferenceDescriptor("board", exitNow.destination);
     if (!described.ok) { setMessage(described.message); return; }
-    if (described.extension !== ".brd") { setMessage(`An exit destination must be a board (.brd). “${parsed.destination}” is not a board.`); return; }
+    if (described.extension !== ".brd") { setMessage(`An exit destination must be a board (.brd). “${exitNow.destination}” is not a board.`); return; }
     if (navigation?.open === undefined) { setMessage("This host cannot open boards."); return; }
     try { setMessage(await navigation.open(described.path)); }
     catch (error) { setMessage(error instanceof Error ? error.message : String(error)); }
@@ -445,9 +444,10 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
    */
   const pickArrival = async (): Promise<void> => {
     if (draft === null || mode !== "programs" || selectedIndex === null) return;
-    const parsed = parseBoardExit((draft as BoardProgram).program);
-    if (!parsed.ok) { setMessage("This interaction is not a single inline send(...) board exit."); return; }
     if (stuck) { setMessage(FIX_BEFORE_PICKING); return; }
+    await settleTyped();
+    const parsed = parseBoardExit(doc.getSnapshot().programs[selectedIndex]?.program ?? "");
+    if (!parsed.ok) { setMessage("This interaction is not a single inline send(...) board exit."); return; }
     const describe = navigation?.describeBoard;
     const picker = navigation?.pickArrival;
     if (describe === undefined || picker === undefined) {
@@ -455,7 +455,6 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       return;
     }
     setMessage(null);
-    await settleTyped();
     const described = await describe(parsed.destination);
     if (!described.ok) { setMessage(described.message); return; }
     const validation = validateBoardExit(parsed, described.target);
@@ -536,7 +535,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   const conditional = (record: BoardProgram | BoardSprite) => <fieldset><legend>Conditional activation</legend>{field("Run if variable", "initialVar", record.initialVar, (v) => stage("initialVar", v as never))}{field("Run if value", "initialValue", record.initialValue, (v) => stage("initialValue", v as never))}{field("Then set variable", "finalVar", record.finalVar, (v) => stage("finalVar", v as never))}{field("Then set value", "finalValue", record.finalValue, (v) => stage("finalValue", v as never))}{check("Conditional", record.activate !== 0, (on) => stage("activate", on ? 1 : 0))}{mode === "programs" && <CommandButton command="board.object.runOnce">Run once</CommandButton>}</fieldset>;
   const arrivalActive = arrival !== null && draft !== null && mode === "programs" && arrival.index === selectedIndex && (draft as BoardProgram).program === arrival.from;
   const exitParsed = mode === "programs" && draft !== null ? parseBoardExit((draft as BoardProgram).program) : null;
-  const exitDestination = exitParsed?.ok === true ? boardReferenceDescriptor("board", exitParsed.destination) : null;
+  const exitDestination = exitParsed?.ok === true && exitNow !== null ? boardReferenceDescriptor("board", exitNow.destination) : null;
   const exitBoard = exitDestination?.ok === true && exitDestination.extension === ".brd" ? exitDestination : null;
   const render = () => {
     if (draft === null) return null;
@@ -674,7 +673,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         run: () => { void pickArrival(); },
       },
       applyArrival: {
-        enabled: !arrivalActive ? "No arrival picked" : editable ? true : notEditable,
+        enabled: !arrivalActive ? "No arrival picked" : !editable ? notEditable : stuck ? "Fix text first" : true,
         run: () => { if (arrival !== null) choose("program", arrival.text); },
       },
       cancelArrival: {
