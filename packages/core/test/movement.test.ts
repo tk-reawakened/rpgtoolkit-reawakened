@@ -19,6 +19,7 @@ import {
   type WorldBoard,
 } from "../src/index.ts";
 import { enqueueMove, enqueuePathMove, setWaypoint } from "../src/sprites/runtime.ts";
+import { unblockedEntry } from "../src/sprites/movement.ts";
 
 function board(vectors: WorldBoard["vectors"] = [], items: WorldBoard["items"] = []): WorldBoard {
   const empty = createEmptyBoard();
@@ -60,6 +61,136 @@ function npcItem(x = 112): NonNullable<WorldBoard["items"]>[number] {
     reserved: 0,
   };
 }
+
+test("item-blocked entry skips a wall and a second item, without allowing a step back through the blocker", () => {
+  const world = board([{ handle: "wall", attributes: 0, closed: 1, layer: 1, type: 1,
+    points: [{ x: 32, y: 0 }, { x: 64, y: 0 }, { x: 64, y: 32 }, { x: 32, y: 32 }] }],
+  [npcItem(48), { ...npcItem(80), slot: 1 }]);
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  const destination = unblockedEntry(sprites, player, world, player, 1, 0);
+  deepEqual(destination, { x: 48, y: 95 });
+  sprites.players = [{ ...player, ...destination }];
+  enqueueDirectionMove(sprites, player.id, "N");
+  runMovementPhase(sprites, world, 0);
+  equal(sprites.players[0]!.movement.lastStepBlocked, true);
+  equal(sprites.players[0]!.y, 95);
+  enqueueDirectionMove(sprites, player.id, "S");
+  runMovementPhase(sprites, world, 1);
+  equal(sprites.players[0]!.y, 99);
+  deepEqual(sprites.items.map(({ x, y, visible }) => [x, y, visible]), [[48, 63, true], [80, 63, true]]);
+});
+
+test("entry uses collision bases on the destination layer, not activation range or hidden items", () => {
+  const world = board([], [{ ...npcItem(48), layer: 2 }]);
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  equal(unblockedEntry(sprites, player, world, player, 1, 0), null);
+  equal(unblockedEntry(sprites, player, world, { x: 80, y: 63 }, 2, 0), null);
+  deepEqual(unblockedEntry(sprites, player, world, { x: 45, y: 63 }, 2, 1), { x: 45, y: 47 });
+  sprites.items = [{ ...sprites.items[0]!, visible: false }];
+  equal(unblockedEntry(sprites, player, world, player, 2, 1), null);
+});
+
+test("blocked entry rejects a clear endpoint when an intermediate movement advance hits a thin wall", () => {
+  const walls = [
+    { handle: "west", attributes: 0, closed: 1, layer: 1, type: 1, points: [{ x: 31, y: 0 }, { x: 33, y: 0 }, { x: 33, y: 32 }, { x: 31, y: 32 }] },
+    { handle: "east", attributes: 0, closed: 1, layer: 1, type: 1, points: [{ x: 63, y: 0 }, { x: 65, y: 0 }, { x: 65, y: 32 }, { x: 63, y: 32 }] },
+  ];
+  const world = board(walls, [npcItem(48)]);
+  const sprites = playerState(world);
+  const player = { ...sprites.players[0]!, y: 63 };
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: 80, y: 63 });
+});
+
+test("an escape step follows stairs before checking the remaining path", () => {
+  const world = board([
+    { handle: "west", attributes: 0, closed: 1, layer: 1, type: 1, points: [{ x: 31, y: 0 }, { x: 33, y: 0 }, { x: 33, y: 32 }, { x: 31, y: 32 }] },
+    { handle: "east", attributes: 2, closed: 1, layer: 1, type: 8, points: [{ x: 64, y: 0 }, { x: 66, y: 0 }, { x: 66, y: 32 }, { x: 64, y: 32 }] },
+    { handle: "upper", attributes: 0, closed: 1, layer: 2, type: 1, points: [{ x: 0, y: 0 }, { x: 320, y: 0 }, { x: 320, y: 320 }, { x: 0, y: 320 }] },
+  ], [npcItem(48)]);
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: 80, y: 63 });
+});
+
+test("fully obstructed entry checks blocked runs rather than every pixel-walking anchor", () => {
+  const size = 2048 * 32;
+  let probes = 0;
+  const points = [{ x: 0, y: 0 }, { x: size, y: 0 }, { x: size, y: size }, { x: 0, y: size }];
+  const world = { ...board([{ handle: "solid", attributes: 0, closed: 1, layer: 1, type: 1,
+    get points() {
+      if (++probes > 8 * size) throw new Error("entry checked more than a perimeter's worth of blocked runs");
+      return points;
+    },
+  }], [npcItem(48)]), width: size, height: size };
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  equal(unblockedEntry(sprites, player, world, player, 1, 1), null);
+});
+
+test("a huge closed obstruction can be skipped without missing the nearest open strip", () => {
+  const size = 2048 * 32;
+  const end = size - 128;
+  const world = { ...board([{ handle: "wall", attributes: 0, closed: 1, layer: 1, type: 1,
+    points: [{ x: 0, y: 0 }, { x: end, y: 0 }, { x: end, y: size }, { x: 0, y: size }],
+  }], [npcItem(48)]), width: size, height: size };
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 1), { x: end + 16, y: 63 });
+});
+
+test("a dense open zigzag cannot stall a fully blocked pixel-walking arrival", () => {
+  const size = 2048 * 32;
+  const points: { x: number; y: number }[] = [];
+  for (let y = 0; y <= size; y += 16) {
+    const x = y % 32 === 0 ? 0 : size;
+    points.push({ x, y }, { x: size - x, y });
+  }
+  let probes = 0;
+  const world = { ...board([{ handle: "zigzag", attributes: 0, closed: 0, layer: 1, type: 1,
+    get points() {
+      if (++probes > 520) throw new Error("dense entry exceeded its point budget");
+      return points;
+    },
+  }], [npcItem(48)]), width: size, height: size };
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  equal(unblockedEntry(sprites, player, world, player, 1, 1), null);
+  equal(sprites.items[0]?.visible, true);
+});
+
+test("blocked entry clips ring work to a narrow strip", () => {
+  const world = { ...board([], [npcItem(16)]), width: 8192, height: 32 };
+  const sprites = playerState(world, 16);
+  const player = { ...sprites.players[0]!, y: 23 };
+  sprites.items = [{ ...sprites.items[0]!, y: 23 }];
+  // Two 30px-wide bases first clear each other eight pixel-walking increments east.
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 1), { x: 48, y: 23 });
+});
+
+test("the only clear anchor is better than overlapping the item when no full step fits", () => {
+  const world = { ...board([], [npcItem(16)]), width: 64, height: 32 };
+  const sprites = playerState(world, 16);
+  const player = { ...sprites.players[0]!, y: 23 };
+  sprites.items = [{ ...sprites.items[0]!, y: 23 }];
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: 48, y: 23 });
+});
+
+test("a blocked entry with no legal alternative terminates", () => {
+  const world = { ...board([], [npcItem(16)]), width: 32, height: 32 };
+  const sprites = playerState(world, 16);
+  const player = { ...sprites.players[0]!, y: 16, collisionBase: { points: [{ x: -20, y: -8 }, { x: 20, y: -8 }, { x: 20, y: 8 }, { x: -20, y: 8 }] } };
+  sprites.items = [{ ...sprites.items[0]!, y: 16 }];
+  equal(unblockedEntry(sprites, player, world, player, 1, 0), null);
+});
+test("blocked entry honors offset collision-base legal anchors", () => {
+  const world = { ...board([], [npcItem(16)]), width: 128, height: 128 };
+  const sprites = playerState(world, -20);
+  const player = { ...sprites.players[0]!, y: 63, collisionBase: { points: [{ x: 20, y: -8 }, { x: 30, y: -8 }, { x: 30, y: 8 }, { x: 20, y: 8 }] } };
+  sprites.items = [{ ...sprites.items[0]!, x: 16, y: 63 }];
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: -20, y: 31 });
+});
 
 test("R-50 moves a tile in eight 4-pixel advances and completes at tick 21", () => {
   const currentBoard = board();

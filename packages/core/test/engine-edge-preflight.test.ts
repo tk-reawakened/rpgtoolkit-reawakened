@@ -8,6 +8,7 @@ import {
   CORE_PLUGIN,
   createAssetIndex,
   createEmptyBoard,
+  createEmptyItem,
   createEngine,
   enqueueDirectionMove,
   MOVEMENT_PLUGIN,
@@ -19,6 +20,7 @@ import {
   triggerPhaseRegistration,
   utf8Encode,
   writeBoard,
+  writeItem,
   type AssetKey,
   type Board,
   type GameState,
@@ -82,6 +84,7 @@ type PreflightCase = {
   readonly sourcePrograms?: Board["programs"];
   readonly playerLayer?: number;
   readonly collisionBase?: readonly { readonly x: number; readonly y: number }[];
+  readonly arrivalItem?: Uint8Array;
   readonly dirs?: readonly ("E" | "N")[];
   readonly holdReplyTicks?: number;
   readonly cancelBeforeEnter?: boolean;
@@ -202,8 +205,8 @@ function runPreflightCase(options: PreflightCase = {}): Facts {
         held = { reqId: request.reqId, seen: iterations };
         continue;
       }
-      const content = request.key === "boards/west.brd" ? from : destination;
-      replies.push({ tick: result.tickAfter, event: { kind: "asset", reqId: request.reqId, bytes: bytes(content) } });
+      const content = request.key === "item/token.itm" ? options.arrivalItem! : bytes(request.key === "boards/west.brd" ? from : destination);
+      replies.push({ tick: result.tickAfter, event: { kind: "asset", reqId: request.reqId, bytes: content } });
     }
     if (held !== null && iterations - held.seen >= hold) {
       replies.push({ tick: result.tickAfter, event: { kind: "asset", reqId: held.reqId, bytes: bytes(destination) } });
@@ -259,6 +262,21 @@ test("R-66: a collision base that cannot fit the destination is a refused bounds
   equal(facts.board, "boards/west.brd");
   deepEqual([facts.x, facts.y], [304, 95]);
   deepEqual(facts.events.filter((record) => record.type === "blocked").map((record) => record.edge), ["E"]);
+});
+test("R-66: an item blocking the linked arrival is escaped before the crossing commits", () => {
+  const item = writeItem({ ...createEmptyItem(), major: 2, minor: 4, name: "Door token", movementAnimations: Array(8).fill("") });
+  if (!item.ok) throw new Error(item.error.message);
+  const destination = { ...board(10, 10), sprites: [{
+    itemFile: "token.itm", activationPrg: "", multitaskPrg: "", initialVar: "", initialValue: "", finalVar: "", finalValue: "",
+    loadingVar: "", loadingValue: "", activate: 0, activationType: 0, x: 15, y: 95, layer: 0, reserved: -1,
+  }] };
+  const facts = runPreflightCase({
+    destination, arrivalItem: item.value, index: ["Boards/west.brd", "Boards/east.brd", "Item/token.itm"],
+  });
+  equal(facts.board, "boards/east.brd");
+  deepEqual([facts.x, facts.y], [15, 63], "the player can leave the occupied doorway to the north");
+  equal(facts.events.some((record) => record.type === "edge-exit" && record.direction === "E"), true);
+  equal(facts.events.some((record) => record.type === "blocked"), false);
 });
 
 test("R-66: a missing destination board is refused with the existing diagnostic", () => {

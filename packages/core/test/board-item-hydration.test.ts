@@ -53,8 +53,17 @@ if (!tokenAnimation.ok) throw new Error(tokenAnimation.error.message);
 const item = {
   ...createEmptyItem(),
   major: 2,
-  minor: 4,
+  minor: 7,
+  speed: 0.05,
+  idleTime: 3,
+  customStances: [],
   name: "Authored token",
+  // The entry spot is occupied. The activation zone reaches an adjacent tile;
+  // its collision base, like the demo pickups', covers only the token's feet.
+  vectorBases: [
+    { points: [{ x: -15, y: -15 }, { x: 15, y: -15 }, { x: 15, y: 0 }, { x: -15, y: 0 }] },
+    { points: [{ x: -36, y: -36 }, { x: 36, y: -36 }, { x: 36, y: 28 }, { x: -36, y: 28 }] },
+  ],
   activationProgram: "item-activation.prg",
   multitaskProgram: "item-multitask.prg",
   movementAnimations: Array(8).fill("token.anm"),
@@ -94,14 +103,18 @@ function authoredBoard(overrides = true, separatePlayer = false) {
   };
 }
 
-function setup(overrides = true, multitask = "boardMultitask = boardMultitask + 1\nend()\n", separatePlayer = false, specialLoading = false, recoveryCandidate?: Uint8Array): { engine: Engine; files: Map<AssetKey, Uint8Array>; state: () => GameState } {
+function setup(overrides = true, multitask = "boardMultitask = boardMultitask + 1\nend()\n", separatePlayer = false, specialLoading = false, recoveryCandidate?: Uint8Array, startupProgram?: string): { engine: Engine; files: Map<AssetKey, Uint8Array>; state: () => GameState } {
   const initialBoard = authoredBoard(overrides, separatePlayer);
   const board = specialLoading ? { ...initialBoard, sprites: [{ ...initialBoard.sprites[0]!, loadingVar: "__proto__", loadingValue: "5" }] } : initialBoard;
   const files = new Map<AssetKey, Uint8Array>();
   const mainKey = assetKey("main.gam");
   const boardKey = assetKey("Boards/start.brd");
   const itemKey = assetKey("Item/token.itm");
-  const main = { ...createEmptyMainFile(), major: 2, minor: 9, initBoard: "start.brd", initChar: "hero.tem", startupPrg: specialLoading ? "startup.prg" : "" };
+  const main = {
+    ...createEmptyMainFile(), major: 2, minor: 9, initBoard: "start.brd", initChar: "hero.tem",
+    movementControls: 1, movementScanCodes: [0xcd, 0, 0xd0, 0, 0xcb, 0, 0xc8, 0],
+    startupPrg: specialLoading || startupProgram !== undefined ? "startup.prg" : "",
+  };
   const characterBytes = writeCharacter({
     ...createEmptyCharacter(),
     minor: 7,
@@ -130,7 +143,7 @@ function setup(overrides = true, multitask = "boardMultitask = boardMultitask + 
     "board-activation.prg": "boardActivation = 1\nend()\n",
     "item-activation.prg": "itemActivation = 1\nend()\n",
     "board-multitask.prg": multitask,
-    "startup.prg": "__proto__ = 5\nend()\n",
+    "startup.prg": startupProgram ?? "__proto__ = 5\nend()\n",
     "item-multitask.prg": "itemMultitask = itemMultitask + 1\nend()\n",
   })) files.set(assetKey(`Prg/${name}`), encoder.encode(source));
   const index = createAssetIndex([...files.keys()]);
@@ -143,6 +156,7 @@ function setup(overrides = true, multitask = "boardMultitask = boardMultitask + 
     assetRoot: PACKAGE_ROOT,
     mainFile: "main.gam",
     gameIdentity: "board-item-hydration-test",
+    input: { bindings: { keys: { Enter: "ENTER", ArrowRight: "right", ArrowDown: "down" } } },
     startup: { presence: { hasPlayer: () => spriteRuntime.hasPlayer() }, savedGame: { load: () => ({ kind: "missing" as const }), restored: () => false } },
     width: 320,
     height: 240,
@@ -202,6 +216,8 @@ test("board entry hydrates authored item appearance and board-level programs ove
   equal(sprite.x, 48);
   equal(sprite.y, 63);
   equal(sprite.visible, true);
+  const player = state.sprites.players[0]!;
+  deepEqual([player.x, player.y], [48, 31], "boot places the player north of the occupied start; the token remains usable");
   deepEqual(sprite.visual.movement, item.movementAnimations);
   const placement = state.world.board?.items?.[0];
   ok(placement);
@@ -235,6 +251,66 @@ test("empty board program overrides fall back to the authored item multitask pro
   activate(engine, files, state);
   equal(latest().vm.globals.itemactivation, 1, "Enter runs the item activation fallback");
   equal(latest().vm.globals.boardactivation, undefined);
+});
+test("a trigger can paint over the starting HUD and destroy its canvas without losing the captured background", () => {
+  const { engine, files, state } = setup(true, undefined, false, false, undefined,
+    "rendernow(1)\ncolorrgb(255,0,0)\nfillrect(0,0,20,20,cnvrendernow)\nend()\n");
+  files.set(assetKey("Prg/board-activation.prg"), encoder.encode("killcanvas(cnvrendernow)\ncolorrgb(0,0,255)\nfillrect(0,0,4,4)\nwait()\n"));
+  advance(engine, files, 6);
+  const canvas = state().surfaces.renderNow;
+  ok(canvas !== undefined);
+  activate(engine, files, state());
+  const commands = engine.drawList().commands;
+  const overlay = commands.find((cmd) => cmd.kind === "blit" && "surface" in cmd.source && cmd.source.surface === canvas);
+  ok(overlay?.kind === "blit" && "surface" in overlay.source);
+  const paint = commands.find((cmd) => cmd.kind === "blit" && "surface" in cmd.source && cmd.source.surface !== canvas);
+  ok(paint?.kind === "blit" && "surface" in paint.source);
+  ok(commands.indexOf(paint) > commands.indexOf(overlay));
+  equal(state().surfaces.entries[String(canvas)], undefined);
+  const red = engine.surfacePixels(canvas, overlay.source.rev);
+  const blue = engine.surfacePixels(paint.source.surface, paint.source.rev);
+  ok(red && blue);
+  deepEqual([...red.rgba.subarray(0, 4)], [255, 0, 0, 255]);
+  deepEqual([...blue.rgba.subarray(0, 4)], [0, 0, 255, 255]);
+});
+
+test("Send uses the active PixelMovement walking mode when arriving on an authored item", () => {
+  const { engine, files, state: latest } = setup(true, undefined, true);
+  advance(engine, files, 3);
+  startProgram(latest().vm, { kind: "inline", text: 'pixelmovement(1, 1)\nsend("start.brd", 2, 2, 1)\nend()\n', ir: IR_VERSION });
+  advance(engine, files, 4);
+  const state = latest();
+  equal(state.world.movement.walking, 1, "the command changes walking mode before Send");
+  const player = state.sprites.players[0];
+  ok(player);
+  deepEqual([player.x, player.y], [48, 47], "the active 4-pixel walking grid chooses this escape rather than the stale 32-pixel tile grid");
+  equal(state.sprites.items[0]?.x, 48);
+  equal(state.sprites.items[0]?.y, 63);
+  advance(engine, files, 3, [{ tick: state.time.tick, event: { kind: "key", name: "RIGHT", code: "ArrowRight", char: null, down: true } }]);
+  const moved = latest().sprites.players[0]!;
+  ok(moved.x > 48 && moved.x < 78, "the first input walks away while still beside the token");
+  advance(engine, files, 10, [
+    { tick: latest().time.tick, event: { kind: "key", name: "RIGHT", code: "ArrowRight", char: null, down: false } },
+    { tick: latest().time.tick, event: { kind: "key", name: "DOWN", code: "ArrowDown", char: null, down: true } },
+  ]);
+  const after = latest().sprites.players[0]!;
+  equal(after.y, 47, "normal movement cannot bypass the authored item's collision base");
+  equal(after.movement.lastStepBlocked, true, "the next input reached the blocker, not just an idle frame");
+  equal(after.movement.lastStepProvenance.kind, "input");
+  deepEqual([latest().sprites.items[0]?.x, latest().sprites.items[0]?.y], [48, 63]);
+});
+
+test("Send uses the tile-default walking mode when arriving on an authored item", () => {
+  const { engine, files, state: latest } = setup(true, undefined, true);
+  advance(engine, files, 3);
+  startProgram(latest().vm, { kind: "inline", text: 'send("start.brd", 2, 2, 1)\nend()\n', ir: IR_VERSION });
+  advance(engine, files, 4);
+  const state = latest();
+  equal(state.world.movement.walking, 0);
+  const player = state.sprites.players[0];
+  ok(player);
+  deepEqual([player.x, player.y], [48, 31], "tile-default placement keeps the tile-grid escape");
+  equal(state.sprites.items[0]?.y, 63);
 });
 
 test("an item-owned script reads and moves its own source sprite (#1253)", () => {

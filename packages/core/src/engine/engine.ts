@@ -83,7 +83,7 @@ import { placeSelectedPlayer, selectActor as selectPartyActor, removeActorSprite
 import { reconcileItemPlacementIdentities } from "./item-placement-identity.ts";
 import { battleInProgress, itemBattleHandlerRunning } from "../script/packs/battle.ts";
 import { runAnimationPhase as runActorAnimationPhase } from "../sprites/animation.ts";
-import { boardCollisionAt } from "../sprites/movement.ts";
+import { boardCollisionAt, unblockedEntry } from "../sprites/movement.ts";
 import { resetTriggersSection } from "../triggers/model.ts";
 import { applyTriggerEffect } from "../triggers/runtime.ts";
 import { clearPathfindingCache } from "../sprites/pathfinding.ts";
@@ -588,6 +588,14 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     state,
     (event) => {
       if (event.type === "memberRemoved" && !state.actors.actors.some((actor) => actor.id === event.detail.actorId)) {
+        // The party owner has already selected the successor. Hand over the leader's
+        // board position before removing its sprite, not on the later selection event.
+        if (state.party.selected !== null && state.sprites.players.some((sprite) =>
+          sprite.id === state.sprites.selectedPlayer && sprite.actorId === event.detail.actorId)) {
+          const next = actorId(state.party.selected);
+          selectPartyActor(state.sprites, next);
+          if (init.spriteRuntime !== undefined && init.spriteRuntime.section !== state.sprites) init.spriteRuntime.selectActor(next);
+        }
         removeActorSprite(state.sprites, actorId(event.detail.actorId));
         if (init.spriteRuntime !== undefined && init.spriteRuntime.section !== state.sprites) init.spriteRuntime.removeActor(actorId(event.detail.actorId));
       }
@@ -826,7 +834,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
           runtime.createPlayer(board, {
             id: sprite.id, actorId: member.id, kind: "player", source: file,
             x: sprite.x, y: sprite.y, layer: sprite.layer,
-            controlled: state.party.selected === member.id,
+            controlled: sprite.controlled, visible: sprite.visible,
             character: character.value,
           });
         }
@@ -1006,7 +1014,6 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   let programActiveOverlay: DrawCommand | null = null;
   /** Snapshot of canvas pixels captured at the last board redraw (3.1 P3, #1184). */
   let programOverlayPixels: { readonly w: number; readonly h: number; readonly rgba: Uint8Array } | null = null;
-  let programOverlayRev = 0;
   let programOverlaySnapshot: ScenePresentation["bakedOverlay"] = null;
 
   function activeProgramForCompose(): boolean {
@@ -1022,7 +1029,6 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
 
   function installProgramOverlay(saved: NonNullable<ScenePresentation["bakedOverlay"]>, rgba: Uint8Array): void {
     programOverlaySnapshot = saved;
-    programOverlayRev = saved.rev;
     programOverlayPixels = { w: saved.bitmap.w, h: saved.bitmap.h, rgba };
     programActiveOverlay = {
       kind: "blit",
@@ -1101,8 +1107,8 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     for (const command of commands) if (command.kind === "blit" && "surface" in command.source) ids.add(command.source.surface);
     const textures = new Map<SurfaceId, DecodedTexture>(surfaceTextures(state.surfaces, ids, surfaceCache));
     if (activeProgramForCompose() && programOverlayPixels !== null) {
-      const rnId = renderNowCanvas(state.surfaces);
-      if (rnId !== null && ids.has(rnId)) {
+      const rnId = programOverlaySnapshot?.id;
+      if (rnId !== undefined && ids.has(rnId)) {
         textures.set(rnId, { w: programOverlayPixels.w, h: programOverlayPixels.h, rgba: new Uint8Array(programOverlayPixels.rgba) });
       }
     }
@@ -2937,7 +2943,6 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     presentedFrameDirty = false;
     blockingWasAlive = false;
     clearProgramOverlay();
-    programOverlayRev = 0;
     surfaceCacheEpoch += 1;
     state.rng = rng;
     state.time = time;
@@ -3372,6 +3377,11 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     state.triggers.boardKey = board.key;
     // Keep the boot poll pending through any blocking board-enter program.
     if (!fromSend) state.triggers.lastKeySeq = -1;
+    if (player !== undefined && player.id === state.sprites.selectedPlayer && hydrated.items.length > 0) {
+      const point = arrival.unit === "tile" ? tileToPixel(coordLayout(board.coordType), board.sizeX, arrival.x, arrival.y) : arrival;
+      const fallback = unblockedEntry(state.sprites, player, board, point, arrival.layer, state.world.movement.walking ?? movementDefaults(mainFile).walking);
+      if (fallback !== null) arrival = { ...fallback, layer: arrival.layer, unit: "pixel" };
+    }
     const placement: PlainData[] = [arrival.x, arrival.y, arrival.layer, arrival.unit];
     const spritePlacement = arrival.unit === "tile"
       ? [...placement, board.coordType, board.sizeX]
@@ -5059,7 +5069,11 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       case "triggers": {
         const suppressed = endOfStepSuppressed ?? hasLiveBlockingThread(state.vm);
         const context: EnginePhaseContext = { endOfStepSuppressed: suppressed };
+        const previous = state.triggers.active;
         for (const registration of registrationByPhase.get(phase) ?? []) runPhaseRegistration(registration, (section, effect) => bus.postEffect(section, effect), context);
+        // Trigger dispatch resets the script screen itself. Its new board frame also
+        // needs the current overlay, not the one baked during an earlier battle (#5396).
+        if (state.triggers.active !== null && state.triggers.active !== previous) captureProgramOverlay();
         if (mainFile !== null) {
           runRandomEncounterPhase(state, {
             fightingDisabled: mainFile.fightingDisabled,
@@ -5417,12 +5431,14 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     // While a program runs outside battle, the overlay is baked at board redraws, not composed live (3.1 P3, #1184).
     const overlay = activeProgram ? programActiveOverlay : renderNowBlit(state.surfaces);
     // Pinned animations (`pinnedanimation`) are engine-owned pictures that sit directly above that canvas.
-    const withScript = scriptLayer === null ? withFx : { ...withFx, commands: [...withFx.commands, scriptLayer] };
     const withOverlay = {
-      ...withScript,
+      ...withFx,
       commands: [
-        ...withScript.commands,
-        ...(overlay === null ? [] : [overlay]),
+        ...withFx.commands,
+        // The captured canvas is part of the starting picture, beneath the program's own paint.
+        ...(activeProgram && overlay !== null ? [overlay] : []),
+        ...(scriptLayer === null ? [] : [scriptLayer]),
+        ...(!activeProgram && overlay !== null ? [overlay] : []),
         ...animationBlits(fxForCompose, true, sourceSize),
       ],
     };
@@ -5815,8 +5831,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     },
     videoBackdrop() { return backdrop?.view ?? null; },
     surfacePixels(id: SurfaceId, rev: number): SurfacePixels | null {
-      const rnId = renderNowCanvas(state.surfaces);
-      if (activeProgramForCompose() && programOverlayPixels !== null && rnId !== null && id === rnId && rev === programOverlayRev) {
+      if (activeProgramForCompose() && programOverlayPixels !== null && id === programOverlaySnapshot?.id && rev === programOverlaySnapshot.rev) {
         return { w: programOverlayPixels.w, h: programOverlayPixels.h, rgba: new Uint8Array(programOverlayPixels.rgba) };
       }
       if (generatedMarginPixels?.id === id && generatedMarginPixels.id === state.surfaces.nextId && generatedMarginPixels.rev === rev) {

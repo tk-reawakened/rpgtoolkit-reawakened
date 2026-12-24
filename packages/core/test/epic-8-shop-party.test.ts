@@ -6,20 +6,25 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
+  ANIMATION_MAGIC,
   assetKey,
   type GameState,
   createAssetIndex,
+  createEmptyCharacter,
   createEmptyItem,
   IR_VERSION,
   restoreGameState,
   startThread,
   snapshot,
+  spriteDraws,
   STOCK_RPG_PLUGIN,
+  writeAnimation,
+  writeCharacter,
   writeItem,
   type PackageCatalogueEntry,
 } from "../src/index.ts";
 import { shopStockFromThreads } from "../src/menu/shop.ts";
-import { authoredGame, bootHost, catalogue as menuCatalogue, drawnTexts, pad, pointer, press, repoRoot, type HostGame, type Session } from "./stock-menu-rig.ts";
+import { authoredGame, boardBytes, bootHost, catalogue as menuCatalogue, drawnTexts, pad, pointer, press, repoRoot, type HostGame, type Session } from "./stock-menu-rig.ts";
 
 const shopPackage = (() => {
   const path = join(repoRoot, "stock", "stock_rpg");
@@ -179,6 +184,81 @@ test("full-engine CallShop opens the stock menu's shop screen and scripted input
   equal((closed.vm.globals as Record<string, unknown>).after, 1, "the parked CallShop script resumed and ran its next line");
   equal(closed.inventory.gold, 10, "closing changes no gold");
   deepEqual(session.diagnostics, [], "the whole session ran without diagnostics");
+});
+
+test("AddPlayer joins the roster without placing a reserve, including on board re-entry", () => {
+  const base = authoredGame({ allies: 1, startup: "end()\n" });
+  const other = assetKey("boards/other.brd");
+  const game = { ...base, files: new Map(base.files).set(other, boardBytes(0)), index: createAssetIndex([...base.index.paths, other]) };
+  const session = bootHost({ game, catalogue, width: 320, height: 240, startup: 'addplayer("ally1.tem")\nrecruited = 1\n' });
+  const state = session.pump((current) => current.vm.globals.recruited === 1);
+  const [hero, ally] = state.party.members;
+  equal(state.actors.actors.find((actor) => actor.id === ally)?.name, "Ally 1");
+  const drawings = () => spriteDraws(state.sprites).filter((draw) => draw.key === "player");
+  const playerId = () => drawings().map((draw) => draw.id);
+  deepEqual(playerId(), [`player:${hero}`], "recruiting makes no second board sprite");
+
+  startThread(state.vm, {
+    ref: { kind: "inline", text: 'send("other.brd", 4, 4, 1)\nsend("start.brd", 5, 5, 1)\nreserveX = playerx[1]\nreserveLayer = playerlayer[1]\nplayerlocation(1, rx, ry, rl)\nreturned = 1\n', ir: IR_VERSION },
+    kind: "blocking",
+    owner: "script",
+  });
+  session.pump((current) => current.vm.globals.returned === 1);
+  equal(state.world.board?.key, "boards/start.brd");
+  deepEqual(playerId(), [`player:${hero}`], "board re-entry only places the selected member");
+  equal(state.vm.globals.reservex, 0);
+  equal(state.vm.globals.reservelayer, 0);
+  deepEqual([state.vm.globals.rx, state.vm.globals.ry, state.vm.globals.rl], [0, 0, 0]);
+  const arrival = drawings().map(({ x, y, layer }) => [x, y, layer]);
+  deepEqual(arrival, [[144, 159, 1]]);
+
+  startThread(state.vm, {
+    ref: { kind: "inline", text: 'playerdirection(1, "N")\nplayerspeed(1, 1)\nmultirun()\npush("E")\nactiveplayer("Ally 1")\nmultirun()\nselectedAlly = 1\n', ir: IR_VERSION },
+    kind: "blocking",
+    owner: "script",
+  });
+  session.pump((current) => current.vm.globals.selectedally === 1);
+  equal(state.party.selected, ally);
+  equal(state.sprites.selectedPlayer, `player:${ally}`);
+  const selected = state.sprites.players.find((value) => value.id === state.sprites.selectedPlayer)!;
+  deepEqual([selected.facing, selected.speed], ["N", 1]);
+  deepEqual(playerId(), [`player:${ally}`]);
+  deepEqual(drawings().map(({ x, y, layer }) => [x, y, layer]), arrival, "the reserve takes over at the leader's current position");
+  deepEqual(session.diagnostics, []);
+});
+
+test("retiring a leader releases an unfinished stance and subsequent calls on that reserve", () => {
+  const base = authoredGame({ allies: 1, startup: "end()\n" });
+  const hero = writeCharacter({ ...createEmptyCharacter(), minor: 5, name: "Hero",
+    movementAnimations: Array(8).fill(""), battleStances: ["", "", "", "", "rest.anm", ""] });
+  const rest = writeAnimation({ magic: ANIMATION_MAGIC, major: 2, minor: 3, width: 1, height: 1,
+    frames: [{ image: "layout.png", transparent: { r: 255, g: 255, b: 255 }, sound: "" }],
+    delay: 1, residue: new Uint8Array() });
+  ok(hero.ok && rest.ok);
+  const animation = assetKey("misc/rest.anm");
+  const files = new Map(base.files).set(assetKey("chrs/hero.tem"), hero.value).set(animation, rest.value);
+  const game = { ...base, files, index: createAssetIndex([...base.index.paths, animation]) };
+  const session = bootHost({ game, catalogue, width: 320, height: 240, startup: 'addplayer("ally1.tem")\nrecruited = 1\n' });
+  const state = session.pump((current) => current.vm.globals.recruited === 1);
+  startThread(state.vm, {
+    ref: { kind: "inline", text: 'playerstance(0, "rest")\nresumed = 1\n', ir: IR_VERSION },
+    kind: "board", owner: "script",
+  });
+  session.advance(1);
+  equal(state.sprites.players[0]!.visual.stance, "rest");
+  equal(state.sprites.players[0]!.visual.stanceComplete, false);
+  equal(state.vm.globals.resumed, undefined);
+  startThread(state.vm, {
+    ref: { kind: "inline", text: 'activeplayer("Ally 1")\nplayerstance(0, "rest")\nhandedOff = 1\n', ir: IR_VERSION },
+    kind: "blocking", owner: "script",
+  });
+  session.advance(1);
+  equal(state.vm.globals.handedoff, 1, "a reserve does not start a new stance wait");
+  session.advance(2);
+  equal(state.vm.globals.resumed, 1, "the suspended board script can finish");
+  equal(state.sprites.players[0]!.visible, false);
+  equal(state.sprites.players[0]!.visual.stance, null);
+  deepEqual(session.diagnostics, []);
 });
 
 test("RPGCode Inn restores active party members including fallen members without charging gold", () => {
