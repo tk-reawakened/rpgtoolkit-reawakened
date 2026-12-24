@@ -32,6 +32,8 @@ export function watchTypedText(page: Document): void {
   if (watched.has(page)) return;
   watched.add(page);
   page.addEventListener("beforeinput", (event) => {
+    // The browser's own Undo and Redo are not typing: refused text undone after coming back is no start to return to.
+    if ((event as InputEvent).inputType?.startsWith("history") === true) return;
     const field = textField(event.target);
     if (field !== null && !before.has(field)) before.set(field, field.value);
   }, true);

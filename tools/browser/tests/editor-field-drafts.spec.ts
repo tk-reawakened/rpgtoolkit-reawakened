@@ -109,4 +109,20 @@ test("Undo in a field takes back typing first, then the document's last change (
   await page.keyboard.press("ControlOrMeta+z");
   await expect(title).toHaveValue("Undo one");
   await expect(unsaved).toBeVisible();
+
+  // Refused text, left and come back to: the first Undo takes it back, the next one is the document's.
+  await page.getByRole("tab", { name: /^Startup/ }).click();
+  const speed = page.getByLabel(/^Game speed/);
+  const original = await speed.inputValue();
+  await speed.click();
+  await speed.press("ControlOrMeta+a");
+  await speed.pressSequentially("9");
+  await speed.press("Tab");
+  await expect(speed).toHaveAttribute("aria-invalid", "true");
+  await speed.click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(speed).toHaveValue(original);
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.getByRole("tab", { name: "Project", exact: true }).click();
+  await expect(title, "the document's change").toHaveValue("Undo");
 });

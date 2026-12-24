@@ -28,6 +28,10 @@ test("a document's field keeps Undo only while it holds text the document has no
   equal(keepsHistoryKey(field, false), false, "left, so it is in the document");
   field.setAttribute("aria-invalid", "true");
   equal(keepsHistoryKey(field, false), true, "refused text is still held");
+  field.dispatchEvent(new InputEvent("beforeinput", { bubbles: true, inputType: "historyUndo" }));
+  field.value = "Ink";
+  field.removeAttribute("aria-invalid");
+  equal(keepsHistoryKey(field, false), false, "refused text undone after coming back leaves nothing typed");
   equal(keepsHistoryKey(root.querySelector('[type="checkbox"]'), false), false, "a checkbox has no text");
   root.remove();
 });
