@@ -511,3 +511,16 @@ after = [10]
 hitl = false
 risk = "low"
 references = ["docs/editor-features.md#reawakened-rules-for-the-new-project-wizard-story-1110", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5399"]
+
+[[entry]]
+id = 42
+tracker_id = "#5408"
+type = "story"
+title = "Keep New Project failures in view and cover reused folders"
+description = "Keep the failed path and explanation visible after a write error on short screens. Count only the folders the wizard must create."
+verify = "In a short Chromium viewport force a write conflict, verify the alert and failed paths are in view and retry from the keyboard. Hold a real write with an existing subfolder and check the reduced total."
+covers = ["CAP-15", "T-04"]
+after = [41]
+hitl = false
+risk = "low"
+references = ["docs/editor-features.md#reawakened-rules-for-the-new-project-wizard-story-1110", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5408"]

@@ -2146,3 +2146,29 @@ after = []
 hitl = false
 risk = "low"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5096", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/5085"]
+
+[[entry]]
+id = 221
+tracker_id = "#5394"
+type = "bug"
+title = "Wait for the new board's actual persisted baseline in the export proof"
+description = "The previous clean tab can satisfy the save predicate before the board being created has any bytes."
+verify = "Hold board creation, wait for the specific board and a parseable empty baseline, then verify the modal leaves both the bytes and dirty edit intact and real Save persists the edit."
+covers = ["CAP-16"]
+after = [14]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5394"]
+
+[[entry]]
+id = 222
+tracker_id = "#5411"
+type = "bug"
+title = "Observe the settled artwork manifest after growing the canvas"
+description = "The canvas growth proof can fail its first OPFS read during replacement instead of checking the completed manifest."
+verify = "Hold the write, wait for the target save and verify the exact grown manifest and original payloads after reopen. Missing or corrupt content must still fail."
+covers = ["CAP-16"]
+after = [22]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5411"]
