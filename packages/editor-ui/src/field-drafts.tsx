@@ -139,6 +139,10 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const typingIn = useRef<EventTarget | null>(null);
   /** The field that box stages. */
   const typingField = useRef<keyof Values | null>(null);
+  /** What this field's draft was when typing in the box began: absent before the first staged text, then wrapped. */
+  const arrivedWith = useRef<{ readonly draft: unknown } | null>(null);
+  /** The text now coming in is what the box held on arrival. */
+  const broughtBack = useRef(false);
   const afterDiscard = useRef<(() => void) | null>(null);
 
   const sendWaiting = useRef((): void => { if (typingIn.current === null) commitNow.current(); });
@@ -152,6 +156,13 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const keep = (test: (field: keyof Values, value: unknown) => boolean): Partial<Values> =>
     Object.fromEntries(Object.entries(latest.current).filter(([field, value]) => test(field as keyof Values, value))) as Partial<Values>;
   const holds = (): boolean => Object.keys(rulesNow.current.changed(latest.current)).length > 0;
+  /** Everything held could go in, were the form not shut. */
+  const waitsForForm = (): boolean => {
+    const { changed, storable, readOnly } = rulesNow.current;
+    const held = changed(latest.current);
+    return readOnly && Object.keys(held).length > 0 && Object.keys(storable(held)).length === Object.keys(held).length
+      && Object.keys(stillRefused()).length === 0;
+  };
   /** The values the document refused that are drafts yet, just as it refused them. */
   const stillRefused = (): Partial<Values> => keep((field, value) => refused.current !== null && field in refused.current.values && refused.current.values[field] === value);
   const refuse = (message: string, sent: Partial<Values>): void => {
@@ -234,13 +245,23 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     // Asked once `idle` has sent everything the document can take, so what is left is what it cannot.
     refusal: (reason) => {
       if ((reason !== "explicit" && reason !== "guard" && reason !== "package-preflight") || !holds()) return null;
+      if (waitsForForm()) return "the editor is busy with an earlier change or save; try again in a moment";
       return reason !== "package-preflight" && refused.current !== null ? refused.current.message : rulesNow.current.refusals[reason];
     },
     idle: async (reason) => {
       // Ctrl+S keeps focus in the box, so text still being typed goes in before a save, autosave, save guard or package
       // check reads the document. A query or a revert sends nothing.
-      if (reason === "explicit" || reason === "autosave" || reason === "guard" || reason === "package-preflight") commit(true);
+      const takes = reason === "explicit" || reason === "autosave" || reason === "guard" || reason === "package-preflight";
+      if (takes) commit(true);
       await submitted.current.idle(reason);
+      // A form can be shut while the document answers another edit. Its text is only late, not wrong, so wait for that
+      // answer, and for the form to be drawn open again.
+      if (takes && waitsForForm() && rulesNow.current.pendingEdits.busy()) {
+        while (rulesNow.current.pendingEdits.busy()) await new Promise((resolve) => setTimeout(resolve, 5));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        commit(true);
+        await submitted.current.idle(reason);
+      }
       if (reason !== "revert") return;
       publish({});
       accept();
@@ -267,13 +288,19 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     refusal,
     stage: (field, value) => {
       if (typingIn.current !== null) typingField.current = field;
+      arrivedWith.current ??= { draft: latest.current[field] };
+      const back = broughtBack.current;
+      broughtBack.current = false;
+      // The box had nothing of its own on arrival, so it has nothing now. Sent, its old text would replace a change the
+      // document has had from elsewhere since.
+      if (back && arrivedWith.current.draft === undefined) { publish(keep((other) => other !== field)); return; }
       if (refused.current !== null && field in refused.current.values) {
         const { [field]: _again, ...values } = refused.current.values;
         refused.current = { ...refused.current, values: values as Partial<Values> };
       }
       publish({ ...latest.current, [field]: value });
     },
-    choose: () => { typingIn.current = null; },
+    choose: () => { typingIn.current = null; broughtBack.current = false; },
     discard: (fields, then, kept = {}) => {
       typingIn.current = null;
       afterDiscard.current = then ?? null;
@@ -288,7 +315,11 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
       // Capture phase: a browser runs the re-render, and with it the check above, between the field's own listener and a
       // bubbling one, so the box must be marked before the field stages its text.
       // Text brought back to its start is no draft to keep: it would stay on top of what a document Undo does next.
-      onInputCapture: (event) => { typingIn.current = typedBack(event.target) ? null : event.target; },
+      onInputCapture: (event) => {
+        if (typingIn.current !== event.target) arrivedWith.current = null;
+        broughtBack.current = typedBack(event.target);
+        typingIn.current = broughtBack.current ? null : event.target;
+      },
       onChange: () => { typingIn.current = null; commit(); },
       // A browser sends no change event for text typed back to what its box held on arrival, and the document may hold
       // something else by then.

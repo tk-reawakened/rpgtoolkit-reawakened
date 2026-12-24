@@ -693,7 +693,7 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
   await expect.poll(text).toBe("// creator note\nvisits = visits + 1\nfontsize(16)");
   await add("Text", "text");
   await card("Draw text").getByRole("textbox", { name: "Text", exact: true }).fill("Canvas proof");
-  await card("Draw text").getByRole("button", { name: "Apply Draw text" }).click();
+  await card("Draw text").getByRole("textbox", { name: "Text", exact: true }).press("Enter");
   await expect.poll(text).toBe('// creator note\nvisits = visits + 1\nfontsize(16)\ntext(1, 1, "Canvas proof")');
 
   // Pointer placement: the canvas item follows the pointer in whole cells and the card's own X and Y change.
@@ -719,13 +719,13 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
 
   // Numeric placement, with a refusal that names the unit and range and leaves the program alone.
   await pane.getByLabel("Placed X").fill("0");
-  await pane.getByRole("button", { name: "Apply placement" }).click();
+  await pane.getByLabel("Placed X").press("Enter");
   await expect(pane.getByRole("alert")).toContainText(/X must be at least 1/);
   await expect.poll(text).toContain('text(5, 13, "Canvas proof")');
   await pane.getByLabel("Placed X").fill("2");
   await expect(pane.getByLabel("Placed X"), "text not applied yet keeps the browser's own Undo (#5020)").toHaveAttribute("data-tkr-held-text", "");
   await pane.getByLabel("Placed Y").fill("2");
-  await pane.getByRole("button", { name: "Apply placement" }).click();
+  await pane.getByLabel("Placed Y").press("Enter");
   await expect.poll(text).toContain('text(2, 2, "Canvas proof")');
 
   // One shared undo: the numeric placement is one step; redo restores it.
@@ -758,9 +758,9 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
     await expect(card(legend)).toHaveCount(0);
   }
   await card("Set variable").getByRole("spinbutton", { name: "Number" }).fill("25");
-  await card("Set variable").getByRole("button", { name: "Apply Set variable" }).click();
+  await card("Set variable").getByRole("spinbutton", { name: "Number" }).press("Enter");
   await card("Delay").getByRole("spinbutton", { name: "Seconds" }).fill("0");
-  await card("Delay").getByRole("button", { name: "Apply Delay" }).click();
+  await card("Delay").getByRole("spinbutton", { name: "Seconds" }).press("Enter");
   await expect.poll(text).toBe('// creator note\nvisits = visits + 1\nfontsize(16)\ntext(2, 2, "Canvas proof")\nif (gold > 10) {\n}\ngold = 25\ndelay(0)\ngetgp(gold)');
   await pane.getByRole("button", { name: "Move Read gold up" }).click();
   await expect.poll(text).toBe('// creator note\nvisits = visits + 1\nfontsize(16)\ntext(2, 2, "Canvas proof")\nif (gold > 10) {\n}\ngold = 25\ngetgp(gold)\ndelay(0)');
@@ -772,11 +772,11 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
   await pane.getByLabel("Insert", { exact: true }).selectOption({ label: "Before line 10: Show message" });
   await add("Text", "pixel-text");
   await card("Draw text at pixels").getByRole("textbox", { name: "Text", exact: true }).fill("Pixel proof");
-  await card("Draw text at pixels").getByRole("button", { name: "Apply Draw text at pixels" }).click();
+  await card("Draw text at pixels").getByRole("textbox", { name: "Text", exact: true }).press("Enter");
   await pane.getByRole("option", { name: /Pixel proof/ }).click();
   await pane.getByLabel("Placed X").fill("100");
   await pane.getByLabel("Placed Y").fill("200");
-  await pane.getByRole("button", { name: "Apply placement" }).click();
+  await pane.getByLabel("Placed Y").press("Enter");
   const program = '// creator note\nvisits = visits + 1\nfontsize(16)\ntext(2, 2, "Canvas proof")\nif (gold > 10) {\n}\ngold = 25\ngetgp(gold)\ndelay(0)\npixeltext(100, 200, "Pixel proof")\nmwin("Structured proof")\nwait()\nmwincls()';
   await expect.poll(text).toBe(program);
 

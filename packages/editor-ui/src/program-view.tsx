@@ -1103,7 +1103,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits: givenPe
   // Hiding the pane must not drop text it still holds: a save goes on naming it, and showing the pane brings it back.
   visualEventsMounted.current = visualEventsVisible || (visualEventsMounted.current && !snapshot.compiled && pendingEdits.holdsDraft());
   useNotSavedLine(pendingEdits, setMessage);
-  const stateText = saveState.line({ saving: snapshot.saving, dirty: snapshot.dirty || typing });
+  const stateText = saveState.line({ saving: snapshot.saving, dirty: snapshot.dirty, held: typing || pendingEdits.holdsDraft() });
   const referenceOnScreen = showReference && !focusMode;
   const commandContext: ProgramCommandContext = {
     canSave: !readOnly,

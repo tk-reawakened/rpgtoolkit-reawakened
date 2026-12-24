@@ -5809,7 +5809,8 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
 .tkr-board-properties fieldset { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; min-inline-size: 0; }
 .tkr-board-properties fieldset > legend { font-size: var(--tkr-text-sm); font-weight: 600; }
 .tkr-board-property { display: grid; gap: 0.25rem; min-inline-size: 8rem; }
-.tkr-board-property input { max-inline-size: 18rem; }
+.tkr-board-property input, .tkr-board-light .tkr-property-field input { max-inline-size: 18rem; }
+.tkr-board-light .tkr-property-field > label { display: grid; gap: 0.25rem; min-inline-size: 8rem; }
 .tkr-board-properties textarea { min-inline-size: 16rem; min-block-size: 4rem; }
 .tkr-board-color { display: grid; grid-template-columns: repeat(3, minmax(4rem, 1fr)); }
 .tkr-board-color legend { grid-column: 1 / -1; }

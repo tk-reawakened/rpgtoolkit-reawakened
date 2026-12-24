@@ -118,10 +118,12 @@ async function input(el: HTMLElement, selector: string, value: string): Promise<
   });
 }
 
-test("settlement waits for an immediately accepted sprite or character edit", { timeout: 1000 }, async () => {
+test("settlement waits for an immediately accepted sprite or character edit", { timeout: 1000 }, async (t) => {
   for (const edit of ["sprite", "character"] as const) {
     const s = await setup("character", `Chrs/${edit}-immediate-settlement.tem`, exampleCharacter());
     const releasePreactScheduling = holdPreactScheduling();
+    // A test that runs out of time never reaches its `finally`. Left held, no later test in this file would draw (#5388).
+    t.after(releasePreactScheduling);
     const pendingEdits = createPendingEdits();
     const apply = s.doc.apply.bind(s.doc);
     const gate = deferred<ApplyResult>();
@@ -1304,4 +1306,23 @@ test("speed and idle delay each go in when their box is left, as one undo step e
   await save();
   deepEqual([...timing(), s.doc.getSnapshot().dirty], [0.5, 5, false], "a save takes text still being typed");
   handle.dispose();
+});
+
+test("each movement timing box gives its own reason and its own Discard (#5386)", async () => {
+  const s = await setup("character", "Chrs/timing-reasons.tem", exampleCharacter());
+  const { handle, graphics } = await showAppearance(s);
+  try {
+    const box = (key: string): HTMLInputElement => graphics.querySelector<HTMLInputElement>(`input[data-draft-field="${key}"]`)!;
+    const reasons = (): (string | null)[] => [...graphics.querySelectorAll(".tkr-sprite-timing [role='alert']")].map((alert) => alert.textContent);
+    await input(graphics, 'input[data-draft-field="speed"]', "0");
+    await input(graphics, 'input[data-draft-field="idleTime"]', "-1");
+    deepEqual(reasons(), ["Speed must be greater than zero.", "Idle delay cannot be negative."]);
+    equal(document.getElementById(box("idleTime").getAttribute("aria-describedby")!)?.textContent, "Idle delay cannot be negative.");
+    await act(() => graphics.querySelector<HTMLButtonElement>(".tkr-sprite-timing .tkr-discard-text")!.click());
+    deepEqual(reasons(), ["Idle delay cannot be negative."], "the other box keeps its text");
+    equal(box("idleTime").value, "-1");
+  } finally {
+    handle.dispose();
+    s.el.remove();
+  }
 });

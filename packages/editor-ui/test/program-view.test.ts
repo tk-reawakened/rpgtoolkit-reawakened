@@ -86,7 +86,7 @@ interface Show {
   readonly pickAsset?: VisualAssetPicker;
 }
 
-function show(s: Setup, options: Show = {}) {
+function show(s: Setup, options: Show = {}, tabShowsState = false) {
   const view: ProgramViewDocument = options.document ?? (options.history === false
     ? { kind: s.doc.kind, identity: s.doc.identity, getSnapshot: () => s.doc.getSnapshot(), subscribe: (l) => s.doc.subscribe(l), apply: (c) => s.doc.apply(c), save: () => s.doc.save(), resolveConflict: (c) => s.doc.resolveConflict(c) }
     : { kind: s.doc.kind, identity: s.doc.identity, getSnapshot: () => s.doc.getSnapshot(), subscribe: (l) => s.doc.subscribe(l), apply: (c) => s.doc.apply(c), save: () => s.doc.save(), resolveConflict: (c) => s.doc.resolveConflict(c), undo: () => s.doc.undo(), redo: () => s.doc.redo() });
@@ -96,6 +96,7 @@ function show(s: Setup, options: Show = {}) {
       document: view,
       services: s.host,
       pendingEdits: s.pending,
+      tabShowsState,
       codeEditor: {
         ...(options.createSurface === undefined ? {} : { createSurface: options.createSurface }),
         ...(options.project === undefined ? {} : { project: options.project }),
@@ -1434,6 +1435,15 @@ test("a typed asset field offers the shared picker when the host has one and kee
   await settled();
   equal(labelled(s.el, "Bitmap file").value, "sub\\new.png");
   equal(requests.length, 2);
+});
+
+test("typing shows as unsaved at once where the tab only knows the document (#5386)", async () => {
+  const s = await setup();
+  show(s, {}, true);
+  equal(stateOf(s.el), "");
+  await type(s.el, "x = 9\n");
+  equal(s.doc.getSnapshot().dirty, false, "the typing is not in the document yet");
+  match(stateOf(s.el), /Unsaved changes/);
 });
 
 const twoCards = 'text(2, 3, "A")\nmwin("Hello")\nwait()\nmwincls()\n';

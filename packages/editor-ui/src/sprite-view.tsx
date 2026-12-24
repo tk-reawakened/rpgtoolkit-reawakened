@@ -1022,16 +1022,17 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   const timingWrong = TIMING_FIELDS.filter((key) => timingFields.drafts[key] !== undefined && !timingFits(key, timingFields.drafts[key]!) || timingFields.refusal?.fields.includes(key) === true);
   const timingBox = (key: TimingField, label: string, name: string, stored: number) => <label>{label}<span class="tkr-unit-field">
     <NumberInput id={`${formId}-${key}`} label={name} field={key} value={timingFields.drafts[key] ?? stored} disabled={disabled} invalid={timingWrong.includes(key)}
-      describedBy={timingWrong.includes(key) ? `${formId}-timing-problem` : undefined} onText={(text) => timingFields.stage(key, text)} /><span aria-hidden="true">s</span></span></label>;
+      describedBy={timingWrong.includes(key) ? `${formId}-${key}-problem` : undefined} onText={(text) => timingFields.stage(key, text)} /><span aria-hidden="true">s</span></span></label>;
+  const timingProblem = (key: TimingField): string => timingFields.drafts[key] !== undefined && !timingFits(key, timingFields.drafts[key]!)
+    ? key === "speed" ? "Speed must be greater than zero." : "Idle delay cannot be negative." : timingFields.refusal?.message ?? "";
   const timing = <fieldset disabled={disabled} class="tkr-sprite-timing">
     <legend>Movement timing</legend>
     {timingSupported
       ? <div class="tkr-sprite-timing-fields" {...timingFields.events}>
           {timingBox("speed", characterPresentation ? "Seconds per step" : "Speed (seconds per step)", "Speed (seconds per step)", snapshot.speed!)}
           {timingBox("idleTime", characterPresentation ? "Seconds before idle" : "Idle delay (seconds)", "Idle delay (seconds)", snapshot.idleTime!)}
-          {timingWrong.length > 0 && <p class="tkr-board-object-problem"><span key={timingFields.refusal?.key} id={`${formId}-timing-problem`} role="alert">{timingFields.refusal?.message
-            ?? "Speed must be greater than zero and idle delay cannot be negative."}</span>{" "}
-            <DiscardText disabled={disabled} describedBy={`${formId}-timing-problem`} discard={() => timingFields.discard(timingWrong, () => document.getElementById(`${formId}-${timingWrong[0]}`)?.focus())} /></p>}
+          {timingWrong.map((key) => <p key={key} class="tkr-board-object-problem"><span key={timingFields.refusal?.key} id={`${formId}-${key}-problem`} role="alert">{timingProblem(key)}</span>{" "}
+            <DiscardText disabled={disabled} describedBy={`${formId}-${key}-problem`} discard={() => timingFields.discard([key], () => document.getElementById(`${formId}-${key}`)?.focus())} /></p>)}
         </div>
       : <p>This file version does not store movement speed and idle delay.</p>}
   </fieldset>;
