@@ -329,22 +329,56 @@ export function unblockedEntry(
 
   const actor = player.layer === layer ? player : { ...player, layer };
   const step = pixelMovement === 0 ? STEP_TILE : STEP_PIXEL;
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const point of actor.collisionBase.points) {
+    left = Math.min(left, point.x);
+    top = Math.min(top, point.y);
+    right = Math.max(right, point.x);
+    bottom = Math.max(bottom, point.y);
+  }
+  const minX = -left;
+  const minY = -top;
+  const maxX = board.width - right;
+  const maxY = board.height - bottom;
+  if (minX > maxX || minY > maxY) return null;
   const clear = (x: number, y: number): boolean =>
-    x >= 0 && y >= 0 && x <= board.width && y <= board.height && free(section, actor, board, fixed(x), fixed(y));
-  const maxX = Math.max(Math.abs(origin.x), Math.abs(board.width - origin.x));
-  const maxY = Math.max(Math.abs(origin.y), Math.abs(board.height - origin.y));
-  const limit = Math.floor(maxX / step) + Math.floor(maxY / step);
+    x >= minX && y >= minY && x <= maxX && y <= maxY && free(section, actor, board, fixed(x), fixed(y));
+  const canWalk = (x: number, y: number, dx: number, dy: number): boolean => {
+    for (let distance = ADVANCE / FP; distance <= step; distance += ADVANCE / FP) {
+      if (!clear(x + dx * distance, y + dy * distance)) return false;
+    }
+    return true;
+  };
+  const xDistance = origin.x < minX ? minX - origin.x : origin.x > maxX ? origin.x - maxX : 0;
+  const yDistance = origin.y < minY ? minY - origin.y : origin.y > maxY ? origin.y - maxY : 0;
+  const minRadius = Math.max(1, Math.ceil(xDistance / step) + Math.ceil(yDistance / step));
+  const maxXDistance = Math.max(Math.abs(minX - origin.x), Math.abs(maxX - origin.x));
+  const maxYDistance = Math.max(Math.abs(minY - origin.y), Math.abs(maxY - origin.y));
+  const limit = Math.ceil(maxXDistance / step) + Math.ceil(maxYDistance / step);
   let first: SpritePoint | null = null;
-  // Walk each diamond clockwise from north. No queue or visited set, and no search on ordinary movement.
-  for (let radius = 1; radius <= limit; radius += 1) {
-    let x = origin.x;
-    let y = origin.y - radius * step;
+  // Walk each diamond clockwise from north, visiting only anchors whose collision bases fit the board.
+  for (let radius = minRadius; radius <= limit; radius += 1) {
     for (let side = 0; side < 4; side += 1) {
+      const startX = origin.x + (side === 1 ? radius * step : side === 3 ? -radius * step : 0);
+      const startY = origin.y + (side === 0 ? -radius * step : side === 2 ? radius * step : 0);
       const dx = side === 0 || side === 3 ? step : -step;
       const dy = side < 2 ? step : -step;
-      for (let i = 0; i < radius; i += 1, x += dx, y += dy) {
+      let low = 0;
+      let high = radius - 1;
+      const minXIndex = (minX - startX) / dx;
+      const maxXIndex = (maxX - startX) / dx;
+      const minYIndex = (minY - startY) / dy;
+      const maxYIndex = (maxY - startY) / dy;
+      low = Math.max(low, Math.ceil(Math.min(minXIndex, maxXIndex)), Math.ceil(Math.min(minYIndex, maxYIndex)));
+      high = Math.min(high, Math.floor(Math.max(minXIndex, maxXIndex)), Math.floor(Math.max(minYIndex, maxYIndex)));
+      for (let i = low; i <= high; i += 1) {
+        const x = startX + dx * i;
+        const y = startY + dy * i;
         if (!clear(x, y)) continue;
-        if (clear(x, y - step) || clear(x + step, y) || clear(x, y + step) || clear(x - step, y)) return { x, y };
+        if (canWalk(x, y, 0, -1) || canWalk(x, y, 1, 0) || canWalk(x, y, 0, 1) || canWalk(x, y, -1, 0)) return { x, y };
         first ??= { x, y };
       }
     }

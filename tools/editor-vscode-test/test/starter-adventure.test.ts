@@ -257,9 +257,14 @@ async function collectAfterBattle(session: GameSession): Promise<void> {
   equal(findItem(session, "herb-moonleaf-pickup.itm"), undefined);
 }
 
+function pipPictures(session: GameSession): number {
+  return session.drawnPictures().filter((key) => key.includes("/characters/pip/")).length;
+}
+
 function assertPipInPartyOnly(session: GameSession): void {
   const sprites = session.state().sprites;
   equal(findItem(session, "pip-npc.itm"), undefined, "Pip's NPC has left the trail");
+  equal(pipPictures(session), 0, "the rendered board has no Pip picture");
   equal(session.state().party.members.length, 2);
   deepEqual(sprites.players.filter((sprite) => sprite.visible).map((sprite) => sprite.id),
     [sprites.selectedPlayer], "no second player at the board entrance");
@@ -619,6 +624,13 @@ test("Story 33.10: Run + Win visible encounters, Pip recruitment, Budget Storm +
 
   // Recruit Pip.
   await activateSprite(session, "pip-npc.itm", { dx: -32, dy: 0, faceKey: "ArrowRight" });
+  equal(session.state().party.members.length, 2);
+  equal(session.state().ui.message.visible, true);
+  equal(pipPictures(session), 1, "only the talking NPC is drawn during recruitment");
+  session.press("ENTER", "Enter");
+  await session.advance(15);
+  match(session.drawnText().join(" "), /Pip joined/);
+  equal(pipPictures(session), 1, "no duplicate player during the joined message");
   await dismissText(session);
   equal(session.globals()["demo_pip_recruited"], 1, "Pip recruited flag set");
   assertPipInPartyOnly(session);

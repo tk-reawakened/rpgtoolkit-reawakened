@@ -92,15 +92,39 @@ test("entry uses collision bases on the destination layer, not activation range 
   equal(unblockedEntry(sprites, player, world, player, 2, 1), null);
 });
 
-test("a blocked entry prefers room to walk and terminates even on a fully occupied board", () => {
-  const world = { ...board([], [npcItem(48)]), width: 96, height: 64 };
+test("blocked entry rejects a clear endpoint when an intermediate movement advance hits a thin wall", () => {
+  const walls = [
+    { handle: "west", attributes: 0, closed: 1, layer: 1, type: 1, points: [{ x: 31, y: 0 }, { x: 33, y: 0 }, { x: 33, y: 32 }, { x: 31, y: 32 }] },
+    { handle: "east", attributes: 0, closed: 1, layer: 1, type: 1, points: [{ x: 63, y: 0 }, { x: 65, y: 0 }, { x: 65, y: 32 }, { x: 63, y: 32 }] },
+  ];
+  const world = board(walls, [npcItem(48)]);
   const sprites = playerState(world);
-  const player = sprites.players[0]!;
-  // North is free but boxed in. The wider board lets the player walk away to the east.
-  sprites.items = [sprites.items[0]!, ...[16, 80].map((x) => ({ ...sprites.items[0]!, x, y: 31 }))];
-  deepEqual(unblockedEntry(sprites, player, { ...world, width: 128 }, player, 1, 0), { x: 80, y: 63 });
-  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: 48, y: 31 });
-  equal(unblockedEntry(sprites, player, { ...world, width: 32, height: 32 }, { x: 16, y: 31 }, 1, 0), null);
+  const player = { ...sprites.players[0]!, y: 63 };
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: 80, y: 63 });
+});
+
+test("blocked entry clips ring work to a narrow strip", () => {
+  const world = { ...board([], [npcItem(16)]), width: 8192, height: 32 };
+  const sprites = playerState(world, 16);
+  const player = { ...sprites.players[0]!, y: 23 };
+  sprites.items = [{ ...sprites.items[0]!, y: 23 }];
+  // Two 30px-wide bases first clear each other eight pixel-walking increments east.
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 1), { x: 48, y: 23 });
+});
+
+test("a blocked entry with no legal alternative terminates", () => {
+  const world = { ...board([], [npcItem(16)]), width: 32, height: 32 };
+  const sprites = playerState(world, 16);
+  const player = { ...sprites.players[0]!, y: 16, collisionBase: { points: [{ x: -20, y: -8 }, { x: 20, y: -8 }, { x: 20, y: 8 }, { x: -20, y: 8 }] } };
+  sprites.items = [{ ...sprites.items[0]!, y: 16 }];
+  equal(unblockedEntry(sprites, player, world, player, 1, 0), null);
+});
+test("blocked entry honors offset collision-base legal anchors", () => {
+  const world = { ...board([], [npcItem(16)]), width: 128, height: 128 };
+  const sprites = playerState(world, -20);
+  const player = { ...sprites.players[0]!, y: 63, collisionBase: { points: [{ x: 20, y: -8 }, { x: 30, y: -8 }, { x: 30, y: 8 }, { x: 20, y: 8 }] } };
+  sprites.items = [{ ...sprites.items[0]!, x: 16, y: 63 }];
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: -20, y: 31 });
 });
 
 test("R-50 moves a tile in eight 4-pixel advances and completes at tick 21", () => {

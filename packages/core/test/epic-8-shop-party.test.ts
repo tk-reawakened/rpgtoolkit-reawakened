@@ -195,7 +195,7 @@ test("AddPlayer joins the roster without placing a reserve, including on board r
   deepEqual(playerId(), [`player:${hero}`], "recruiting makes no second board sprite");
 
   startThread(state.vm, {
-    ref: { kind: "inline", text: 'send("other.brd", 4, 4, 1)\nsend("start.brd", 5, 5, 1)\nreserveX = playerx[1]\nreserveLayer = playerlayer[1]\nreturned = 1\n', ir: IR_VERSION },
+    ref: { kind: "inline", text: 'send("other.brd", 4, 4, 1)\nsend("start.brd", 5, 5, 1)\nreserveX = playerx[1]\nreserveLayer = playerlayer[1]\nplayerlocation(1, rx, ry, rl)\nreturned = 1\n', ir: IR_VERSION },
     kind: "blocking",
     owner: "script",
   });
@@ -204,11 +204,12 @@ test("AddPlayer joins the roster without placing a reserve, including on board r
   deepEqual(playerId(), [`player:${hero}`], "board re-entry only places the selected member");
   equal(state.vm.globals.reservex, 0);
   equal(state.vm.globals.reservelayer, 0);
+  deepEqual([state.vm.globals.rx, state.vm.globals.ry, state.vm.globals.rl], [0, 0, 0]);
   const arrival = drawings().map(({ x, y, layer }) => [x, y, layer]);
   deepEqual(arrival, [[144, 159, 1]]);
 
   startThread(state.vm, {
-    ref: { kind: "inline", text: 'activeplayer("Ally 1")\nselectedAlly = 1\n', ir: IR_VERSION },
+    ref: { kind: "inline", text: 'multirun()\npush("E")\nactiveplayer("Ally 1")\nmultirun()\nselectedAlly = 1\n', ir: IR_VERSION },
     kind: "blocking",
     owner: "script",
   });
