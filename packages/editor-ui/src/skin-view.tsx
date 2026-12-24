@@ -6,6 +6,7 @@ import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { CharacterAuthoringViewProps } from "./character-authoring-view.tsx";
 import type { ViewDocument } from "./mount.ts";
+import { useNotSavedLine } from "./field-drafts.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { reloadReason } from "./document-status.tsx";
 
@@ -134,6 +135,7 @@ export function NativeSkinView({ doc, capabilities, pendingEdits, onEdited, fs, 
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
   const [message, setMessage] = useState<string | null>(null);
+  useNotSavedLine(pendingEdits, setMessage);
   const [picking, setPicking] = useState<"windowImage" | "buttonImage" | null>(null);
   // A game file can change which folders a project uses while this view is open; the picker re-resolves them every time,
   // so the reference it returns is read from the folders it names, not from the ones the view mounted with.

@@ -3386,6 +3386,13 @@ fieldset.tkr-web-project-controls {
   border-radius: var(--tkr-radius-md);
 }
 
+.tkr-bitmap-row label,
+.tkr-tan-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
 .tkr-bitmap-row label {
   font-size: var(--tkr-text-xs);
   font-weight: 600;
@@ -4760,6 +4767,8 @@ fieldset.tkr-web-project-controls {
 
 /* A field's column stretches its controls; this one is as wide as its words. */
 .tkr-discard-text { align-self: start; }
+/* A box with its label, reason and Discard, each placed by the form around it. */
+.tkr-form-field { display: contents; }
 
 .tkr-settings-owner {
   margin: 0;
@@ -6102,7 +6111,7 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
 .tkr-character-identity-fields { display: flex; flex-direction: column; gap: 0.5rem; min-inline-size: 0; }
 .tkr-character-identity-fields label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--tkr-text-xs); color: var(--tkr-fg-muted); }
 .tkr-character-identity-fields input { inline-size: 100%; }
-.tkr-character-reference-row input { font-family: var(--tkr-font-mono); }
+input.tkr-character-reference { font-family: var(--tkr-font-mono); }
 .tkr-character-reference-actions,
 .tkr-sprite-reference-actions { display: flex; flex-wrap: wrap; gap: 0.375rem; }
 
@@ -6555,6 +6564,7 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
 .tkr-animation-properties input { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; }
 .tkr-animation-properties fieldset { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.375rem; margin: 0; padding: 0; border: 0; }
 .tkr-animation-properties fieldset > legend { float: none; grid-column: 1 / -1; inline-size: 100%; font-weight: 400; padding: 0 0 0.25rem; color: var(--tkr-fg-muted); font-size: var(--tkr-text-xs); }
+.tkr-animation-properties :is(fieldset, .tkr-animation-size) > .tkr-form-field > :is(.tkr-field-error, .tkr-discard-text) { grid-column: 1 / -1; }
 .tkr-animation-size { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.375rem; }
 .tkr-animation-wizards { display: flex; flex-direction: column; border-block-start: 1px solid var(--tkr-border-subtle); font-size: var(--tkr-text-sm); }
 .tkr-animation-wizards details { padding-block: 0.5rem; border-block-end: 1px solid var(--tkr-border-subtle); }

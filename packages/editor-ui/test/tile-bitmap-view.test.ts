@@ -25,7 +25,9 @@ let act: (callback: () => void | Promise<void>) => Promise<void> | void;
 
 before(async () => {
   GlobalRegistrator.register();
-  ({ act } = await import("preact/test-utils"));
+  const { act: flush } = await import("preact/test-utils");
+  // Edits go in one after another, so each step waits a turn for the bitmap to answer.
+  act = (callback) => flush(async () => { await callback(); await new Promise<void>((resolve) => setTimeout(resolve, 0)); });
   ({ mount } = await import("@tk-reawakened/editor-ui"));
 });
 
@@ -122,15 +124,13 @@ const tool = (el: HTMLElement, name: "select" | "draw" | "erase"): HTMLButtonEle
 const alerts = (el: HTMLElement): string[] => [...el.querySelectorAll('[role="alert"]')].map((node) => node.textContent ?? "");
 const state = (el: HTMLElement): string => el.querySelector(".tkr-bitmap-state")?.textContent ?? "";
 
-async function type(input: HTMLInputElement, value: string, event: "change" | "enter" = "change"): Promise<void> {
+async function type(input: HTMLInputElement, value: string): Promise<void> {
   await act(() => {
     input.value = value;
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(() => {
-    if (event === "enter") input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    else input.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  // A browser sends this both when the box is left and when Enter is pressed in it.
+  await act(() => { input.dispatchEvent(new Event("change", { bubbles: true })); });
 }
 
 /** Wait, a few turns at a time, until `done` holds: the browser lists and previews its sources asynchronously. */
@@ -236,7 +236,7 @@ test("shading: the number fields, hue picker, lightness slider and Remove shade 
   await show(s);
   await act(() => cell(s.el, 2, 1).click());
   await type(control(s.el, ".tkr-bitmap-shade-r"), "-255");
-  await type(control(s.el, ".tkr-bitmap-shade-g"), "255", "enter");
+  await type(control(s.el, ".tkr-bitmap-shade-g"), "255");
   equal(cell(s.el, 2, 1).getAttribute("aria-label"), "Column 2, row 1: empty, shade -255, 255, 0");
   equal(cell(s.el, 1, 1).getAttribute("aria-label"), "Column 1, row 1: village.tst1, shade 5, 6, 7", "another cell is untouched");
 
@@ -263,7 +263,7 @@ test("a shade outside -255…255 or not a number is refused with the reason and 
   match(alerts(s.el)[0] ?? "", /Each shade is a whole number from -255 to 255/);
   equal(s.doc.getSnapshot().dirty, false);
   await type(control(s.el, ".tkr-bitmap-shade-b"), "");
-  match(alerts(s.el)[0] ?? "", /Each shade is a number from -255 to 255/);
+  match(alerts(s.el)[0] ?? "", /Enter a number/);
   equal(s.doc.getSnapshot().dirty, false);
 });
 
@@ -279,6 +279,8 @@ test("resizing keeps the cells that stay and adds empty ones, refuses sizes outs
   await type(control(s.el, ".tkr-bitmap-height"), "41");
   match(alerts(s.el)[0] ?? "", /1 to 40 tiles/);
   match(s.el.querySelector(".tkr-bitmap-summary")?.textContent ?? "", /3 × 2 tiles/);
+  await act(() => control<HTMLButtonElement>(s.el, ".tkr-discard-text").click());
+  equal(control<HTMLInputElement>(s.el, ".tkr-bitmap-height").value, "2", "Discard puts the bitmap's height back");
 
   await act(() => control<HTMLButtonElement>(s.el, ".tkr-bitmap-save").click());
   await settle();
@@ -296,7 +298,7 @@ test("the tile field takes a typed reference, the grid switch and Redraw are vie
   equal(warnings.length, 1);
   match(warnings[0] ?? "", /gone\.tst1/);
 
-  await type(control(s.el, ".tkr-bitmap-tile"), "village.tst2", "enter");
+  await type(control(s.el, ".tkr-bitmap-tile"), "village.tst2");
   equal(cell(s.el, 1, 1).getAttribute("aria-label"), "Column 1, row 1: village.tst2");
   await until(() => s.el.querySelectorAll(".tkr-bitmap-warnings li").length === 0);
   equal(s.el.querySelectorAll(".tkr-bitmap-warnings li").length, 0, "the picture follows the edit");
@@ -441,9 +443,13 @@ test("a late answer to one shade field's edit never wipes what is typed in anoth
   const s = await setup();
   await show(s);
   const release = async (): Promise<void> => {
-    const queued = s.gate.queue.splice(0);
-    await act(() => { for (const apply of queued) apply(); });
-    await settle(2);
+    // One edit waits at the host at a time; each answer lets the next one go.
+    while (s.gate.queue.length > 0) {
+      equal(s.gate.queue.length, 1);
+      const queued = s.gate.queue.splice(0);
+      await act(() => { for (const apply of queued) apply(); });
+      await settle(2);
+    }
   };
   s.gate.holding = true;
   await type(control(s.el, ".tkr-bitmap-shade-r"), "-255");
@@ -451,6 +457,7 @@ test("a late answer to one shade field's edit never wipes what is typed in anoth
   // Start typing in Green (not yet committed) while Red's answer is outstanding, then let Red's answer arrive.
   await act(() => {
     const green = control<HTMLInputElement>(s.el, ".tkr-bitmap-shade-g");
+    green.focus();
     green.value = "77";
     green.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -462,7 +469,6 @@ test("a late answer to one shade field's edit never wipes what is typed in anoth
   // Commit Green and Blue while both answers are held: neither undoes the other or Red.
   await act(() => { control<HTMLInputElement>(s.el, ".tkr-bitmap-shade-g").dispatchEvent(new Event("change", { bubbles: true })); });
   await type(control(s.el, ".tkr-bitmap-shade-b"), "-9");
-  equal(s.gate.queue.length, 2);
   await release();
   equal(cell(s.el, 1, 1).getAttribute("aria-label"), "Column 1, row 1: village.tst1, shade -255, 77, -9");
 
@@ -488,8 +494,9 @@ test("after overlapping held edits are answered and one is undone, the next edit
   s.gate.holding = true;
   await type(control(s.el, ".tkr-bitmap-shade-r"), "-255");
   await type(control(s.el, ".tkr-bitmap-shade-g"), "77");
-  equal(s.gate.queue.length, 2, "both edits are outstanding at once");
+  equal(s.gate.queue.length, 1, "the second edit waits for the first one's answer");
   const queued = s.gate.queue.splice(0);
+  s.gate.holding = false;
   await act(() => { for (const apply of queued) apply(); });
   await settle(2);
   equal(cell(s.el, 1, 1).getAttribute("aria-label"), "Column 1, row 1: village.tst1, shade -255, 77, 7");
@@ -520,7 +527,7 @@ test("a shade edit still waiting on one cell is not lost when another cell is ed
   await type(control(s.el, ".tkr-bitmap-shade-b"), "9");
   await act(() => cell(s.el, 1, 1).click());
   await type(control(s.el, ".tkr-bitmap-shade-g"), "77");
-  equal(s.gate.queue.length, 3);
+  equal(s.gate.queue.length, 1, "the later edits wait for the first one's answer");
   const queued = s.gate.queue.splice(0);
   s.gate.holding = false;
   await act(() => { for (const apply of queued) apply(); });
@@ -536,6 +543,7 @@ test("a shortcut's answer clears only what was typed when it was sent, never a n
   await type(control(s.el, ".tkr-bitmap-hue"), "#ff8000");
   await act(() => {
     const green = control<HTMLInputElement>(s.el, ".tkr-bitmap-shade-g");
+    green.focus();
     green.value = "55";
     green.dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -617,8 +625,8 @@ test("Save applies a size, tile and shade still being typed, and a refused one i
   await save();
   deepEqual(tileBitmapCellAt(await saved(), 0, 0), { tile: "village.tst1", r: -12, g: 34, b: 7 });
 
-  await typeOnly('input[id$="-tile"]', "village.tst2");
-  await typeOnly('input[id$="-width"]', "3");
+  await typeOnly('.tkr-bitmap-tile', "village.tst2");
+  await typeOnly(".tkr-bitmap-width", "3");
   await save();
   equal((await saved()).width, 3);
   equal(tileBitmapCellAt(await saved(), 0, 0)?.tile, "village.tst2");
@@ -629,9 +637,14 @@ test("Save applies a size, tile and shade still being typed, and a refused one i
   deepEqual(s.host.bytesOf(PATH), before, "a refused value writes nothing");
   ok(alerts(s.el).some((text) => text.includes("whole number")));
 
-  // A value that applies after the refused one does not erase the report.
+  // A value that goes in beside the refused one does not erase the report, and the file waits for both.
   await typeOnly(".tkr-bitmap-shade-g", "10");
   await save();
+  equal(tileBitmapCellAt(s.doc.getSnapshot(), 0, 0)?.g, 10);
+  deepEqual(s.host.bytesOf(PATH), before, "a save never leaves typed text out");
+  ok(alerts(s.el).some((text) => text === "Not saved: Blue for column 1, row 1 holds a value the file cannot store; correct it or discard it"), alerts(s.el).join(" | "));
+  await act(() => control<HTMLButtonElement>(s.el, ".tkr-discard-text").click());
+  equal(alerts(s.el).length, 0, "the report goes with the text it was about");
+  await save();
   equal(tileBitmapCellAt(await saved(), 0, 0)?.g, 10);
-  ok(alerts(s.el).some((text) => text.includes("whole number")), "the refused value is still reported");
 });

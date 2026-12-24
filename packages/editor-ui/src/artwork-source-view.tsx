@@ -1,7 +1,7 @@
 import { heldText } from "./field-undo.ts";
 import { useSaveState } from "./save-state.ts";
 import { createEditTracker, defineCommands, previewArtworkSource, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkPixelPreviewResult, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
-import { whileFieldsWait } from "./field-drafts.tsx";
+import { whileFieldsWait, useNotSavedLine } from "./field-drafts.tsx";
 import { usePropertyFields } from "./property-fields.tsx";
 import { platformError, type Capability, type DocumentEdited, type FileSystemService, type ReadSignal } from "@tk-reawakened/platform-services";
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -283,6 +283,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const geometryBases = useRef<Record<string, { value: readonly number[] }>>({});
   const dirtyGeometryAxes = useRef(new Set<string>());
   const [message, setMessage] = useState<string | null>(null);
+  useNotSavedLine(pendingEdits, setMessage);
   const [resolving, setResolving] = useState(false);
   // A host without a pixel port has no canvas to edit, so it shows the crop tools it can offer (see activeMode).
   const [mode, setMode] = useState<ArtworkMode>("pixels");

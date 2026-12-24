@@ -1,15 +1,9 @@
 import { test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import {
-  CHARACTER_MOVE_INTEGER_MAX,
-  CHARACTER_MOVE_INTEGER_MIN,
-  CHARACTER_MOVE_NUMBER_MESSAGE,
-  CHARACTER_MOVE_TEXT_MESSAGE,
   characterMoveAvailability,
-  characterMoveFieldProblem,
   characterMoveFileName,
   configuredCharacterMoves,
-  parseCharacterMoveNumber,
 } from "../src/character-moves.ts";
 import type { CharacterSpecialMove } from "@tk-reawakened/core";
 
@@ -94,16 +88,4 @@ test("an empty required value matches an empty variable, and numeric values say 
   ok(!text.summary.includes("compared as numbers"), text.summary);
   const mixed = characterMoveAvailability(move({ condVar: "Count!", condValue: "12" }));
   ok(!mixed.summary.includes("compared as numbers"), "both values must read as finite numbers");
-});
-
-test("move numbers keep the stored int range and reject blanks, fractions and overflow", () => {
-  equal(parseCharacterMoveNumber(String(CHARACTER_MOVE_INTEGER_MIN)), CHARACTER_MOVE_INTEGER_MIN);
-  equal(parseCharacterMoveNumber(String(CHARACTER_MOVE_INTEGER_MAX)), CHARACTER_MOVE_INTEGER_MAX);
-  equal(parseCharacterMoveNumber(""), null);
-  equal(parseCharacterMoveNumber("1.5"), null);
-  equal(parseCharacterMoveNumber(String(CHARACTER_MOVE_INTEGER_MAX + 1)), null);
-  equal(characterMoveFieldProblem("minExp", "12"), null);
-  equal(characterMoveFieldProblem("minLevel", "1.5"), CHARACTER_MOVE_NUMBER_MESSAGE);
-  equal(characterMoveFieldProblem("file", "meteor\0.spc"), CHARACTER_MOVE_TEXT_MESSAGE);
-  equal(characterMoveFieldProblem("condValue", "ready"), null);
 });

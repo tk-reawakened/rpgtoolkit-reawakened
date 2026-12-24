@@ -20,10 +20,6 @@ export const CHARACTER_MOVE_STORED_SLOTS = 201;
 /** The whole-number range of the stored minimum experience and minimum level (`int`). */
 export const CHARACTER_MOVE_INTEGER_MIN = -2_147_483_648;
 export const CHARACTER_MOVE_INTEGER_MAX = 2_147_483_647;
-/** The message beside a minimum-experience or minimum-level field that cannot be stored. */
-export const CHARACTER_MOVE_NUMBER_MESSAGE = `Enter a whole number from ${CHARACTER_MOVE_INTEGER_MIN} to ${CHARACTER_MOVE_INTEGER_MAX}.`;
-/** The message beside a move text field that cannot be stored. */
-export const CHARACTER_MOVE_TEXT_MESSAGE = "This field cannot contain NUL.";
 
 /** The character fields the Moves section reads and writes. */
 export type CharacterMovesFields = Pick<Character, "specialMoves" | "specialMoveCategory" | "hasSpecialMoves">;
@@ -123,19 +119,4 @@ export function configuredCharacterMoves(fields: Pick<CharacterMovesFields, "spe
     rows.push({ slot, move, availability: characterMoveAvailability(move) });
   }
   return rows;
-}
-
-/** Parse a minimum-experience or minimum-level draft; `null` when it cannot be stored. */
-export function parseCharacterMoveNumber(raw: string): number | null {
-  if (raw.trim() === "") return null;
-  const value = Number(raw);
-  return Number.isSafeInteger(value) && value >= CHARACTER_MOVE_INTEGER_MIN && value <= CHARACTER_MOVE_INTEGER_MAX ? value : null;
-}
-
-/** Why a move field's draft cannot be stored, or `null` when it can. */
-export function characterMoveFieldProblem(field: CharacterMoveField, raw: string): string | null {
-  if (field === "minExp" || field === "minLevel") {
-    return parseCharacterMoveNumber(raw) === null ? CHARACTER_MOVE_NUMBER_MESSAGE : null;
-  }
-  return raw.includes("\0") ? CHARACTER_MOVE_TEXT_MESSAGE : null;
 }

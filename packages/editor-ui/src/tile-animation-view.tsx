@@ -5,15 +5,18 @@ import {
   type ApplyResult,
   type BoardPicture,
   type ConflictChoice,
+  type PendingEdits,
   type TileAnimationCommand,
   type TileAnimationCommandContext,
 } from "@tk-reawakened/editor-model";
-import { tileAnimationTicksPerFrame } from "@tk-reawakened/core";
+import { TILE_ANIMATION_MAX_SPEED, TILE_ANIMATION_MIN_SPEED, tileAnimationTicksPerFrame } from "@tk-reawakened/core";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { useNotSavedLine, useOwnPendingEdits, whileFieldsWait } from "./field-drafts.tsx";
+import { usePropertyFields } from "./property-fields.tsx";
 import type { TileAnimationViewDocument } from "./mount.ts";
 import { TilesetBrowser, type TilesetBrowserContext } from "./tileset-browser.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -25,6 +28,8 @@ export interface TileAnimationViewProps {
   readonly capabilities: Capabilities;
   readonly onEdited: (event: DocumentEdited) => void;
   readonly browser?: TilesetBrowserContext;
+  /** The host's document-scoped registry: a save waits for the speed box and hears its refusal. */
+  readonly pendingEdits?: PendingEdits;
 }
 
 /** A frame strip as drawn: its pixels once, and how many cells it was made with (which may lag the document). */
@@ -51,7 +56,7 @@ function paintCell(target: HTMLCanvasElement | null, strip: Strip | null, index:
  * The animated tile editor (story 13.6, T-39): the frames in order with their pictures, a speed, and a preview that holds
  * each frame for as many 60 Hz ticks as a board does. Frames are tiles chosen in the shared tileset browser.
  */
-export function TileAnimationView({ doc, capabilities, onEdited, browser }: TileAnimationViewProps) {
+export function TileAnimationView({ doc, capabilities, onEdited, browser, pendingEdits: given }: TileAnimationViewProps) {
   const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
@@ -60,8 +65,10 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
     return `tkr-tan-${viewsMade}`;
   });
   const [selectedFrame, setSelected] = useState(0);
-  const [typedSpeed, setTypedSpeed] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [notSaved, setNotSaved] = useState<string | null>(null);
+  const pendingEdits = useOwnPendingEdits(given);
+  useNotSavedLine(pendingEdits, setNotSaved);
   const [preview_, setPreview] = useState<{ readonly picture: BoardPicture; readonly count: number } | null>(null);
   const [playing, setPlaying] = useState(false);
   const [shown, setShown] = useState(0);
@@ -133,7 +140,6 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
         return false;
       }
       setRefusal(null);
-      if (command.type === "set-tile-animation-speed") setTypedSpeed(null);
       if (select !== undefined) {
         // A button keeps focus, so it can be pressed again; keyboard work in the strip follows the selection.
         focusFrame.current = count <= 1 || inStrip;
@@ -149,6 +155,26 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
       return Promise.resolve(failed(error));
     }
   };
+
+  const fields = usePropertyFields({
+    pendingEdits,
+    readOnly: readOnly || conflict !== null || snapshot.saving,
+    stored: () => doc.getSnapshot().speed,
+    problem: (_key, value) => Number.isInteger(value) && Number(value) >= TILE_ANIMATION_MIN_SPEED && Number(value) <= TILE_ANIMATION_MAX_SPEED ? null
+      : `Enter a whole number from ${TILE_ANIMATION_MIN_SPEED} to ${TILE_ANIMATION_MAX_SPEED}.`,
+    send: async (_key, value) => {
+      try {
+        const answer = await doc.apply({ type: "set-tile-animation-speed", speed: value as number });
+        if (!answer.ok) return answer.rejection.message;
+        const edit = doc.getSnapshot().edits.find((entry) => entry.editId === answer.editId);
+        onEdited({ document: doc.identity.key, editId: answer.editId, label: edit?.label ?? "Edit the animated tile" });
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+    },
+    noun: "Speed",
+  });
 
   const tile = brush?.boardTile ?? null;
   const hasTile = tile !== null && !/\.tan$/i.test(tile);
@@ -169,34 +195,28 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
     selectFrame: (by) => { focusFrame.current = true; setPlaying(false); setSelected(selected + by); },
     togglePlayback: () => { setShown(selected); setPlaying(!playing); },
     canSave: !readOnly && !savePending && !snapshot.saving && conflict === null
-      && (snapshot.dirty || (typedSpeed !== null && Number(typedSpeed) !== speed)),
+      && (snapshot.dirty || pendingEdits.holdsDraft()),
     hasConflict: conflict !== null,
     canReload: capabilities.has("conflictReload") && conflict !== null && conflict.externalTitle !== null,
     save: () => {
       setSavePending(true);
-      // A speed still being typed (Ctrl+S in the field) is applied first. A refused one is reported and not written.
-      void commitSpeed().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
+      setNotSaved(null);
+      // A speed still being typed (Ctrl+S keeps focus in its box) goes in first; one the file cannot store stops the save.
+      void pendingEdits.settle("explicit")
+        .then(async (settled) => { if (settled.ok) await doc.save(); else setNotSaved(`Not saved: ${settled.message}`); })
+        .catch(() => undefined).finally(() => setSavePending(false));
     },
     resolveConflict: (choice) => resolve(choice),
   };
   const commands = useEditorCommands(TILE_ANIMATION_COMMANDS, context);
 
-  /** Apply what the speed field holds; true when the document now has it. */
-  const commitSpeed = (): Promise<boolean> => {
-    if (typedSpeed === null) return Promise.resolve(true);
-    const value = typedSpeed.trim() === "" ? Number.NaN : Number(typedSpeed);
-    // The live document, not this render: leaving the field may already have applied the value.
-    if (value === doc.getSnapshot().speed) {
-      setTypedSpeed(null);
-      setRefusal(null);
-      return Promise.resolve(true);
-    }
-    return run({ type: "set-tile-animation-speed", speed: value });
-  };
-
   const resolve = (choice: ConflictChoice): void => {
     setResolveError(null);
-    void Promise.resolve().then(() => doc.resolveConflict(choice)).then(async (result) => {
+    void whileFieldsWait(pendingEdits, async () => {
+      const result = await doc.resolveConflict(choice);
+      if (result.ok && choice === "reload") fields.drop();
+      return result;
+    }).then(async (result) => {
       if (!result.ok) setResolveError(result.message);
       else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) await doc.save().catch(() => undefined);
     }).catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error)));
@@ -219,21 +239,8 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
             </div>
           )}
 
-          <div class="tkr-tan-row">
-            <label for={`${ids}-speed`}>Speed (frames per second)</label>
-            <input
-              id={`${ids}-speed`}
-              class="tkr-tan-speed"
-              type="number"
-              min={1}
-              max={200}
-              step={1}
-              value={typedSpeed ?? String(speed)}
-              readOnly={readOnly}
-              onInput={(event) => setTypedSpeed(event.currentTarget.value)}
-              onChange={() => void commitSpeed()}
-              onKeyDown={(event) => { if (event.key === "Enter") void commitSpeed(); }}
-            />
+          <div class="tkr-tan-row" {...fields.events}>
+            {fields.field("speed", "Speed (frames per second)", speed, readOnly || conflict !== null, { stacked: true, minimum: TILE_ANIMATION_MIN_SPEED, maximum: TILE_ANIMATION_MAX_SPEED, class: "tkr-tan-speed" })}
             <span>Each frame lasts {ticks} {ticks === 1 ? "tick" : "ticks"} of 1/60 second on a board.</span>
           </div>
 
@@ -272,6 +279,7 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
             <CommandButton command="tileAnimation.moveLater" />
             <CommandButton command="tileAnimation.removeFrame" />
           </div>
+          {notSaved === null ? null : <p role="alert">{notSaved}</p>}
           {refusal === null ? null : <p role="alert">The animated tile was not changed: {refusal}</p>}
 
           <div class="tkr-tan-preview">
