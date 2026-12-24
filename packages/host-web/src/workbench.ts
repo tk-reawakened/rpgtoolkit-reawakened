@@ -702,7 +702,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       const command = boardUpgradeCommands.find(({ id }) => id === `board.upgrade.${operation}`);
       if (command !== undefined) void command.run();
     }, auditionFor(document), () => freshOwnerForPath(document.identity.path).then((current) => current.layout), boardWorkspace, owner,
-    resolveCurationOwner, characterInspector);
+    resolveCurationOwner, characterInspector, true);
   };
 
   /** Bring the editors in line with the tabs: the active tab's editor is in the slot, the others are hidden, a closed tab's is gone. */

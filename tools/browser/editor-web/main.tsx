@@ -986,7 +986,7 @@ function syncMirror(): void {
         return;
       }
       const view = mountDocumentView(project, active, element, owner.layout, undefined, undefined, owner.mainPath,
-        undefined, undefined, current.workbench.auditionForDocument(active));
+        undefined, undefined, current.workbench.auditionForDocument(active), undefined, undefined, null, undefined, undefined, true);
       mirrors.set(active, { view, element });
       syncMirror();
     }).catch((error: unknown) => {
