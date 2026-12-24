@@ -64,8 +64,9 @@ test("a tagged minor serves the saved project in its own player and restores by 
       const title = page.getByLabel("Game title");
       await title.fill("Saved on staging");
       await title.press("Tab");
+      await expectUnsaved(page);
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+      await expectSaved(page);
       await page.goto(origin + minor);
       await page.getByRole("button", { name: "Reopen project" }).press("Enter");
       await expect(title).toHaveValue("Saved on staging");
