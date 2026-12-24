@@ -6238,7 +6238,7 @@ button.tkr-board-layer-name:hover { text-decoration: underline; }
 .tkr-character-preview-bar .tkr-sprite-playback { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
 .tkr-character-preview-bar .tkr-sprite-playback [role="status"] { font-size: var(--tkr-text-xs); color: var(--tkr-fg-muted); }
 
-.tkr-character-graphics .tkr-sprite-timing form { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
+.tkr-character-graphics .tkr-sprite-timing-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; }
 .tkr-character-graphics .tkr-sprite-timing label { display: flex; flex-direction: column; gap: 0.25rem; font-size: var(--tkr-text-xs); color: var(--tkr-fg-muted); }
 .tkr-unit-field { position: relative; display: block; }
 .tkr-unit-field input { inline-size: 13rem; padding-inline-end: 1.6rem; font-variant-numeric: tabular-nums; }

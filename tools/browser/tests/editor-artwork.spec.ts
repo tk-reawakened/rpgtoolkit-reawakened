@@ -1995,7 +1995,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await expect(editor.getByText("Pixels are edited directly; named regions remain a separate crop-and-geometry mode.", { exact: true })).toBeVisible();
   const firstLayer = editor.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first();
   await firstLayer.getByLabel("Name").fill("Ink revised");
-  await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await firstLayer.getByLabel("Name").press("Tab");
   const afterNormalSave = fixture.source.replace("name: Ink,", 'name: "Ink revised",');
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
@@ -2003,7 +2003,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await expect(editor).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
 
   await firstLayer.getByLabel("Opacity").fill("200");
-  await firstLayer.getByLabel("Opacity").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await firstLayer.getByLabel("Opacity").press("Tab");
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: "Save All", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved 1 file." })).toHaveText("Saved 1 file.");
@@ -2313,7 +2313,7 @@ test("browser native artwork palette applies and discards only the focused crop"
   await command("Apply artwork region crop");
   await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes`, exact: true })).toBeVisible();
   await expect(first.getByLabel("Width")).toHaveValue("1");
-  await editor.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
+  await first.getByRole("button", { name: "Discard crop changes", exact: true }).click();
   await expect(first.getByLabel("Width")).toHaveValue("2");
   await expect(second.getByLabel("X")).toHaveValue("1");
   await expect(second.getByLabel("Width")).toHaveValue("1");
@@ -2329,12 +2329,12 @@ test("browser native artwork palette applies and discards only the focused crop"
   await command("Undo");
   await expect(second.getByText("This crop changed elsewhere.", { exact: false })).toBeVisible();
   await second.getByLabel("Width").focus();
-  await command("Discard stale artwork region crop");
+  await command("Discard crop changes");
   await expect(second.getByLabel("X")).toHaveValue("0");
   await expect(second.getByLabel("Width")).toHaveValue("2");
-  await expect(second.getByRole("button", { name: "Discard stale crop draft" })).toHaveCount(0);
+  await expect(second.getByRole("button", { name: "Discard crop changes" })).toHaveCount(0);
   await expect(first.getByLabel("Width")).toHaveValue("1");
-  await expect(editor.getByText(/Unapplied field changes will not be saved/)).toBeVisible();
+  await expect(editor.getByText(/crop, canvas or recipe change is not applied yet/)).toBeVisible();
 });
 
 test("browser native artwork grows its canvas atomically and preserves source payloads", async ({ page }, testInfo) => {
@@ -2406,7 +2406,7 @@ test("browser native artwork grows its canvas atomically and preserves source pa
   await expect(crop.getByLabel("Width")).toHaveValue("1");
   await expect(whole).toHaveAttribute("width", "2");
   await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await editor.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
+  await crop.getByRole("button", { name: "Discard crop changes", exact: true }).click();
   await expect(crop.getByLabel("Width")).toHaveValue("2");
   await width.focus();
   await command("Save");
@@ -2465,13 +2465,12 @@ test("browser native artwork refuses Save As and close Save while crop drafts re
   const editor = page.getByRole("main", { name: "Native artwork source" });
   const firstLayer = editor.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first();
   await firstLayer.getByLabel("Name").fill("Accepted but unsaved");
-  await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
-  await expect(editor.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
+  await firstLayer.getByLabel("Name").press("Tab");
   const crop = editor.getByRole("group", { name: "whole crop" }).first();
   await crop.getByLabel("Width").fill("1");
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Save As/i }).click();
-  await expect(page.locator("#host-status")).toContainText("Apply or discard the unapplied artwork fields");
+  await expect(page.locator("#host-status")).toContainText("Apply or discard the crop, canvas or recipe changes");
   await expect(page.getByRole("dialog", { name: `Save ${fixture.path} as` })).toHaveCount(0);
   await expect(crop.getByLabel("Width")).toHaveValue("1");
   await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes`, exact: true })).toBeVisible();
@@ -2490,7 +2489,6 @@ test("browser native artwork refuses Save As and close Save while crop drafts re
   await revert.getByRole("button", { name: "Revert to Saved", exact: true }).click();
   await expect(crop.getByLabel("Width")).toHaveValue("2");
   await expect(firstLayer.getByLabel("Name")).toHaveValue("Ink");
-  await expect(editor.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
 });
 
 test("browser artwork save refuses visibly when the saved-revision checkpoint cannot be written", async ({ page }) => {
@@ -2507,7 +2505,7 @@ test("browser artwork save refuses visibly when the saved-revision checkpoint ca
   const originalBytes = Array.from(new TextEncoder().encode(fixture.source));
   const firstLayer = editor.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first();
   await firstLayer.getByLabel("Name").fill("Unsaved revision");
-  await firstLayer.getByLabel("Name").locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await firstLayer.getByLabel("Name").press("Tab");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor.getByRole("status").filter({ hasText: /^Could not save / })).toContainText("nothing was written");
   await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes` })).toBeVisible();
@@ -2516,7 +2514,7 @@ test("browser artwork save refuses visibly when the saved-revision checkpoint ca
 
 // Permanent fast-test exception (#3971): real browser commands and saved/reopened filesystem
 // bytes cannot be proved by mounted unit tests. This integration journey is bounded to 30 seconds.
-test("browser native artwork keeps same-ID layer, frame and region name drafts independent", async ({ page }, testInfo) => {
+test("browser native artwork keeps same-ID layer, frame and region names independent", async ({ page }, testInfo) => {
   test.setTimeout(30_000);
   page.setDefaultTimeout(10_000);
   const fixture = artworkCheckpointFixture();
@@ -2541,32 +2539,17 @@ test("browser native artwork keeps same-ID layer, frame and region name drafts i
   const layerName = layers.getByRole("listitem").first().getByLabel("Name");
   const frameName = frames.getByRole("listitem").first().getByLabel("Name");
   const regionName = regions.getByRole("listitem").first().getByLabel("Name");
-  const apply = async (input: Locator): Promise<void> => {
-    await input.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
-  };
   const originalBytes = sourceBytes;
   await expect(layerName).toHaveValue("Ink");
   await expect(frameName).toHaveValue("Still");
   await expect(regionName).toHaveValue("Bank");
   await layerName.fill("Layer draft");
-  await frameName.fill("Frame draft");
-  await regionName.fill("Region draft");
-  await expect(layerName).toHaveValue("Layer draft");
-  await expect(frameName).toHaveValue("Frame draft");
-  await expect(regionName).toHaveValue("Region draft");
-  await page.screenshot({ path: testInfo.outputPath("native-artwork-same-id-name-drafts.png") });
-  await apply(layerName);
+  await layerName.press("Tab");
   await expect(layers.getByRole("listitem").first().locator("legend")).toHaveText("Layer draft (shared)");
-  await expect(frameName).toHaveValue("Frame draft");
-  await expect(regionName).toHaveValue("Region draft");
-  await expect(editor.getByText(/Unapplied field changes will not be saved/)).toBeVisible();
-  const save = page.getByRole("button", { name: "Save", exact: true });
-  await expect(save).toBeDisabled();
-  expect(await storedBytes(page, folder, fixture.path)).toEqual(originalBytes);
-  await editor.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
   await expect(frameName).toHaveValue("Still");
   await expect(regionName).toHaveValue("Bank");
-  await expect(layers.getByRole("listitem").first().getByLabel("Name")).toHaveValue("Layer draft");
+  await page.screenshot({ path: testInfo.outputPath("native-artwork-same-id-names.png") });
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(originalBytes);
   const command = async (label: string): Promise<void> => {
     await page.keyboard.press("Control+Shift+P");
     const search = page.getByRole("combobox", { name: "Search commands and files" });
@@ -3176,12 +3159,12 @@ test("browser native artwork previews accepted unsaved pixels and clears failed 
   const layer = editor.getByRole("region", { name: "Artwork layers" });
   const light = layer.getByRole("listitem").nth(1).getByLabel("Opacity");
   await light.fill("0");
-  expect(await pixel(0, 0), "an unapplied opacity draft must not repaint").toEqual([82, 186, 38, 255]);
-  await light.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  expect(await pixel(0, 0), "an opacity still being typed must not repaint").toEqual([82, 186, 38, 255]);
+  await light.press("Tab");
   await expect.poll(() => pixel(0, 0)).toEqual([240, 20, 30, 255]);
   const ink = layer.getByRole("listitem").first().getByLabel("Opacity");
   await ink.fill("0");
-  await ink.locator("..").getByRole("button", { name: "Apply", exact: true }).click();
+  await ink.press("Tab");
   await expect.poll(() => pixel(0, 0), { message: "the managed recipe remains beneath both zero-opacity layers" }).toEqual([70, 180, 190, 255]);
   expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(source)));
   expect(await savedCheckpointGroups(page, folder)).toEqual([]);
@@ -3254,8 +3237,6 @@ test("browser native artwork draws moves and resizes stable regions without publ
   };
   await editor.getByRole("button", { name: "Named regions", exact: true }).click();
   await expect(editor.locator("[data-artwork-pixels]")).toBeVisible();
-  const layerName = editor.getByRole("region", { name: "Artwork layers" }).getByLabel("Name").first();
-  await layerName.fill("Unapplied layer label");
   await editor.getByRole("button", { name: "Draw new region", exact: true }).click();
   await map.scrollIntoViewIfNeeded();
   const start = await point(18.25, 8.25);
@@ -3275,9 +3256,6 @@ test("browser native artwork draws moves and resizes stable regions without publ
   const shape = map.locator(`[data-artwork-map-region="${regionId}"]`);
   await expect.poll(() => geometry(shape)).toEqual([18, 8, 29, 19]);
   await expect(provisional).toHaveCount(0);
-  await expect(layerName).toHaveValue("Unapplied layer label");
-  await editor.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
-  await expect(layerName).toHaveValue("Ink");
   await drag([30.25, 17.25], [32.25, 20.25]);
   await expect.poll(() => geometry(shape)).toEqual([20, 11, 29, 19]);
   const southeast = map.locator('[data-artwork-region-handle="se"]');
@@ -3583,7 +3561,7 @@ retired: {layers: [], frames: [], regions: []}
   await expect(tab).toBeVisible();
   expect(await storedBytes(page, folder, path)).toEqual(original);
   expect(await savedCheckpointGroups(page, folder)).toEqual([]);
-  await editor.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
+  await frame.getByRole("button", { name: "Cancel recipe draft", exact: true }).click();
   await expect(recipe).toHaveValue(baselineRecipe);
   await expect(overrides).toHaveValue(baselineOverrides);
   await pixels(pink, blue);
@@ -3929,7 +3907,7 @@ start: {x: 16, y: 31, floor: ground}
   expect(revisedRecipe.inputs[0]!.recolour).toEqual([{ from: [220, 30, 40], to: [40, 60, 220] }]);
   revisedRecipe.inputs[0]!.recolour = [{ from: [220, 30, 40], to: [255, 255, 255] }];
   await recipeField.fill(JSON.stringify(revisedRecipe));
-  await expect(sharedEditor.getByRole("status").filter({ hasText: "Unapplied field changes will not be saved." })).toBeVisible();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "A crop, canvas or recipe change is not applied yet." })).toBeVisible();
   await sharedEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Preview recipe draft", exact: true }).click();
   await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and override draft previewed." })).toBeVisible();
   await sharedEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Apply recipe draft", exact: true }).click();
@@ -3946,7 +3924,7 @@ start: {x: 16, y: 31, floor: ground}
   const revisedOverrides = JSON.parse(await overridesField.inputValue()) as { rect: number[]; recolour: { from: number[]; to: number[] }[] }[];
   revisedOverrides[0]!.recolour = [{ from: [255, 255, 255], to: [255, 255, 0] }];
   await overridesField.fill(JSON.stringify(revisedOverrides));
-  await expect(variantEditor.getByRole("status").filter({ hasText: "Unapplied field changes will not be saved." })).toBeVisible();
+  await expect(variantEditor.getByRole("status").filter({ hasText: "A crop, canvas or recipe change is not applied yet." })).toBeVisible();
   await variantEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Preview recipe draft", exact: true }).click();
   await expect(variantEditor.getByRole("status").filter({ hasText: "Recipe and override draft previewed." })).toBeVisible();
   await variantEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Apply recipe draft", exact: true }).click();
@@ -5260,8 +5238,8 @@ test("browser duplicates a native artwork frame and saves isolated frame edits",
   await runWorkbenchCommand(page, "Redo");
   await expect(copied).toHaveAttribute("value", copyId!);
   const copy = frames.getByRole("group", { name: `Still copy (${copyId})`, exact: true });
-  await copy.getByRole("textbox", { name: /^Duration \(ms\)/ }).fill("250");
-  await copy.getByRole("button", { name: "Apply", exact: true }).nth(1).click();
+  await copy.getByLabel("Duration (ms)", { exact: true }).fill("250");
+  await page.keyboard.press("Tab");
   await editor.getByRole("button", { name: "Named regions", exact: true }).click();
   const crop = copy.locator('[data-artwork-region="context"]');
   await crop.getByLabel("X", { exact: true }).fill("0");

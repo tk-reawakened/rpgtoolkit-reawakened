@@ -1,4 +1,5 @@
 import { createEditTracker, defineCommands, previewArtworkSource, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkPixelPreviewResult, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
+import { usePropertyFields } from "./property-fields.tsx";
 import { platformError, type Capability, type DocumentEdited, type FileSystemService, type ReadSignal } from "@tk-reawakened/platform-services";
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
@@ -11,23 +12,12 @@ import type { NativeRegionBrushAuthoring } from "./native-region-brush-port.ts";
 import { reloadReason } from "./document-status.tsx";
 
 export type ArtworkSourceViewDocument = ViewDocument<ArtworkSourceSnapshot, ArtworkSourceCommand>;
-interface FieldApplyCommandContext {
-  readonly enabled: boolean;
-  apply(): void;
-}
-
-const FIELD_APPLY_COMMANDS = defineCommands<FieldApplyCommandContext>([
-  { id: "artworkSource.applyField", label: "Apply", description: "Apply the text typed in this field to the artwork source as one undoable edit. A refused edit keeps the text.", category: "Edit",
-    run: (context) => context.apply() },
-]);
-
 interface ArtworkSourceCommandContext {
   readonly canSave: boolean;
   readonly canDuplicateFrame: boolean;
   readonly canUpgradePre2: boolean;
   readonly canAnswerConflict: boolean;
   readonly canReload: true | string;
-  readonly hasDrafts: boolean;
   readonly canPreviewRecipeDraft: boolean;
   readonly canApplyRecipeDraft: boolean;
   readonly canCancelRecipeDraft: boolean;
@@ -36,7 +26,6 @@ interface ArtworkSourceCommandContext {
   upgradePre2(): void;
   keepMine(): void;
   useDisk(): void;
-  discard(): void;
   previewRecipeDraft(): void;
   applyRecipeDraft(): void;
   cancelRecipeDraft(): void;
@@ -45,16 +34,14 @@ interface ArtworkSourceCommandContext {
 const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
   { id: "artworkSource.upgradePre2", label: "Upgrade to pre.2", description: "Upgrade this source explicitly. Existing recipe inputs get identity transforms and no recolouring; undo restores the pre.1 source.", category: "Edit",
     enabled: (context) => context.canUpgradePre2 || "Resolve unapplied edits and pending work first, or this source is already pre.2.", run: (context) => context.upgradePre2() },
-  { id: "artworkSource.save", label: "Save", description: "Write this artwork source as it is now. Unapplied field text must be applied or discarded first.", category: "File",
-    enabled: (context) => context.canSave || "There is nothing new to save, unapplied text must be applied or discarded, or the file is read only.", run: (context) => context.save() },
+  { id: "artworkSource.save", label: "Save", description: "Write this artwork source as it is now, with text still being typed. A crop, canvas or recipe change must be applied or discarded first.", category: "File",
+    enabled: (context) => context.canSave || "A crop, canvas or recipe change must be applied or discarded first, or the file is read only.", run: (context) => context.save() },
   { id: "artworkSource.duplicateFrame", label: "Duplicate frame", description: "Make a separate frame you can edit without changing the original. The copy gets a fresh ID and retains its cels, crops, recipe and overrides.", category: "Edit",
-    enabled: (context) => context.canDuplicateFrame || "Apply or discard field drafts and finish pending edits before duplicating; unsaved pixel edits cannot be copied.", run: (context) => context.duplicateFrame() },
+    enabled: (context) => context.canDuplicateFrame || "Apply or discard crop, canvas and recipe changes and finish pending edits before duplicating; unsaved pixel edits cannot be copied.", run: (context) => context.duplicateFrame() },
   { id: "artworkSource.keepMine", label: "Keep my version", description: "Answer the disk conflict with the artwork in this editor. The version on disk is not read.", category: "File",
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
   { id: "artworkSource.useDisk", label: "Use the version on disk", description: "Replace the artwork in this editor with the file's version on disk.", category: "File",
     enabled: (context) => context.canReload, run: (context) => context.useDisk() },
-  { id: "artworkSource.discardDrafts", label: "Discard unapplied changes", description: "Throw away the field text and crop edits that have not been applied. The artwork source is not changed.", category: "Edit",
-    enabled: (context) => context.hasDrafts || "There are no unapplied changes.", run: (context) => context.discard() },
   { id: "artworkSource.previewRecipeDraft", label: "Preview recipe draft", description: "Preview the composed recipe and overrides you typed without accepting an edit or changing saved bytes.", category: "Edit",
     enabled: (context) => context.canPreviewRecipeDraft || "Enter valid recipe and override JSON for the selected frame first.", run: (context) => context.previewRecipeDraft() },
   { id: "artworkSource.applyRecipeDraft", label: "Apply recipe draft", description: "Accept both selected-frame recipe and override drafts as one undoable artwork edit.", category: "Edit",
@@ -62,12 +49,6 @@ const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
   { id: "artworkSource.cancelRecipeDraft", label: "Cancel recipe draft", description: "Discard the selected-frame recipe and override text and restore the accepted preview.", category: "Edit",
     enabled: (context) => context.canCancelRecipeDraft || "There is no selected-frame recipe draft to cancel.", run: (context) => context.cancelRecipeDraft() },
 ]);
-
-/** One text field's Apply control, drawn from its own command so the field holds no action of its own (ADR 0038). */
-function FieldApplyButton({ disabled, apply }: { readonly disabled: boolean; readonly apply: () => void }) {
-  const commands = useEditorCommands(FIELD_APPLY_COMMANDS, { enabled: !disabled, apply });
-  return <CommandScope commands={commands} as="span"><CommandButton command="artworkSource.applyField">Apply</CommandButton></CommandScope>;
-}
 
 export interface ArtworkSourceViewProps {
   readonly doc: ArtworkSourceViewDocument;
@@ -85,6 +66,8 @@ const ARTWORK_MODE_COMMANDS = defineCommands<ArtworkModeActions>([
     enabled: actions => actions.pixelsAvailable || "Native pixel editing is unavailable in this host", run: actions => actions.select("pixels") },
   { id: "artworkSource.regionsMode", label: "Named regions", description: "Switch to named-region crop and geometry editing. Your pixel frame, layer and view stay as they were.", category: "Edit", keys: "2", run: actions => actions.select("regions") },
 ]);
+type ArtworkCollection = "layers" | "regions" | "frames";
+/** Proposals only: a crop, a canvas size and a recipe are previewed and applied whole. Single properties are `usePropertyFields`. */
 type Drafts = Readonly<Record<string, string>>;
 const draftKey = (namespace: string, recordId: string, property: string): string => JSON.stringify([namespace, recordId, property]);
 const problem = (error: unknown): string => error instanceof Error ? error.message : String(error);
@@ -102,15 +85,15 @@ const UNAVAILABLE_PREVIEW_STORAGE: Pick<FileSystemService, "listProject" | "read
 interface RegionCropContext {
   readonly enabled: boolean;
   readonly cropMode: boolean;
-  readonly stale: boolean;
+  readonly hasDraft: boolean;
   readonly apply: () => void;
   readonly discard: () => void;
 }
 const REGION_CROP_COMMANDS = defineCommands<RegionCropContext>([
   { id: "artworkSource.applyRegionCrop", label: "Apply artwork region crop", description: "Save the edited bounds of this frame's existing artwork region.", category: "Edit",
     enabled: (context) => !context.cropMode ? "Switch to Named regions to edit crop geometry" : context.enabled || "The artwork source cannot be edited now", run: (context) => context.apply() },
-  { id: "artworkSource.discardStaleRegionCrop", label: "Discard stale artwork region crop", description: "Discard this frame's stale unapplied crop drafts.", category: "Edit",
-    enabled: (context) => context.stale || "There is no stale artwork crop draft to discard", run: (context) => context.discard() },
+  { id: "artworkSource.discardRegionCrop", label: "Discard crop changes", description: "Discard only this region's unapplied crop and show the accepted one.", category: "Edit",
+    enabled: (context) => context.hasDraft || "There are no crop changes to discard", run: (context) => context.discard() },
 ]);
 
 type CropRect = readonly [number, number, number, number];
@@ -163,7 +146,7 @@ function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, cropMode,
     void run(command).then((wasAccepted) => { if (wasAccepted) accepted(revisions, next as unknown as CropRect); });
   };
   const stale = hasDraft && baseline !== undefined && axes.some((_, index) => baseline[index] !== rect[index]);
-  const commands = useEditorCommands(REGION_CROP_COMMANDS, { enabled: !disabled, cropMode, stale, apply, discard: () => {
+  const commands = useEditorCommands(REGION_CROP_COMMANDS, { enabled: !disabled, cropMode, hasDraft, apply, discard: () => {
     discardDraft();
     report(`The ${regionId} crop draft was discarded.`);
   } });
@@ -176,7 +159,7 @@ function RegionCropEditor({ frameId, regionId, rect, canvas, disabled, cropMode,
     </label>)}
     <CommandButton command="artworkSource.applyRegionCrop">Apply crop</CommandButton>
     {stale && <p role="status">This crop changed elsewhere. Your draft is preserved; discard it explicitly before re-entering the crop.</p>}
-    {stale && <CommandButton command="artworkSource.discardStaleRegionCrop">Discard stale crop draft</CommandButton>}
+    {hasDraft && <CommandButton command="artworkSource.discardRegionCrop">Discard crop changes</CommandButton>}
   </CommandScope>;
 }
 
@@ -325,30 +308,47 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     holdsDraft: () => Object.keys(draftsRef.current).length > 0,
     refusal: (reason) => (reason === "explicit" || reason === "guard" || reason === "package-preflight")
       && Object.keys(draftsRef.current).length > 0
-      ? "Apply or discard the unapplied artwork fields before saving or packaging."
+      ? "Apply or discard the crop, canvas or recipe changes before saving or packaging."
       : null,
     idle: async (reason) => {
       await submitted.current.idle(reason);
       if (reason === "revert") discardDrafts();
     },
   }), [pendingEdits]);
-  const run = (command: ArtworkSourceCommand, shouldRun: () => boolean = () => true): Promise<boolean> => {
+  const run = (command: ArtworkSourceCommand, shouldRun: () => boolean = () => true, report: (message: string | null) => void = setMessage): Promise<boolean> => {
     const finish = submitted.current.begin();
     const operation = queue.current.then(async () => {
       try {
         if (!shouldRun()) return false;
         const result = await doc.apply(command);
-        if (!result.ok) { setMessage(result.rejection.message); return false; }
+        if (!result.ok) { report(result.rejection.message); return false; }
         const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
         onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Edit artwork source" });
-        setMessage(null);
+        report(null);
         return true;
-      } catch (error) { setMessage(problem(error)); return false; }
+      } catch (error) { report(problem(error)); return false; }
       finally { finish(); }
     });
     queue.current = operation.then(() => undefined);
     return operation;
   };
+  const properties = usePropertyFields({
+    pendingEdits,
+    readOnly: snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving,
+    stored: (key) => {
+      const [collection, recordId, property] = JSON.parse(key) as [ArtworkCollection, string, string];
+      const record = doc.getSnapshot().artwork[collection].find((candidate) => candidate.id === recordId);
+      return record === undefined ? null : (record as unknown as Record<string, string | number>)[property] ?? null;
+    },
+    numberProblem: (_key, number) => Number.isInteger(number) ? null : "Enter a whole number.",
+    send: async (key, next) => {
+      const [collection, recordId, property] = JSON.parse(key) as [ArtworkCollection, string, string];
+      let reason: string | null = null;
+      const accepted = await run({ type: "set-artwork-source-property", collection, recordId, property, value: next }, undefined, (message) => { reason = message; });
+      return accepted ? null : reason ?? "The change was not made.";
+    },
+    noun: "an artwork field",
+  });
   const submitPixel = (operation: () => Promise<ApplyResult>): Promise<ApplyResult> => {
     const finish = submitted.current.begin();
     const queued = queue.current.then(async () => {
@@ -362,7 +362,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     if (snapshot.pixelSaveBlocked !== null) { setMessage(snapshot.pixelSaveBlocked); return; }
     try {
       const settled = await pendingEdits.settle("explicit");
-      if (!settled.ok) { setMessage(settled.message); return; }
+      if (!settled.ok) { setMessage(`Not saved: ${settled.message}`); return; }
       const result = await doc.save();
       setMessage(result.ok ? "Artwork source saved." : result.failure.message);
     } catch (error) { setMessage(problem(error)); }
@@ -376,7 +376,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
         const saved = await doc.save();
         setMessage(saved.ok ? "Artwork source saved." : saved.failure.message);
       } else {
-        if (choice === "reload") discardDrafts();
+        if (choice === "reload") { discardDrafts(); properties.drop(); }
         setMessage(null);
       }
     } catch (error) { setMessage(problem(error)); }
@@ -467,16 +467,25 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       setMessage("Recipe and overrides applied as one undoable source edit.");
     });
   };
+  /** Text still being typed goes in first; a value the source cannot store stops the action and says why. */
+  const fieldsSettled = async (): Promise<boolean> => {
+    const settled = await pendingEdits.settle("explicit");
+    if (!settled.ok) setMessage(`Nothing was changed: ${settled.message}`);
+    return settled.ok;
+  };
   const selectedFrame = artwork.frames.find((candidate) => candidate.id === sharedFrameId);
   const canDuplicateFrame = !disabled && snapshot.pixelSaveBlocked === null && selectedFrame !== undefined
-    && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy() && !pendingEdits.holdsDraft();
+    && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy();
   const duplicateFrame = async (): Promise<void> => {
-    if (!canDuplicateFrame || selectedFrame === undefined) return;
-    const names = new Set([...artwork.frames.map((frame) => frame.name), ...pendingFrameNames.current]);
-    const base = `${selectedFrame.name} copy`;
+    if (!canDuplicateFrame || selectedFrame === undefined || !await fieldsSettled()) return;
+    const current = doc.getSnapshot().artwork;
+    const source = current.frames.find((candidate) => candidate.id === selectedFrame.id);
+    if (source === undefined) return;
+    const names = new Set([...current.frames.map((frame) => frame.name), ...pendingFrameNames.current]);
+    const base = `${source.name} copy`;
     let name = base;
     for (let ordinal = 2; names.has(name); ordinal += 1) name = `${base} ${ordinal}`;
-    const ids = new Set([...artwork.frames.map((frame) => frame.id), ...artwork.retired.frames, ...pendingFrameIds.current]);
+    const ids = new Set([...current.frames.map((frame) => frame.id), ...current.retired.frames, ...pendingFrameIds.current]);
     let duplicateId: string;
     do { duplicateId = `frame-${globalThis.crypto.randomUUID()}`; } while (ids.has(duplicateId));
     pendingFrameIds.current.add(duplicateId);
@@ -536,28 +545,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     return <RegionCropEditor key={key} frameId={frameId} regionId={regionId} rect={rect} cropMode={activeMode === "regions"}
       canvas={artwork.canvas} disabled={disabled} {...geometryDraft(key, CROP_AXES, rect)} run={run} report={setMessage} />;
   };
-  const field = (collection: "layers" | "regions" | "frames", recordId: string, property: string, label: string, actual: string | number) => {
-    const key = draftKey(collection, recordId, property);
-    return <label>
-      {label}{" "}<input type="text" value={value(key, actual)} disabled={disabled} onInput={(event) => {
-        revisions.current[key] = (revisions.current[key] ?? 0) + 1;
-        const text = event.currentTarget.value;
-        setDrafts((previous) => ({ ...previous, [key]: text }));
-      }} />{" "}
-      <FieldApplyButton disabled={disabled} apply={() => {
-        const revision = revisions.current[key] ?? 0;
-        const raw = value(key, actual);
-        if (typeof actual === "number" && (raw.trim() === "" || !Number.isInteger(Number(raw)))) { setMessage(`${label} must be a whole number.`); return; }
-        const command: ArtworkSourceCommand = {
-          type: "set-artwork-source-property", collection, recordId, property,
-          value: typeof actual === "number" ? Number(raw) : raw,
-        };
-        void run(command).then((accepted) => {
-          if (accepted && (revisions.current[key] ?? 0) === revision) setDrafts((previous) => { const next = { ...previous }; delete next[key]; return next; });
-        });
-      }} />
-    </label>;
-  };
+  const field = (collection: ArtworkCollection, recordId: string, property: string, label: string, actual: string | number) =>
+    properties.field(JSON.stringify([collection, recordId, property]), label, actual, disabled);
   const structuredField = (frameId: string, property: "recipe" | "overrides", label: string, actual: unknown) => {
     const key = draftKey("structured", frameId, property);
     return <label>
@@ -731,21 +720,19 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     canSave: !snapshot.saving && snapshot.readOnly === null && snapshot.pixelSaveBlocked === null && Object.keys(drafts).length === 0,
     canDuplicateFrame,
     canUpgradePre2: !disabled && snapshot.pixelSaveBlocked === null && /pre\.1(?:\+|$)/.test(artwork.version ?? "")
-      && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy() && !pendingEdits.holdsDraft(),
+      && Object.keys(drafts).length === 0 && !submitted.current.busy() && !pendingEdits.busy(),
     canAnswerConflict: snapshot.conflict !== null && !resolving && snapshot.readOnly === null,
     canReload: reloadReason({ conflict: snapshot.conflict, busy: resolving, canReload: capabilities.has("conflictReload") }),
-    hasDrafts: Object.keys(drafts).length > 0,
     canPreviewRecipeDraft: recipeDraftReady,
     canApplyRecipeDraft: recipeDraftReady,
     canCancelRecipeDraft: hasSelectedRecipeDraft,
     save: () => { void save(); },
     duplicateFrame: () => { void duplicateFrame(); },
-    upgradePre2: () => { void run({ type: "upgrade-artwork-source-pre2" }).then((accepted) => {
+    upgradePre2: () => { void fieldsSettled().then((settled) => settled && run({ type: "upgrade-artwork-source-pre2" })).then((accepted) => {
       if (accepted) setMessage("Artwork source upgraded to pre.2. Existing recipe output is unchanged.");
     }); },
     keepMine: () => { void resolve("keep-local"); },
     useDisk: () => { void resolve("reload"); },
-    discard: discardDrafts,
     previewRecipeDraft,
     applyRecipeDraft,
     cancelRecipeDraft,
@@ -770,7 +757,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       <CommandButton command="artworkSource.keepMine">{capabilities.has("conflictAutoSave") ? "Save my version" : "Keep my version"}</CommandButton>
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandButton command="artworkSource.useDisk">Use the version on disk</CommandButton>}
     </section>}
-    {Object.keys(drafts).length > 0 && <p role="status">Unapplied field changes will not be saved. <CommandButton command="artworkSource.discardDrafts">Discard unapplied changes</CommandButton></p>}
+    {Object.keys(drafts).length > 0 && <p role="status">A crop, canvas or recipe change is not applied yet. Apply or discard it before saving.</p>}
     <ArtworkRegionMap artwork={artwork} preview={loadPreview} frameId={sharedFrameId} onFrameChange={selectFrame} inspectEnabled={!disabled} mutationsEnabled={!disabled}
       cropDraftRegions={cropDraftRegions} regionMapVisible={activeMode === "regions"} {...(nativeBrushRail === undefined ? {} : { nativeBrushRail })} onSelectionChange={onNativeSelectionChange}
       onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>
@@ -779,7 +766,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
         && recipePreview.assetRevision === assetRevision)}
       recipePreview={recipePreview} visible={activeMode === "pixels"} authoring={nativeArtworkPixelAuthoring} submit={(operation, _label) => submitPixel(operation)}
       onAccepted={(editId, label) => onEdited({ document: doc.identity.key, editId, label })} onMessage={setMessage} />}
-    <aside class="tkr-artwork-source-inspector" aria-label="Source inspector" ref={inspector}>
+    <aside class="tkr-artwork-source-inspector" aria-label="Source inspector" ref={inspector} {...properties.events}>
     <h2>Source inspector</h2>
     <CanvasGrowthEditor canvas={artwork.canvas} disabled={disabled}
       {...geometryDraft("@canvas", CANVAS_AXES, artwork.canvas)} run={run} report={setMessage} />

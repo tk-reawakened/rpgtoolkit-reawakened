@@ -34,13 +34,12 @@ test("native clip editing preserves comments and changes only the selected prope
     return editor;
   };
   const editor = await openClip();
-  await editor.getByLabel("Delay (seconds)").fill("0.1");
-  await expect(editor.getByRole("status")).toContainText("not saved until you apply them");
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
-  await editor.getByRole("button", { name: "Discard unapplied changes" }).click();
+  await editor.getByLabel("Delay (seconds)").fill("-1");
+  await page.keyboard.press("Tab");
+  await expect(editor.getByRole("alert")).toBeVisible();
+  await editor.getByRole("button", { name: "Discard unapplied text" }).click();
   await expect(editor.getByLabel("Delay (seconds)")).toHaveValue("0.08");
   await editor.getByLabel("Delay (seconds)").fill("0.25");
-  await editor.getByRole("button", { name: "Apply delay", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const readSaved = () => evaluateStoredRead(page, async () => {
     const root = (window as ProofWindow).__clipFolder!;
@@ -52,7 +51,7 @@ test("native clip editing preserves comments and changes only the selected prope
   const reopened = await openClip();
   await expect(reopened.getByLabel("Delay (seconds)")).toHaveValue("0.25");
   await reopened.getByLabel("Delay (seconds)").fill("0.35");
-  await reopened.getByRole("button", { name: "Apply delay", exact: true }).click();
+  await page.keyboard.press("Tab");
   await page.evaluate(async (text) => {
     const root = (window as ProofWindow).__clipFolder!;
     const handle = await (await root.getDirectoryHandle("Misc")).getFileHandle("sword-swing.tkranm");
