@@ -38,6 +38,17 @@ test("typed text goes in when its field is left, and text the file cannot store 
   await expect(title).toBeFocused();
   await expect(title).toHaveValue("Drafts typed");
 
+  // Typed back to what the box held on arrival, so the browser sends no change event; the file holds the other text.
+  await title.press("Tab");
+  await title.click();
+  await title.press("End");
+  await title.pressSequentially("x");
+  await page.keyboard.press("ControlOrMeta+s");
+  await expect(save).toBeDisabled();
+  await title.press("Backspace");
+  await title.press("Tab");
+  await expect(unsaved, "the text put back is an edit of its own").toBeVisible();
+
   await title.fill("Drafts saved");
   await page.getByRole("tab", { name: /^Startup/ }).click();
   const speed = page.getByLabel(/^Game speed/);

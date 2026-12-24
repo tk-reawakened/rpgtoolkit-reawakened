@@ -264,3 +264,14 @@ test("the document's own reason is the one a save gives, and goes once its text 
   equal(f.refusal(), "");
   deepEqual(await f.edits.settle("explicit"), { ok: true });
 });
+
+test("text typed back to what its box held on arrival is settled on leaving, though no change event comes (#5013)", async () => {
+  const f = form();
+  type(f.name, "Bryn");
+  await f.edits.settle("explicit");
+  type(f.name, "Rowan");
+  f.name.blur();
+  await settled();
+  deepEqual(f.sent, [{ name: "Bryn" }, { name: "Rowan" }]);
+  equal(f.edits.holdsDraft(), false);
+});

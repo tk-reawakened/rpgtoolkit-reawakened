@@ -108,6 +108,7 @@ function keepGoodRows(key: MainSettingKey, drafted: unknown, current: MainSettin
     const refuse = (slot: number, part: string): void => { control ??= listControl(list, slot, part); };
     good = drafted.map((row: unknown, slot) => {
       const was = stored[slot]!;
+      if (typeof was === "object" && fits(slot, row)) return row;
       if (typeof was !== "object") {
         if (fits(slot, row)) return row;
         refuse(slot, "");
