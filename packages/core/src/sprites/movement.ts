@@ -315,6 +315,23 @@ function offBoard(actor: SpriteActor, board: WorldBoard, x: number, y: number): 
 function free(section: SpritesSection, actor: SpriteActor, board: WorldBoard, x: number, y: number): boolean {
   return boardHit(actor, board, x, y) === null && spriteHit(section, actor, x, y) === null && offBoard(actor, board, x, y) === null;
 }
+// Entry runs synchronously. An open polyline can intersect every anchor in a board,
+// without a convex run we can skip. Bound both sparse and geometry-heavy searches.
+const MAX_ENTRY_ANCHORS = 65_536;
+const ENTRY_POINT_BUDGET = 4_194_304;
+function entryProbeLimit(section: SpritesSection, player: SpriteActor, board: WorldBoard): number {
+  let points = 0;
+  for (const vector of board.vectors ?? []) {
+    if (vector.layer === player.layer && vector.type === SOLID) points += vector.points.length;
+  }
+  for (const group of [section.players, section.items]) {
+    for (const sprite of group) {
+      if (sprite.id !== player.id && sprite.visible && sprite.layer === player.layer) points += sprite.collisionBase.points.length;
+    }
+  }
+  return Math.max(1, Math.min(MAX_ENTRY_ANCHORS, Math.floor(ENTRY_POINT_BUDGET / points)));
+}
+
 /**
  * E-19 (#5398): only an item occupying the arrival base justifies moving the player.
  * Return a pixel override, never move the blocker or weaken ordinary step collision.
@@ -370,6 +387,7 @@ export function unblockedEntry(
   const maxYDistance = Math.max(Math.abs(minY - origin.y), Math.abs(maxY - origin.y));
   const limit = Math.ceil(maxXDistance / step) + Math.ceil(maxYDistance / step);
   let first: SpritePoint | null = null;
+  let remaining = entryProbeLimit(section, actor, board);
   // Walk each diamond clockwise from north, visiting only anchors whose collision bases fit the board.
   for (let radius = minRadius; radius <= limit; radius += 1) {
     for (let side = 0; side < 4; side += 1) {
@@ -386,6 +404,8 @@ export function unblockedEntry(
       low = Math.max(low, Math.ceil(Math.min(minXIndex, maxXIndex)), Math.ceil(Math.min(minYIndex, maxYIndex)));
       high = Math.min(high, Math.floor(Math.max(minXIndex, maxXIndex)), Math.floor(Math.max(minYIndex, maxYIndex)));
       for (let i = low; i <= high; i += 1) {
+        if (remaining === 0) return first;
+        remaining -= 1;
         const x = startX + dx * i;
         const y = startY + dy * i;
         const solid = boardHit(actor, board, fixed(x), fixed(y));

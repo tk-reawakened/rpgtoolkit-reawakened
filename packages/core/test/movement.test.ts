@@ -129,6 +129,37 @@ test("fully obstructed entry checks blocked runs rather than every pixel-walking
   equal(unblockedEntry(sprites, player, world, player, 1, 1), null);
 });
 
+test("a huge closed obstruction can be skipped without missing the nearest open strip", () => {
+  const size = 2048 * 32;
+  const end = size - 128;
+  const world = { ...board([{ handle: "wall", attributes: 0, closed: 1, layer: 1, type: 1,
+    points: [{ x: 0, y: 0 }, { x: end, y: 0 }, { x: end, y: size }, { x: 0, y: size }],
+  }], [npcItem(48)]), width: size, height: size };
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 1), { x: end + 16, y: 63 });
+});
+
+test("a dense open zigzag cannot stall a fully blocked pixel-walking arrival", () => {
+  const size = 2048 * 32;
+  const points: { x: number; y: number }[] = [];
+  for (let y = 0; y <= size; y += 16) {
+    const x = y % 32 === 0 ? 0 : size;
+    points.push({ x, y }, { x: size - x, y });
+  }
+  let probes = 0;
+  const world = { ...board([{ handle: "zigzag", attributes: 0, closed: 0, layer: 1, type: 1,
+    get points() {
+      if (++probes > 520) throw new Error("dense entry exceeded its point budget");
+      return points;
+    },
+  }], [npcItem(48)]), width: size, height: size };
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  equal(unblockedEntry(sprites, player, world, player, 1, 1), null);
+  equal(sprites.items[0]?.visible, true);
+});
+
 test("blocked entry clips ring work to a narrow strip", () => {
   const world = { ...board([], [npcItem(16)]), width: 8192, height: 32 };
   const sprites = playerState(world, 16);
@@ -136,6 +167,14 @@ test("blocked entry clips ring work to a narrow strip", () => {
   sprites.items = [{ ...sprites.items[0]!, y: 23 }];
   // Two 30px-wide bases first clear each other eight pixel-walking increments east.
   deepEqual(unblockedEntry(sprites, player, world, player, 1, 1), { x: 48, y: 23 });
+});
+
+test("the only clear anchor is better than overlapping the item when no full step fits", () => {
+  const world = { ...board([], [npcItem(16)]), width: 64, height: 32 };
+  const sprites = playerState(world, 16);
+  const player = { ...sprites.players[0]!, y: 23 };
+  sprites.items = [{ ...sprites.items[0]!, y: 23 }];
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: 48, y: 23 });
 });
 
 test("a blocked entry with no legal alternative terminates", () => {
