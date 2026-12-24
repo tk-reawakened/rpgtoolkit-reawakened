@@ -7,29 +7,38 @@ import type { Page } from "@playwright/test";
 import { BinaryReader, createEmptyCharacter, createEmptyMainFile, readBoard, writeBoard, writeCharacter, writeMainFile } from "@tk-reawakened/core";
 import { encodeScenePng, LAUNCH_SETUPS_PATH } from "@tk-reawakened/editor-model";
 import {
+  CONNECTED_ACTIVATION_EDITED,
   CONNECTED_BOARD,
   CONNECTED_ITEM,
+  CONNECTED_PARALLEL_A,
+  CONNECTED_STARTUP,
   connectedAuthoringProofFiles,
   runConnectedAuthoringProof,
 } from "@tk-reawakened/editor-vscode-test/connected-authoring-proof";
 import { readStoredBytes } from "./support/stored-file.ts";
 
 interface ProofWindow extends Window {
-  __tkrPickerReady?: true;
   __tkrTestFolder?: FileSystemDirectoryHandle;
 }
 
 type PickerInput = { readonly path: string; readonly bytes: readonly number[] };
 
-async function installFolderPicker(page: Page, files: readonly PickerInput[]): Promise<void> {
-  const folderName = `TkrConnected-${randomUUID()}`;
-  // One entry per path, the later one winning, so no file is ever written with an earlier fixture's bytes first.
-  const unique = [...new Map(files.map((file) => [file.path, file])).values()];
-  await page.addInitScript(async ({ files: inputs, folderName: name }: { readonly files: readonly PickerInput[]; readonly folderName: string }) => {
-    // Init scripts also run in every frame. A game run's player is a same-origin iframe, so without this guard each run
-    // rewrote every fixture file, briefly showing an older start.prg to the editor and reverting saved edits (#3686).
+async function openFixture(page: Page, files: readonly PickerInput[]): Promise<void> {
+  // Init scripts run again on reload and in the player iframe. They may reconnect the picker, but must never
+  // write the original programs over the author's saves (#3346, #3686).
+  await page.addInitScript(async (name: string) => {
     if (window.top !== window) return;
     const root = await navigator.storage.getDirectory().then((storage) => storage.getDirectoryHandle(name, { create: true }));
+    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => root });
+    (window as ProofWindow).__tkrTestFolder = root;
+  }, `TkrConnected-${randomUUID()}`);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
+
+  // Seed once. Connected programs override the example game's files at the same paths.
+  const unique = [...new Map(files.map((file) => [file.path, file])).values()];
+  await page.evaluate(async (inputs: readonly PickerInput[]) => {
+    const root = (window as ProofWindow).__tkrTestFolder!;
     for (const input of inputs) {
       const parts = input.path.split("/");
       let parent = root;
@@ -39,10 +48,9 @@ async function installFolderPicker(page: Page, files: readonly PickerInput[]): P
       await writable.write(new Uint8Array(input.bytes));
       await writable.close();
     }
-    Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => root });
-    Reflect.set(window, "__tkrPickerReady", true);
-    (window as ProofWindow).__tkrTestFolder = root;
-  }, { files: unique, folderName });
+  }, unique);
+  await page.getByRole("button", { name: "Open project folder", exact: true }).click();
+  await expect(page.getByLabel("Game title")).toBeVisible();
 }
 
 test.use({ actionTimeout: 10_000 });
@@ -60,11 +68,8 @@ test("browser connected authoring follows shared graphics and local programs int
   };
   collect(root);
   for (const file of connectedAuthoringProofFiles()) files.push({ path: file.path, bytes: [...file.bytes] });
-  await installFolderPicker(page, files);
-  await page.goto("/tools/browser/editor-web/index.html");
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
-  await page.getByRole("button", { name: "Open project folder", exact: true }).click();
-  await expect(page.getByLabel("Game title")).toBeVisible();
+  await openFixture(page, files);
+  const savedPrograms = new Map<string, Uint8Array>();
 
   const pane = () => page.locator(".tkr-editor-pane:not([hidden])");
   /** The workbench's document tabs, never a definition editor's section tabs, which are also `role="tab"`. */
@@ -213,6 +218,7 @@ test("browser connected authoring follows shared graphics and local programs int
       // The save acknowledges only after the host wrote the document's revision to the project folder.
       await awaitState("clean");
       await expect(documentTab(path)).toHaveAttribute("aria-selected", "true");
+      savedPrograms.set(path, new TextEncoder().encode(text));
     },
     runSavedBoardSetup: async () => {
       const run = page.getByRole("group", { name: "Run", exact: true });
@@ -262,6 +268,14 @@ test("browser connected authoring follows shared graphics and local programs int
   }, expect);
   await openFile(CONNECTED_BOARD);
   await page.screenshot({ path: test.info().outputPath("connected-authoring.png") });
+
+  // Check the project independently of the open models and the running game's immutable snapshot.
+  await page.reload();
+  await page.waitForFunction(() => (window as ProofWindow).__tkrTestFolder !== undefined);
+  for (const path of [CONNECTED_PARALLEL_A, CONNECTED_ACTIVATION_EDITED, CONNECTED_STARTUP]) {
+    const bytes = await readStoredBytes(page, { rootKey: "__tkrTestFolder", path });
+    expect(bytes, `${path} must retain the saved program after game runs and reload`).toEqual(savedPrograms.get(path));
+  }
 });
 
 test("paint, touch up, reshape, save, safely recover and play a native terrain scene", async ({ page }) => {
@@ -272,7 +286,7 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
   const tile = (name: string, visual: string) => `contract: tile\nversion: 1.0.0-pre.1\nname: ${name}\nprojection: 2d\nrole: floor\nvisual:\n  transparent: {mode: alpha}\n${visual}\n`;
   const rgba = new Uint8Array(96 * 32 * 4);
   for (let y = 0; y < 32; y++) for (let x = 0; x < 96; x++) rgba.set(x < 32 ? [20,80,160,255] : x < 64 ? [20,120,220,255] : [140,90,30,255], (96*y+x)*4);
-  await installFolderPicker(page, [
+  await openFixture(page, [
     input("Main/test.gam", unwrap(writeMainFile({ ...createEmptyMainFile(), major: 2, minor: 9, initBoard: "configured-start.brd", initChar: "hero.tem", startupPrg: "" }))),
     input("Chrs/hero.tem", unwrap(writeCharacter({ ...createEmptyCharacter(), minor: 5, name: "Hero", movementAnimations: Array(8).fill(""), battleStances: Array(6).fill("") }))),
     input(scenePath, "contract: scene\nversion: 1.0.0-pre.2\n# Keep this comment\nprojection: 2d\nsize: {width: 4, height: 3}\nfloors:\n  - id: ground\nstart: {x: 16, y: 31, floor: ground}\n"),
@@ -281,10 +295,6 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
     input("Tiles/sheet.png", encodeScenePng({ w: 96, h: 32, rgba })),
     input("Tiles/pond.tkrtst", "contract: tileset\nversion: 1.0.0-pre.2\nname: Pond\nexpects: {projection: 2d, cellSize: [32,32]}\ntiles: [{tile: Tiles/water.tkrtle}, {tile: Tiles/bank.tkrtle}]\nterrains:\n  - id: water\n    name: Water\n    resolver: {provider: builtin, id: neighbour-match, version: 1.0.0}\n    neighbours: cardinal-4\n    coverage: complete\n    sync: lockstep\n    rules: [{id: water, when: {}, use: {tile: Tiles/water.tkrtle}}]\noutputBinding:\n  target: Tiles/pond.tst\n  detail: 1\n  slots: [{slot: 1, tile: Tiles/water.tkrtle, cel: a}, {slot: 2, tile: Tiles/water.tkrtle, cel: b}, {slot: 3, tile: Tiles/bank.tkrtle}]\n"),
   ]);
-  await page.goto("/tools/browser/editor-web/index.html");
-  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
-  await page.getByRole("button", { name: "Open project folder", exact: true }).click();
-  await expect(page.getByLabel("Game title")).toBeVisible();
   const openScene = async () => {
     await page.getByRole("button", { name: "Files", exact: true }).click();
     const row = page.getByRole("treeitem", { name: /^Boards, folder/ });
