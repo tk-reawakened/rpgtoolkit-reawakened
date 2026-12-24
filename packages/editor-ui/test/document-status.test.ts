@@ -191,3 +191,20 @@ test("Reveal Selected Layer tells a missing selection from the current layer (#5
   const first = { kind: "vectors", index: 0 };
   deepEqual([reason(null, 1), reason(first, 1), reason(first, 3), reason(first, 2)], ["Select object first", "Layer already current", "Layer not found", true]);
 });
+
+test("under a tab the line is left out, except for text the tab does not count (#5022)", async () => {
+  const { TabShowsState } = await import("../dist/save-state.js");
+  const line = (state: { readonly saving: boolean; readonly dirty: boolean; readonly held?: boolean }, tab: boolean): string => {
+    const el = mount(h(TabShowsState.Provider, { value: tab }, h(status.DocumentSaveState, { prefix: "tkr-probe", stateId: "probe", ...state })));
+    const text = el.querySelector("#probe")?.textContent ?? "missing";
+    render(null, el);
+    return text;
+  };
+  equal(line({ saving: false, dirty: true }, true), "");
+  equal(line({ saving: false, dirty: false }, true), "");
+  equal(line({ saving: false, dirty: true, held: true }, true), "");
+  equal(line({ saving: false, dirty: false, held: true }, true), "Unsaved changes");
+  equal(line({ saving: true, dirty: true }, true), "Saving…");
+  equal(line({ saving: false, dirty: false, held: true }, false), "Unsaved changes");
+  equal(line({ saving: false, dirty: false }, false), "All changes saved");
+});

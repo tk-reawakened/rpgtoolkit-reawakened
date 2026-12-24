@@ -54,17 +54,19 @@ export interface DocumentSaveStateProps {
   readonly stateId?: string;
   readonly saving: boolean;
   readonly dirty: boolean;
+  /** The view holds text the document has not taken. */
+  readonly held?: boolean;
   /** A block of its own (`p`, the default) or a phrase inside a status bar (`span`). */
   readonly as?: "p" | "span";
 }
 
 /** Saving, unsaved, or saved: the same three states in every editor, or only the first where the tab shows the others. */
-export function DocumentSaveState({ prefix, stateId, saving, dirty, as = "p" }: DocumentSaveStateProps) {
+export function DocumentSaveState({ prefix, stateId, saving, dirty, held = false, as = "p" }: DocumentSaveStateProps) {
   const Element = as;
   const state = useSaveState();
   return (
     <Element id={stateId} class={`${prefix}-state`} role="status">
-      {state.line({ saving, dirty })}
+      {state.line({ saving, dirty, held })}
     </Element>
   );
 }

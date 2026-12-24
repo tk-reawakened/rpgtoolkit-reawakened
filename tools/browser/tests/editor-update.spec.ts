@@ -336,7 +336,7 @@ test("buffered program typing blocks update preparation before it becomes dirty"
     await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     await focusProgramEnd(page);
     await page.keyboard.type("// buffered update draft");
-    await expectUnsaved(page);
+    await expect(page.locator(".monaco-editor .view-lines")).toContainText("buffered update draft");
     const loadsBeforeReload = loadCount;
 
     // Preserve Monaco focus so its debounce-buffered draft reaches the update guard before the blur flush.

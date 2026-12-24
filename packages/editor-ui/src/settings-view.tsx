@@ -191,7 +191,8 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
         prefix="tkr-settings"
         stateId={stateId}
         saving={snapshot.saving || (savePending && snapshot.saveError === saveErrorAtStart.current)}
-        dirty={snapshot.dirty || drafting}
+        dirty={snapshot.dirty}
+        held={drafting}
       />
       <CommandButton command="settings.save" data-editor-save="true" class="tkr-settings-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
