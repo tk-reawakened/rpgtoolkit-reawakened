@@ -199,7 +199,7 @@ if (process.argv.includes("--staging")) {
   writeFileSync(join(output, recovery), script);
   inventory[recovery] = hash("sha256", script);
   const layoutPath = "tools/browser/staging-layout.json";
-  const layout = Buffer.from('{"assetPrefix":"build-version"}');
+  const layout = Buffer.from('{"assetPrefix":"build-version","onlineLaunch":true}');
   const layoutTarget = join(output, layoutPath);
   mkdirSync(dirname(layoutTarget), { recursive: true });
   writeFileSync(layoutTarget, layout);

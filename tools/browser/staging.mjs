@@ -6,6 +6,7 @@ import {
   closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync,
   renameSync, rmSync, writeFileSync,
 } from "node:fs";
+import { userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
@@ -15,7 +16,7 @@ const EDITOR_PATH = "/tools/browser/editor-web/index.html";
 const PLAYER = "/packages/runner-web/app/index.html";
 const SCRIPT = "apps/browser/player.js";
 const LAYOUT_MARKER = "tools/browser/staging-layout.json";
-const LAYOUT_CAPABILITY = '{"assetPrefix":"build-version"}';
+const LAYOUT_CAPABILITY = '{"assetPrefix":"build-version","onlineLaunch":true}';
 const RECOVERY_SCRIPT = "tools/browser/beta-recovery.js";
 const LOOPBACK = "127.0.0.1";
 const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.([1-9]\d*))?$/;
@@ -126,6 +127,31 @@ function releaseByDigest(archive, digest) {
   return { ...manifest, root: join(directory, "assets") };
 }
 
+function withdrawalPath(archive, tag) {
+  return join(archive, `withdrawn-${tag}.json`);
+}
+
+// The receipt is the switch. Commit the complete record once; a repeat cannot rewrite the audit trail.
+// Identification needs only the immutable label, not intact assets: damaged releases must be stoppable too.
+export function withdraw(archive, tag, reason) {
+  checkArchive(archive);
+  tagParts(tag);
+  if (!reason?.trim()) throw new Error("Supply a reason for withdrawing the build");
+  const label = readFileSync(join(archive, tag));
+  if (JSON.parse(label).tag !== tag) throw new Error("Staging tag mismatch");
+  const receipt = { tag, digest: sha256(label), operator: userInfo().username, at: new Date().toISOString(), reason: reason.trim() };
+  const temp = mkdtempSync(join(archive, ".withdraw-"));
+  try {
+    const file = join(temp, "receipt.json");
+    writeFileSync(file, JSON.stringify(receipt), { flag: "wx", mode: 0o400, flush: true });
+    linkSync(file, withdrawalPath(archive, tag));
+    syncDirectory(archive);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+  return receipt;
+}
+
 export function restore(archive, digest, destination) {
   const { root, assets } = releaseByDigest(archive, digest);
   mkdirSync(destination, { mode: 0o700 });
@@ -178,6 +204,21 @@ function retiredEditor(response, version, stableOrigin) {
 </html>`);
 }
 
+function unavailable(response, label, safeOrigin, recover) {
+  response.writeHead(410, {
+    "content-type": "text/html; charset=utf-8",
+    "content-security-policy": "default-src 'none'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "x-frame-options": "DENY",
+  }).end(`<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor unavailable</title></head><body><main>
+<h1>${label} is unavailable</h1>
+<p>This release was withdrawn for safety. Your local projects have not been deleted. Keep a backup before switching versions.</p>
+${safeOrigin ? `<p><a href="${safeOrigin}/">Open the safe stable editor</a></p>` : "<p>No safe stable release is available right now.</p>"}
+${recover && safeOrigin ? '<p>Download saved beta copies here before moving to stable.</p><section id="beta-recovery"></section><script defer src="/recover.js"></script>' : ""}
+</main></body></html>`);
+}
+
 function prepareStage(archive, tag, moreTags, withBeta) {
   const stableBuilds = new Map();
   const betaBuilds = withBeta ? new Map() : null;
@@ -185,10 +226,23 @@ function prepareStage(archive, tag, moreTags, withBeta) {
   let latestStable;
   let latestBeta;
 
-  // A later stable release also ends earlier cycles. The highest beta sorts by target first,
-  // so if it has retired, there cannot be a lower beta from a cycle that is still active.
+  // Expiry follows the highest admitted stable, not the current fallback. Never resurrect an expired beta.
   const retired = (build) => !newer(build, latestStable, 3);
-  const activeBeta = () => latestBeta && !retired(latestBeta) ? latestBeta : undefined;
+  const withdrawn = (build) => lstatSync(withdrawalPath(archive, build.record.tag), { throwIfNoEntry: false }) !== undefined;
+  function safe(preferred, builds, minor) {
+    if (!preferred || !withdrawn(preferred)) return preferred;
+    let selected;
+    for (const candidate of builds.values()) {
+      if (minor && candidate.record.minor !== minor) continue;
+      if (newer(candidate, selected) && !withdrawn(candidate)) selected = candidate;
+    }
+    return selected;
+  }
+  const activeStable = () => safe(latestStable, stableBuilds);
+  const activeBeta = () => {
+    const build = safe(latestBeta, betaBuilds);
+    return build && !retired(build) ? build : undefined;
+  };
 
   function promote(tag) {
     checkArchive(archive);
@@ -204,7 +258,7 @@ function prepareStage(archive, tag, moreTags, withBeta) {
     if (withBeta) requireRecovery(assets);
     verifyAssets(root, assets);
     if (!Object.hasOwn(assets, LAYOUT_MARKER) || readFileSync(join(root, LAYOUT_MARKER), "utf8") !== LAYOUT_CAPABILITY) {
-      throw new Error("Release does not support version-prefixed staging layout");
+      throw new Error("Release does not support version-prefixed staging layout with online launch checks");
     }
 
     const minor = beta ? undefined : `/${major}.${minorVersion}/`;
@@ -235,7 +289,7 @@ function prepareStage(archive, tag, moreTags, withBeta) {
   for (const extra of moreTags) promote(extra);
 
   function openChannel(beta, builds) {
-    return createServer((request, response) => {
+    function serve(request, response) {
       response.setHeader("cache-control", "no-store");
       response.setHeader("x-content-type-options", "nosniff");
       response.setHeader("referrer-policy", "no-referrer");
@@ -249,16 +303,28 @@ function prepareStage(archive, tag, moreTags, withBeta) {
       } catch {
         return response.writeHead(400).end();
       }
-      if (path === "/release.json" || (!beta && path.endsWith("/release.json"))) {
-        const selected = path === "/release.json" ? (beta ? activeBeta() : latestStable) : pins.get(path.slice(0, -"release.json".length));
-        if (selected) return response.writeHead(200, { "content-type": "application/json" }).end(selected.json);
+      const metadata = path.endsWith("/release.json");
+      const route = metadata ? path.slice(0, -"release.json".length) : path;
+      const preferred = route === "/" ? latestStable : pins.get(route);
+      const json = (body) => response.writeHead(200, { "content-type": "application/json" }).end(body);
+      const stableLink = () => activeStable() && loopbackOrigin(server);
+      if (!beta && preferred) {
+        const selected = route === "/" ? activeStable() : safe(preferred, stableBuilds, route);
+        if (metadata) {
+          if (!selected) return json(JSON.stringify({ ...preferred.record, available: false }));
+          return json(selected === preferred ? selected.json : JSON.stringify({ ...selected.record, fallback: true }));
+        }
+        if (!selected) return unavailable(response, route === "/" ? "Stable" : `Editor ${route.slice(1, -1)}`, stableLink(), false);
+        return response.writeHead(302, { location: selected.record.editor }).end();
+      }
+      if (beta && path === "/release.json") {
+        const selected = activeBeta();
+        if (selected) return json(selected.json);
       }
       if (beta && path === "/recover.js") {
-        return serveAsset(request, response, RECOVERY_SCRIPT, join(latestStable.root, RECOVERY_SCRIPT));
-      }
-      if (!beta) {
-        const selected = path === "/" ? latestStable : pins.get(path);
-        if (selected) return response.writeHead(302, { location: selected.record.editor }).end();
+        const stable = activeStable();
+        if (!stable) return response.writeHead(410).end();
+        return serveAsset(request, response, RECOVERY_SCRIPT, join(stable.root, RECOVERY_SCRIPT));
       }
 
       const help = /^\/help\/v([^/]+)\/$/.exec(path);
@@ -270,20 +336,35 @@ function prepareStage(archive, tag, moreTags, withBeta) {
       const build = exact && builds.get(exact[1]);
       if (!build) return response.writeHead(404).end();
       const relative = exact[2];
+      const disabled = withdrawn(build);
       if (relative === "release.json") {
-        const json = beta && retired(build) ? JSON.stringify({ ...build.record, available: false }) : build.json;
-        return response.writeHead(200, { "content-type": "application/json" }).end(json);
+        return json(disabled || (beta && retired(build)) ? JSON.stringify({ ...build.record, available: false }) : build.json);
       }
       if (!Object.hasOwn(build.assets, relative)) return response.writeHead(404).end();
-      if (beta && path === build.record.editor) {
-        // The browser identifies a beta from its exact pathname, not a decoded alias.
+      if (disabled) {
+        if (path === build.record.editor || path === build.record.player.entry) {
+          return unavailable(response, `Editor ${build.record.version}`, stableLink(), beta);
+        }
+        return response.writeHead(410).end();
+      }
+      if (path === build.record.editor) {
         if (rawPath !== path) return response.writeHead(404).end();
-        if (retired(build)) return retiredEditor(response, build.record.version, loopbackOrigin(server));
+        if (beta && retired(build)) return retiredEditor(response, build.record.version, stableLink());
       }
       if (relative === "LICENSE" || relative === "THIRD_PARTY_NOTICES") {
         return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(readFileSync(join(build.root, relative)));
       }
       serveAsset(request, response, relative, join(build.root, relative), null, build.prefix);
+    }
+    return createServer((request, response) => {
+      try {
+        serve(request, response);
+      } catch (error) {
+        // Never turn an unreadable withdrawal state into permission to serve.
+        if (!error.code) throw error;
+        console.error("Staging archive unavailable:", error.message);
+        response.writeHead(503).end();
+      }
     });
   }
 
@@ -306,6 +387,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const [, , command, archive, key, out] = process.argv;
   if (command === "publish") console.log(publish(resolve("dist/web-release"), archive, key));
   else if (command === "restore") restore(archive, key, out);
+  else if (command === "withdraw") console.log(JSON.stringify(withdraw(archive, key, out)));
   else if (command === "serve" || command === "serve-channels") {
     const { server, minor, promote, betaServer, activeBeta } = prepareStage(archive, key, process.argv.slice(5), command === "serve-channels");
     await Promise.all((betaServer ? [server, betaServer] : [server]).map((listener) => once(listener.listen(0, LOOPBACK), "listening")));
@@ -320,5 +402,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         console.log(`Refused ${tag}: ${error.message}`);
       }
     });
-  } else throw new Error("Expected publish, restore, serve or serve-channels; see docs/web-editor-staging.md");
+  } else throw new Error("Expected publish, restore, withdraw, serve or serve-channels; see docs/web-editor-staging.md");
 }

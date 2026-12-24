@@ -103,6 +103,111 @@ test("a tagged minor serves the saved project in its own player and restores by 
   }
 });
 
+// docs/web-editor-staging.md#withdraw-an-unsafe-hosted-build
+test("an installed release honors online withdrawal without losing browser projects", async ({ page, context }) => {
+  const archive = mkdtempSync(join(tmpdir(), "editor-withdrawal-"));
+  const cli = "tools/browser/staging.mjs";
+  const publish = (tag: string) => execFileSync(process.execPath, [cli, "publish", archive, tag]);
+  try {
+    publish("v1.2.3");
+    publish("v1.3.0");
+    const server = spawn(process.execPath, [cli, "serve", archive, "v1.3.0", "v1.2.3"], { stdio: ["pipe", "pipe", "inherit"] });
+    const closed = once(server, "close");
+    try {
+      const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
+      const first = await lines.next();
+      if (first.done) throw new Error("Missing initial staging link");
+      const { origin } = new URL(first.value);
+      const pin = `${origin}/1.3/`;
+      const exact = `${origin}/builds/1.3.0${editorUrl}`;
+
+      // Force the browser-storage wizard path, without requiring a directory picker or any game assets.
+      await context.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
+      await openControlledEditor(page, `${origin}/`);
+      await expect(page).toHaveURL(exact);
+      await expect(page.locator("#build-badge")).toHaveText("Editor 1.3.0");
+      const openedAt = await page.evaluate(() => performance.timeOrigin);
+      await page.getByRole("button", { name: "New project…" }).press("Enter");
+      const wizard = page.getByRole("dialog", { name: "New project" });
+      await wizard.getByLabel("Game name").fill("Withdrawal");
+      await wizard.getByRole("button", { name: "Create project" }).click();
+      const title = page.getByLabel("Game title");
+      await expect(title).toHaveValue("Withdrawal");
+      const recent = page.locator("#recent-project");
+      await expect(recent).toHaveValue(/^browser:.+/);
+      const file = {
+        folderName: "tkr-editor-browser-projects",
+        path: `${(await recent.inputValue()).slice("browser:".length)}/Main/Withdrawal.gam`,
+      };
+      const savedTitle = "Saved before withdrawal";
+      await title.fill(savedTitle);
+      await title.press("Tab");
+      await expectUnsaved(page);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expectSaved(page);
+      const savedBytes = await readStoredBytes(page, file);
+      expect(savedBytes).not.toBeNull();
+      const pendingTitle = "Unsaved in the open editor";
+      await title.fill(pendingTitle);
+      await title.press("Tab");
+      await expectUnsaved(page);
+
+      execFileSync(process.execPath, [cli, "withdraw", archive, "v1.3.0", "INC-42: incompatible save"]);
+      const unavailable = await page.request.get(`${origin}/builds/1.3.0/release.json`);
+      expect(unavailable.status()).toBe(200);
+      expect(await unavailable.json()).toMatchObject({ version: "1.3.0", available: false });
+      expect((await page.request.get(`${origin}/help/v1.3.0/`)).status()).toBe(200);
+
+      const returning = await context.newPage();
+      await context.setOffline(true);
+      try {
+        const offline = await returning.goto(exact);
+        expect(offline?.status()).toBe(200);
+        expect(offline?.fromServiceWorker()).toBe(true);
+        await expect(returning.locator("#build-badge")).toHaveText("Editor 1.3.0");
+        await expect(returning.getByRole("button", { name: "Reopen project" })).toBeVisible();
+      } finally {
+        await context.setOffline(false);
+      }
+
+      // Reload the installed copy in the same tab and origin. An HTTP refusal is not an offline cache miss.
+      expect((await returning.reload())?.status()).toBe(410);
+      await expect(returning).toHaveURL(exact);
+      await expect(returning.getByText(/withdrawn for safety/i)).toBeVisible();
+
+      expect((await returning.goto(pin))?.status()).toBe(410);
+      await expect(returning).toHaveURL(pin);
+      const safe = returning.getByRole("link", { name: "Open the safe stable editor" });
+      await expect(safe).toHaveAttribute("href", `${origin}/`);
+      await safe.click();
+      await expect(returning).toHaveURL(`${origin}/builds/1.2.3${editorUrl}`);
+      const badge = returning.locator("#build-badge");
+      await expect(badge).toContainText("Editor 1.2.3");
+      await expect(badge).toContainText("A newer stable release was withdrawn.");
+
+      publish("v1.3.1");
+      server.stdin.write("v1.3.1\n");
+      expect((await lines.next()).value).toBe("Selected v1.3.1");
+      await returning.goto(pin);
+      await expect(returning).toHaveURL(`${origin}/builds/1.3.1${editorUrl}`);
+      await expect(badge).toHaveText("Editor 1.3.1");
+      await returning.getByRole("button", { name: "Reopen project" }).press("Enter");
+      await expect(returning.getByLabel("Game title")).toHaveValue(savedTitle);
+      expect(await readStoredBytes(returning, file)).toEqual(savedBytes);
+
+      await expect(page).toHaveURL(exact);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(openedAt);
+      await expect(title).toHaveValue(pendingTitle);
+      await expectUnsaved(page);
+    } finally {
+      server.kill();
+      await closed;
+    }
+  } finally {
+    rmSync(archive, { recursive: true, force: true });
+  }
+});
+
 // Make the new minor observably different. Identical shell hashes would hide cross-version cache eviction.
 function publishNewMinor(cli: string, archive: string): void {
   const source = "dist/web-release";
@@ -508,8 +613,8 @@ interface UpdateTestWindow extends Window {
   __tkrWaitingWorkerActivation?: Promise<void>;
 }
 
-async function openControlledEditor(page: Page): Promise<void> {
-  await page.goto(editorUrl);
+async function openControlledEditor(page: Page, url = editorUrl): Promise<void> {
+  await page.goto(url);
   await page.waitForFunction(async () => {
     const registration = await navigator.serviceWorker.ready;
     return registration.active?.state === "activated";

@@ -85,6 +85,16 @@ self.addEventListener("message", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET" || !shell.has(event.request.url)) return;
+  // A pinned editor can be withdrawn. An online HTTP response (including refusal) wins over the installation.
+  // Only a network failure can fall back to a saved shell. Never change the contents of a running tab.
+  if (scopePrefix && event.request.mode === "navigate") {
+    event.respondWith(fetch(event.request, { cache: "no-store" }).catch(async (error) => {
+      const cached = await (await caches.open(cacheName)).match(event.request);
+      if (cached) return cached;
+      throw error;
+    }));
+    return;
+  }
   event.respondWith(caches.open(cacheName).then(async (cache) => {
     const saved = await cache.match(event.request);
     return saved ?? fetch(event.request);
