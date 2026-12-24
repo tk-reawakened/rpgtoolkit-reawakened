@@ -328,7 +328,7 @@ The owner asked for global actions that are "clear and consistent". This audit c
 ### Undo that does not behave the same everywhere
 
 - **A13. Ctrl/Cmd+Z in a field is the browser's text undo, not document undo.** The web host skips Undo and Redo shortcuts whose target is an input or text area (`host-web/src/document-actions.ts`). In a form editor focus is nearly always in a field, so Ctrl+Z seldom undoes the last committed change; after Tab it reaches the next field instead. Proposal: when the focused field holds no uncommitted text, Ctrl+Z runs document Undo; while it holds typed text, the browser's text undo runs. The Edit menu is unchanged.
-- **A14. Tileset curation has its own undo stack** ("Undo curation draft", "Redo curation draft", "Discard accepted unsaved curation"), separate from the document's Undo. It is a reviewed proposal, so a draft is allowed, but its undo should either be the document's or say plainly that it is the preview's.
+- **A14. Tileset curation has its own undo stack** ("Undo curation draft", "Redo curation draft", "Discard accepted unsaved curation"), separate from the document's Undo. It is a reviewed proposal, so a draft is allowed, but its undo should either be the document's or say plainly that it is the preview's. *Decided 2026-12-23 (#5021): it keeps its own history as the preview's undo, and its buttons say **Undo curation** and **Redo curation**.*
 - **A15. Each view writes its own saved/unsaved status** ("All changes saved" in Game settings, " Unsaved changes." beside battle data's hidden Save, nothing in others). The tab's dirty marker is the one place the workbench should report it; per-view status lines repeat it in different words.
 
 ### Order of work

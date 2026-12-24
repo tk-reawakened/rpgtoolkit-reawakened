@@ -266,6 +266,8 @@ No cross-document atomic undo or save; no backup beyond what a host really provi
 4. **Backups follow the gesture.** A host that schedules backups from edit events must still back up a continued gesture: the last backup is refreshed when a gesture continues, so hot exit restores the latest keystroke and any held text.
 5. **What stays in the view.** Only the moment between a keystroke and its acknowledgement; a host save waits for it through the pending-edit settlement (#2613) as before.
 
+**Where it applies, owner ruling 2026-12-23 ([#5013](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5013)).** Items 1 to 5 describe the battle data forms (special moves, status effects, fight backgrounds), which keep them. Every other form commits typed text **when its field is left**, as the owner's [one rule for edits and saves](../editor-features.md#focused-editor-actions) of 2026-12-10 says: see the [amendment of 2026-12-23](#owner-amendment-2026-12-23-5013).
+
 ## Provider gaps this ADR finds (not fixed here)
 
 | Gap | Owner entry |
@@ -305,6 +307,16 @@ The owner approved D16, the D11.2 reading for form fields and the five rulings b
 3. **Description line breaks are inferred per keystroke.** Deleting a line and typing it back cannot recover a separator the deletion removed; a whole-field comparison on leaving could.
 4. **A gesture typed back to its start stays an (empty) edit**, so the document stays unsaved until saved or undone.
 5. **A continued gesture's history record keeps the model it produced**, as a restored version already does (D12.10 item 9), not only a replayable command.
+
+## Owner amendment, 2026-12-23 (#5013)
+
+D16 said that typing in any form field is an edit from the first keystroke. The owner's rule of 2026-12-10 says that typed text goes into the document when its field is left. Asked which holds, the owner chose the later rule on 2026-12-23. For every form except the battle data forms:
+
+1. **Typed text is a draft until its field is left.** It then goes in as one undo step. A choice goes in at once.
+2. **The editor's own saves include it.** An explicit save, autosave, a save guard and the check before packaging put text still being typed into the document first. The view reports the draft to the host, so our own close and revert questions see it.
+3. **Text the file cannot store never enters the document.** It stays in its field with the reason and **Discard unapplied text** beside it. A save, a save guard and packaging refuse while it stands. Discarding it is not an edit, because the document never held it.
+
+*Cost accepted:* VS Code's own Save All and close question see only what the document holds, so they can miss a field that is still being typed in. [#3477](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3477) tracks that.
 
 ## Owner amendment, 2026-11-13
 

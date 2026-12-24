@@ -1,6 +1,6 @@
 import { defineCommands, type ConflictChoice, type PendingEdits, type SaveFailure } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands, reloadReason, saveReason } from "./document-status.tsx";
 import { DocumentHeader, documentFileName } from "./document-header.tsx";
@@ -55,7 +55,7 @@ const SETTINGS_CONFLICT_COMMAND_IDS: DocumentConflictCommands = {
 /** How many views have been given ids. Ids must be unique in the page, and two views mounted by one host are two render roots. */
 let viewsMade = 0;
 /**
- * Game settings stage in one form; Apply creates a document edit, while Save persists applied changes.
+ * Game settings in one form: a field goes into the document when it is left, and Save writes the document.
  * A disk conflict offers the host's supported resolution choices (ADR 0022 D3.5), rendered by the shared status blocks.
  */
 export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: SettingsViewProps) {
@@ -64,6 +64,16 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
   const helpInvoker = useRef<HelpInvokerRef>({ current: null });
   const [savePending, setSavePending] = useState(false);
   const [sectionLabel, setSectionLabel] = useState("");
+  /** The form holds text the document does not: it is still being typed, or the file cannot store it. */
+  const [drafting, setDrafting] = useState(false);
+  /** Why the last save wrote nothing: a field holds text the file cannot store. */
+  const [held, setHeld] = useState<string | null>(null);
+  const noteDrafting = useCallback((next: boolean): void => {
+    setDrafting(next);
+    if (!next) setHeld(null);
+  }, []);
+  // Another view of this document may hold the text, so its going is heard through the document as well.
+  useEffect(() => { if (!pendingEdits.holdsDraft()) setHeld(null); }, [snapshot, pendingEdits]);
   const [resolving, setResolving] = useState(false);
   const [conflictChoicesDismissed, setConflictChoicesDismissed] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
@@ -88,13 +98,23 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
     setResolving(true);
     setResolveError(null);
     void Promise.resolve()
-      .then(() => doc.resolveConflict(choice))
+      .then(async () => {
+        // A save follows this choice, so ask the fields first: refused afterwards, the choice would be used up and
+        // nothing written.
+        if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
+          const settled = await pendingEdits.settle("explicit");
+          if (!settled.ok) return { ok: false as const, message: `Not saved: ${settled.message}` };
+        }
+        return doc.resolveConflict(choice);
+      })
       .then(async (result) => {
         if (!result.ok) {
           setResolveError(result.message);
           return;
         }
         if (choice === "keep-local" && capabilities.has("conflictAutoSave")) await doc.save().catch(() => undefined);
+        // Text typed against the version being replaced goes with it.
+        if (choice === "reload") await pendingEdits.settle("revert");
       })
       .catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error)))
       .finally(() => setResolving(false));
@@ -109,7 +129,7 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
     canKeep: conflict !== null && !conflictChoicesDismissed && !resolving && !readOnly,
     canReload: reloadReason({ conflict: conflict, dismissed: conflictChoicesDismissed, busy: resolving, canReload: capabilities.has("conflictReload") }),
     canCancel: conflict !== null && !conflictChoicesDismissed && !resolving,
-    canSave: saveReason({ readOnly, saving: savePending || snapshot.saving, conflict: conflict !== null, dirty: snapshot.dirty }),
+    canSave: saveReason({ readOnly, saving: savePending || snapshot.saving, conflict: conflict !== null, dirty: snapshot.dirty || drafting }),
     review: () => setConflictChoicesDismissed(false),
     keep: () => { void resolve("keep-local"); },
     reload: () => { void resolve("reload"); },
@@ -117,7 +137,12 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
     save: () => {
       saveErrorAtStart.current = snapshot.saveError;
       setSavePending(true);
-      void doc.save().catch(() => undefined).finally(() => setSavePending(false));
+      setHeld(null);
+      // Ctrl+S keeps focus in the field, so its text goes into the document first; text the file cannot store refuses.
+      void pendingEdits.settle("explicit").then(async (settled) => {
+        if (settled.ok) await doc.save();
+        else setHeld(settled.message);
+      }).catch(() => undefined).finally(() => setSavePending(false));
     },
   });
   return (
@@ -161,7 +186,7 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
         prefix="tkr-settings"
         stateId={stateId}
         saving={snapshot.saving || (savePending && snapshot.saveError === saveErrorAtStart.current)}
-        dirty={snapshot.dirty}
+        dirty={snapshot.dirty || drafting}
       />
       <CommandButton command="settings.save" data-editor-save="true" class="tkr-settings-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
@@ -169,7 +194,8 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
           {failure.message}
         </p>
       )}
-      <GameSettingsForm doc={doc} snapshot={snapshot} pendingEdits={pendingEdits} ids={ids} readOnly={readOnly} onEdited={onEdited} onSection={setSectionLabel} />
+      {held === null ? null : <p class="tkr-settings-error" role="alert">Not saved: {held}</p>}
+      <GameSettingsForm doc={doc} snapshot={snapshot} pendingEdits={pendingEdits} ids={ids} readOnly={readOnly} onEdited={onEdited} onSection={setSectionLabel} onDrafting={noteDrafting} />
       {fieldHelp === null ? null : (
         <HelpDocument
           title={fieldHelp.title}

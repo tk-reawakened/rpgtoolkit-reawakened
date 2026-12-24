@@ -8,12 +8,14 @@ import { createDocumentIdentity, openMainDocument, type MainDocument } from "@tk
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/editor-model/testing";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type * as EditorUi from "../src/index.ts";
+import type * as Scopes from "../dist/command-scope.js";
 import { exampleMain, exampleTextMain } from "./fixtures.ts";
 
 const PATH = "Main/example.gam";
 const identity = createDocumentIdentity("memory-project", PATH);
 
 let mount: typeof EditorUi.mount;
+let commandScopeRegistry: typeof Scopes.commandScopeRegistry;
 let act: (callback: () => void | Promise<void>) => Promise<void> | void;
 
 before(async () => {
@@ -21,6 +23,7 @@ before(async () => {
   // Preact reads the DOM when it is first evaluated, so it can only be imported once the shim is registered.
   ({ act } = await import("preact/test-utils"));
   ({ mount } = await import("@tk-reawakened/editor-ui"));
+  ({ commandScopeRegistry } = await import("../dist/command-scope.js"));
 });
 after(() => GlobalRegistrator.unregister());
 
@@ -148,6 +151,106 @@ test("a value with an error stays in its field, marked and explained, and never 
   await enter(speed, "-3");
   equal(speed.getAttribute("aria-invalid"), null);
   equal(s.doc.getSnapshot().settings.gameSpeed, -3);
+});
+
+test("text the file cannot store can be discarded, in a field and in a list (#5013)", async () => {
+  const s = await shown();
+  const discards = (): readonly HTMLButtonElement[] => [...s.el.querySelectorAll("button")].filter((node) => node.textContent === "Discard unapplied text");
+  const speed = field(s.el, "Game speed (−4 to +4)");
+  const stored = speed.value;
+  equal(discards().length, 0);
+  await enter(speed, "9");
+  equal(discards().length, 1);
+  equal(document.getElementById(discards()[0]!.getAttribute("aria-describedby") ?? "")?.classList.contains("tkr-settings-issues"), true, "the button is described by its field's reason");
+  await click(discards()[0]!);
+  equal(speed.value, stored);
+  equal(speed.getAttribute("aria-invalid"), null);
+  equal(document.activeElement?.id, speed.id);
+  equal(discards().length, 0);
+
+  const skill = field(s.el, "Skill level 1");
+  const level = skill.value;
+  await enter(skill, "1.5");
+  equal(discards().length, 1);
+  await click(discards()[0]!);
+  equal(field(s.el, "Skill level 1").value, level);
+  equal(document.activeElement?.closest("fieldset")?.querySelector("legend")?.textContent, "Enemy pool", "the keyboard stays in the list");
+  equal(s.doc.getSnapshot().edits.length, 0, "discarding is not an edit");
+});
+
+test("a checkbox switched back while its first change is still going in ends as last chosen (#5013)", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: exampleMain(9) } });
+  const opened = await openMainDocument(host.fs, identity);
+  if (!opened.ok) throw new Error(JSON.stringify(opened.error));
+  const doc = opened.document;
+  let release = (): void => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const el = document.createElement("div");
+  document.body.append(el);
+  const apply = async (...args: Parameters<MainDocument["apply"]>) => { await gate; return doc.apply(...args); };
+  const slow = new Proxy(doc, {
+    get: (target, name) => {
+      if (name === "apply") return apply;
+      const member: unknown = Reflect.get(target, name, target);
+      return typeof member === "function" ? member.bind(target) : member;
+    },
+  });
+  await act(() => { mount(el, { nativeRegionBrushAuthoring: null, document: slow, services: host }); });
+  const before = doc.getSnapshot().settings.extendToFullScreen;
+  await choose(field(el, "Full screen"), !before);
+  await choose(field(el, "Full screen"), before);
+  // The document answers before the form is drawn again, so the form must compare with the document, not with its last drawing.
+  await act(async () => { release(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  equal(doc.getSnapshot().edits.length, 2);
+  equal(doc.getSnapshot().settings.extendToFullScreen, before);
+  equal(field(el, "Full screen").checked, before);
+});
+
+test("discarding a bad value in a list keeps the list's other changes, and the palette can do it (#5013)", async () => {
+  const s = await shown();
+  const skill = field(s.el, "Skill level 1");
+  const level = skill.value;
+  await enter(skill, "1.5");
+  await click(button(s.el, "Add enemy"));
+  const added = [...s.el.querySelectorAll<HTMLInputElement>('input[id*="-enemy-"][id$="-file"]')].at(-1)!;
+  await enter(added, "wolf.ene");
+  equal(s.doc.getSnapshot().edits.length, 0, "the list waits while one of its values cannot be stored");
+
+  const registry = commandScopeRegistry(s.el.querySelector(".tkr-settings-form")!)!;
+  ok(registry.getCommand("form.discardText")?.disabled !== true, "the palette offers it");
+  await act(() => { registry.execute("form.discardText"); });
+  await act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+  equal(field(s.el, "Skill level 1").value, level);
+  equal(document.activeElement?.id, skill.id, "the keyboard goes to the value put back");
+  ok(s.doc.getSnapshot().settings.enemies.some((row) => row.enemyFile === "wolf.ene"), "the new enemy goes in");
+  equal(s.doc.getSnapshot().edits.length, 1);
+  equal(registry.getCommand("form.discardText")?.disabled, true);
+});
+
+test("Save takes text still being typed, and refuses text the file cannot store until it is discarded (#5013)", async () => {
+  const s = await shown();
+  const save = button(s.el, "Save");
+  equal(save.disabled, true, "there is nothing to save");
+  await type(field(s.el, "Initial board"), "forest.brd");
+  equal(save.disabled, false, "typed text can be saved without leaving its field");
+  await click(save);
+  equal(s.doc.getSnapshot().settings.initBoard, "forest.brd");
+  equal(s.doc.getSnapshot().dirty, false);
+  const written = s.host.bytesOf(PATH);
+  ok(Buffer.from(written!).includes("forest.brd"));
+
+  await choose(field(s.el, "Full screen"), true);
+  await enter(field(s.el, "Game speed (−4 to +4)"), "9");
+  await click(save);
+  const alerts = (): readonly (string | null)[] => [...s.el.querySelectorAll('[role="alert"]')].map((node) => node.textContent);
+  deepEqual(alerts(), ["Not saved: a game setting holds a value this file cannot store; correct it or discard it"]);
+  ok(!(s.el.querySelector('[role="status"]')?.textContent ?? "").includes("All changes saved"));
+  deepEqual(s.host.bytesOf(PATH), written, "nothing is written");
+  equal(s.doc.getSnapshot().dirty, true);
+  await click(button(s.el, "Discard unapplied text"));
+  deepEqual(alerts(), [], "the reason goes with the text");
+  await click(save);
+  equal(s.doc.getSnapshot().dirty, false);
 });
 
 test("movement keys are captured as physical keys, conflicts are warned about, and Unbind clears a direction", async () => {

@@ -191,8 +191,8 @@ test("browser host curates real legacy tilesets through review, cancel and saved
   expect(await readPickedFile(page, `Game/Example/${CURATION_B}`)).toEqual(donor);
   await expect(left.getByRole("button", { name: "Tile 4", exact: true })).toBeVisible();
   await expect.poll(() => readPreviewPixel(left.getByRole("button", { name: "Tile 2", exact: true }).locator("canvas"), 0, 0)).toEqual([31, 177, 83, 255]);
-  await panel.getByRole("button", { name: "Undo", exact: true }).click();
-  await panel.getByRole("button", { name: "Redo", exact: true }).click();
+  await panel.getByRole("button", { name: "Undo curation", exact: true }).click();
+  await panel.getByRole("button", { name: "Redo curation", exact: true }).click();
   expect(await readPickedFile(page, `Game/Example/${CURATION_B}`)).toEqual(donor);
   expect(await readCurationHistory(page)).toEqual(historyBefore);
   await panel.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -219,7 +219,7 @@ test("browser host curates real legacy tilesets through review, cancel and saved
   await expect(dedupeButton).toBeInViewport();
   await page.keyboard.press("Enter");
   await expect(publish.getByRole("region", { name: "Left tileset", exact: true }).getByRole("button", { name: "Tile 4", exact: true })).toHaveCount(0);
-  await publish.getByRole("button", { name: "Undo", exact: true }).click();
+  await publish.getByRole("button", { name: "Undo curation", exact: true }).click();
   await expect(publish.getByRole("region", { name: "Left tileset", exact: true }).getByRole("button", { name: "Tile 4", exact: true })).toBeVisible();
   await publish.getByRole("button", { name: "Review", exact: true }).click();
   const review = publish.getByRole("region", { name: "Review changes", exact: true });
