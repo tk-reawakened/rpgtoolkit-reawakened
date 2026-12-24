@@ -18,7 +18,7 @@ export function NumberInput({ id, label, field, value, disabled, invalid = false
   readonly describedBy?: string | undefined;
   readonly minimum?: number | undefined;
   readonly maximum?: number | undefined;
-  readonly step?: number | undefined;
+  readonly step?: number | "any" | undefined;
   readonly class?: string | undefined;
   readonly onText: (text: string) => void;
 }): JSX.Element {

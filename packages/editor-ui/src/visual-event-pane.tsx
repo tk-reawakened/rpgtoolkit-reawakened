@@ -1,5 +1,7 @@
-import { heldText } from "./field-undo.ts";
+import { useOwnPendingEdits } from "./field-drafts.tsx";
+import { usePropertyFields, type PropertyFields } from "./property-fields.tsx";
 import {
+  applyVisualEventAction,
   placedVisualEvents,
   projectVisualProgram,
   VISUAL_EVENT_TEMPLATES,
@@ -15,7 +17,9 @@ import {
   type VisualEventTemplate,
   type EditableVisualEvent,
   type VisualEventValue,
+  type VisualProgramProjection,
   type VisualProgramRegion,
+  type PendingEdits,
 } from "@tk-reawakened/editor-model";
 import type { AssetKind } from "@tk-reawakened/core";
 import type { ComponentChildren } from "preact";
@@ -65,7 +69,18 @@ interface VisualEventPaneProps {
   readonly error: string | null;
   readonly onAction: (action: VisualEventAction) => void;
   readonly pickAsset?: VisualAssetPicker;
+  /** The host's registry: a save takes the box being typed in, and hears about text the program cannot hold. */
+  readonly pendingEdits?: PendingEdits;
+  /** The program as it is now, which can be newer than the text last drawn. */
+  readonly readSource?: () => string;
+  /**
+   * Put one box's value in the program. `build` makes the action for the program's text at that moment, or null when the
+   * card is gone. Resolves with null when the program took it, else with its reason.
+   */
+  readonly editField?: VisualFieldEdit;
 }
+
+export type VisualFieldEdit = (build: (source: string) => VisualEventAction | null) => Promise<string | null>;
 
 type Dispatch = (action: VisualEventAction) => void;
 
@@ -77,11 +92,6 @@ function hint(field: VisualEventField): string {
   const range = field.minimum !== undefined && field.maximum !== undefined ? `, ${field.minimum} to ${field.maximum}`
     : field.minimum !== undefined ? `, at least ${field.minimum}` : field.maximum !== undefined ? `, at most ${field.maximum}` : "";
   return field.unit === undefined && range === "" ? "" : `${field.unit ?? ""}${range}`.replace(/^, /, "");
-}
-
-function parseDraft(field: VisualEventField, draft: string): string | number {
-  if (field.type !== "number") return draft;
-  return draft.trim() === "" ? Number.NaN : Number(draft);
 }
 
 function CardActions({ line, label, canUp, canDown, readOnly, from, dispatch, removeLabel }: {
@@ -107,7 +117,13 @@ function CardActions({ line, label, canUp, canDown, readOnly, from, dispatch, re
   );
 }
 
-function MessageCard({ card, readOnly, dispatch, canUp, canDown, source }: {
+/** The boxes of the cards: each goes into the program when it is left, with its reason beside it while it cannot. */
+interface CardFields {
+  readonly cardKey: string;
+  readonly fields: PropertyFields;
+}
+
+function MessageCard({ cardKey, fields, card, readOnly, dispatch, canUp, canDown, source }: CardFields & {
   readonly card: ShowMessageCard;
   readonly readOnly: boolean;
   readonly dispatch: Dispatch;
@@ -115,26 +131,10 @@ function MessageCard({ card, readOnly, dispatch, canUp, canDown, source }: {
   readonly canDown: boolean;
   readonly source: string;
 }) {
-  const [draft, setDraft] = useState(card.message);
-  // A snapshot of someone else's edit must not throw away half-typed text: reseed only when this card's own text changed.
-  const seeded = useRef(card.message);
-  useEffect(() => {
-    if (seeded.current === card.message) return;
-    seeded.current = card.message;
-    setDraft(card.message);
-  }, [card.message]);
   return (
     <fieldset>
       <legend>Show message</legend>
-      <form noValidate onSubmit={(event) => {
-        event.preventDefault();
-        if (!readOnly && draft !== card.message) dispatch({ type: "message", from: card.from, message: draft });
-      }}>
-        <label>Message <input type="text" value={draft} readOnly={readOnly} {...heldText(draft !== card.message)}
-          onInput={(event) => setDraft(event.currentTarget.value)} /></label>
-        <button type="submit" data-editor-command-id={`${VISUAL_EVENT_COMMANDS.message}.${card.line}`}
-          disabled={readOnly || draft === card.message}>Apply message</button>
-      </form>
+      {fields.field(fieldKey(cardKey, "message"), "Message", card.message, readOnly)}
       <Code>{source.slice(card.from, card.to).trimEnd()}</Code>
       <CardActions line={card.line} label="Show message" canUp={canUp} canDown={canDown} readOnly={readOnly} from={card.from} dispatch={dispatch} />
     </fieldset>
@@ -146,32 +146,32 @@ function Code({ children }: { readonly children: ComponentChildren }) {
   return <pre class="tkr-visual-code" aria-label="Generated code"><code>{children}</code></pre>;
 }
 
-function FieldInput({ field, draft, held, readOnly, onDraft, pickAsset, describedBy }: {
+function FieldInput({ name, fields, field, stored, readOnly, pickAsset, describedBy }: {
+  readonly name: string;
+  readonly fields: PropertyFields;
   readonly field: VisualEventField;
-  readonly draft: string;
-  /** The text is not applied to the program yet. */
-  readonly held: boolean;
+  readonly stored: VisualEventValue;
   readonly readOnly: boolean;
-  readonly onDraft: (value: string) => void;
   readonly pickAsset: VisualAssetPicker | undefined;
   readonly describedBy: string;
 }) {
   const [picking, setPicking] = useState(false);
+  // The file can be chosen long after this was drawn.
+  const now = useRef(fields);
+  now.current = fields;
   const note = hint(field);
-  const input = field.type === "number"
-    ? <input type="number" value={draft} readOnly={readOnly} {...heldText(held)} step={field.integer === true ? 1 : "any"} min={field.minimum} max={field.maximum}
-      aria-describedby={note === "" ? undefined : describedBy} onInput={(event) => onDraft(event.currentTarget.value)} />
-    : <input type="text" value={draft} readOnly={readOnly} {...heldText(held)} spellcheck={false}
-      aria-describedby={note === "" ? undefined : describedBy} onInput={(event) => onDraft(event.currentTarget.value)} />;
   return (
     <div class="tkr-visual-field">
-      <label>{field.label} {input}</label>
+      {fields.field(name, field.label, stored, readOnly, {
+        ...(field.minimum === undefined ? {} : { minimum: field.minimum }), ...(field.maximum === undefined ? {} : { maximum: field.maximum }),
+        step: field.integer === true ? 1 : "any", spellcheck: false, hintId: note === "" ? undefined : describedBy,
+      })}
       {field.type === "asset" && field.asset !== undefined && pickAsset !== undefined
         ? <button type="button" aria-label={`Choose ${field.label.toLowerCase()}`} disabled={readOnly || picking}
           onClick={() => {
             setPicking(true);
             void pickAsset({ kind: field.asset!.kind, extensions: field.asset!.extensions, field: field.label.toLowerCase() })
-              .then((outcome) => { if (outcome.chosen) onDraft(outcome.reference); })
+              .then((outcome) => { if (outcome.chosen) now.current.choose(name, outcome.reference); })
               .finally(() => setPicking(false));
           }}>Choose…</button> : null}
       {note === "" ? null : <small id={describedBy}>{note}</small>}
@@ -179,7 +179,7 @@ function FieldInput({ field, draft, held, readOnly, onDraft, pickAsset, describe
   );
 }
 
-function EventCardView({ card, template, readOnly, dispatch, canUp, canDown, pickAsset }: {
+function EventCardView({ cardKey, fields, card, template, readOnly, dispatch, canUp, canDown, pickAsset }: CardFields & {
   readonly card: VisualEventCard;
   readonly template: VisualEventTemplate;
   readonly readOnly: boolean;
@@ -188,63 +188,31 @@ function EventCardView({ card, template, readOnly, dispatch, canUp, canDown, pic
   readonly canDown: boolean;
   readonly pickAsset: VisualAssetPicker | undefined;
 }) {
-  const [drafts, setDrafts] = useState(() => card.values.map(String));
-  const signature = JSON.stringify(card.values);
-  const seeded = useRef(signature);
-  useEffect(() => {
-    if (seeded.current === signature) return;
-    seeded.current = signature;
-    setDrafts(card.values.map(String));
-  }, [signature]);
-  const changed = drafts.some((draft, index) => draft !== String(card.values[index]));
   return (
     <fieldset>
       <legend>{template.label}</legend>
-      {template.fields.length === 0 ? null : (
-        <form noValidate onSubmit={(event) => {
-          event.preventDefault();
-          if (!readOnly && changed) dispatch({ type: "edit", from: card.from, values: template.fields.map((field, index) => parseDraft(field, drafts[index]!)) });
-        }}>
-          {template.fields.map((field, index) => (
-            <FieldInput key={index} field={field} draft={drafts[index]!} held={drafts[index] !== String(card.values[index])} readOnly={readOnly} pickAsset={pickAsset}
-              describedBy={`tkr-vf-${card.line}-${index}`}
-              onDraft={(value) => setDrafts((previous) => previous.map((item, at) => at === index ? value : item))} />
-          ))}
-          <button type="submit" data-editor-command-id={`${VISUAL_EVENT_COMMANDS.edit}.${card.line}`} disabled={readOnly || !changed}>Apply {template.label}</button>
-        </form>
-      )}
+      {template.fields.map((field, index) => (
+        <FieldInput key={index} name={fieldKey(cardKey, index)} fields={fields} field={field} stored={card.values[index]!} readOnly={readOnly} pickAsset={pickAsset}
+          describedBy={`tkr-vf-${cardKey}-${index}`} />
+      ))}
       <Code>{card.source.trim()}</Code>
       <CardActions line={card.line} label={template.label} canUp={canUp} canDown={canDown} readOnly={readOnly} from={card.from} dispatch={dispatch} />
     </fieldset>
   );
 }
 
-function ConditionCardView({ card, readOnly, dispatch, canUp, canDown }: {
+function ConditionCardView({ cardKey, fields, card, readOnly, dispatch, canUp, canDown }: CardFields & {
   readonly card: VisualConditionCard;
   readonly readOnly: boolean;
   readonly dispatch: Dispatch;
   readonly canUp: boolean;
   readonly canDown: boolean;
 }) {
-  const [draft, setDraft] = useState(card.condition);
-  const seeded = useRef(card.condition);
-  useEffect(() => {
-    if (seeded.current === card.condition) return;
-    seeded.current = card.condition;
-    setDraft(card.condition);
-  }, [card.condition]);
   return (
     <fieldset>
       <legend>If condition</legend>
-      <form noValidate onSubmit={(event) => {
-        event.preventDefault();
-        if (!readOnly && draft !== card.condition) dispatch({ type: "condition", from: card.from, condition: draft });
-      }}>
-        <label>Condition <input type="text" value={draft} readOnly={readOnly} {...heldText(draft !== card.condition)} spellcheck={false} aria-describedby={`tkr-vc-${card.line}`}
-          onInput={(event) => setDraft(event.currentTarget.value)} /></label>
-        <small id={`tkr-vc-${card.line}`}>A variable, number or quoted text on each side of ==, !=, &lt;, &gt;, &lt;= or &gt;=.</small>
-        <button type="submit" data-editor-command-id={`${VISUAL_EVENT_COMMANDS.condition}.${card.line}`} disabled={readOnly || draft === card.condition}>Apply condition</button>
-      </form>
+      {fields.field(fieldKey(cardKey, "condition"), "Condition", card.condition, readOnly, { hintId: `tkr-vc-${cardKey}`, spellcheck: false })}
+      <small id={`tkr-vc-${cardKey}`}>A variable, number or quoted text on each side of ==, !=, &lt;, &gt;, &lt;= or &gt;=.</small>
       <Code>{`if (${card.condition}) {`}</Code>
       {card.body.trim() === "" ? <p>The block is empty.</p> : (
         <details open>
@@ -334,8 +302,10 @@ interface Drag {
 }
 
 /** Screen-layout canvas (T-45, TOOL-12): another editor for the placed commands' own coordinates, never a second document. */
-function LayoutCanvas({ placed, readOnly, dispatch, resetKey }: {
+function LayoutCanvas({ placed, cardKeyAt, fields, readOnly, dispatch, resetKey }: {
   readonly placed: readonly PlacedVisualEvent[];
+  readonly cardKeyAt: (from: number) => string;
+  readonly fields: PropertyFields;
   readonly readOnly: boolean;
   readonly dispatch: Dispatch;
   readonly resetKey: string;
@@ -346,12 +316,10 @@ function LayoutCanvas({ placed, readOnly, dispatch, resetKey }: {
   const canvas = useRef<HTMLDivElement>(null);
   useEffect(() => { setPreview(null); }, [resetKey]);
   const active = placed.find((item) => item.line === selectedLine) ?? placed[0]!;
-  const [drafts, setDrafts] = useState<{ readonly line: number; readonly x: string; readonly y: string }>({ line: active.line, x: String(active.x), y: String(active.y) });
-  const shown = drafts.line === active.line ? drafts : { line: active.line, x: String(active.x), y: String(active.y) };
-  useEffect(() => { setDrafts({ line: active.line, x: String(active.x), y: String(active.y) }); }, [active.line, active.x, active.y, resetKey]);
   const template = TEMPLATES.get(active.templateId)!;
   const xField = template.fields[template.placement!.xField]!;
   const yField = template.fields[template.placement!.yField]!;
+  const activeKey = cardKeyAt(active.from);
   const listId = useMemo(() => `tkr-layout-${Math.random().toString(36).slice(2, 8)}`, []);
   const select = (line: number): void => setSelectedLine(line);
   const position = (item: PlacedVisualEvent): { readonly left: number; readonly top: number } => {
@@ -447,25 +415,15 @@ function LayoutCanvas({ placed, readOnly, dispatch, resetKey }: {
           })}
         </div>
       </div>
-      <form noValidate class="tkr-visual-inspector" aria-label="Placement of the selected command" onSubmit={(event) => {
-        event.preventDefault();
-        if (readOnly) return;
-        // A blank field is not a zero: refusing it keeps the model's range check from silently placing at the origin.
-        const coordinate = (text: string): number => text.trim() === "" ? Number.NaN : Number(text);
-        dispatch({ type: "move", from: active.from, x: coordinate(shown.x), y: coordinate(shown.y) });
-      }}>
-        <div class="tkr-visual-field">
-          <label>Placed X <input type="number" step="any" min={xField.minimum} value={shown.x} readOnly={readOnly} {...heldText(shown.x !== String(active.x))}
-            aria-describedby={`${listId}-x`} onInput={(event) => setDrafts({ ...shown, x: event.currentTarget.value })} /></label>
-          <small id={`${listId}-x`}>{hint(xField)}</small>
-        </div>
-        <div class="tkr-visual-field">
-          <label>Placed Y <input type="number" step="any" min={yField.minimum} value={shown.y} readOnly={readOnly} {...heldText(shown.y !== String(active.y))}
-            aria-describedby={`${listId}-y`} onInput={(event) => setDrafts({ ...shown, y: event.currentTarget.value })} /></label>
-          <small id={`${listId}-y`}>{hint(yField)}</small>
-        </div>
-        <button type="submit" data-editor-command-id={`${VISUAL_EVENT_COMMANDS.move}.${active.line}`}
-          disabled={readOnly || (shown.x === String(active.x) && shown.y === String(active.y))}>Apply placement</button>
+      <div class="tkr-visual-inspector" role="group" aria-label="Placement of the selected command">
+        {([["x", "Placed X", xField, active.x], ["y", "Placed Y", yField, active.y]] as const).map(([axis, label, field, stored]) => (
+          <div key={`${activeKey}-${axis}`} class="tkr-visual-field">
+            {fields.field(fieldKey(activeKey, axis), label, stored, readOnly, {
+              ...(field.minimum === undefined ? {} : { minimum: field.minimum }), step: "any", hintId: `${listId}-${axis}`,
+            })}
+            <small id={`${listId}-${axis}`}>{hint(field)}</small>
+          </div>
+        ))}
         <div class="tkr-visual-actions">
           {NUDGES.map(([direction, dx, dy]) => (
             <button key={direction} type="button" aria-label={`Nudge ${active.label} ${direction}`}
@@ -474,7 +432,7 @@ function LayoutCanvas({ placed, readOnly, dispatch, resetKey }: {
           ))}
         </div>
         <p class="tkr-visual-note">Arrow keys on a placed item move it one unit; Shift moves ten.</p>
-      </form>
+      </div>
     </section>
   );
 }
@@ -601,9 +559,138 @@ function resolveQueued(
   return unchanged ? card : null;
 }
 
+/** The program's cards, each with a key that stays the same while its own values change. */
+interface KeyedProgram {
+  readonly projection: VisualProgramProjection;
+  /** One for each region; "" for code the builder does not edit. */
+  readonly keys: readonly string[];
+}
+
+const shape = (region: VisualProgramRegion): string => region.type === "event" ? region.templateId : region.type;
+
+/**
+ * Carry the keys over to a new text. A card's id holds its values, so it changes with every edit of the card; a box keyed
+ * by it would be made anew and lose the keyboard. A card is the same one when its id is, or when the program still has
+ * the same kinds of card in the same places. An identical card left after its twin was removed is neither, so it never
+ * takes the twin's text.
+ */
+function keyProgram(before: KeyedProgram | null, source: string, next: () => string): KeyedProgram {
+  const projection = projectVisualProgram(source);
+  const { regions } = projection;
+  const old = before?.projection.regions ?? [];
+  const byId = new Map(old.flatMap((region, index) => region.type === "opaque" ? [] : [[region.id, index] as const]));
+  const found = regions.map((region) => region.type === "opaque" ? undefined : byId.get(region.id));
+  const taken = new Set(found);
+  const aligned = old.length === regions.length && regions.every((region, index) => shape(region) === shape(old[index]!));
+  return {
+    projection,
+    keys: regions.map((region, index) => {
+      if (region.type === "opaque") return "";
+      const at = found[index] ?? (aligned && !taken.has(index) ? index : undefined);
+      return at === undefined ? next() : before!.keys[at]!;
+    }),
+  };
+}
+
+type FieldPart = number | "message" | "condition" | "x" | "y";
+const fieldKey = (cardKey: string, part: FieldPart): string => `${cardKey}.${part}`;
+
+interface FoundField {
+  readonly card: EditableVisualEvent;
+  readonly label: string;
+  readonly stored: VisualEventValue;
+  readonly action: (value: VisualEventValue) => VisualEventAction;
+}
+
+/** The value a box stands for in this program, and the edit that changes only it. */
+function findField(program: KeyedProgram, key: string): FoundField | null {
+  const [cardKey, part] = key.split(".") as [string, string];
+  const card = program.projection.regions[program.keys.indexOf(cardKey)];
+  if (cardKey === "" || card === undefined || card.type === "opaque") return null;
+  if (card.type === "show-message") {
+    return { card, label: "Message", stored: card.message, action: (value) => ({ type: "message", from: card.from, message: String(value) }) };
+  }
+  if (card.type === "condition") {
+    return { card, label: "Condition", stored: card.condition, action: (value) => ({ type: "condition", from: card.from, condition: String(value) }) };
+  }
+  const template = TEMPLATES.get(card.templateId)!;
+  if (part === "x" || part === "y") {
+    const placement = template.placement;
+    if (placement === undefined) return null;
+    const x = Number(card.values[placement.xField]);
+    const y = Number(card.values[placement.yField]);
+    return part === "x"
+      ? { card, label: "Placed X", stored: x, action: (value) => ({ type: "move", from: card.from, x: Number(value), y }) }
+      : { card, label: "Placed Y", stored: y, action: (value) => ({ type: "move", from: card.from, x, y: Number(value) }) };
+  }
+  const index = Number(part);
+  return {
+    card, label: template.fields[index]!.label, stored: card.values[index]!,
+    action: (value) => ({ type: "edit", from: card.from, values: card.values.map((item, at) => at === index ? value : item) }),
+  };
+}
+
+/** For a host that only takes actions: the answer is the next text or error it draws, or silence. */
+function useActionAnswers(source: string, error: string | null, onAction: Dispatch): VisualFieldEdit {
+  const latest = useRef({ source, onAction });
+  latest.current = { source, onAction };
+  const waiting = useRef<(problem: string | null) => void>(() => undefined);
+  useEffect(() => { waiting.current(error); }, [source, error]);
+  return (build) => new Promise((resolve) => {
+    const action = build(latest.current.source);
+    const result = action === null ? { ok: false as const, reason: GONE } : applyVisualEventAction(projectVisualProgram(latest.current.source), action);
+    if (action === null || !result.ok) { resolve(result.ok ? GONE : result.reason); return; }
+    const timer = setTimeout(() => resolve(null), SETTLE_MS);
+    waiting.current = (problem) => { clearTimeout(timer); resolve(problem); };
+    latest.current.onAction(action);
+  });
+}
+
+/** The answer for a box whose card went away before its text could go in. */
+export const GONE = "This command is no longer in the program.";
+
 /** A projection of the live program text, not a second document or undo history (TOOL-12). */
-export function VisualEventPane({ source, readOnly, error, onAction, pickAsset }: VisualEventPaneProps) {
-  const projection = useMemo(() => projectVisualProgram(source), [source]);
+export function VisualEventPane({ source, readOnly, error, onAction, pickAsset, pendingEdits, readSource, editField }: VisualEventPaneProps) {
+  const registry = useOwnPendingEdits(pendingEdits);
+  const cardCount = useRef(0);
+  const known = useRef<KeyedProgram | null>(null);
+  /** The program drawn last, which a field may still be sent against while a newer one is read. */
+  const drawn = useRef<KeyedProgram | null>(null);
+  const programOf = (text: string): KeyedProgram => {
+    if (known.current?.projection.source === text) return known.current;
+    if (drawn.current?.projection.source === text) return drawn.current;
+    return known.current = keyProgram(known.current, text, () => `card${cardCount.current += 1}`);
+  };
+  const program = programOf(source);
+  drawn.current = program;
+  const now = useRef(source);
+  now.current = source;
+  const live = (): KeyedProgram => programOf(readSource?.() ?? now.current);
+  const answers = useActionAnswers(source, error, onAction);
+  const edit = editField ?? answers;
+  const fields = usePropertyFields({
+    pendingEdits: registry,
+    readOnly,
+    stored: (key) => findField(live(), key)?.stored ?? null,
+    problem: (key, value) => {
+      const field = findField(live(), key);
+      // A comparison is wrong at almost every keystroke, so it is judged once it is left.
+      if (field === null || field.card.type === "condition") return null;
+      const result = applyVisualEventAction(live().projection, field.action(value));
+      return result.ok ? null : result.reason;
+    },
+    send: async (key, value) => {
+      const problem = await edit((text) => findField(programOf(text), key)?.action(value) ?? null);
+      // Read the text this edit made before another edit follows, so the card is still known by its place.
+      live();
+      return problem;
+    },
+    noun: (key) => {
+      const field = findField(live(), key);
+      return field === null ? "A visual event" : `${field.label} of ${summary(field.card)} on line ${field.card.line}`;
+    },
+  });
+  const { projection, keys } = program;
   const { regions } = projection;
   const placed = useMemo(() => placedVisualEvents(projection), [projection]);
   const dispatch = useDispatch(source, error, onAction);
@@ -616,23 +703,20 @@ export function VisualEventPane({ source, readOnly, error, onAction, pickAsset }
       <h3>Visual events</h3>
       <AddCommand regions={regions} readOnly={readOnly} dispatch={dispatch} />
       {error === null ? null : <p role="alert">{error}</p>}
-      {regions.map((region, index) => {
-        const canUp = supported(index - 1);
-        const canDown = supported(index + 1);
-        if (region.type === "show-message") {
-          return <MessageCard key={region.id} card={region} readOnly={readOnly} dispatch={dispatch} canUp={canUp} canDown={canDown} source={source} />;
-        }
-        if (region.type === "event") {
-          const template = TEMPLATES.get(region.templateId)!;
-          return <EventCardView key={region.id} card={region} template={template} readOnly={readOnly} dispatch={dispatch}
-            canUp={canUp} canDown={canDown} pickAsset={pickAsset} />;
-        }
-        if (region.type === "condition") {
-          return <ConditionCardView key={region.id} card={region} readOnly={readOnly} dispatch={dispatch} canUp={canUp} canDown={canDown} />;
-        }
-        return <OpaqueBlock key={`opaque:${region.from}`} region={region} dispatch={dispatch} />;
-      })}
-      {placed.length === 0 ? null : <LayoutCanvas placed={placed} readOnly={readOnly} dispatch={dispatch} resetKey={source} />}
+      <div {...fields.events}>
+        {regions.map((region, index) => {
+          const canUp = supported(index - 1);
+          const canDown = supported(index + 1);
+          if (region.type === "opaque") return <OpaqueBlock key={`opaque:${region.from}`} region={region} dispatch={dispatch} />;
+          const cardKey = keys[index]!;
+          const common = { cardKey, fields, readOnly, dispatch, canUp, canDown };
+          if (region.type === "show-message") return <MessageCard key={cardKey} {...common} card={region} source={source} />;
+          if (region.type === "condition") return <ConditionCardView key={cardKey} {...common} card={region} />;
+          return <EventCardView key={cardKey} {...common} card={region} template={TEMPLATES.get(region.templateId)!} pickAsset={pickAsset} />;
+        })}
+        {placed.length === 0 ? null : <LayoutCanvas placed={placed} cardKeyAt={(from) => keys[regions.findIndex((region) => region.from === from)]!} fields={fields}
+          readOnly={readOnly} dispatch={dispatch} resetKey={source} />}
+      </div>
     </section>
   );
 }

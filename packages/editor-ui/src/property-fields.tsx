@@ -26,10 +26,12 @@ export interface PropertyFieldLook {
   readonly hideLabel?: boolean;
   readonly minimum?: number;
   readonly maximum?: number;
-  /** How far one press of the arrow keys goes; whole numbers when absent. */
-  readonly step?: number;
+  /** How far one press of the arrow keys goes; whole numbers when absent, and "any" for a value that need not be whole. */
+  readonly step?: number | "any";
   /** A class for the box itself, for its width. */
   readonly class?: string;
+  /** False for a name or code, which a spelling checker would only mark as wrong. */
+  readonly spellcheck?: boolean;
   /** A hint that describes the box whether or not something is wrong. */
   readonly hintId?: string | undefined;
   readonly onFocus?: (() => void) | undefined;
@@ -125,7 +127,7 @@ export function usePropertyFields(rules: PropertyFieldRules): PropertyFields {
       const input = typeof stored === "number"
         ? <NumberInput label={label} field={key} value={draft ?? stored} disabled={disabled} invalid={problem !== null} minimum={look.minimum} maximum={look.maximum} step={look.step} class={look.class}
             describedBy={describedBy} onText={(text) => stage(key, text)} />
-        : <input aria-label={label} data-draft-field={key} class={look.class} type="text" value={draft ?? stored} disabled={disabled} aria-invalid={problem !== null ? true : undefined}
+        : <input aria-label={label} data-draft-field={key} class={look.class} type="text" spellcheck={look.spellcheck} value={draft ?? stored} disabled={disabled} aria-invalid={problem !== null ? true : undefined}
             aria-describedby={describedBy} onFocus={look.onFocus} onInput={(event) => stage(key, event.currentTarget.value)} />;
       const discard = <DiscardText disabled={disabled} describedBy={problemId} discard={() => fields.discard([key], () => boxes.current.get(key)?.querySelector("input")?.focus())} />;
       if (look.stacked === true) {
