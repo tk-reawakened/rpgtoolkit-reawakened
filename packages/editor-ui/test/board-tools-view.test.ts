@@ -642,6 +642,30 @@ test("the board's own Save writes nothing while an object field holds text the b
   equal(alerts().includes("Not saved"), false);
 });
 
+test("Save takes text still being typed when the board has no other change (#5015)", async (t) => {
+  const s = await setup("2d");
+  t.after(() => { s.dispose(); s.el.remove(); });
+  await chooseMode(s, "vectors");
+  await settle();
+  await act(() => [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Add vector")!.click());
+  await settle();
+  ok((await s.doc.save()).ok);
+  await settle();
+  await act(() => {
+    const handle = s.el.querySelector<HTMLInputElement>('[aria-label="Handle"]')!;
+    handle.focus();
+    handle.value = "gate";
+    handle.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  equal(s.doc.getSnapshot().dirty, false);
+  const save = [...s.el.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Save")!;
+  equal(save.disabled, false);
+  await act(() => save.click());
+  await settle();
+  equal(s.doc.getSnapshot().vectors[0]!.handle, "gate");
+  equal(s.doc.getSnapshot().dirty, false, "and it is in the file");
+});
+
 test("selected tiles appear in the inspector only while tiles are selected, and its Move edits the board once", async () => {
   const shelf = document.createElement("div");
   document.body.append(shelf);

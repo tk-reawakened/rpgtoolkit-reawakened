@@ -100,6 +100,7 @@ const exitTextOf = (program: string): ExitText | null => {
   const parsed = parseBoardExit(program);
   return parsed.ok ? { destination: parsed.destination, x: String(parsed.x), y: String(parsed.y), layer: parsed.layer === null ? "" : String(parsed.layer) } : null;
 };
+const channelFits = (channel: number): boolean => Number.isInteger(channel) && channel >= 0 && channel <= 255;
 const wholeNumber = (value: string): boolean => /^[+-]?[0-9]+$/.test(value.trim());
 const exitValues = (text: ExitText): BoardExitValues | null => {
   if (!wholeNumber(text.x) || !wholeNumber(text.y)) return null;
@@ -132,7 +133,7 @@ function fieldProblems(changed: Partial<ObjectDrafts>, record: RecordValue, boar
   }
   // A stairs vector keeps its target layer where the other types keep options, so choosing Stairs needs a layer too.
   if ("type" in record && (changed.type ?? record.type) === 8 && (changed.type !== undefined || changed.attributes !== undefined)) note("attributes", layer(changed.attributes ?? record.attributes));
-  if (changed.transparent !== undefined && Object.values(changed.transparent).some((channel) => !Number.isInteger(channel) || channel < 0 || channel > 255)) problems.transparent = "Use whole numbers from 0 to 255";
+  if (changed.transparent !== undefined && !Object.values(changed.transparent).every(channelFits)) problems.transparent = "Use whole numbers from 0 to 255";
   if (changed.tile !== undefined) note("tile", numberProblem(changed.tile.column) ?? numberProblem(changed.tile.row));
   if (changed.exit !== undefined && exitValues(changed.exit) === null) problems.exit = "Whole numbers only";
   return problems;
@@ -197,6 +198,8 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   const holding = Object.keys(fields.drafts).length > 0;
   const holdingNow = useRef(holding);
   holdingNow.current = holding;
+  const draftsNow = useRef(fields.drafts);
+  draftsNow.current = fields.drafts;
   const ownerMatches = !holding || (owner.current?.kind === mode && owner.current.index === selectedIndex);
   /** Hold a value for the selected object. The first one held fixes whose they are. */
   const stage = <Key extends keyof ObjectDrafts>(key: Key, value: ObjectDrafts[Key]): void => {
@@ -249,6 +252,8 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       }
     }
     if (props.isLive?.() === false) return "This board view was closed. Nothing was changed.";
+    // The destination check takes time: the text may have been discarded meanwhile, and another object typed for.
+    if (owner.current !== target || !Object.keys(values).some((key) => key in draftsNow.current)) return "The text was discarded. Nothing was changed.";
     const latest = doc.getSnapshot();
     const current = arrays(latest, kind)[index];
     if (current === undefined || !sameStoredValue(current, target.record)) return "This object changed while the text was being typed. Discard the text and try again.";
@@ -266,26 +271,49 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     }
     const result = await doc.apply(command, { expectedRevision: latest.revision });
     if (!result.ok) return result.rejection.message;
-    owner.current = { kind, index, record };
+    if (owner.current === target) owner.current = { kind, index, record };
     setMessage(null);
-    setArrival(null);
+    if (programChanged) setArrival(null);
     const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
     onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? `Edit ${labels[kind].toLowerCase()}` });
     return null;
   };
   /** Put fields back to the board's values. The buttons go with the text, so the keyboard returns to where it was typed. */
-  const discard = (keys: readonly (keyof ObjectDrafts)[]): void => {
+  const discard = (keys: readonly (keyof ObjectDrafts)[], keep: Partial<ObjectDrafts> = {}): void => {
     const boxes = [...form.current?.querySelectorAll<HTMLElement>("[data-draft-field]") ?? []].filter((box) => keys.includes(box.dataset["draftField"] as keyof ObjectDrafts));
     const box = boxes.find((candidate) => candidate.getAttribute("aria-invalid") === "true") ?? boxes[0];
     setMessage(null);
-    fields.discard(keys, () => box?.focus());
+    fields.discard(keys, () => box?.focus(), keep);
   };
   const allDrafts = (): (keyof ObjectDrafts)[] => Object.keys(fields.drafts) as (keyof ObjectDrafts)[];
   const problemId = (key: keyof ObjectDrafts): string => `${titleId}-${key}-problem`;
   const describedBy = (key: keyof ObjectDrafts): string | undefined => problems[key] === undefined ? undefined : problemId(key);
+  /** Put back only what is wrong in a field: the other values it holds go in. */
+  const discardWrong = (key: keyof ObjectDrafts): void => {
+    if (source === undefined || key === "attributes") { discard(["attributes", "type"]); return; }
+    const { points, transparent, exit } = changed;
+    const stored = source as unknown as BoardVector & BoardImage;
+    if (key === "points" && points !== undefined && points.length === stored.points.length) {
+      discard([key], { points: points.map((point, at) => ({
+        x: numberProblem(point.x) === null ? point.x : stored.points[at]!.x,
+        y: numberProblem(point.y) === null ? point.y : stored.points[at]!.y,
+      })) });
+    } else if (key === "transparent" && transparent !== undefined) {
+      const channel = (name: "r" | "g" | "b"): number => channelFits(transparent[name]) ? transparent[name] : stored.transparent[name];
+      discard([key], { transparent: { r: channel("r"), g: channel("g"), b: channel("b") } });
+    } else if (key === "exit" && exit !== undefined) {
+      const was = exitTextOf((source as BoardProgram).program);
+      discard([key], was === null ? {} : { exit: {
+        destination: exit.destination,
+        x: wholeNumber(exit.x) ? exit.x : was.x,
+        y: wholeNumber(exit.y) ? exit.y : was.y,
+        layer: exit.layer.trim() === "" || wholeNumber(exit.layer) ? exit.layer : was.layer,
+      } });
+    } else discard([key]);
+  };
   const problem = (key: keyof ObjectDrafts) => problems[key] === undefined ? null : <p class="tkr-board-object-problem">
     <span id={problemId(key)} role="status">{problems[key]}</span>{" "}
-    <DiscardText disabled={disabled} describedBy={problemId(key)} discard={() => discard(key === "attributes" ? ["attributes", "type"] : [key])} />
+    <DiscardText disabled={disabled} describedBy={problemId(key)} discard={() => discardWrong(key)} />
   </p>;
   const field = (label: string, key: keyof ObjectDrafts, value: string | number, change: (value: string) => void, numeric = false, reason = true) => <><label class="tkr-board-object-field">{label}{numeric
     ? <NumberInput label={label} field={key} value={value} disabled={disabled} invalid={problems[key] !== undefined} describedBy={describedBy(key)} onText={change} />
@@ -514,11 +542,18 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   const exitParsed = mode === "programs" && draft !== null ? parseBoardExit((draft as BoardProgram).program) : null;
   const exitDestination = exitParsed?.ok === true && exitNow !== null ? boardReferenceDescriptor("board", exitNow.destination) : null;
   const exitBoard = exitDestination?.ok === true && exitDestination.extension === ".brd" ? exitDestination : null;
+  /** Fields that hold wrong text but are not drawn now, so the text can still be seen and discarded. */
+  const hiddenProblems = (Object.keys(problems) as (keyof ObjectDrafts)[]).filter((key) =>
+    (key === "tile" && positionUnits !== "tiles") || (key === "exit" && (exitParsed?.ok !== true || navigation?.describeBoard === undefined)));
   const render = () => {
     if (draft === null) return null;
     if (mode === "vectors") {
       const v = draft as BoardVector;
-      return <>{field("Handle", "handle", v.handle, (x) => stage("handle", x))}<label>Type<select aria-label="Type" value={v.type} disabled={disabled} onChange={(e) => { stage("type", Number(e.currentTarget.value)); }}><option value="0">None</option><option value="1">Solid</option><option value="2">Under</option><option value="8">Stairs</option><option value="16">Waypoint</option>{v.type === 4 && <option value="4" disabled>Deprecated unidirectional (loaded)</option>}</select></label>{check("Closed", v.closed !== 0, (on) => stage("closed", on ? (v.closed || -1) : 0))}{field("Layer", "layer", v.layer, (x) => stage("layer", typedNumber(x)), true)}{v.type === 2 && <fieldset><legend>Under options</legend>{([1, 2, 4] as const).map((bit, i) => check(["Include background", "All lower layers", "Frame intersection trigger"][i]!, flag(v.attributes, bit), (on) => stage("attributes", withFlag(v.attributes, bit, on))))}</fieldset>}{v.type === 8 && field("Stairs target layer", "attributes", v.attributes, (x) => stage("attributes", typedNumber(x)), true)}{pointTable(v.points)}</>;
+      return <>{field("Handle", "handle", v.handle, (x) => stage("handle", x))}<label>Type<select aria-label="Type" value={v.type} disabled={disabled} onChange={(e) => {
+        // A wrong stairs layer means something else to every other type, so it does not go along.
+        if (problems.attributes !== undefined) fields.discard(["attributes"]);
+        choose("type", Number(e.currentTarget.value));
+      }}><option value="0">None</option><option value="1">Solid</option><option value="2">Under</option><option value="8">Stairs</option><option value="16">Waypoint</option>{v.type === 4 && <option value="4" disabled>Deprecated unidirectional (loaded)</option>}</select></label>{check("Closed", v.closed !== 0, (on) => stage("closed", on ? (v.closed || -1) : 0))}{field("Layer", "layer", v.layer, (x) => stage("layer", typedNumber(x)), true)}{v.type === 2 && <fieldset><legend>Under options</legend>{([1, 2, 4] as const).map((bit, i) => check(["Include background", "All lower layers", "Frame intersection trigger"][i]!, flag(v.attributes, bit), (on) => stage("attributes", withFlag(v.attributes, bit, on))))}</fieldset>}{v.type === 8 && field("Stairs target layer", "attributes", v.attributes, (x) => stage("attributes", typedNumber(x)), true)}{pointTable(v.points)}</>;
     }
     if (mode === "programs") {
       const p = draft as BoardProgram;
@@ -706,6 +741,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         {locked ? <p role="status">Edits locked in this view. Unlock this group in the scene outline to change the object.</p> : null}
         <div ref={form} class="tkr-board-object-form" {...fields.events}>{render()}</div>
       </> : null}
+      {hiddenProblems.map((key) => <div key={key}>{problem(key)}</div>)}
       {fields.refusal === null ? null : <p class="tkr-board-object-problem">
         <span key={fields.refusal.key} role="status">The change was not made: {fields.refusal.message}</span>{" "}
         {ownerMatches ? <DiscardText disabled={props.disabled} discard={() => discard(fields.refusal?.fields ?? [])} /> : null}

@@ -116,3 +116,17 @@ test("a save that fails after another project opened is recorded in the output l
   await settled();
   deepEqual([all.output, all.reports], [[{ message: "It is read-only.", severity: "error" }], []]);
 });
+
+test("Save writes nothing while a field holds text the document cannot store, and says why (#5015)", async () => {
+  const reports: Entry[] = [];
+  const reasons: unknown[] = [];
+  let saves = 0;
+  const active = { kind: "board", save: async () => { saves += 1; return { ok: true }; } };
+  const settle = async (reason: unknown) => { reasons.push(reason); return { ok: false, message: "a field is wrong" }; };
+  const shown = { project: { workspace: { pendingEdits: () => ({ settle }) } }, workbench: { activeDocument: () => active } } as unknown as ShownWorkbench;
+  createDocumentActions({
+    current: () => shown, report: (message, severity) => reports.push({ message, severity }), recordOutput: () => undefined, failed: (cause) => { throw cause; },
+  }).save();
+  await settled();
+  deepEqual([reasons, saves, reports], [["explicit"], 0, [{ message: "Not saved: a field is wrong", severity: "error" }]]);
+});

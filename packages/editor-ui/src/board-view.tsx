@@ -971,7 +971,8 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     hasPoints: state.pointSelection.length > 0,
     hasPendingPath: state.pending?.kind === "object-path",
     hasBrush: layers > 0 && brushSelection !== null && brushSelection.boardTile !== null,
-    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null && (snapshot.dirty || pendingEdits.busy()),
+    // Not only when the board has changed: a field may hold text that this save is to take, and nothing redraws for it.
+    canSave: !readOnly && !savePending && !snapshot.saving && conflict === null,
     canExport: imageExport !== undefined,
     exportPending,
     exportReady: exportBytes !== null && exportFileName !== null,

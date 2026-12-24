@@ -773,3 +773,70 @@ test("a reference that cannot be chosen or opened says so shortly (#5306)", asyn
   await enter(s.root, "Item definition", "");
   equal(reason("openItem"), "Choose file first");
 });
+
+test("Discard drops only the wrong number, and the other points go in (#5015)", async () => {
+  const s = await setup();
+  await enter(s.root, "Point 1 X", "1.5");
+  await enter(s.root, "Point 2 Y", "44");
+  await click(s.root, "Discard unapplied text");
+  deepEqual(s.doc.getSnapshot().vectors[0]?.points, [{ x: 1, y: 2 }, { x: 3, y: 44 }]);
+});
+
+test("wrong text in a field that is not shown still has its reason and Discard (#5015)", async () => {
+  const s = await setup("sprites");
+  const units = async (value: string): Promise<void> => {
+    await act(() => {
+      const select = s.root.querySelector<HTMLSelectElement>('[aria-label="Position units"]')!;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+  await units("tiles");
+  await enter(s.root, "X tile", "");
+  equal(discards(s.root).length, 1);
+  await units("pixels");
+  equal(discards(s.root).length, 1);
+  await click(s.root, "Discard unapplied text");
+  deepEqual(await s.pendingEdits.settle("explicit"), { ok: true });
+});
+
+test("text discarded while its exit is still being checked never goes in, nor onto another object (#5015)", async () => {
+  const s = await setup("programs", 0);
+  const base = s.doc.getSnapshot().programs[0]!;
+  const inline = { ...base, program: 'send("second.brd", 1, 1)' };
+  ok((await s.doc.apply({ type: "set-board-fields", fields: { programs: [inline, { ...inline, handle: "second" }] } })).ok);
+  let answer = (): void => {};
+  const checked = new Promise<void>((resolve) => { answer = resolve; });
+  const navigation: Navigation = {
+    open: async () => null,
+    pickAsset: async () => null,
+    describeBoard: async () => { await checked; return { ok: true, target: { path: "second.brd", coordType: 0, sizeX: 8, sizeY: 6, layers: 2 } }; },
+  };
+  await act(() => s.renderView("programs", 0, navigation));
+  await enter(s.root, "Exit X", "4");
+  await act(() => s.renderView("programs", 1, navigation));
+  await click(s.root, "Discard unapplied text");
+  await input(s.root, "Run if variable", "seen");
+  await act(async () => { answer(); await new Promise<void>((resolve) => setTimeout(resolve, 0)); });
+  equal(s.root.textContent?.includes("The change was not made"), false, "nor is anything said about it");
+  await enter(s.root, "Run if variable", "seen");
+  deepEqual(s.doc.getSnapshot().programs.map(({ program, initialVar }) => [program, initialVar]), [[inline.program, ""], [inline.program, "seen"]]);
+});
+
+test("a wrong stairs layer does not go along to another type (#5015)", async () => {
+  const s = await setup();
+  const type = async (value: string): Promise<void> => {
+    await act(async () => {
+      const select = s.root.querySelector<HTMLSelectElement>('[aria-label="Type"]')!;
+      select.value = value;
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
+  };
+  await type("8");
+  equal(s.doc.getSnapshot().vectors[0]?.type, 2);
+  await enter(s.root, "Stairs target layer", "9");
+  await type("1");
+  equal(s.doc.getSnapshot().vectors[0]?.type, 1);
+  equal(s.doc.getSnapshot().vectors[0]?.attributes, 8);
+});

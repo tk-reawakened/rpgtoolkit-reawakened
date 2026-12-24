@@ -122,7 +122,11 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     void Promise.resolve()
       .then(() => rulesNow.current.send(sent))
       .then((problem) => {
-        if (problem !== null) { refuse(problem, sent); return; }
+        if (problem !== null) {
+          // Text discarded or typed again while this ran is no longer what was refused.
+          if (Object.entries(sent).some(([field, value]) => latest.current[field as keyof Values] === value)) refuse(problem, sent);
+          return;
+        }
         // Drop only what went in unchanged: a field typed in again while this ran keeps its newer draft.
         publish(keep((field, value) => !(field in sent) || sent[field] !== value));
         if (Object.keys(stillRefused()).length === 0) accept();
