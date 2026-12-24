@@ -502,7 +502,7 @@ export function mountFirstBoardTutorial(el: HTMLElement, props: FirstBoardTutori
 }
 
 /** The welcome screen has no workbench yet. Use the same article, command and modal there. */
-export function newProjectHelpCommand(el: HTMLElement, invoker: HTMLElement) {
+export function newProjectHelpCommand(el: HTMLElement, invoker: HTMLElement, afterClose: () => void) {
   const topic = CREATOR_HELP.newProject;
   return {
     id: "help.newProject",
@@ -512,7 +512,10 @@ export function newProjectHelpCommand(el: HTMLElement, invoker: HTMLElement) {
       const view = mountElement(el, createElement(HelpDocument, {
         ...topic,
         invoker: { current: invoker },
-        onClose: () => view.dispose(),
+        onClose: () => {
+          view.dispose();
+          afterClose();
+        },
       }));
     },
   };

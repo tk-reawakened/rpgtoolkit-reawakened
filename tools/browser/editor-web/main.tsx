@@ -197,7 +197,10 @@ registerEditorUpdateLifecycle({
   executeCommand: (id) => { pageCommands.execute(id); },
 });
 const projectHelpButton = document.querySelector<HTMLButtonElement>("#new-project-help")!;
-const projectHelp = newProjectHelpCommand(document.querySelector<HTMLElement>("#welcome-article")!, projectHelpButton);
+const projectHelp = newProjectHelpCommand(document.querySelector<HTMLElement>("#welcome-article")!, projectHelpButton, () => {
+  // A project import can finish while Help is open, hiding the welcome button that opened it.
+  shown?.element.querySelector<HTMLElement>(".tkr-command-palette-trigger")?.focus();
+});
 let unregisterWelcomeHelp = pageCommands.register(projectHelp);
 projectHelpButton.textContent = projectHelp.label;
 projectHelpButton.addEventListener("click", () => { pageCommands.execute(projectHelp.id); });

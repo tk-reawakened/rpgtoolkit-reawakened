@@ -56,9 +56,11 @@ test("help IPC opens a spec URL only for a trusted editor sender", async () => {
     getVersion: () => "test-version",
     openExternal: async (url) => { calls.push(url); },
   });
-  assert.equal((await handlers.openLink("editor", trusted)).ok, true);
-  assert.equal((await handlers.openLink("other", trusted)).ok, false);
-  assert.equal((await handlers.openLink("editor", "https://github.com/tk-reawakened/rpgtoolkit-reawakened")).ok, false);
+  assert.equal((await handlers.openHelpLink("editor", trusted)).ok, true);
+  assert.equal((await handlers.openHelpLink("other", trusted)).ok, false);
+  assert.equal((await handlers.openHelpLink("editor", "https://github.com/tk-reawakened/rpgtoolkit-reawakened")).ok, false);
+  assert.equal((await handlers.openLink("editor", trusted)).ok, false);
+  assert.equal((await handlers.openHelpLink("editor", ABOUT_LINKS.license)).ok, false);
   assert.deepEqual(calls, [trusted]);
 });
 

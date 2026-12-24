@@ -38,6 +38,7 @@ export const CHANNELS = {
   associationGuidance: "tkr-editor:association-guidance",
   aboutVersion: "tkr-editor:about-version",
   openAboutLink: "tkr-editor:open-about-link",
+  openHelpLink: "tkr-editor:open-help-link",
   stageDroppedProject: "tkr-editor:stage-dropped-project",
   projectEntryNotice: "tkr-editor:project-entry-notice",
   fs: "tkr-editor:fs",

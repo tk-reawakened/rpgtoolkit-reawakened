@@ -43,12 +43,31 @@ test("creator Help opens an offline article and sends its spec link to the syste
     await page.getByRole("button", { name: "Help Paint a board", exact: true }).click();
     const article = page.getByRole("dialog", { name: "Paint a board" });
     await expect(article).toContainText("starter.tst tile 1");
-    await article.getByRole("link", { name: "Board dimensions and tile storage" }).press("Enter");
+    await expect(article.getByRole("button", { name: "Close help" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(article.getByRole("link", { name: "Board dimensions and tile storage" })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "openedSpec")), {
       intervals: [100, 250, 500, 1000],
     }).toBe("https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/formats/board.md#dimensions-and-tiles");
     expect(app.windows()).toHaveLength(1);
-    await article.getByRole("button", { name: "Close help" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Command palette", exact: true }).press("Enter");
+    await page.getByLabel("Search commands and files").fill(">Saving and external file changes");
+    await page.getByRole("button", { name: "Help Saving and external file changes", exact: true }).press("Enter");
+    const saving = page.getByRole("dialog", { name: "Saving and external file changes" });
+    await saving.getByRole("link", { name: "known save limitation" }).press("Enter");
+    await expect.poll(() => app.evaluate(() => Reflect.get(globalThis, "openedSpec")), {
+      intervals: [100, 250, 500, 1000],
+    }).toBe("https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/2207");
+    await app.evaluate(({ shell }) => {
+      shell.openExternal = async () => { throw new Error("Browser unavailable"); };
+    });
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#host-status")).toHaveText("The Help link could not be opened.");
+    await expect(saving.getByRole("alert")).toHaveText("The Help link could not be opened.");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Command palette", exact: true })).toBeFocused();
     await expect(page.getByLabel("Game title")).toHaveValue("Help");
   } finally {
     await finishEditor(running, base);

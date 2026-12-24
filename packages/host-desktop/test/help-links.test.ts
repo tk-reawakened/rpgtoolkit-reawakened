@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isAllowedSpecLink } from "../src/help-links.ts";
+import { isAllowedHelpLink } from "../src/help-links.ts";
 
 test("desktop help accepts canonical repository specification anchors", () => {
   assert.equal(
-    isAllowedSpecLink("https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/events.md#E-12"),
+    isAllowedHelpLink("https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/events.md#E-12"),
     true,
   );
 });
 
-test("desktop help rejects noncanonical or non-spec destinations", () => {
+test("desktop help permits the named save limitation but not arbitrary issues or redirects", () => {
+  const issues = "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/";
+  assert.equal(isAllowedHelpLink(`${issues}2207`), true);
+  assert.equal(isAllowedHelpLink(`${issues}22070`), false);
+  assert.equal(isAllowedHelpLink(`${issues}2207?next=elsewhere`), false);
+});
+
+test("desktop help rejects noncanonical or unapproved destinations", () => {
   for (const value of [
     "http://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/events.md#E-12",
     "https://github.com.attacker.example/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/events.md#E-12",
@@ -21,7 +28,7 @@ test("desktop help rejects noncanonical or non-spec destinations", () => {
     "https://github.com:443/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/events.md#E-12",
     "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/events.pdf#E-12",
     "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/events.md#E 12",
-  ]) assert.equal(isAllowedSpecLink(value), false, value);
-  assert.equal(isAllowedSpecLink(null), false);
-  assert.equal(isAllowedSpecLink("not a URL"), false);
+  ]) assert.equal(isAllowedHelpLink(value), false, value);
+  assert.equal(isAllowedHelpLink(null), false);
+  assert.equal(isAllowedHelpLink("not a URL"), false);
 });

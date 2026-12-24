@@ -55,7 +55,15 @@ window.addEventListener("drop", (event) => {
 });
 window.addEventListener("click", (event) => {
   openHelpDocumentLink(event, (url) => {
-    void ipcRenderer.invoke(CHANNELS.openAboutLink, url);
+    const alert = document.querySelector(".tkr-help-document[open] .tkr-help-link-error");
+    if (alert !== null) alert.textContent = "";
+    const failed = (message: string): void => {
+      if (alert !== null) alert.textContent = message;
+      dispatchEntryNotice({ kind: "rejected", message });
+    };
+    void ipcRenderer.invoke(CHANNELS.openHelpLink, url).then((result: PlatformResult<void>) => {
+      if (!result.ok) failed(result.error.message);
+    }).catch(() => failed("The Help link could not be opened."));
   });
 });
 
