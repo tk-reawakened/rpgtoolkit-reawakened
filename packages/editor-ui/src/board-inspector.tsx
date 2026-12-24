@@ -40,7 +40,9 @@ export function BoardInspector(props: BoardInspectorProps) {
   const { doc, state, pendingEdits, onEdited, run, isLive, navigation, objectNavigation, audition, commands } = props;
   const snapshot = useDocumentSnapshot(doc);
   const [message, setMessage] = useState<string | null>(null);
-  const disabled = snapshot.readOnly !== null || state.busy || state.revision !== snapshot.revision;
+  const closed = snapshot.readOnly !== null || state.busy;
+  const waiting = state.revision !== snapshot.revision;
+  const disabled = closed || waiting;
   const refuse = (why: string): void => {
     if (props.reportNotice?.(why) !== true) setMessage(why);
   };
@@ -80,7 +82,7 @@ export function BoardInspector(props: BoardInspectorProps) {
           onClear={() => { void invoke({ type: "clear-tiles" }); }} />}
       <div hidden={state.mode === "tiles" || state.settings}>
         <BoardObjectsView doc={doc} snapshot={snapshot} mode={state.objectMode} selection={state.selection}
-          pointSelection={state.pointSelection} disabled={disabled || state.mode === "tiles" || state.settings} pendingEdits={pendingEdits} onEdited={onEdited}
+          pointSelection={state.pointSelection} disabled={closed || state.mode === "tiles" || state.settings} waiting={waiting} pendingEdits={pendingEdits} onEdited={onEdited}
           lockedGuides={state.lockedGuides}
           {...(isLive === undefined ? {} : { isLive })}
           {...(objectNavigation === undefined ? {} : { navigation: objectNavigation })}

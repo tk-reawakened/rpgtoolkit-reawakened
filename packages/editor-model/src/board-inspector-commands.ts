@@ -66,14 +66,10 @@ export type BoardReferenceRow = "program" | "item" | "activationProgram" | "mult
 
 export interface BoardObjectActions {
   readonly editable: boolean;
-  readonly validDraft: boolean;
   /** The selected object is in a group locked in the scene outline, so it cannot be changed. */
   readonly locked: boolean;
+  /** A field holds text that does not go in by itself: the board cannot store it, or its object is not selected. */
   readonly hasDraft: boolean;
-  /** Whether an edit is being stored now, so the draft can be neither applied nor discarded. */
-  readonly saving: boolean;
-  /** The draft belongs to the object that is selected now. */
-  readonly draftSelected: true | string;
   readonly confirming: boolean;
   readonly canReturn: true | string;
   readonly canRemove: boolean;
@@ -91,7 +87,6 @@ export interface BoardObjectActions {
   readonly runOnceReason: true | string;
   /** Whether a colour can be picked from the canvas for the image's transparency key; a sentence when it cannot. */
   readonly pickColourReason: true | string;
-  apply(): void;
   discard(): void;
   create(): void;
   runOnce(): void;
@@ -112,7 +107,7 @@ const BOARD_EXIT_COMMANDS: readonly CommandDefinition<BoardObjectActions>[] = [
   },
   {
     id: "board.object.pickArrival", label: "Pick Exit Arrival on Destination Board",
-    description: "Opens the destination board and asks you to choose the spot the player arrives at. The choice stays an unapplied draft; it does not move the destination board's player start or create a link back.",
+    description: "Opens the destination board and asks you to choose the spot the player arrives at. The choice waits for Apply Picked Exit Arrival; it does not move the destination board's player start or create a link back.",
     category: "Edit", enabled: (board) => board.exit.pickArrival.enabled, run: (board) => board.exit.pickArrival.run(),
   },
   {
@@ -122,7 +117,7 @@ const BOARD_EXIT_COMMANDS: readonly CommandDefinition<BoardObjectActions>[] = [
   },
   {
     id: "board.object.cancelArrival", label: "Cancel Picked Exit Arrival",
-    description: "Discards the picked arrival and any draft made with it, leaving the interaction exactly as it is stored now. Nothing is written.",
+    description: "Drops the picked arrival, leaving the interaction exactly as it is on the board now. Nothing is written.",
     category: "Edit", enabled: (board) => board.exit.cancelArrival.enabled, run: (board) => board.exit.cancelArrival.run(),
   },
 ];
@@ -142,7 +137,7 @@ const BOARD_REFERENCE_COMMANDS: readonly CommandDefinition<BoardObjectActions>[]
     {
       id: `board.object.choose${cap}`,
       label: `Choose ${word}`,
-      description: `Chooses the ${word} file for this placement from the project. A cancelled picker changes nothing; the chosen file stays an unapplied draft until Apply. Browsing writes no file.`,
+      description: `Chooses the ${word} file for this placement from the project. The choice is one undoable board edit; a cancelled picker changes nothing. Browsing writes no file.`,
       category: "Edit" as const,
       enabled: (board: BoardObjectActions) => board.references[row].choose.enabled,
       run: (board: BoardObjectActions) => board.references[row].choose.run(),
@@ -167,25 +162,19 @@ const BOARD_REFERENCE_COMMANDS: readonly CommandDefinition<BoardObjectActions>[]
 });
 
 /** Why the selected object cannot be moved or removed now, or `null` when only the selection itself stops it. */
-const objectReason = (board: { readonly saving: boolean; readonly hasDraft: boolean; readonly editable: boolean; readonly locked: boolean }): string | null =>
-  board.saving ? "Save in progress" : board.hasDraft ? "Resolve draft first" : !board.editable ? "Board not editable" : board.locked ? "Unlock group first" : null;
-
-/** Why the draft cannot be applied now. A locked group comes last: unlocking helps only when it is all that is in the way. */
-const applyReason = (board: { readonly saving: boolean; readonly hasDraft: boolean; readonly editable: boolean; readonly draftSelected: true | string }): string =>
-  board.saving ? "Save in progress" : !board.editable ? "Board not editable" : !board.hasDraft ? "No object draft" : board.draftSelected !== true ? board.draftSelected : "Unlock group first";
+const objectReason = (board: { readonly hasDraft: boolean; readonly editable: boolean; readonly locked: boolean }): string | null =>
+  board.hasDraft ? "Fix text first" : !board.editable ? "Board not editable" : board.locked ? "Unlock group first" : null;
 
 export const BOARD_INSPECTOR_OBJECT_COMMANDS = defineCommands<BoardObjectActions>([
-  { id: "board.object.runOnce", label: "Run Once", description: "Fill the conditional activation fields with a fresh run-once pattern: a new variable id, no starting value, and the variable set to _guid after the first run. The draft changes; the board changes when you apply.",
+  { id: "board.object.runOnce", label: "Run Once", description: "Fill the conditional activation fields with a fresh run-once pattern: a new variable id, no starting value, and the variable set to _guid after the first run. One undoable board edit.",
     category: "Edit", enabled: (board) => board.runOnceReason, run: (board) => board.runOnce() },
-  { id: "board.object.pickTransparentColour", label: "Pick colour from canvas", description: "Choose the transparency key colour for this board image from the canvas. The draft changes; the board changes when you apply.",
+  { id: "board.object.pickTransparentColour", label: "Pick colour from canvas", description: "Choose the transparency key colour for this board image from the canvas. One undoable board edit.",
     category: "Edit", enabled: (board) => board.pickColourReason, run: (board) => board.pickTransparentColour() },
   { id: "board.object.add", label: "Add Board Object", description: "Places one object of the current kind at the canvas cursor. It stays unsaved until Save.",
-    category: "Edit", enabled: (board) => board.editable ? !board.hasDraft || "Resolve draft first" : "Board not editable", run: (board) => board.create() },
-  { id: "board.object.apply", label: "Apply Board Object Draft", description: "Updates only the object the draft was made for. It refuses if the object or board changed, and does not save the file.",
-    category: "Edit", enabled: (board) => board.validDraft || applyReason(board), run: (board) => board.apply() },
-  { id: "board.object.discard", label: "Discard Board Object Draft", description: "Discards the unapplied draft and shows the object as it is stored now. No edit is added.",
-    category: "Edit", enabled: (board) => board.hasDraft || (board.saving ? "Save in progress" : "No object draft"), run: (board) => board.discard() },
-  { id: "board.object.returnToDraft", label: "Return to Board Object Draft", description: "Selects the slot the current draft belongs to without applying the draft.",
+    category: "Edit", enabled: (board) => board.editable ? !board.hasDraft || "Fix text first" : "Board not editable", run: (board) => board.create() },
+  { id: "board.object.discard", label: "Discard unapplied text", description: "Puts back the board's values in every object field whose text is not on the board. The text never reached the board, so there is nothing to undo.",
+    category: "Edit", enabled: (board) => board.hasDraft || "No unapplied text", run: (board) => board.discard() },
+  { id: "board.object.returnToDraft", label: "Return to Unapplied Text", description: "Selects the object whose field holds text that is not on the board yet. The board is not changed.",
     category: "Selection", enabled: (board) => board.canReturn, run: (board) => board.returnToDraft() },
   { id: "board.object.confirmRemove", label: "Remove and renumber", description: "Renumbers later slots",
     category: "Edit", enabled: (board) => board.confirming && board.canRemove || "No pending removal", run: (board) => board.confirmRemove() },
