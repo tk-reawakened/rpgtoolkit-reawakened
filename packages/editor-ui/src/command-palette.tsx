@@ -374,8 +374,17 @@ export function WorkbenchCommandBar({
         label: "Open RPGCode authoring guide",
         run: () => setHelpDocument({ title: "RPGCode program authoring", markdown: AUTHORING_GUIDE_MARKDOWN }),
       },
-      ...Object.entries(CREATOR_HELP).map(([key, topic]): WorkbenchCommand => ({
-        id: `help.${key}`,
+      ...[
+        { id: "help.newProject", topic: CREATOR_HELP.newProject },
+        { id: "help.boardPainting", topic: CREATOR_HELP.boardPainting },
+        { id: "help.charactersAndNpcs", topic: CREATOR_HELP.charactersAndNpcs },
+        { id: "help.items", topic: CREATOR_HELP.items },
+        { id: "help.eventsAndDialogue", topic: CREATOR_HELP.eventsAndDialogue },
+        { id: "help.visibleEnemyBattles", topic: CREATOR_HELP.visibleEnemyBattles },
+        { id: "help.play", topic: CREATOR_HELP.play },
+        { id: "help.export", topic: CREATOR_HELP.export },
+      ].map(({ id, topic }): WorkbenchCommand => ({
+        id,
         category: "Help",
         label: topic.title,
         run: () => setHelpDocument(topic),
