@@ -190,7 +190,7 @@ async function savedArtwork(page: Page, folder: string): Promise<number[]> {
 /** Press the artwork editor's save only when its document has edits, so the acknowledgment proves that save wrote them. */
 async function saveArtwork(page: Page): Promise<void> {
   await expect(page.getByRole("tab", { name: /^Tiles\/art\.tst(?:, unsaved changes)?$/ })).toHaveAttribute("aria-label", "Tiles/art.tst, unsaved changes");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).and(page.locator(".tkr-workbench-save")).click();
 }
 
 async function setup(page: Page, artworkBytes: readonly number[] = artBytes): Promise<string> {
