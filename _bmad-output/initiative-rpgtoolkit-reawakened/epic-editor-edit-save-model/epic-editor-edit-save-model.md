@@ -6,6 +6,7 @@ covers: ["CAP-15", "CAP-16", "CAP-18"]
 after: []
 assignee: ""
 risk: medium
+status: done
 tracker_id: "#5012"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5012"
 ---

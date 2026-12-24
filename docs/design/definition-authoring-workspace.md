@@ -157,15 +157,14 @@ The Moves section shows which special moves this character can use and how each 
 
 The summary is derived from the stored fields and never invents an enabled flag for an individual move.
 
-**Selected slot.** The detail shows the selected slot's number, the five stored fields and the *Choose special-move file…* action. Numbers accept whole 32-bit values; text cannot contain NUL. A value that cannot be stored is marked invalid beside its field (`aria-invalid`, a message linked with `aria-describedby`) and nothing is submitted, so other accepted edits are kept. The reference is checked against the project: an existing file reads *Found: `<path>`*, and a missing one *Missing file: `<path>`* with the reference kept. Open follows the applied file; while a different file is typed, *Opens applied file: `<file>`* names it. When a slot that is not on screen holds a value that cannot be stored, *Fix move slot N* above the section shows that slot and focuses the field.
+**Selected slot.** The detail shows the selected slot's number, the five stored fields and the *Choose special-move file…* action. Numbers accept whole 32-bit values; text cannot contain NUL. A value that cannot be stored is marked invalid beside its field (`aria-invalid`, a message linked with `aria-describedby`), with **Discard unapplied text** to put the stored value back, and nothing is submitted, so other accepted edits are kept. The reference is checked against the project: an existing file reads *Found: `<path>`*, and a missing one *Missing file: `<path>`* with the reference kept. Open follows the file the character holds; while a different file is typed, *Opens the current file: `<file>`* names it. When a slot that is not on screen holds a value that cannot be stored, *Fix move slot N* above the section shows that slot and focuses the field.
 
-**Apply, replace and remove.** *Apply special-move slot N* submits only the fields the author changed: adding a move sets its file, and replacing a move changes its file while the unlock fields keep their stored values unless the author also edits them. *Remove special-move slot N* clears only the move file in one edit command, which makes the slot unconfigured while leaving its stored unlock fields for Undo and later reuse; unsaved text for that slot is discarded. One Undo restores the file (and, for an applied edit, every field that edit changed). A slot that is not edited writes back unchanged.
+**Edit, replace and remove.** Each field goes into the character when it is left, as one undo step; there is no Apply ([one rule for edits and saves](../editor-features.md#focused-editor-actions)). Adding a move sets its file, and replacing a move changes its file while the unlock fields keep their stored values unless the author also edits them. *Remove special-move slot N* clears only the move file in one edit command, which makes the slot unconfigured while leaving its stored unlock fields for Undo and later reuse; unsaved text for that slot is discarded. One Undo restores the file. A slot that is not edited writes back unchanged.
 
-**Commands.** Applying, removing and choosing the move file are registered commands, so they also appear in the palette:
+**Commands.** Removing and choosing the move file are registered commands, so they also appear in the palette:
 
 | Command ID | What it does |
 | --- | --- |
-| `character.applyMove` | Adds or replaces the selected slot with its edited fields. |
 | `character.removeMove` | Clears the selected slot's move file only. |
 | `character.chooseMoveFile` | Opens the project's special-move picker for the selected slot; cancelling changes nothing. |
 | `character.showMoveProblem` | Shows the slot whose value stops a save and focuses the field. |

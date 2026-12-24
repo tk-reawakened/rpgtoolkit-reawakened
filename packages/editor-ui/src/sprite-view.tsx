@@ -331,7 +331,11 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
     }
     return null;
   };
+  /** The box each draft was typed in, for the keyboard to go back to when its text is discarded. */
+  const draftBoxes = useRef(new Map<string, HTMLElement>());
+  const typedIn = (key: string): void => { if (document.activeElement instanceof HTMLElement) draftBoxes.current.set(key, document.activeElement); };
   const setPointDraft = (key: string, baseIndex: number, value: string, incomplete: boolean): number => {
+    typedIn(key);
     appearanceDraftFailures.current.delete(key);
     const sequence = ++pointDraftSequence.current;
     pointDrafts.current.set(key, { value, sequence, baseIndex, incomplete, committed: false });
@@ -664,6 +668,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   };
   const setDraft = (key: string, value: string): void => {
     if (saveLockedRef.current) return;
+    typedIn(key);
     appearanceDraftFailures.current.delete(key);
     const next = { ...draftValues.current, [key]: value };
     draftValues.current = next;
@@ -733,6 +738,35 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       return changed;
     }, false, false, { key, value: rawValue, sequence });
   };
+  const leavePoint = (key: string): void => {
+    if (focusedPoint.current === key) focusedPoint.current = null;
+    const draft = pointDrafts.current.get(key);
+    if (draft?.committed === true) pointDrafts.current.delete(key);
+    // Drawn again, so the reason and Discard show for a number left unfinished.
+    else if (draft !== undefined) setDrafts((current) => ({ ...current }));
+  };
+  /** File names, stance names and polygon numbers the sprite refused or that were left unfinished. */
+  const refusedDrafts = [
+    ...Object.keys(drafts).filter((key) => appearanceDraftFailures.current.get(key)?.value === drafts[key]),
+    ...[...pointDrafts.current].filter(([key, draft]) => !draft.committed && (appearanceDraftFailures.current.get(key)?.value === draft.value
+      || draft.incomplete && focusedPoint.current !== key)).map(([key]) => key),
+  ];
+  const discardRefusedDrafts = (): void => {
+    const box = draftBoxes.current.get(refusedDrafts[0]!);
+    const next = { ...draftValues.current };
+    for (const key of refusedDrafts) {
+      delete next[key];
+      pointDrafts.current.delete(key);
+      appearanceDraftFailures.current.delete(key);
+    }
+    draftValues.current = next;
+    setDrafts(next);
+    setFeedback("");
+    if (box?.isConnected === true) box.focus();
+  };
+  const refusedLine = refusedDrafts.length > 0 && <p class="tkr-board-object-problem">
+    <span id={`${formId}-appearance-problem`} role="alert">{appearanceDraftFailures.current.get(refusedDrafts[0]!)?.message ?? "A polygon point needs a whole number."}</span>{" "}
+    <DiscardText disabled={disabled} describedBy={`${formId}-appearance-problem`} discard={discardRefusedDrafts} /></p>;
   const pointInputValue = (baseIndex: number, pointIndex: number, axis: "x" | "y", value: number): string | number | undefined => {
     const key = pointDraftKey(baseIndex, pointIndex, axis);
     const draft = pointDrafts.current.get(key);
@@ -1118,8 +1152,8 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
     </svg>;
   const pointTable = <table><caption>{selectedBase === 0 ? "Collision" : "Activation"} polygon points</caption><thead><tr><th scope="col">Point</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Action</th></tr></thead>
     <tbody>{selected.points.map((point, index) => <tr key={index}><th scope="row">{index + 1}</th>
-      <td><label class="tkr-sr-only" for={`${formId}-x-${index}`}>Point {index + 1} X</label><input id={`${formId}-x-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "x", point.x)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "x"); }} onBlur={() => { const key = pointDraftKey(selectedBase, index, "x"); if (focusedPoint.current === key) focusedPoint.current = null; if (pointDrafts.current.get(key)?.committed) pointDrafts.current.delete(key); }} onInput={(event) => setPoint(index, "x", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
-      <td><label class="tkr-sr-only" for={`${formId}-y-${index}`}>Point {index + 1} Y</label><input id={`${formId}-y-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "y", point.y)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "y"); }} onBlur={() => { const key = pointDraftKey(selectedBase, index, "y"); if (focusedPoint.current === key) focusedPoint.current = null; if (pointDrafts.current.get(key)?.committed) pointDrafts.current.delete(key); }} onInput={(event) => setPoint(index, "y", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
+      <td><label class="tkr-sr-only" for={`${formId}-x-${index}`}>Point {index + 1} X</label><input id={`${formId}-x-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "x", point.x)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "x"); }} onBlur={() => leavePoint(pointDraftKey(selectedBase, index, "x"))} onInput={(event) => setPoint(index, "x", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
+      <td><label class="tkr-sr-only" for={`${formId}-y-${index}`}>Point {index + 1} Y</label><input id={`${formId}-y-${index}`} type="number" min="-2147483648" max="2147483647" step="1" value={pointInputValue(selectedBase, index, "y", point.y)} disabled={baseCoordinatesDisabled} onFocus={() => { focusedPoint.current = pointDraftKey(selectedBase, index, "y"); }} onBlur={() => leavePoint(pointDraftKey(selectedBase, index, "y"))} onInput={(event) => setPoint(index, "y", event.currentTarget.value, event.currentTarget.valueAsNumber)} /></td>
       <td><PointRemove canRemove={!baseStructureDisabled && selected.points.length > 3} remove={() => removeBasePoint(selectedBase, index)} label={`Remove point ${index + 1}`} compact={characterPresentation} /></td>
     </tr>)}</tbody></table>;
   const shapeTools = <>
@@ -1225,7 +1259,8 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       </section>
       {/* An enemy never stores movement timing (29.3), so its Appearance has no timing section. */}
       {snapshot.actorType !== "enemy" && <section class="tkr-character-section" aria-label="Movement timing">{timing}</section>}
-      <p role="status" aria-live="polite" class="tkr-character-feedback">{feedback}</p>
+      {refusedLine}
+      <p role="status" aria-live="polite" class="tkr-character-feedback">{refusedDrafts.length > 0 && appearanceDraftFailures.current.get(refusedDrafts[0]!)?.message === feedback ? "" : feedback}</p>
       {createPortal(inspectorContent, characterInspector)}
     </CommandScope>;
   }
@@ -1282,7 +1317,8 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
           {conflictBlock}
           {snapshot.saveError !== null && <p role="alert">{snapshot.saveError.message}</p>}
           <CommandButton command="sprite.saveGraphics" data-editor-save="true">{snapshot.saving ? "Saving…" : "Save"}</CommandButton>
-          <p role="status" aria-live="polite">{feedback || saveState.note(snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
+          {refusedLine}
+          <p role="status" aria-live="polite">{(refusedDrafts.length > 0 && appearanceDraftFailures.current.get(refusedDrafts[0]!)?.message === feedback ? "" : feedback) || saveState.note(snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
         </div>
       </div>
     </div>

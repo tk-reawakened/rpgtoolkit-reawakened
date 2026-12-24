@@ -33,7 +33,7 @@ import { createPlainTextSurface, type LanguageNavigation, type NavigationAction,
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
-import { useNotSavedLine, useOwnPendingEdits } from "./field-drafts.tsx";
+import { onFieldDrafts, useNotSavedLine, useOwnPendingEdits } from "./field-drafts.tsx";
 import { GONE, VisualEventPane, type VisualAssetPicker, type VisualEventAction, type VisualFieldEdit } from "./visual-event-pane.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { reloadReason } from "./document-status.tsx";
@@ -1103,6 +1103,9 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits: givenPe
   // Hiding the pane must not drop text it still holds: a save goes on naming it, and showing the pane brings it back.
   visualEventsMounted.current = visualEventsVisible || (visualEventsMounted.current && !snapshot.compiled && pendingEdits.holdsDraft());
   useNotSavedLine(pendingEdits, setMessage);
+  // A card's box holds its own text, so this view hears of it here and draws its unsaved line again.
+  const [, setCardHolds] = useState(false);
+  useEffect(() => onFieldDrafts(pendingEdits, () => setCardHolds(pendingEdits.holdsDraft())), [pendingEdits]);
   const stateText = saveState.line({ saving: snapshot.saving, dirty: snapshot.dirty, held: typing || pendingEdits.holdsDraft() });
   const referenceOnScreen = showReference && !focusMode;
   const commandContext: ProgramCommandContext = {

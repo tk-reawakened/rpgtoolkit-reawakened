@@ -1456,6 +1456,7 @@ test("a card's box goes into the program when it is left and keeps the keyboard,
   await act(() => message.focus());
   await fill(message, "Longer than before");
   equal(textOf(s), twoCards, "nothing goes in while the box is typed in");
+  match(stateOf(s.el), /Unsaved changes/, "but it counts as unsaved at once (#5386)");
   // Enter sends the change event and leaves the keyboard in the box.
   await act(() => { message.dispatchEvent(new Event("change", { bubbles: true })); });
   await settled();

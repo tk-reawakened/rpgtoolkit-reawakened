@@ -637,7 +637,7 @@ test("visual events preserve near-misses, edit only the message, and remove only
   await openProgram(page);
   await page.getByRole("button", { name: "Visual events", exact: true }).click();
   await expect(message).toHaveValue("Updated");
-  await message.fill("Never applied");
+  await message.fill("Edited last");
   await pane.getByRole("button", { name: "Remove Show message", exact: true }).click();
   await expect(cards).toHaveCount(0);
   await save();
@@ -646,6 +646,9 @@ test("visual events preserve near-misses, edit only the message, and remove only
   await pane.getByRole("button", { name: "Open in editor", exact: true }).click();
   await expect(programInput).toBeFocused();
   await expectSaved(page);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(message, "leaving the box for the button put its text in first").toHaveValue("Edited last");
+  await programInput.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(message).toHaveValue("Updated");
 });
@@ -723,15 +726,18 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
   await expect(pane.getByRole("alert")).toContainText(/X must be at least 1/);
   await expect.poll(text).toContain('text(5, 13, "Canvas proof")');
   await pane.getByLabel("Placed X").fill("2");
-  await expect(pane.getByLabel("Placed X"), "text not applied yet keeps the browser's own Undo (#5020)").toHaveAttribute("data-tkr-held-text", "");
+  await expect(pane.getByLabel("Placed X"), "nothing is applied while the box is typed in").toBeFocused();
   await pane.getByLabel("Placed Y").fill("2");
   await pane.getByLabel("Placed Y").press("Enter");
   await expect.poll(text).toContain('text(2, 2, "Canvas proof")');
 
-  // One shared undo: the numeric placement is one step; redo restores it.
+  // One shared undo: each box is a step of its own; redo restores them.
   await programInput.focus();
   await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(text).toContain('text(2, 13, "Canvas proof")');
+  await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(text).toContain('text(5, 13, "Canvas proof")');
+  await page.keyboard.press("ControlOrMeta+Shift+z");
   await page.keyboard.press("ControlOrMeta+Shift+z");
   await expect.poll(text).toContain('text(2, 2, "Canvas proof")');
 
@@ -751,7 +757,6 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
   await picker.getByRole("option", { name: "forest.tbm", exact: true }).click();
   await picker.getByRole("button", { name: "Use forest.tbm…", exact: true }).click();
   await page.getByRole("button", { name: "Use it", exact: true }).click();
-  await card("Draw bitmap").getByRole("button", { name: "Apply Draw bitmap" }).click();
   await expect.poll(text).toContain('bitmap("forest.tbm")');
   for (const legend of ["Draw bitmap", "Play player stance", "Start a skill fight", "Give item"]) {
     await card(legend).getByRole("button", { name: `Remove ${legend}` }).click();

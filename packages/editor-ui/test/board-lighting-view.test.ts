@@ -42,6 +42,7 @@ afterEach(async () => {
 after(() => GlobalRegistrator.unregister());
 
 interface Setup {
+  readonly pendingEdits: ReturnType<typeof createPendingEdits>;
   readonly host: ReturnType<typeof createMemoryPlatformServices>;
   readonly doc: BoardDocument;
   readonly root: HTMLElement;
@@ -418,4 +419,13 @@ test("a light's number the file cannot store stays in its box, stops the save an
   await editInput(s.root, label, "70");
   await act(async () => { deepEqual(await s.pendingEdits.settle("explicit"), { ok: true }); });
   equal(s.doc.getSnapshot().lights[0]?.nodes[1]?.x, 70);
+});
+
+test("the board's own reason for refusing a light's number is shown at its box, not in the board's message (#5400)", async () => {
+  const s = await setup();
+  await click(s.root, "Add spotlight");
+  s.doc.apply = () => { throw new Error("The host went away."); };
+  await change(s.root, "Light 1 Centre X (pixels)", "70");
+  deepEqual([...s.root.querySelectorAll("[role='alert']")].map((alert) => [alert.textContent, alert.closest(".tkr-board-light") !== null]),
+    [["Board unchanged · The host went away.", true]]);
 });

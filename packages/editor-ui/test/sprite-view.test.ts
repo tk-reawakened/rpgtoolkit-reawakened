@@ -1326,3 +1326,25 @@ test("each movement timing box gives its own reason and its own Discard (#5386)"
     s.el.remove();
   }
 });
+
+test("a polygon number left unfinished gives its reason and can be discarded (#5400)", async () => {
+  const s = await setup("character", "Chrs/point-discard.tem", exampleCharacter());
+  const { handle, graphics } = await showAppearance(s);
+  try {
+    const box = (): HTMLInputElement => s.el.querySelector<HTMLInputElement>(`#${[...graphics.querySelectorAll("label")].find((label) => label.textContent === "Point 1 X")!.htmlFor}`)!;
+    const stored = box().value;
+    const discard = (): HTMLButtonElement | null => s.el.querySelector(".tkr-discard-text");
+    await act(() => box().focus());
+    await input(s.el, `#${box().id}`, "");
+    equal(discard(), null, "nothing is said while the number is typed");
+    await act(() => box().blur());
+    ok([...s.el.querySelectorAll("[role='alert']")].some((alert) => alert.textContent === "A polygon point needs a whole number."));
+    await act(() => discard()!.click());
+    equal(discard(), null);
+    equal(box().value, stored);
+    equal(document.activeElement, box());
+  } finally {
+    handle.dispose();
+    s.el.remove();
+  }
+});
