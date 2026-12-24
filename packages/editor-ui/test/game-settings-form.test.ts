@@ -8,12 +8,14 @@ import { createDocumentIdentity, openMainDocument, type MainDocument } from "@tk
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/editor-model/testing";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import type * as EditorUi from "../src/index.ts";
+import type * as Scopes from "../dist/command-scope.js";
 import { exampleMain, exampleTextMain } from "./fixtures.ts";
 
 const PATH = "Main/example.gam";
 const identity = createDocumentIdentity("memory-project", PATH);
 
 let mount: typeof EditorUi.mount;
+let commandScopeRegistry: typeof Scopes.commandScopeRegistry;
 let act: (callback: () => void | Promise<void>) => Promise<void> | void;
 
 before(async () => {
@@ -21,6 +23,7 @@ before(async () => {
   // Preact reads the DOM when it is first evaluated, so it can only be imported once the shim is registered.
   ({ act } = await import("preact/test-utils"));
   ({ mount } = await import("@tk-reawakened/editor-ui"));
+  ({ commandScopeRegistry } = await import("../dist/command-scope.js"));
 });
 after(() => GlobalRegistrator.unregister());
 
@@ -175,6 +178,27 @@ test("text the file cannot store can be discarded, in a field and in a list (#50
   equal(s.doc.getSnapshot().edits.length, 0, "discarding is not an edit");
 });
 
+test("discarding a bad value in a list keeps the list's other changes, and the palette can do it (#5013)", async () => {
+  const s = await shown();
+  const skill = field(s.el, "Skill level 1");
+  const level = skill.value;
+  await enter(skill, "1.5");
+  await click(button(s.el, "Add enemy"));
+  const added = [...s.el.querySelectorAll<HTMLInputElement>('input[id*="-enemy-"][id$="-file"]')].at(-1)!;
+  await enter(added, "wolf.ene");
+  equal(s.doc.getSnapshot().edits.length, 0, "the list waits while one of its values cannot be stored");
+
+  const registry = commandScopeRegistry(s.el.querySelector(".tkr-settings-form")!)!;
+  ok(registry.getCommand("form.discardText")?.disabled !== true, "the palette offers it");
+  await act(() => { registry.execute("form.discardText"); });
+  await act(async () => { await new Promise((resolve) => setImmediate(resolve)); });
+  equal(field(s.el, "Skill level 1").value, level);
+  equal(document.activeElement?.id, skill.id, "the keyboard goes to the value put back");
+  ok(s.doc.getSnapshot().settings.enemies.some((row) => row.enemyFile === "wolf.ene"), "the new enemy goes in");
+  equal(s.doc.getSnapshot().edits.length, 1);
+  equal(registry.getCommand("form.discardText")?.disabled, true);
+});
+
 test("Save takes text still being typed, and refuses text the file cannot store until it is discarded (#5013)", async () => {
   const s = await shown();
   const save = button(s.el, "Save");
@@ -192,6 +216,7 @@ test("Save takes text still being typed, and refuses text the file cannot store 
   await click(save);
   const alerts = (): readonly (string | null)[] => [...s.el.querySelectorAll('[role="alert"]')].map((node) => node.textContent);
   deepEqual(alerts(), ["Not saved: a game setting holds a value this file cannot store; correct it or discard it"]);
+  ok(!(s.el.querySelector('[role="status"]')?.textContent ?? "").includes("All changes saved"));
   deepEqual(s.host.bytesOf(PATH), written, "nothing is written");
   equal(s.doc.getSnapshot().dirty, true);
   await click(button(s.el, "Discard unapplied text"));

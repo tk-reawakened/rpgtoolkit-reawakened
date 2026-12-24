@@ -44,6 +44,8 @@ interface Form {
   hold(): () => void;
   /** The document refuses the next send with this reason. */
   refuse(reason: string): void;
+  /** The document changes by itself, as an undo does. */
+  undoTo(values: Partial<Values>): void;
 }
 
 /** A form over a plain record that stores a whole size from 1 to 9. */
@@ -90,6 +92,7 @@ function form(readOnly = false): Form {
     refusal: () => root.querySelector("#refusal")!.textContent ?? "",
     hold: () => { let open = (): void => {}; gate = new Promise((resolve) => { open = resolve; }); return () => open(); },
     refuse: (why) => { reason = why; },
+    undoTo: (values) => { stored = { ...stored, ...values }; render(h(View, null), root); },
   };
 }
 
@@ -217,4 +220,47 @@ test("a read-only form sends nothing", async () => {
   leave(f.name);
   await settled();
   deepEqual(f.sent, []);
+});
+
+test("text put back to the document's value is no longer a draft, so an undo shows (#5013)", async () => {
+  const f = form();
+  type(f.name, "Rowanx");
+  type(f.name, "Rowan");
+  leave(f.name);
+  await settled();
+  deepEqual(f.sent, []);
+  f.undoTo({ name: "Ash" });
+  await settled();
+  equal(f.name.value, "Ash", "no hidden draft covers the document's value");
+  equal(f.edits.holdsDraft(), false);
+});
+
+test("a choice taken back while it is still being sent is sent too (#5013)", async () => {
+  const f = form();
+  const open = f.hold();
+  const pick = (on: boolean): void => { f.round.checked = on; f.round.dispatchEvent(new Event("change", { bubbles: true })); };
+  pick(true);
+  await settled();
+  pick(false);
+  open();
+  await settled();
+  await settled();
+  deepEqual(f.sent, [{ round: true }, { round: false }]);
+  equal(f.round.checked, false);
+});
+
+test("the document's own reason is the one a save gives, and goes once its text is put back (#5013)", async () => {
+  const f = form();
+  f.refuse("that name is taken");
+  type(f.name, "Bryn");
+  leave(f.name);
+  await settled();
+  equal(f.refusal(), "that name is taken: name");
+  f.refuse("that name is taken");
+  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "held", message: "that name is taken" });
+  type(f.name, "Rowan");
+  leave(f.name);
+  await settled();
+  equal(f.refusal(), "");
+  deepEqual(await f.edits.settle("explicit"), { ok: true });
 });

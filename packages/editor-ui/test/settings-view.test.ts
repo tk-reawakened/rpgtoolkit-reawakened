@@ -115,7 +115,7 @@ test("typing immediately after mount is kept as a draft, goes in when the field 
   await act(() => {});
   equal(field.value, "First draft", "a draft typed before effects flush is kept");
   equal(s.doc.getSnapshot().gameTitle, "Example Game", "text being typed waits for the field to be left");
-  equal(status(s.el), "All changes saved");
+  equal(status(s.el), "Unsaved changes", "text the document does not hold yet is not saved");
   await act(async () => {
     field.dispatchEvent(new Event("change", { bubbles: true }));
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -696,6 +696,29 @@ test("answering a conflict first asks the fields: text the file cannot store kee
   equal(input(s.el).value, "External version");
   equal(speed.value, stored, "the text goes with the version it was typed against");
   equal(s.pending.holdsDraft(), false);
+});
+
+test("a save refused for another view's text stops saying so once that text is gone (#5013)", async () => {
+  const s = await setup();
+  const other = document.createElement("div");
+  document.body.append(other);
+  show(s);
+  show({ ...s, el: other });
+  const speed = [...s.el.querySelectorAll<HTMLInputElement>("input[type=number]")].find((field) => field.id.endsWith("-gameSpeed"))!;
+  const turn = (run: () => void): Promise<void> => act(async () => { run(); await new Promise((resolve) => setTimeout(resolve, 0)); }) as Promise<void>;
+  await turn(() => {
+    speed.focus();
+    speed.value = "9";
+    speed.dispatchEvent(new Event("input", { bubbles: true }));
+    speed.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await type(other, "Other title");
+  await turn(() => other.querySelector<HTMLButtonElement>(".tkr-settings-save")!.click());
+  equal(alerts(other).length, 1);
+  await turn(() => s.el.querySelector<HTMLButtonElement>(".tkr-discard-text")!.click());
+  await turn(() => s.el.querySelector<HTMLButtonElement>(".tkr-settings-save")!.click());
+  equal(s.doc.getSnapshot().dirty, false);
+  equal(alerts(other).length, 0);
 });
 
 test("conflict with reload capability offers Use disk", async () => {

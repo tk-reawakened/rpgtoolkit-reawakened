@@ -31,7 +31,7 @@ import type { DocumentEdited } from "@tk-reawakened/platform-services";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandProvider, CommandScope, useEditorCommands } from "./command-scope.tsx";
-import { DiscardText, useFieldDrafts } from "./field-drafts.tsx";
+import { DISCARD_TEXT_COMMANDS, DiscardText, useFieldDrafts } from "./field-drafts.tsx";
 import { HelpTip } from "./help-tip.tsx";
 import type { ViewDocument } from "./mount.ts";
 
@@ -82,6 +82,50 @@ function shown(key: MainSettingKey, value: MainSettings[MainSettingKey]): string
   return value === null || value === "" ? "none" : String(value);
 }
 
+const LIST_BLANKS = { movementScanCodes: 0, extKeys: { asciiKey: 0, program: "" }, enemies: { enemyFile: "", skillLevel: 0 }, commandPlugins: "" } as const;
+
+/** The control of one value in a list, as the lists below name them. */
+const listControl = (key: keyof typeof LIST_BLANKS, slot: number, part: string): string =>
+  key === "movementScanCodes" ? `move-${slot}`
+    : key === "commandPlugins" ? `plugin-${slot}`
+      : key === "extKeys" ? `ext-${slot}-${part === "asciiKey" ? "key" : "program"}`
+        : `enemy-${slot}-${part === "enemyFile" ? "file" : "skill"}`;
+
+/**
+ * A list is one setting, so one bad value holds every later change to it back. Discarding takes out only the values the
+ * file cannot store and keeps the rest. `control` is where the first of them was typed. Null when nothing can be kept.
+ */
+function keepGoodRows(key: MainSettingKey, drafted: unknown, current: MainSettings, minor: number): { readonly changes: MainSettingsChanges; readonly control: string | null } | null {
+  if (!Array.isArray(drafted)) return null;
+  const wrong = (rows: readonly unknown[]): boolean => settingsErrors({ [key]: rows } as MainSettingsChanges, current, minor).length > 0;
+  let control: string | null = null;
+  let good: unknown[];
+  if (key in LIST_BLANKS) {
+    const list = key as keyof typeof LIST_BLANKS;
+    const stored = drafted.map((_row, slot) => current[list][slot] ?? LIST_BLANKS[list]);
+    // Each value is judged with everything else as stored, so one bad value does not condemn its neighbours.
+    const fits = (slot: number, row: unknown): boolean => !wrong(stored.map((was, index) => (index === slot ? row : was)));
+    const refuse = (slot: number, part: string): void => { control ??= listControl(list, slot, part); };
+    good = drafted.map((row: unknown, slot) => {
+      const was = stored[slot]!;
+      if (typeof was !== "object") {
+        if (fits(slot, row)) return row;
+        refuse(slot, "");
+        return was;
+      }
+      return Object.fromEntries(Object.entries(row as object).map(([part, value]) => {
+        if (fits(slot, { ...was, [part]: value })) return [part, value];
+        refuse(slot, part);
+        return [part, (was as unknown as Record<string, unknown>)[part]];
+      }));
+    });
+  } else {
+    good = [];
+    for (const name of drafted) if (!wrong([...good, name])) good.push(name);
+  }
+  return wrong(good) ? null : { changes: { [key]: good } as MainSettingsChanges, control };
+}
+
 /**
  * The form over every game setting of editor-features T-10 to T-14. It edits like the character editor (UX review
  * 2026-12): a typed value is a draft until the field is left (its change event), a choice (checkbox, menu, a list's Add
@@ -107,7 +151,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
   const fields = useFieldDrafts<MainSettings>({
     pendingEdits,
     readOnly,
-    changed: (drafts) => changedSettings(drafts, stored.current.settings),
+    changed: (drafts) => changedSettings(drafts, doc.getSnapshot().settings),
     storable: (changed) => {
       const wrongIn = (values: MainSettingsChanges): ReadonlySet<MainSettingKey> =>
         new Set(settingsErrors(values, stored.current.settings, stored.current.minor).map((issue) => issue.key));
@@ -180,13 +224,28 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
   const fieldId = (key: string): string => `${ids}-${key}`;
   const disabled = (key: MainSettingKey): boolean => readOnly || !settingStored(key, minor);
 
-  /** Discard a setting's text. Its button goes with the text, so the keyboard moves to the setting's first control. */
-  const discard = (keys: readonly MainSettingKey[]): void => {
+  /**
+   * Put these settings back to the document's values. The button goes with the text, so the keyboard moves to the control
+   * the text was in, in its own section.
+   */
+  const discard = (keys: readonly MainSettingKey[], kept: ReturnType<typeof keepGoodRows> = null): void => {
     const key = keys[0]!;
+    setSection(MAIN_SETTINGS[key].category);
     fields.discard(keys, () => {
-      (document.getElementById(fieldId(key)) ?? document.getElementById(fieldId(`${key}-list`))?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)"))?.focus();
-    });
+      const control = kept?.control ?? null;
+      ((control === null ? null : document.getElementById(fieldId(control)))
+        ?? document.getElementById(fieldId(key))
+        ?? document.getElementById(fieldId(`${key}-list`))?.querySelector<HTMLElement>("input:not(:disabled), button:not(:disabled)"))?.focus();
+    }, kept?.changes);
   };
+  const discardWrong = (key: MainSettingKey): void => discard([key], keepGoodRows(key, fields.drafts[key], current, minor));
+  // From the palette it acts on the first setting that needs it, in the open section if there is one.
+  const wrongKeys = [...new Set(issues.filter((issue) => issue.severity === "error" && issue.key in pending).map((issue) => issue.key))];
+  const firstWrong = wrongKeys.find((key) => MAIN_SETTINGS[key].category === section) ?? wrongKeys[0];
+  const discardCommands = useEditorCommands(DISCARD_TEXT_COMMANDS, {
+    enabled: readOnly ? "Editing unavailable" : firstWrong !== undefined || refusal !== null || "Every field holds a value the file can store.",
+    discard: () => { if (firstWrong !== undefined) discardWrong(firstWrong); else if (refusal !== null) discard(refusal.fields); },
+  });
 
   /**
    * The words under a field: only what the creator needs to act on (UX review 2026-12, F30). Where a setting is
@@ -217,7 +276,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
               ))}
             </ul>
           )}
-          {key in pending && own.some((issue) => issue.severity === "error") ? <DiscardText disabled={readOnly} describedBy={issueId} discard={() => discard([key])} /> : null}
+          {key in pending && own.some((issue) => issue.severity === "error") ? <DiscardText disabled={readOnly} describedBy={issueId} discard={() => discardWrong(key)} /> : null}
         </>
       ),
     };
@@ -547,7 +606,7 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
     const info = about("drawVectorsFlags");
     const flags = merged.drawVectorsFlags;
     return (
-      <fieldset class="tkr-settings-list" key="drawVectorsFlags" aria-describedby={info.describedBy}>
+      <fieldset class="tkr-settings-list" key="drawVectorsFlags" id={fieldId("drawVectorsFlags-list")} aria-describedby={info.describedBy}>
         <legend>{MAIN_SETTINGS.drawVectorsFlags.label}</legend>
         {DEBUG_DRAWING_BITS.map(({ bit, label }) => (
           <div class="tkr-settings-field" key={bit}>
@@ -584,7 +643,8 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
   const keysOf = (category: SettingsCategory): MainSettingKey[] => MAIN_SETTING_KEYS.filter((key) => MAIN_SETTINGS[key].category === category);
 
   return (
-    <div
+    <CommandScope
+      commands={discardCommands}
       class="tkr-settings-form"
       role="group"
       aria-label="All game settings"
@@ -645,11 +705,12 @@ export function GameSettingsForm({ doc, snapshot, pendingEdits, ids, readOnly, o
       </div>
       </CommandScope>
       {refusal === null ? null : (
-        <p key={refusal.key} class="tkr-settings-error" role="alert">
-          The change was not saved: {refusal.message}{" "}
+        <p class="tkr-settings-error">
+          {/* Only the words are made anew, to be announced again: a new button would lose a click already begun. */}
+          <span key={refusal.key} role="alert">The change was not saved: {refusal.message}</span>{" "}
           <DiscardText disabled={readOnly} discard={() => discard(refusal.fields)} />
         </p>
       )}
-    </div>
+    </CommandScope>
   );
 }

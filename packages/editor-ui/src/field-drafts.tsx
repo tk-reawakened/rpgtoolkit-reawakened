@@ -18,7 +18,7 @@ export interface FieldDraftRules<Values extends object> {
   readonly pendingEdits: PendingEdits;
   /** While true nothing is sent; drafts are kept. */
   readonly readOnly: boolean;
-  /** The drafts that differ from the document as it is now. */
+  /** The drafts that differ from the document as it is now, not as it was last drawn: a draft left out here is dropped. */
   changed(drafts: Partial<Values>): Partial<Values>;
   /** The part of `changed` the document can take now. What is left out stays in its field. */
   storable(changed: Partial<Values>): Partial<Values>;
@@ -46,8 +46,11 @@ export interface FieldDrafts<Values extends object> {
   stage<Key extends keyof Values>(field: Key, value: Values[Key]): void;
   /** The next staged value is a choice, whatever box has focus: a browser may leave focus in the box beside a clicked button. */
   choose(): void;
-  /** Drop these fields' drafts, so they show the document's values again. `then` runs once they do. */
-  discard(fields: readonly (keyof Values)[], then?: () => void): void;
+  /**
+   * Drop these fields' drafts, so they show the document's values again. `then` runs once they do. `keep` is what a
+   * field holding several values (a list) still has to say once its bad part is gone; it goes in at once.
+   */
+  discard(fields: readonly (keyof Values)[], then?: () => void, keep?: Partial<Values>): void;
   /** Put these on the element around the form's fields. */
   readonly events: {
     readonly onInputCapture: (event: Event) => void;
@@ -67,6 +70,8 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const sending = useRef(false);
   const again = useRef(false);
   const refusals = useRef(0);
+  /** The document's reason while a value it refused is still a draft: a save that stops on it says this. */
+  const refused = useRef<FieldDraftRefusal<Values> | null>(null);
   /** The box being typed in: the target of the last input event, until its change event. */
   const typingIn = useRef<EventTarget | null>(null);
   const afterDiscard = useRef<(() => void) | null>(null);
@@ -80,13 +85,23 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const holds = (): boolean => Object.keys(rulesNow.current.changed(latest.current)).length > 0;
   const refuse = (message: string, sent: Partial<Values>): void => {
     refusals.current += 1;
-    setRefusal({ message, fields: Object.keys(sent) as (keyof Values)[], key: refusals.current });
+    refused.current = { message, fields: Object.keys(sent) as (keyof Values)[], key: refusals.current };
+    setRefusal(refused.current);
+  };
+  const accept = (): void => {
+    refused.current = null;
+    setRefusal(null);
   };
 
   /** Send every draft the document can take as one edit. One send runs at a time; a change made meanwhile follows it. */
   const commit = (): void => {
     if (rulesNow.current.readOnly) return;
     if (sending.current) { again.current = true; return; }
+    // Text put back to the document's value is no longer a draft. Kept, it would hide the document's next change, such
+    // as an undo, and a later save would write it.
+    const differs = rulesNow.current.changed(latest.current);
+    if (Object.keys(latest.current).some((field) => !(field in differs))) publish(keep((field) => field in differs));
+    if (refused.current !== null && !refused.current.fields.some((field) => field in latest.current)) accept();
     const sent = rulesNow.current.storable(rulesNow.current.changed(latest.current));
     if (Object.keys(sent).length === 0) return;
     const finish = submitted.current.begin();
@@ -95,7 +110,7 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
       .then(() => rulesNow.current.send(sent))
       .then((problem) => {
         if (problem !== null) { refuse(problem, sent); return; }
-        setRefusal(null);
+        accept();
         // Drop only what went in unchanged: a field typed in again while this ran keeps its newer draft.
         publish(keep((field, value) => !(field in sent) || sent[field] !== value));
       })
@@ -112,9 +127,10 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     busy: () => submitted.current.busy(),
     holdsDraft: holds,
     // Asked once `idle` has sent everything the document can take, so what is left is what it cannot.
-    refusal: (reason) => (reason === "explicit" || reason === "guard" || reason === "package-preflight") && holds()
-      ? rulesNow.current.refusals[reason]
-      : null,
+    refusal: (reason) => {
+      if ((reason !== "explicit" && reason !== "guard" && reason !== "package-preflight") || !holds()) return null;
+      return reason !== "package-preflight" && refused.current !== null ? refused.current.message : rulesNow.current.refusals[reason];
+    },
     idle: async (reason) => {
       // Ctrl+S keeps focus in the box, so text still being typed goes in before a save, autosave, save guard or package
       // check reads the document. A query or a revert sends nothing.
@@ -122,7 +138,7 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
       await submitted.current.idle(reason);
       if (reason !== "revert") return;
       publish({});
-      setRefusal(null);
+      accept();
       rulesNow.current.reverted?.();
     },
   }), [pendingEdits]);
@@ -145,11 +161,11 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     refusal,
     stage: (field, value) => publish({ ...latest.current, [field]: value }),
     choose: () => { typingIn.current = null; },
-    discard: (fields, then) => {
+    discard: (fields, then, kept = {}) => {
       typingIn.current = null;
       afterDiscard.current = then ?? null;
-      setRefusal(null);
-      publish(keep((field) => !fields.includes(field)));
+      accept();
+      publish({ ...keep((field) => !fields.includes(field)), ...kept });
     },
     events: {
       // Capture phase: a browser runs the re-render, and with it the check above, between the field's own listener and a
@@ -160,10 +176,17 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   };
 }
 
-const DISCARD_TEXT = defineCommands<{ readonly disabled: boolean; discard(): void }>([
+export interface DiscardTextContext {
+  /** True, or why nothing can be discarded now. */
+  readonly enabled: true | string;
+  discard(): void;
+}
+
+/** A form puts this in its own command scope too, so the palette offers it for the field that needs it (ADR 0038). */
+export const DISCARD_TEXT_COMMANDS = defineCommands<DiscardTextContext>([
   { id: "form.discardText", label: "Discard unapplied text", category: "Edit",
     description: "Put back the value the document holds in a field whose text it cannot store. The document is not changed, so there is nothing to undo.",
-    enabled: (context) => !context.disabled || "Editing unavailable", run: (context) => context.discard() },
+    enabled: (context) => context.enabled, run: (context) => context.discard() },
 ]);
 
 /**
@@ -176,6 +199,6 @@ export function DiscardText({ disabled = false, describedBy, discard }: {
   readonly describedBy?: string | undefined;
   readonly discard: () => void;
 }): JSX.Element {
-  const commands = useEditorCommands(DISCARD_TEXT, { disabled, discard });
+  const commands = useEditorCommands(DISCARD_TEXT_COMMANDS, { enabled: !disabled || "Editing unavailable", discard });
   return <CommandProvider commands={commands}><CommandButton command="form.discardText" class="tkr-discard-text" aria-describedby={describedBy}>Discard unapplied text</CommandButton></CommandProvider>;
 }

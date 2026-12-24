@@ -30,7 +30,9 @@ test("typed text goes in when its field is left, and text the file cannot store 
 
   // Ctrl+S keeps the keyboard in the box: what is typed so far is saved.
   await title.fill("Drafts typed");
+  await expect(save).toBeEnabled();
   await page.keyboard.press("ControlOrMeta+s");
+  await expect(save, "the save took the typed text, so there is nothing left to write").toBeDisabled();
   await expect(unsaved).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await expect(title).toBeFocused();
