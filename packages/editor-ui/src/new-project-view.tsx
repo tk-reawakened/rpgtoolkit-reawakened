@@ -8,7 +8,7 @@ import {
   type NewProjectSettings,
   type StarterDefinition,
 } from "@tk-reawakened/editor-model";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 
 interface NewProjectCommandContext {
@@ -69,7 +69,10 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
   const busy = progress !== null;
   const [failure, setFailure] = useState<{ readonly message: string; readonly details: readonly string[] } | null>(null);
   const first = useRef<HTMLInputElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  const progressBox = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    (busy ? progressBox.current : first.current)?.focus();
+  }, [busy]);
 
   const settings: NewProjectSettings = { gameName: name, mainFile, starters: chosen };
   const problems = validateNewProject(settings, starters);
@@ -133,7 +136,7 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         <input id={`${ids}-main`} disabled={busy} type="text" value={mainFile} aria-invalid={shown("mainFile") === undefined ? undefined : true} aria-describedby={described("main", "mainFile")} onInput={(event) => { setMainTyped(true); setMainFile(event.currentTarget.value); }} />
         {error("main", "mainFile")}
       </div>
-      <fieldset class="tkr-new-project-starters" disabled={busy}>
+      <fieldset class="tkr-new-project-starters" disabled={busy} inert={busy}>
         <legend>Starter contents</legend>
         <p class="tkr-new-project-note" role="status">{chosen.length === 0 ? "Blank project" : `${chosen.length} selected`}</p>
         {starters.map((item) => {
@@ -180,12 +183,10 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         </div>
       )}
       <div class="tkr-new-project-actions">
-        <div class="tkr-new-project-progress">
-          <span role="status" id={`${ids}-progress`}>{progress?.label}</span>
-          {progress !== null && <>
-            {progress.total !== undefined && <span>{progress.completed} of {progress.total}</span>}
-            <progress aria-labelledby={`${ids}-progress`} max={progress.total} value={progress.completed} />
-          </>}
+        <div class="tkr-new-project-progress" role="status" aria-atomic="true" ref={progressBox} tabIndex={busy ? 0 : -1}>
+          <span id={`${ids}-progress`}>{progress?.label}</span>
+          {progress?.total !== undefined && <span>{progress.completed} of {progress.total}</span>}
+          {progress !== null && <progress key={progress.label} aria-labelledby={`${ids}-progress`} max={progress.total} value={progress.completed} />}
         </div>
         <button type="submit" class="tkr-new-project-create" disabled={busy || choosing}>Create project</button>
         <CommandButton command="newProject.cancel" class="tkr-new-project-cancel">Cancel</CommandButton>

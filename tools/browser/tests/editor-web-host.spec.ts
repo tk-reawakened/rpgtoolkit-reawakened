@@ -1785,6 +1785,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await expect(wizard.getByRole("alert")).toContainText("Font is a file");
   await expect(wizard.getByRole("progressbar")).toHaveCount(0);
   await expect(submit).toBeEnabled();
+  await expect(wizard.getByLabel("Game name")).toBeFocused();
   await page.evaluate(() => (window as ProofWindow).__tkrDeleteTestFile!("Font"));
   // Delay real writes at the storage boundary; no timer or fabricated UI state.
   await page.evaluate(() => {
@@ -1809,14 +1810,22 @@ test("browser workbench creates a new project in the chosen folder, copies only 
       return writable.call(this, options);
     };
   });
-  await submit.click();
+  await wizard.getByLabel("Game name").press("Enter");
   const folders = wizard.getByRole("progressbar", { name: "Creating project folders…" });
   await expect(folders).toBeInViewport();
   await expect(folders).toHaveJSProperty("max", 15);
+  const status = wizard.getByRole("status").filter({ hasText: "Creating project folders…" });
+  await expect(status).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(status).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(status).toBeFocused();
   await expect(submit).toBeDisabled();
   await expect(wizard.getByRole("button", { name: "Cancel" })).toBeDisabled();
   await expect(wizard.getByLabel("Game name")).toBeDisabled();
   await page.waitForFunction(() => (window as ProofWindow).__tkrResumeCreation !== undefined);
+  await expect(folders).toHaveJSProperty("value", 1);
+  await expect(status).toContainText("1 of 15");
   await page.evaluate(() => (window as ProofWindow).__tkrResumeCreation!());
   const importing = wizard.getByRole("progressbar", { name: "Importing starter content…" });
   await expect(importing).toBeInViewport();
