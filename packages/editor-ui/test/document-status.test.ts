@@ -178,10 +178,10 @@ test("a tile's destination and a brush name what to do first (#5306)", async () 
 
 test("Set as Initial Board blames the game only when there is none (#5306)", async () => {
   const { setInitialReason } = await import("../dist/board-properties-view.js");
-  const base = { disabled: false, saving: false, hasGame: true, open: true };
+  const base = { disabled: false, hasGame: true, open: true };
   equal(setInitialReason(base), true);
-  deepEqual([{ hasGame: false }, { disabled: true }, { saving: true }, { open: false }].map((change) => short(setInitialReason({ ...base, ...change }))),
-    ["No editable game", "Board not editable", "Save in progress", "Open settings first"]);
+  deepEqual([{ hasGame: false }, { disabled: true }, { open: false }].map((change) => short(setInitialReason({ ...base, ...change }))),
+    ["No editable game", "Board not editable", "Open settings first"]);
 });
 
 test("Reveal Selected Layer tells a missing selection from the current layer (#5306)", async () => {

@@ -1,4 +1,4 @@
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import {
@@ -9,6 +9,7 @@ import {
   createDocumentIdentity,
   createPendingEdits,
   previewBoard,
+  tileBasePoint,
   type BoardDocument,
   type BoardDocumentSnapshot,
   type BoardSettingsAppearance,
@@ -33,12 +34,15 @@ before(async () => {
 });
 
 after(() => GlobalRegistrator.unregister());
+const cleanups: (() => void)[] = [];
+afterEach(() => { for (const clean of cleanups.splice(0)) clean(); });
 
 const VISITING = { canReturn: true, stack: [{ originPath: "Main/example.gam", targetPath: PATH, originViewKey: null }] };
 
 interface Setup {
   readonly doc: BoardDocument;
   readonly root: HTMLElement;
+  readonly pendingEdits: ReturnType<typeof createPendingEdits>;
   renderView(): void;
 }
 
@@ -86,21 +90,15 @@ async function setup(audition?: AuditionPanel, navigation?: BoardPropertiesNavig
       ...(navigation === undefined ? {} : { navigation }),
       onEdited: () => undefined,
       onChooseStart: () => undefined,
-      onSetStart: async (column, row, layer) => {
-        const snapshot = doc.getSnapshot();
-        const point = cellCentre(snapshot, column - 1, row - 1);
-        const result = await doc.apply({
-          type: "set-board-fields",
-          fields: { properties: { ...snapshot.properties, start: { ...point, layer } } },
-        });
-        return result.ok;
-      },
       pendingEdits,
       ...(onPreview === undefined ? {} : { onPreview }),
     }), root);
   };
+  // Every host redraws the inspector when the board changes.
+  const unsubscribe = doc.subscribe(renderView);
+  cleanups.push(() => { unsubscribe(); render(null, root); root.remove(); });
   await act(() => renderView());
-  return { doc, root, renderView };
+  return { doc, root, pendingEdits, renderView };
 }
 
 function input(root: HTMLElement, label: string): HTMLInputElement {
@@ -112,18 +110,36 @@ function input(root: HTMLElement, label: string): HTMLInputElement {
 async function editInput(root: HTMLElement, label: string, value: string): Promise<void> {
   await act(() => {
     const field = input(root, label);
+    field.focus();
     field.value = value;
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+/** Types into a field and leaves it, which puts the text on the board. */
+async function enter(root: HTMLElement, label: string, value: string): Promise<void> {
+  await act(async () => {
+    const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${label}"]`)!;
+    field.focus();
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    field.blur();
+    await settled();
+  });
+}
+/** One macrotask turn lets a commit's promise chain finish; no clock is read. */
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 async function click(root: HTMLElement, label: string): Promise<void> {
   await act(async () => {
     const button = [...root.querySelectorAll("button")].find((candidate) => candidate.textContent?.trim() === label);
     if (button === undefined) throw new Error(`missing button ${label}`);
     button.click();
-    for (let tick = 0; tick < 8; tick += 1) await Promise.resolve();
+    await settled();
   });
+  // `act` draws when it ends, and a chosen value is sent by that drawing: let the answer arrive and be drawn as well.
+  await act(async () => { await settled(); });
 }
 
 test("an inspector close cancels the initial-board confirmation and lets the user open it again", async () => {
@@ -150,60 +166,65 @@ async function toggle(root: HTMLElement, label: string): Promise<void> {
   });
 }
 
-test("an off-board numeric start explains its refusal and leaves the board unchanged", async () => {
+test("a board setting goes on the board when its field is left, each as one undo step, with no Apply (#5016)", async () => {
   const s = await setup();
-  const before = s.doc.getSnapshot().properties.start;
-  await editInput(s.root, "Start column", "5");
-  await click(s.root, "Apply player start");
-  equal(s.doc.getSnapshot().dirty, false, "a refused start does not create an edit");
-  deepEqual(s.doc.getSnapshot().properties.start, before, "an invalid start leaves the committed marker unchanged");
+  const start = s.doc.getSnapshot();
+  await editInput(s.root, "Background music", "theme.mid");
+  equal(s.doc.getSnapshot().revision, start.revision, "text being typed waits for its field to be left");
+  await enter(s.root, "Background music", "theme.mid");
+  await enter(s.root, "North link", "north.prg");
+  await enter(s.root, "Board threads", "idle.prg\n\nlast.prg");
+  await toggle(s.root, "Disable saving");
+  await act(async () => { await settled(); });
+  const board = s.doc.getSnapshot();
+  equal(board.edits.length, start.edits.length + 4);
+  equal(board.properties.backgroundMusic, "theme.mid");
+  equal(board.properties.disableSaving, 1);
+  equal(board.links.north, "north.prg");
+  deepEqual(board.threads, ["idle.prg", "", "last.prg"]);
+  deepEqual([board.constants, board.layerTitles, board.properties.start], [start.constants, start.layerTitles, start.properties.start], "nothing else changes");
+  equal([...s.root.querySelectorAll("button")].some((button) => /^(Apply|Discard)/.test(button.textContent ?? "")), false);
+  await act(() => { s.doc.undo(); s.doc.undo(); s.doc.undo(); s.renderView(); });
+  equal(input(s.root, "North link").value, start.links.north);
+  equal(input(s.root, "Background music").value, "theme.mid");
+});
+
+test("a start outside the board stays in its field, refuses the save and can be discarded (#5016)", async () => {
+  const s = await setup();
+  const before = s.doc.getSnapshot();
+  await enter(s.root, "Start column", "5");
+  equal(s.doc.getSnapshot().revision, before.revision, "a refused start does not create an edit");
   equal(s.root.querySelector('[role="alert"]')?.textContent, "Start column, row and layer must name a cell and layer on this board.");
+  const settledSave = await s.pendingEdits.settle("explicit");
+  ok(!settledSave.ok && settledSave.message.includes("cannot store"));
+  await enter(s.root, "Background music", "theme.mid");
+  equal(s.doc.getSnapshot().properties.backgroundMusic, "theme.mid", "the other settings still go in");
+  await click(s.root, "Discard unapplied text");
+  equal(input(s.root, "Start column").value, "3");
+  equal(document.activeElement?.getAttribute("aria-label"), "Start column", "the keyboard goes back to the field");
+  deepEqual(await s.pendingEdits.settle("explicit"), { ok: true });
 });
 
-test("undoing a numeric start cannot be undone again by applying an unrelated property", async () => {
+test("a typed start goes in as the cell's own point, and stays undone when another setting changes (#5016)", async () => {
   const s = await setup();
-  const originalStart = s.doc.getSnapshot().properties.start;
-  await editInput(s.root, "Start column", "3");
-  await editInput(s.root, "Start row", "2");
-  await click(s.root, "Apply player start");
-  deepEqual(s.doc.getSnapshot().properties.start, { ...cellCentre(s.doc.getSnapshot(), 2, 1), layer: 1 }, "a valid numeric start is committed to the real board model");
-  ok(s.doc.undo().ok, "the start edit is available to undo");
+  const original = s.doc.getSnapshot().properties.start;
+  await enter(s.root, "Start column", "2");
+  await enter(s.root, "Start row", "2");
+  deepEqual(s.doc.getSnapshot().properties.start, { ...tileBasePoint(s.doc.getSnapshot(), { x: 1, y: 1 }), layer: 1 });
+  ok(s.doc.undo().ok);
+  ok(s.doc.undo().ok);
   await act(() => s.renderView());
-  deepEqual(s.doc.getSnapshot().properties.start, originalStart, "undo restores the previous committed start");
-  await editInput(s.root, "Background music", "theme.mid");
-  await click(s.root, "Apply");
-  deepEqual(s.doc.getSnapshot().properties.start, originalStart, "applying another property does not resurrect the undone start");
-  equal(s.doc.getSnapshot().properties.backgroundMusic, "theme.mid", "the unrelated property still applies");
+  await enter(s.root, "Background music", "theme.mid");
+  deepEqual(s.doc.getSnapshot().properties.start, original);
+  equal(s.doc.getSnapshot().properties.backgroundMusic, "theme.mid");
 });
 
-test("an acknowledged numeric start preserves an unrelated staged property draft", async () => {
-  const s = await setup();
-  const originalThreads = s.doc.getSnapshot().threads;
-  const originalLayerTitles = s.doc.getSnapshot().layerTitles;
-  await editInput(s.root, "Background music", "theme.mid");
-  await editInput(s.root, "Start column", "4");
-  await editInput(s.root, "Start row", "3");
-  await click(s.root, "Apply player start");
-  const expectedStart = { ...cellCentre(s.doc.getSnapshot(), 3, 2), layer: 1 };
-  deepEqual(s.doc.getSnapshot().properties.start, expectedStart, "the valid numeric start is committed");
-  equal(input(s.root, "Background music").value, "theme.mid", "the unrelated staged text remains visible after start acknowledgement");
-  await click(s.root, "Apply");
-  equal(s.doc.getSnapshot().properties.backgroundMusic, "theme.mid", "the preserved draft can subsequently be applied");
-  deepEqual(s.doc.getSnapshot().properties.start, expectedStart, "applying the staged property keeps the acknowledged start");
-  deepEqual(s.doc.getSnapshot().threads, originalThreads, "applying unchanged multiline threads preserves the model list");
-  deepEqual(s.doc.getSnapshot().layerTitles, originalLayerTitles, "applying unchanged multiline layer titles preserves the model list");
-});
-
-test("typing a board link immediately after a start update preserves the new draft", async () => {
+test("typing a board link immediately after a start update keeps both", async () => {
   const s = await setup();
   const snapshot = s.doc.getSnapshot();
   const start = { ...cellCentre(snapshot, 1, 1), layer: 1 };
   await act(async () => {
-    const applied = await s.doc.apply({
-      type: "set-board-fields",
-      fields: { properties: { ...snapshot.properties, start } },
-    });
-    ok(applied.ok);
+    ok((await s.doc.apply({ type: "set-board-fields", fields: { properties: { ...snapshot.properties, start } } })).ok);
     s.renderView();
     // Type before the passive effects from the newly rendered document snapshot flush.
     const north = input(s.root, "North link");
@@ -211,7 +232,7 @@ test("typing a board link immediately after a start update preserves the new dra
     north.dispatchEvent(new Event("input", { bubbles: true }));
   });
   equal(input(s.root, "North link").value, "north.prg");
-  await click(s.root, "Apply");
+  await enter(s.root, "North link", "north.prg");
   equal(s.doc.getSnapshot().links.north, "north.prg");
   deepEqual(s.doc.getSnapshot().properties.start, start);
 });
@@ -300,7 +321,7 @@ test("Return says why it was refused and can be pressed again (#5354)", async ()
   ok(!s.root.textContent?.includes("could not be returned to"), "the old refusal is gone");
 });
 
-test("board settings are grouped by task, the canvas stays beside the shelf, and a draft previews before Apply", async () => {
+test("board settings are grouped by task, the canvas stays beside the shelf, and typed values preview before they go in", async () => {
   const previews: (BoardSettingsAppearance | null)[] = [];
   const canvas = document.createElement("canvas");
   canvas.className = "tkr-board-canvas";
@@ -318,19 +339,22 @@ test("board settings are grouped by task, the canvas stays beside the shelf, and
   equal(preview.ambient.r, 40, "the edited ambient previews on the canvas");
   ok(canvas.isConnected, "editing a setting does not remove the canvas");
 
-  await click(s.root, "Discard properties draft");
-  equal(previews.at(-1), null, "discarding the draft restores the stored appearance");
+  await enter(s.root, "Ambient RGB Red", "999");
+  equal(previews.at(-1), null, "a value the board cannot store is not previewed");
+  await enter(s.root, "Ambient RGB Blue", "12");
+  await click(s.root, "Discard unapplied text");
+  deepEqual(s.doc.getSnapshot().properties.ambient, { r: 0, g: 0, b: 12 }, "only the wrong channel goes back");
+  equal(previews.at(-1), null);
+  equal(input(s.root, "Ambient RGB Red").value, "0");
 });
 
-test("choosing a picture stores it on Apply, and another project file is refused without changing the board", async () => {
+test("choosing a picture stores it at once, and another project file is refused without changing the board", async () => {
   const s = await setup(undefined, { pickAsset: async () => ({ chosen: true, reference: "backdrop.png" }), imageExists: async () => true });
   await click(s.root, "Choose image");
   equal(input(s.root, "Background image").value, "backdrop.png");
-  await click(s.root, "Apply");
   equal(s.doc.getSnapshot().properties.backgroundImage, "backdrop.png");
 
-  await editInput(s.root, "Background image", "Backdrop.PRG");
-  await click(s.root, "Apply");
+  await enter(s.root, "Background image", "Backdrop.PRG");
   equal(s.doc.getSnapshot().properties.backgroundImage, "backdrop.png", "a refused image kind changes nothing");
   ok(s.root.querySelector('[role="alert"]')?.textContent?.includes(".png"));
   equal(input(s.root, "Background image").getAttribute("aria-invalid"), "true");
@@ -338,19 +362,20 @@ test("choosing a picture stores it on Apply, and another project file is refused
 
 test("a picture the project does not hold is refused and the board keeps its stored image", async () => {
   const s = await setup(undefined, { pickAsset: async () => ({ chosen: true, reference: "gone.png" }), imageExists: async () => false });
-  await click(s.root, "Choose image");
   const before = s.doc.getSnapshot().revision;
-  await click(s.root, "Apply");
+  await click(s.root, "Choose image");
   equal(s.doc.getSnapshot().revision, before, "a missing picture does not create an edit");
   equal(s.doc.getSnapshot().properties.backgroundImage, "");
   ok(s.root.querySelector('[role="alert"]')?.textContent?.includes("not in this project's Bitmap folder"));
+  await enter(s.root, "Enter program", "intro.prg");
+  equal(s.doc.getSnapshot().properties.enterPrg, "intro.prg", "the missing picture does not hold back another setting");
+  equal(input(s.root, "Background image").value, "gone.png");
 });
 
 test("an ambient channel outside −255..255 is refused before any edit is made", async () => {
   const s = await setup();
-  await editInput(s.root, "Ambient RGB Red", "256");
   const before = s.doc.getSnapshot().revision;
-  await click(s.root, "Apply");
+  await enter(s.root, "Ambient RGB Red", "256");
   equal(s.doc.getSnapshot().revision, before);
   ok(s.root.querySelector('[role="alert"]')?.textContent?.includes("−255 to 255"));
   equal(input(s.root, "Ambient RGB Red").getAttribute("aria-invalid"), "true");
@@ -362,4 +387,32 @@ test("a pre-vector board explains the upgrade instead of offering settings", asy
   const fieldsets = [...s.root.querySelectorAll(".tkr-board-properties > fieldset")];
   ok(fieldsets.length > 0);
   ok(fieldsets.every((fieldset) => fieldset.hasAttribute("disabled")), "no settings control is editable before the upgrade");
+});
+
+test("an unusual stored value nobody changed raises no complaint and holds nothing back (#5016)", async () => {
+  const s = await setup();
+  const { properties } = s.doc.getSnapshot();
+  ok((await s.doc.apply({ type: "set-board-fields", fields: { properties: { ...properties, backgroundDrawType: 7 } } })).ok);
+  await act(async () => { await settled(); });
+  await enter(s.root, "Background music", "theme.mid");
+  equal(s.root.querySelector('[role="alert"]')?.textContent, undefined);
+  deepEqual([s.doc.getSnapshot().properties.backgroundMusic, s.doc.getSnapshot().properties.backgroundDrawType], ["theme.mid", 7]);
+});
+
+test("correcting a wrong start column keeps a layer the board was given meanwhile (#5016)", async () => {
+  const s = await setup();
+  await enter(s.root, "Start column", "99");
+  const { properties } = s.doc.getSnapshot();
+  await act(async () => { await s.doc.apply({ type: "set-board-fields", fields: { properties: { ...properties, start: { ...properties.start, layer: 2 } } } }); await settled(); });
+  await enter(s.root, "Start column", "2");
+  equal(s.doc.getSnapshot().properties.start.layer, 2);
+});
+
+test("a start that is off the board shows no cell, and 1, 1 can be typed for it (#5016)", async () => {
+  const s = await setup();
+  const { properties } = s.doc.getSnapshot();
+  await act(async () => { await s.doc.apply({ type: "set-board-fields", fields: { properties: { ...properties, start: { x: 9999, y: 9999, layer: 0 } } } }); await settled(); });
+  deepEqual(["Start column", "Start row", "Start layer"].map((label) => input(s.root, label).value), ["", "", "0"]);
+  for (const label of ["Start column", "Start row", "Start layer"]) await enter(s.root, label, "1");
+  deepEqual(s.doc.getSnapshot().properties.start, { ...tileBasePoint(s.doc.getSnapshot(), { x: 0, y: 0 }), layer: 1 });
 });

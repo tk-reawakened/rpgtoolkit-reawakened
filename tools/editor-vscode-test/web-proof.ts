@@ -3282,7 +3282,7 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
     await splitProperties.locator("summary").first().click();
   }
   await splitProperties.getByLabel("Background music", { exact: true }).fill("split-proof.mid");
-  await splitProperties.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("tab", { selected: true }).filter({ hasText: PROPERTIES_BOARD.split("/").at(-1)! }).first()).toBeVisible();
   await runCommand(page, expect, "File: Save");
   await expect.poll(async () => {
@@ -3330,7 +3330,7 @@ export async function runVscodeBoardPropertiesProof(page: Page, expect: Expect, 
   const neighborBytes = await readBacking(PROPERTIES_NEIGHBOR);
   await expect(neighborProperties.getByLabel("Background music", { exact: true })).toHaveValue("");
   await neighborProperties.getByLabel("Background music", { exact: true }).fill("neighbor-only.mid");
-  await neighborProperties.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.keyboard.press("Tab");
   await expect(neighborTab).toBeVisible();
   await runCommand(page, expect, "File: Save");
   await expect.poll(async () => {

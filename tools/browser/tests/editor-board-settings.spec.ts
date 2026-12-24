@@ -96,7 +96,7 @@ test("board settings preview and persist a background image and atmosphere on th
   await shelf.locator("summary", { hasText: "Board settings" }).click();
   await expect(shelf.getByText("Appearance", { exact: true })).toBeVisible();
 
-  // The background colour previews on the canvas before Apply, and the canvas stays visible throughout.
+  // The background colour previews on the canvas while it is typed, and the canvas stays visible throughout.
   const before = await canvasHash(canvas);
   await shelf.getByLabel("Background colour Red", { exact: true }).fill("200");
   await expect.poll(() => hasColour(canvas, [200, 0, 0])).toBe(true);
@@ -110,13 +110,12 @@ test("board settings preview and persist a background image and atmosphere on th
   await shelf.getByLabel("Background image", { exact: true }).fill("backdrop.png");
   await shelf.getByLabel("Background image type", { exact: true }).selectOption("2");
   await shelf.getByLabel("Ambient RGB Red", { exact: true }).fill("40");
-  // The stretched image covers the background colour, so its absence is the draft's own composition being on the
-  // canvas. Waiting for it settles the picture Apply and Save then see, instead of guessing at a delay.
+  // The stretched image covers the background colour, so its absence is the typed values' own composition being on
+  // the canvas. Waiting for it settles the picture Save then sees, instead of guessing at a delay.
   await expect.poll(() => hasColour(canvas, [200, 0, 0])).toBe(false);
   await expect.poll(() => canvasHash(canvas)).not.toBe(withColour);
   await expect(canvas).toBeVisible();
 
-  await shelf.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.locator(".tkr-board-state")).toHaveText("Unsaved changes");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");

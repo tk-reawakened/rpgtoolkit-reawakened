@@ -1865,7 +1865,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await properties.getByLabel("Start column", { exact: true }).fill("2");
   await properties.getByLabel("Start row", { exact: true }).fill("2");
   await properties.getByLabel("Start layer", { exact: true }).fill("1");
-  await properties.getByRole("button", { name: "Apply player start" }).click();
+  await page.keyboard.press("Tab");
   await expect(properties.getByRole("status").filter({ hasText: "Player start marker" })).toHaveText(/column 2, row 2, layer 1/);
   await properties.getByRole("button", { name: "Set as initial board" }).click();
   const shelf = page.locator(".tkr-board-inspector:visible");

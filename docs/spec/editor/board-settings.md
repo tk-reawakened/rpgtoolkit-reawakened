@@ -14,15 +14,16 @@ commands. It adds no format, runtime or storage behaviour.
 **Board settings** is a registered command (`board.showSettings`). It reveals the shelf and opens the settings group for
 the focused board. It is not a modal, a separate document, a tab or a page: the board canvas stays mounted, visible and
 at the same viewport, selection and tool. Selecting an object returns the shelf to that object's inspector without
-closing the board or discarding a settings draft.
+closing the board or dropping text a setting still holds.
 
-The board is the only document the shelf edits. A settings draft belongs to the board view that began it; a delayed
+The board is the only document the shelf edits. Text a setting still holds belongs to the board view it was typed in; a delayed
 picker result that arrives after its board closed or lost focus is refused with a sentence and changes nothing.
 
-A changed appearance field previews on the canvas **before** Apply. The preview is a picture of the same board with the
-draft's background image, image type, background colour, music and ambient values substituted, composed by the one board
+A changed appearance field previews on the canvas **while it is typed**, before it goes on the board. The preview is a
+picture of the same board with the typed background image, image type, background colour, music and ambient values
+substituted, leaving out a value the board cannot store, composed by the one board
 compositor (`docs/spec/formats/board.md#tile-shading`). It changes no document byte, creates no history entry,
-and is replaced by the stored values when the draft is applied or discarded. Every other setting previews nothing: it
+and is replaced by the stored values when the text goes on the board or is discarded. Every other setting previews nothing: it
 takes effect when the board next loads in the game.
 
 ## Groups
@@ -71,8 +72,10 @@ board view. The image's own editor edits the shared file; this page stores the r
 
 ## Values and refusals
 
-The settings are one atomic edit. Apply is refused, naming the field and changing nothing, when any of the following
-holds. The field is marked invalid while the refusal is shown.
+A setting goes on the board when its field is left (a choice at once), as one undo step. There is no Apply (story 35.4;
+[One rule for edits and saves](../../editor-features.md)). A value stays in its field, with the reason and **Discard
+unapplied text** beside it, and changes nothing when any of the following holds. The field is marked invalid, a save
+refuses while it stands, and the other settings still go in. A stored value nobody changed is never refused. Of a colour or the start, only the boxes typed in are held; the others follow the board. A start that is off the board shows an empty column and row.
 
 | Refusal | Rule |
 |---|---|
@@ -82,7 +85,8 @@ holds. The field is marked invalid while the refusal is shown.
 | Ambient out of range | An ambient channel is not a whole number from −255 to 255 (`docs/spec/formats/board.md#tile-shading`) |
 | Background colour out of range | A colour channel is not a whole number from 0 to 255 |
 | Not a whole number | A whole-number field (image type, battle skill, battle enable, saving flag) is not an integer |
-| Closed board | The board is read-only, has an unapplied draft elsewhere, or its view has closed |
+| Start outside the board | Start column, row and layer do not name a cell and layer of this board |
+| Closed board | The board is read-only, or its view has closed |
 
 Ambient is an additive whole-board tint, not a light and not painted shading. It is applied to every drawn tile pixel
 with the board's shading and the game's global ambient as the format states; the preview shows it on the board canvas.
@@ -113,8 +117,7 @@ Every action is a registered command (ADR 0038) and every button only dispatches
 | `board.settings.chooseBackground` | Opens the picture picker for this board's background image; cancel changes nothing |
 | `board.settings.createBackground` | Creates a bitmap through the host's New command and attaches that file |
 | `board.settings.openBackground` | Opens the stored background image in its own editor tab, returning to this board |
-| `board.settings.apply` | Applies the validated draft as one undoable edit; not saved until Save |
-| `board.settings.discard` | Restores the stored settings and drops the preview; changes nothing |
+| `board.settings.discard` | Puts back the board's values in every setting whose text is not on the board; changes nothing |
 
 The existing player-start, link, reference and initial-board commands are unchanged. Help text first says what the
 action does for someone writing a game, then states the units, ranges, storage and whether anything waits.

@@ -533,7 +533,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   };
   const inspector = useBoardWorkspace({
     port: workspace, editor, state, objectMode: objectMode.current, snapshot, colourPicking: colourPicker !== null,
-    getSnapshot: () => latest.current.doc.getSnapshot(), chooseStart, setStart: setPlayerStart, chooseColour,
+    getSnapshot: () => latest.current.doc.getSnapshot(), chooseStart, chooseColour,
     tileOffset: moveBy,
     setTileOffset: (columns, rows) => setMoveBy({ columns, rows }),
     moveTiles: (copy) => editor.moveSelectionBy(Number(latestMoveBy.current.columns), Number(latestMoveBy.current.rows), copy),
@@ -577,7 +577,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
   const readOnly = snapshot.readOnly !== null;
   const [shadeUi, setShadeUi] = useState<ShadeUi>(INITIAL_SHADE_UI);
   lightsOn.current = shadeUi.mode === "lighting";
-  /** The settings draft's appearance, previewed on this canvas until Apply or Discard; `null` shows the board as stored. */
+  /** The appearance being typed in Board settings, previewed on this canvas; `null` shows the board as stored. */
   const [settingsPreview, setSettingsPreview] = useState<BoardSettingsAppearance | null>(null);
   const [cutAsk, setCutAsk] = useState<{ readonly family: BoardObjectKind; readonly count: number; readonly answer: (confirmed: boolean) => void } | null>(null);
   const cutDialog = useRef<HTMLDialogElement>(null);
@@ -653,7 +653,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
     : state.mode !== "tiles" ? "Switch to Tiles mode"
     : !artwork.ok ? artwork.reason
     : /\.tan$/i.test(artwork.file) && browser.editsAnimatedTiles !== true ? "Animated tiles have no editor here" : null;
-  // A settings draft's appearance previews on this canvas; the board's own bytes and history are untouched.
+  // The appearance being typed previews on this canvas; the board's own bytes and history are untouched.
   const request = { ...editor.pictureRequest(), ...(settingsPreview === null ? {} : { settings: settingsPreview }), ...(shadeUi.showShading ? {} : { showShading: false }), ...(shadeUi.showLighting ? {} : { showLighting: false }) };
   const requestKey = JSON.stringify(request);
 
@@ -1523,7 +1523,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           {...(audition === undefined ? {} : { audition })}
           pendingEdits={pendingEdits}
           onChooseStart={() => chooseStart(doc.getSnapshot().revision)}
-          onSetStart={setPlayerStart}
           onPreview={previewSettings}
         />
         {state.mode === "tiles" && inspector.projection.tileSelection != null ? (

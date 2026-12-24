@@ -68,7 +68,6 @@ export function isInspectorAction(value: unknown): value is BoardInspectorAction
     case "return-to-draft": return selection(value.selection);
     case "select-points": return indices(value.indices);
     case "move": return integer(value.index);
-    case "set-start": return integer(value.column) && integer(value.row) && integer(value.layer);
     case "tile-offset": return offset(value.columns) && offset(value.rows);
     case "move-tiles": return typeof value.copy === "boolean";
     case "create": case "remove": case "pick-start": case "pick-transparent": case "erase-tiles": case "clear-tiles": return true;

@@ -529,11 +529,9 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await properties.getByLabel("Start column", { exact: true }).fill("2");
   await properties.getByLabel("Start row", { exact: true }).fill("2");
   await properties.getByLabel("Start layer", { exact: true }).fill("1");
-  await properties.getByRole("button", { name: "Apply player start", exact: true }).click();
   for (const direction of ["North", "South", "East", "West"]) {
     await properties.getByLabel(`${direction} link`, { exact: true }).fill("start.brd");
   }
-  await properties.getByRole("button", { name: "Apply", exact: true }).click();
   await saveActive(page, FIELD_BOARD);
   await closeSaved(page, FIELD_BOARD);
   await openFile(page, FIELD_BOARD);

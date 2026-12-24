@@ -13,10 +13,8 @@ export interface BoardSettingsActions {
   readonly backgroundCreator: true | string;
   /** Whether Open can show the stored background image; a sentence when it cannot. */
   readonly backgroundOpen: true | string;
-  apply(): void;
   discard(): void;
   pickStart(): void;
-  applyStart(): void;
   returnToOrigin(): void;
   confirmInitial(): void;
   cancelInitial(): void;
@@ -28,29 +26,25 @@ export interface BoardSettingsActions {
 }
 
 export const BOARD_SETTINGS_COMMANDS = defineCommands<BoardSettingsActions>([
-  { id: "board.settings.apply", label: "Apply Board Properties", description: "Applies the drafted properties to this board. The change belongs to one Undo and is not saved yet.",
-    category: "Edit", enabled: (board) => board.editable || "Board not editable", run: (board) => board.apply() },
-  { id: "board.settings.discard", label: "Discard Board Properties Draft", description: "Replaces the fields with this board’s current properties. It does not change the board or its history.",
-    category: "Edit", enabled: (board) => board.canDiscard || "No editable draft", run: (board) => board.discard() },
+  { id: "board.settings.discard", label: "Discard settings text", description: "Puts back the board's values in every board setting whose text is not on the board. The text never reached the board, so there is nothing to undo.",
+    category: "Edit", enabled: (board) => board.canDiscard || "No unapplied text", run: (board) => board.discard() },
   { id: "board.settings.pickStart", label: "Set Player Start on Canvas", description: "Lets you choose the spot where a new game begins. The next board-cell click sets the start for that board; Escape cancels.",
     category: "Edit", enabled: (board) => board.editable || "Board not editable", run: (board) => board.pickStart() },
-  { id: "board.settings.applyStart", label: "Apply Player Start", description: "Uses the entered column, row and layer for this board’s player start. Indices begin at one. Nothing is written until Save.",
-    category: "Edit", enabled: (board) => board.editable || "Board not editable", run: (board) => board.applyStart() },
   { id: "board.settings.confirmInitial", label: "Confirm Initial Board", description: "Changes the owning game’s startup board to this board. Save that game file separately.",
     category: "Edit", enabled: (board) => board.confirming ? board.canSetInitial : "There is no initial board confirmation", run: (board) => board.setInitial() },
   { id: "board.settings.cancelInitial", label: "Cancel Initial Board Change", description: "Closes the confirmation. The game’s initial board is not changed.",
     category: "Edit", enabled: (board) => board.confirming || "There is no initial board confirmation", run: (board) => board.cancelInitial() },
-  { id: "board.settings.return", label: "Return to Origin Board", description: "Returns to the board that opened a linked asset. It does not apply the properties draft.",
+  { id: "board.settings.return", label: "Return to Origin Board", description: "Returns to the board that opened a linked asset.",
     category: "Go", enabled: (board) => board.canReturn, run: (board) => board.returnToOrigin() },
   { id: "board.settings.setInitial", label: "Set as Initial Board", description: "Asks before changing the owning game’s initial board. The main game file is edited separately and must be saved separately.",
     category: "Edit", enabled: (board) => board.canSetInitial, run: (board) => board.confirmInitial() },
   { id: "board.settings.openReference", label: "Open Board Reference", description: "Opens the board link or thread program you last focused in its own editor tab, returning to this board. A cancelled visit changes nothing.",
     category: "Edit", enabled: (board) => board.openReferenceEnabled, run: (board) => board.openReference() },
-  { id: "board.settings.chooseBackground", label: "Choose Background Image", description: "Pick the picture drawn behind this board's tiles. Choosing changes the settings draft only; the board's picture and file change when you apply, and cancelling changes nothing.",
+  { id: "board.settings.chooseBackground", label: "Choose Background Image", description: "Pick the picture drawn behind this board's tiles. Choosing puts it on the board as one undoable edit; the file changes when you save, and cancelling changes nothing.",
     category: "Edit", enabled: (board) => board.backgroundPicker, run: (board) => board.chooseBackground() },
-  { id: "board.settings.createBackground", label: "New Background Image", description: "Make a new bitmap through this host's New command and use it as this board's background picture. A cancelled or failed creation attaches nothing; the settings change when you apply.",
+  { id: "board.settings.createBackground", label: "New Background Image", description: "Make a new bitmap through this host's New command and use it as this board's background picture. Attaching it is one undoable edit; a cancelled or failed creation attaches nothing.",
     category: "Edit", enabled: (board) => board.backgroundCreator, run: (board) => board.createBackground() },
-  { id: "board.settings.openBackground", label: "Open Background Image", description: "Open the stored background picture in its own editor tab and return to this board. It does not apply the settings draft or change the board.",
+  { id: "board.settings.openBackground", label: "Open Background Image", description: "Open the stored background picture in its own editor tab and return to this board. It does not change the board.",
     category: "Edit", enabled: (board) => board.backgroundOpen, run: (board) => board.openBackground() },
 ]);
 

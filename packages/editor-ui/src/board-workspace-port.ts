@@ -37,7 +37,6 @@ export type BoardInspectorAction =
   | { readonly type: "remove" }
   | { readonly type: "move"; readonly index: number }
   | { readonly type: "pick-start" }
-  | { readonly type: "set-start"; readonly column: number; readonly row: number; readonly layer: number }
   | { readonly type: "pick-transparent" }
   | { readonly type: "tile-offset"; readonly columns: string; readonly rows: string }
   | { readonly type: "move-tiles"; readonly copy: boolean }

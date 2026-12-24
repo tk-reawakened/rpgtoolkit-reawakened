@@ -109,10 +109,7 @@ export async function runBoardPropertiesProof(host: BoardPropertiesProofHost, ex
   await properties().getByLabel("Layer titles", { exact: true }).fill("unused zero\nGround edited\nCanopy");
   await properties().getByRole("checkbox", { name: "Random battles enabled", exact: true }).check();
   await properties().getByRole("checkbox", { name: "Disable saving", exact: true }).check();
-  // Apply via keyboard, then save immediately: bridge acknowledgements must precede persistence.
-  const apply = properties().getByRole("button", { name: "Apply", exact: true });
-  await apply.focus();
-  await apply.press("Enter");
+  // Save at once after the last choice: bridge acknowledgements must precede persistence.
   await host.save(editor);
   await expect.poll(async () => (await decode()).links).toEqual({ north: "properties-neighbor.brd", south: "properties-link.prg", east: "properties-neighbor.brd", west: "properties-link.prg" });
   const saved = await decode();
@@ -164,9 +161,6 @@ export async function runBoardPropertiesProof(host: BoardPropertiesProofHost, ex
   await properties().getByLabel("Start column", { exact: true }).fill("4");
   await properties().getByLabel("Start row", { exact: true }).fill("5");
   await properties().getByLabel("Start layer", { exact: true }).fill("2");
-  const start = properties().getByRole("button", { name: "Apply player start", exact: true });
-  await start.focus();
-  await start.press("Enter");
   await host.save(editor);
   await expect.poll(async () => (await decode()).properties.start).toEqual({ x: 112, y: 159, layer: 2 });
   editor = await host.reopenBoard(PROPERTIES_BOARD);

@@ -8,7 +8,7 @@ import { extensionOf } from "./kinds.ts";
  * plain properties only: no host, I/O or DOM, so every host reaches the same verdict.
  */
 
-/** The stored appearance fields a settings draft previews on the board canvas. */
+/** The stored appearance fields that preview while they are typed on the board canvas. */
 export type BoardSettingsAppearance = Pick<BoardProperties, "backgroundImage" | "backgroundDrawType" | "backgroundColour" | "backgroundMusic" | "ambient">;
 
 /** The previewable part of a board's properties, for both the draft and the stored values it is compared with. */
