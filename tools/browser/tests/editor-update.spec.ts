@@ -23,7 +23,7 @@ test("a tagged minor serves the saved project in its own player and restores by 
   const archive = join(temp, "private");
   const out = join(temp, "restored");
   try {
-    const cli = "tools/canary/staging.mjs";
+    const cli = "tools/browser/staging.mjs";
     const digest = execFileSync(process.execPath, [cli, "publish", archive, "v1.2.3"], { encoding: "utf8" }).trim();
     const server = spawn(process.execPath, [cli, "serve", archive, "v1.2.3"], { stdio: ["ignore", "pipe", "inherit"] });
     const closed = once(server, "close");

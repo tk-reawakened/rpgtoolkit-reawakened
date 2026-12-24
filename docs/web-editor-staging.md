@@ -9,9 +9,9 @@ Use a clean, trusted checkout with the locked dependencies installed. On a POSIX
 ```sh
 pnpm build && pnpm browser:build --staging
 archive="$HOME/.tkr-editor-archive"
-node tools/canary/staging.mjs publish "$archive" v1.2.3
+node tools/browser/staging.mjs publish "$archive" v1.2.3
 # Keep the printed SHA-256 digest with the release evidence.
-node tools/canary/staging.mjs serve "$archive" v1.2.3
+node tools/browser/staging.mjs serve "$archive" v1.2.3
 ```
 
 The staging build puts a separate copy of the two shells and their inventory in `dist/web-release/`. Open the printed minor link. Create a disposable project with a start board, character and start-up program, edit and save its title, reopen it, then choose **Run**. Press Enter at the welcome message to reach the board. Check `/release.json` on the same origin. It names the staging tag, exact version, minor link, availability, artifact digest, matching player entry and script digest, and the build’s fixture Help snapshot and link. Follow that link; it is not the live documentation site. Stop the server before changing the origin’s assignment.
@@ -19,7 +19,7 @@ The staging build puts a separate copy of the two shells and their inventory in 
 To recover the exact asset tree without rebuilding, supply the recorded digest and a new destination outside the archive:
 
 ```sh
-node tools/canary/staging.mjs restore "$archive" "$digest" ./restored-editor
+node tools/browser/staging.mjs restore "$archive" "$digest" ./restored-editor
 ```
 
 ## What promotion guarantees
