@@ -6,9 +6,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
+  ANIMATION_MAGIC,
   assetKey,
   type GameState,
   createAssetIndex,
+  createEmptyCharacter,
   createEmptyItem,
   IR_VERSION,
   restoreGameState,
@@ -16,6 +18,8 @@ import {
   snapshot,
   spriteDraws,
   STOCK_RPG_PLUGIN,
+  writeAnimation,
+  writeCharacter,
   writeItem,
   type PackageCatalogueEntry,
 } from "../src/index.ts";
@@ -209,15 +213,51 @@ test("AddPlayer joins the roster without placing a reserve, including on board r
   deepEqual(arrival, [[144, 159, 1]]);
 
   startThread(state.vm, {
-    ref: { kind: "inline", text: 'multirun()\npush("E")\nactiveplayer("Ally 1")\nmultirun()\nselectedAlly = 1\n', ir: IR_VERSION },
+    ref: { kind: "inline", text: 'playerdirection(1, "N")\nplayerspeed(1, 1)\nmultirun()\npush("E")\nactiveplayer("Ally 1")\nmultirun()\nselectedAlly = 1\n', ir: IR_VERSION },
     kind: "blocking",
     owner: "script",
   });
   session.pump((current) => current.vm.globals.selectedally === 1);
   equal(state.party.selected, ally);
   equal(state.sprites.selectedPlayer, `player:${ally}`);
+  const selected = state.sprites.players.find((value) => value.id === state.sprites.selectedPlayer)!;
+  deepEqual([selected.facing, selected.speed], ["N", 1]);
   deepEqual(playerId(), [`player:${ally}`]);
   deepEqual(drawings().map(({ x, y, layer }) => [x, y, layer]), arrival, "the reserve takes over at the leader's current position");
+  deepEqual(session.diagnostics, []);
+});
+
+test("retiring a leader releases an unfinished stance and subsequent calls on that reserve", () => {
+  const base = authoredGame({ allies: 1, startup: "end()\n" });
+  const hero = writeCharacter({ ...createEmptyCharacter(), minor: 5, name: "Hero",
+    movementAnimations: Array(8).fill(""), battleStances: ["", "", "", "", "rest.anm", ""] });
+  const rest = writeAnimation({ magic: ANIMATION_MAGIC, major: 2, minor: 3, width: 1, height: 1,
+    frames: [{ image: "layout.png", transparent: { r: 255, g: 255, b: 255 }, sound: "" }],
+    delay: 1, residue: new Uint8Array() });
+  ok(hero.ok && rest.ok);
+  const animation = assetKey("misc/rest.anm");
+  const files = new Map(base.files).set(assetKey("chrs/hero.tem"), hero.value).set(animation, rest.value);
+  const game = { ...base, files, index: createAssetIndex([...base.index.paths, animation]) };
+  const session = bootHost({ game, catalogue, width: 320, height: 240, startup: 'addplayer("ally1.tem")\nrecruited = 1\n' });
+  const state = session.pump((current) => current.vm.globals.recruited === 1);
+  startThread(state.vm, {
+    ref: { kind: "inline", text: 'playerstance(0, "rest")\nresumed = 1\n', ir: IR_VERSION },
+    kind: "board", owner: "script",
+  });
+  session.advance(1);
+  equal(state.sprites.players[0]!.visual.stance, "rest");
+  equal(state.sprites.players[0]!.visual.stanceComplete, false);
+  equal(state.vm.globals.resumed, undefined);
+  startThread(state.vm, {
+    ref: { kind: "inline", text: 'activeplayer("Ally 1")\nplayerstance(0, "rest")\nhandedOff = 1\n', ir: IR_VERSION },
+    kind: "blocking", owner: "script",
+  });
+  session.advance(1);
+  equal(state.vm.globals.handedoff, 1, "a reserve does not start a new stance wait");
+  session.advance(2);
+  equal(state.vm.globals.resumed, 1, "the suspended board script can finish");
+  equal(state.sprites.players[0]!.visible, false);
+  equal(state.sprites.players[0]!.visual.stance, null);
   deepEqual(session.diagnostics, []);
 });
 

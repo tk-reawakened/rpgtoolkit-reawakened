@@ -191,8 +191,12 @@ function changeSelectedPlayer(section: SpritesSection, selected: SpriteActor | n
       return player.controlled ? player : { ...player, controlled: true };
     }
     if (player.id === previousId && (deploy || selected === null)) {
-      // A hidden actor is skipped by movement. Do not strand a pending multirun on its queue.
-      return { ...playerAtRest(player, player, player.layer), visible: false, controlled: false, state: "hidden" };
+      // Neither movement nor animation advances a hidden actor. Release waits on both.
+      const visual = player.visual.stance === null ? player.visual : {
+        ...player.visual, stance: null, stanceHeld: false, stanceComplete: false,
+        animation: null, file: null, frame: 0, frameTicks: 0,
+      };
+      return { ...playerAtRest(player, player, player.layer), visual, visible: false, controlled: false, state: "hidden" };
     }
     return player.controlled ? { ...player, controlled: false } : player;
   });

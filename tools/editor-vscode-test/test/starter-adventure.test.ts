@@ -265,6 +265,7 @@ function assertPipInPartyOnly(session: GameSession): void {
   const sprites = session.state().sprites;
   equal(findItem(session, "pip-npc.itm"), undefined, "Pip's NPC has left the trail");
   equal(pipPictures(session), 0, "the rendered board has no Pip picture");
+  ok(session.drawnPictures().some((key) => key.includes("/characters/hero/")), "Rowan is still drawn on the board");
   equal(session.state().party.members.length, 2);
   deepEqual(sprites.players.filter((sprite) => sprite.visible).map((sprite) => sprite.id),
     [sprites.selectedPlayer], "no second player at the board entrance");

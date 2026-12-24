@@ -344,11 +344,22 @@ export function unblockedEntry(
   const maxX = board.width - right;
   const maxY = board.height - bottom;
   if (minX > maxX || minY > maxY) return null;
-  const clear = (x: number, y: number): boolean =>
-    x >= minX && y >= minY && x <= maxX && y <= maxY && free(section, actor, board, fixed(x), fixed(y));
   const canWalk = (x: number, y: number, dx: number, dy: number): boolean => {
-    for (let distance = ADVANCE / FP; distance <= step; distance += ADVANCE / FP) {
-      if (!clear(x + dx * distance, y + dy * distance)) return false;
+    const endX = fixed(x + dx * step);
+    const endY = fixed(y + dy * step);
+    let walker = actor;
+    // Tile input preflights the destination on the current layer before every advance (R-63).
+    // Only a stair can change that result during this read-only probe.
+    if (!free(section, walker, board, endX, endY)) return false;
+    for (let distance = ADVANCE / FP; distance < step; distance += ADVANCE / FP) {
+      const nextX = fixed(x + dx * distance);
+      const nextY = fixed(y + dy * distance);
+      if (!free(section, walker, board, nextX, nextY)) return false;
+      const stair = stairAt(board, walker.layer, translateBase(walker, nextX, nextY));
+      if (stair !== undefined && stair.attributes !== walker.layer) {
+        walker = { ...walker, layer: stair.attributes };
+        if (!free(section, walker, board, endX, endY)) return false;
+      }
     }
     return true;
   };
@@ -377,7 +388,28 @@ export function unblockedEntry(
       for (let i = low; i <= high; i += 1) {
         const x = startX + dx * i;
         const y = startY + dy * i;
-        if (!clear(x, y)) continue;
+        const solid = boardHit(actor, board, fixed(x), fixed(y));
+        if (solid !== null && solid.closed === 0) continue;
+        const sprite = solid === null ? spriteHit(section, actor, fixed(x), fixed(y)) : null;
+        if (solid !== null || sprite !== null) {
+          // For a closed base, each separating-axis test is an interval in the side index.
+          // Their intersection is one interval too. Skip its entire blocked prefix, even
+          // on a huge solid board. Open polylines above have no such guarantee.
+          if (i === high) continue;
+          const obstacle = sprite !== null
+            ? translateBase(sprite, fixed(sprite.x), fixed(sprite.y)) : vectorPoints(solid!);
+          const overlaps = (index: number): boolean => polygonsOverlap(
+            translateBase(actor, fixed(startX + dx * index), fixed(startY + dy * index)), obstacle,
+          );
+          if (overlaps(high)) break;
+          let clear = high;
+          while (clear - i > 1) {
+            const mid = Math.floor((i + clear) / 2);
+            if (overlaps(mid)) i = mid;
+            else clear = mid;
+          }
+          continue;
+        }
         if (canWalk(x, y, 0, -1) || canWalk(x, y, 1, 0) || canWalk(x, y, 0, 1) || canWalk(x, y, -1, 0)) return { x, y };
         first ??= { x, y };
       }
@@ -485,18 +517,19 @@ function resolveCollision(section: SpritesSection, actor: SpriteActor, blocker: 
   replaceActor(section, { ...frozen, state: "frozen", frozenUntil: tick + FREEZE_TICKS, movement: { ...cloneMovement(frozen.movement), active: null, waitTicks: 0 } });
   event(tick, "sprite-collision", { actor: actor.id, winner: winner.id, loser: loser.id, blocker: blocker.id }, sink);
 }
+function stairAt(board: WorldBoard, layer: number, shape: readonly [number, number][]): WorldVector | undefined {
+  for (const vector of board.vectors ?? []) {
+    if (vector.layer === layer && vector.type === STAIRS && shapeHitsVector(shape, vector)) return vector;
+  }
+  return undefined;
+}
 function applyPosition(actor: SpriteActor, x: number, y: number, facing: Facing | null, board: WorldBoard, tick: number, sink?: (event: MovementEvent) => void): SpriteActor {
   const nextX = px(x);
   const nextY = px(y);
-  let nextLayer = actor.layer;
   const shape = translateBase(actor, x, y);
-  for (const vector of board.vectors ?? []) {
-    if (vector.layer === actor.layer && vector.type === STAIRS && shapeHitsVector(shape, vector)) {
-      nextLayer = vector.attributes;
-      if (nextLayer !== actor.layer) event(tick, "layer-change", { actor: actor.id, from: actor.layer, to: nextLayer, vector: vector.handle }, sink);
-      break;
-    }
-  }
+  const stair = stairAt(board, actor.layer, shape);
+  const nextLayer = stair?.attributes ?? actor.layer;
+  if (stair !== undefined && nextLayer !== actor.layer) event(tick, "layer-change", { actor: actor.id, from: actor.layer, to: nextLayer, vector: stair.handle }, sink);
   const under = (board.vectors ?? []).filter((vector) => vector.layer === nextLayer && vector.type === UNDER && shapeHitsVector(shape, vector)).map((vector) => vector.handle);
   for (const id of under) if (!actor.movement.under.includes(id)) event(tick, "under-enter", { actor: actor.id, vector: id }, sink);
   for (const id of actor.movement.under) if (!under.includes(id)) event(tick, "under-leave", { actor: actor.id, vector: id }, sink);

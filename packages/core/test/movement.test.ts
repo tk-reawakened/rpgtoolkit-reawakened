@@ -103,6 +103,32 @@ test("blocked entry rejects a clear endpoint when an intermediate movement advan
   deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: 80, y: 63 });
 });
 
+test("an escape step follows stairs before checking the remaining path", () => {
+  const world = board([
+    { handle: "west", attributes: 0, closed: 1, layer: 1, type: 1, points: [{ x: 31, y: 0 }, { x: 33, y: 0 }, { x: 33, y: 32 }, { x: 31, y: 32 }] },
+    { handle: "east", attributes: 2, closed: 1, layer: 1, type: 8, points: [{ x: 64, y: 0 }, { x: 66, y: 0 }, { x: 66, y: 32 }, { x: 64, y: 32 }] },
+    { handle: "upper", attributes: 0, closed: 1, layer: 2, type: 1, points: [{ x: 0, y: 0 }, { x: 320, y: 0 }, { x: 320, y: 320 }, { x: 0, y: 320 }] },
+  ], [npcItem(48)]);
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: 80, y: 63 });
+});
+
+test("fully obstructed entry checks blocked runs rather than every pixel-walking anchor", () => {
+  const size = 2048 * 32;
+  let probes = 0;
+  const points = [{ x: 0, y: 0 }, { x: size, y: 0 }, { x: size, y: size }, { x: 0, y: size }];
+  const world = { ...board([{ handle: "solid", attributes: 0, closed: 1, layer: 1, type: 1,
+    get points() {
+      if (++probes > 8 * size) throw new Error("entry checked more than a perimeter's worth of blocked runs");
+      return points;
+    },
+  }], [npcItem(48)]), width: size, height: size };
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  equal(unblockedEntry(sprites, player, world, player, 1, 1), null);
+});
+
 test("blocked entry clips ring work to a narrow strip", () => {
   const world = { ...board([], [npcItem(16)]), width: 8192, height: 32 };
   const sprites = playerState(world, 16);

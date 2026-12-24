@@ -278,7 +278,8 @@ function moveEffect(_name: string, args: readonly Arg[]): CommandEffect { return
 
 function stanceResult(view: CommandView, id: string, kind: "player" | "item", stance: string, args: readonly Arg[]): CommandResult {
   const effects: CommandEffect[] = [moveEffect("stance", args)];
-  if (actor(view, id, kind) === null) return { value: null, effects };
+  const target = actor(view, id, kind);
+  if (target === null || (kind === "player" && !target.visible)) return { value: null, effects };
   return {
     value: null,
     effects,
@@ -897,7 +898,7 @@ export function applySpriteEffect(state: GameState, name: string, args: readonly
     return true;
   }
   const actor = playerCommand
-    ? state.sprites.players.find((value) => value.id === id && value.visible)
+    ? state.sprites.players.find((value) => value.id === id && (value.visible || name === "playerdirection" || name === "playerspeed"))
     : itemCommand
       ? state.sprites.items.find((value) => value.id === id)
       : [...state.sprites.players, ...state.sprites.items].find((value) => value.id === id || String(value.handle) === id);
