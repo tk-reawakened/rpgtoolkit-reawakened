@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { constants, cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Download, type Page } from "@playwright/test";
 import { editorCacheVersion } from "../editor-cache-version.mjs";
 import { editorUpdateCheckIntervalMs } from "../editor-web/update-lifecycle.ts";
 import { evaluateStoredRead, readStoredBytes } from "./support/stored-file.ts";
@@ -438,6 +438,18 @@ async function rehearseBeta(run: (links: { stable: string; beta: string; promote
   }
 }
 
+const betaEventTimeout = 10_000;
+
+async function importProjectZip(page: Page, zip: Download): Promise<void> {
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser", { timeout: betaEventTimeout }),
+    page.getByRole("button", { name: "Import project ZIP…", exact: true }).click(),
+  ]);
+  await chooser.setFiles({
+    name: zip.suggestedFilename(), mimeType: "application/zip", buffer: readFileSync(await zip.path()),
+  });
+}
+
 test("named betas isolate copies, keep a dirty tab pinned and recover the saved ZIP after retirement", async ({ page, context, request }) => {
   test.setTimeout(120_000);
   await rehearseBeta(async ({ stable, beta, promote }) => {
@@ -455,19 +467,23 @@ test("named betas isolate copies, keep a dirty tab pinned and recover the saved 
     expect(bytes).not.toBeNull();
     await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
     await page.getByRole("menuitem", { name: "File", exact: true }).click();
-    const backup = page.waitForEvent("download");
-    await page.getByRole("menuitem", { name: "Download Project ZIP" }).click();
-    const zip = await backup;
+    const [zip] = await Promise.all([
+      page.waitForEvent("download", { timeout: betaEventTimeout }),
+      page.getByRole("menuitem", { name: "Download Project ZIP" }).click(),
+    ]);
     const preview = await context.newPage();
     await preview.clock.install();
-    await preview.goto(beta);
+    await preview.bringToFront();
+    const [initialRelease] = await Promise.all([
+      preview.waitForResponse(new URL("/release.json", beta).href, { timeout: betaEventTimeout }),
+      preview.goto(beta),
+    ]);
+    await initialRelease.finished();
     const badge = preview.locator("#build-badge");
     await expect(badge).toHaveText("Editor 1.3.0-beta.1");
     await expect(preview.getByText(/Try a copy first/)).toBeVisible();
     await expect(preview.getByRole("button", { name: "Check original folder…" })).toBeVisible();
-    await preview.locator("#import-project-file").setInputFiles({
-      name: zip.suggestedFilename(), mimeType: "application/zip", buffer: readFileSync(await zip.path()),
-    });
+    await importProjectZip(preview, zip);
     const title = preview.getByLabel("Game title");
     await expect(title).toHaveValue("Stable Quest");
     await expect(preview.locator("#recent-project option")).toHaveText(["Stable Quest (beta copy) (browser storage)"]);
@@ -475,10 +491,15 @@ test("named betas isolate copies, keep a dirty tab pinned and recover the saved 
     await title.press("Tab");
     await expectUnsaved(preview);
     await promote("v1.3.0-beta.2");
+    // The release check skips hidden tabs; activate this one before running its timer.
+    await preview.bringToFront();
     await preview.clock.fastForward(editorUpdateCheckIntervalMs);
-    const next = context.waitForEvent("page");
-    await preview.getByRole("button", { name: "Open beta 1.3.0-beta.2 in a new tab" }).click();
-    const newer = await next;
+    const invitation = preview.getByRole("button", { name: "Open beta 1.3.0-beta.2 in a new tab", exact: true });
+    await expect(invitation).toBeVisible();
+    const [newer] = await Promise.all([
+      context.waitForEvent("page", { timeout: betaEventTimeout }),
+      invitation.press("Enter"),
+    ]);
     await expect(newer.locator("#build-badge")).toHaveText("Editor 1.3.0-beta.2");
     await expect(newer).toHaveURL(beta.replace("-beta.1", "-beta.2"));
     await newer.getByRole("button", { name: "New project…" }).press("Enter");
@@ -491,26 +512,42 @@ test("named betas isolate copies, keep a dirty tab pinned and recover the saved 
     expect((await request.get(stable)).url()).toBe(`${stable}/builds/1.2.3${editorUrl}`);
     await preview.getByRole("button", { name: "Save", exact: true }).click();
     await expectSaved(preview);
-    const script = preview.waitForResponse((response) => response.url().endsWith("/apps/browser/player.js"));
-    await preview.getByRole("button", { name: "Run", exact: true }).click();
-    expect((await script).url()).toBe(`${new URL(beta).origin}/builds/1.3.0-beta.1/apps/browser/player.js`);
+    const [script] = await Promise.all([
+      preview.waitForResponse((response) => response.url().endsWith("/apps/browser/player.js"), { timeout: betaEventTimeout }),
+      preview.getByRole("button", { name: "Run", exact: true }).click(),
+    ]);
+    expect(script.url()).toBe(`${new URL(beta).origin}/builds/1.3.0-beta.1/apps/browser/player.js`);
     const screen = preview.frameLocator('iframe[title="Running game"]').locator("#screen");
     await expect.poll(() => screen.evaluate(() => Reflect.has(window, "__session")), { intervals: [100, 250, 500, 1000], timeout: 15_000 }).toBe(true);
     await preview.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop" }).click();
     expect(await readStoredBytes(page, original)).toEqual(bytes);
     expect(await preview.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope))).toEqual([]);
+    await preview.getByRole("tab", { name: "Main/StableQuest.gam", exact: true }).click();
+    await expect(title).toBeVisible();
+    await title.fill("Pending at retirement");
+    await title.press("Tab");
+    await expectUnsaved(preview);
     await promote("v1.3.0");
-    expect((await preview.reload())?.status()).toBe(410);
-    await expect(preview.getByRole("link", { name: /stable/i })).toHaveAttribute("href", `${stable}/`);
-    const recovery = preview.waitForEvent("download");
-    await preview.getByRole("button", { name: "Download Stable Quest (beta copy) as ZIP" }).click();
-    const restored = await recovery;
+    const retired = await context.newPage();
+    expect((await retired.goto(beta))?.status()).toBe(410);
+    await expect(retired.getByRole("link", { name: /stable/i })).toHaveAttribute("href", `${stable}/`);
+    await expect(retired.getByText(/Extract it into a new folder/)).toBeVisible();
+    const recoverSaved = retired.getByRole("button", { name: "Download Stable Quest (beta copy) as ZIP", exact: true });
+    await expect(recoverSaved).toBeVisible();
+    const [restored] = await Promise.all([
+      retired.waitForEvent("download", { timeout: betaEventTimeout }),
+      recoverSaved.click(),
+    ]);
+    await preview.bringToFront();
+    await preview.clock.fastForward(editorUpdateCheckIntervalMs);
+    await expect(badge).toHaveText("Editor 1.3.0-beta.1");
+    await expect(preview).toHaveURL(beta);
+    await expect(title).toHaveValue("Pending at retirement");
+    await expectUnsaved(preview);
     await page.goto(stable);
     await expect(page.locator("#build-badge")).toHaveText("Editor 1.3.0");
     await expect(page.locator("#recent-project option")).toHaveText(["Stable Quest (browser storage)"]);
-    await page.locator("#import-project-file").setInputFiles({
-      name: restored.suggestedFilename(), mimeType: "application/zip", buffer: readFileSync(await restored.path()),
-    });
+    await importProjectZip(page, restored);
     await expect(page.getByLabel("Game title")).toHaveValue("Beta changes");
     expect(await readStoredBytes(page, original)).toEqual(bytes);
   });

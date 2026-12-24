@@ -194,10 +194,9 @@ function retiredEditor(response, version, stableOrigin) {
   <h1>Beta ${version} retired</h1>
   <p>The target stable release has shipped. This beta no longer starts.</p>
   <p>If you still have the beta open, download your project ZIP before closing that tab.</p>
-  <p>This page does not change other open tabs, local projects or archived builds. Keep the beta documentation and private artifacts.</p>
-  <p>To recover a saved beta copy, download its Project ZIP below and import it in the
+  <p>To recover a saved beta copy, download its Project ZIP below. Extract it into a new folder and open that folder in the
   ${stableOrigin ? `<a href="${stableOrigin}/" target="_blank" rel="noopener noreferrer">stable editor</a>` : "stable editor once it is available"}.
-  If you use another active beta on this origin, you can also download a ZIP from its recent copies.</p>
+  If your browser uses browser storage instead of folders, choose Import project ZIP in stable. Do not overwrite your original.</p>
   <section id="beta-recovery"></section>
 </main>
 </body>
@@ -255,7 +254,7 @@ function prepareStage(archive, tag, moreTags, withBeta) {
     const digest = sha256(readFileSync(join(archive, tag)));
     const { tag: archivedTag, root, assets, channel } = releaseByDigest(archive, digest);
     if (archivedTag !== tag || channel !== (beta ? "beta" : "staging")) throw new Error("Staging tag or channel mismatch");
-    if (withBeta) requireRecovery(assets);
+    if (beta) requireRecovery(assets);
     verifyAssets(root, assets);
     if (!Object.hasOwn(assets, LAYOUT_MARKER) || readFileSync(join(root, LAYOUT_MARKER), "utf8") !== LAYOUT_CAPABILITY) {
       throw new Error("Release does not support version-prefixed staging layout with online launch checks");
