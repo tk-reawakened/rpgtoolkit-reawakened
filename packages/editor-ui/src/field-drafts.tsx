@@ -55,6 +55,7 @@ export interface FieldDrafts<Values extends object> {
   readonly events: {
     readonly onInputCapture: (event: Event) => void;
     readonly onChange: () => void;
+    readonly onFocusOut: (event: Event) => void;
   };
 }
 
@@ -172,6 +173,13 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
       // bubbling one, so the box must be marked before the field stages its text.
       onInputCapture: (event) => { typingIn.current = event.target; },
       onChange: () => { typingIn.current = null; commit(); },
+      // A browser sends no change event for text typed back to what its box held on arrival, and the document may hold
+      // something else by then.
+      onFocusOut: (event) => {
+        if (typingIn.current !== event.target) return;
+        typingIn.current = null;
+        commit();
+      },
     },
   };
 }
@@ -185,7 +193,7 @@ export interface DiscardTextContext {
 /** A form puts this in its own command scope too, so the palette offers it for the field that needs it (ADR 0038). */
 export const DISCARD_TEXT_COMMANDS = defineCommands<DiscardTextContext>([
   { id: "form.discardText", label: "Discard unapplied text", category: "Edit",
-    description: "Put back the value the document holds in a field whose text it cannot store. The document is not changed, so there is nothing to undo.",
+    description: "Put back the value the document holds in a field whose text it cannot store. The text never reached the document, so there is nothing to undo. In a list, only the wrong values go; its other changes go into the document.",
     enabled: (context) => context.enabled, run: (context) => context.discard() },
 ]);
 

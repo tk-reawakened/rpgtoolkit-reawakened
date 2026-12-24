@@ -2,7 +2,7 @@
 
 ## Your changes and your files
 
-Each open editor holds its own copy of its file. When you change something, the change goes into that copy straight away: a choice the moment you make it, and typed text when you leave the field. The editors for items, enemies, special moves, status effects and fight backgrounds take typed text as you type it. The tab shows it has unsaved changes, and **Undo** takes changes back one at a time. Nothing is written to your project's files until you save. There is no separate Apply step.
+Each open editor holds its own copy of its file. When you change something, the change goes into that copy straight away: a choice the moment you make it, and typed text when you leave the field. The editors for special moves, status effects and fight backgrounds take typed text as you type it. The tab shows it has unsaved changes, and **Undo** takes changes back one at a time. Nothing is written to your project's files until you save. There is no separate Apply step.
 
 A value the file cannot hold (a number out of range, say) stays in its field with the reason beside it. It is not part of the copy. In Game settings, saving refuses until you correct it, and **Discard unapplied text**, beside the reason, puts the last good value back.
 
