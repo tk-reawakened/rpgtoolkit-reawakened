@@ -7,6 +7,7 @@ import { bindProjectFileSystem, platformError, platformOk, type FileSystemServic
 import { createPageDialogs } from "./dialogs.ts";
 import { createWebFileSystem, readBoundedWebProjectFile } from "./filesystem.ts";
 import { createStoredFolderProject, type WebProject, type WebProjectOptions } from "./index.ts";
+import { betaOriginalFolderId } from "./beta-original-identity.ts";
 import { PROJECT_SETTINGS_PATH } from "./settings.ts";
 
 type DirectoryPickerWindow = Window & {
@@ -168,7 +169,10 @@ export async function openBetaOriginal(options: WebProjectOptions): Promise<WebP
     throw betaError(`Could not select an original folder: ${errorMessage(error)}`);
   }
 
-  const project = { id: `beta-original:${crypto.randomUUID()}`, name: root.name };
+  let id: string;
+  try { id = await betaOriginalFolderId(root); }
+  catch (error) { throw betaError(`Could not identify the selected folder: ${errorMessage(error)}`); }
+  const project = { id, name: root.name };
   const verify = async () => {
     try { return await verifyFolder(root, project.id); }
     catch (error) { throw betaError(`Could not verify “${root.name}”: ${errorMessage(error)}`); }

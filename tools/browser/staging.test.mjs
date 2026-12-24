@@ -43,7 +43,11 @@ function fixture(t, { layout = true } = {}) {
 
 async function listen(t, server) {
   server.listen(0, "127.0.0.1");
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  t.after(() => new Promise((resolve) => {
+    server.close(resolve);
+    // All assertions have settled. Don't retain the fixture for a final streamed response's keep-alive timeout.
+    server.closeAllConnections();
+  }));
   await once(server, "listening");
   return `http://127.0.0.1:${server.address().port}`;
 }
@@ -227,7 +231,8 @@ test("named betas use a separate loopback origin, preserve beta archives, and re
   const html = await retired.text();
   assert.match(html, new RegExp(`href="${stableOrigin}/"`));
   assert.match(html, /download your project ZIP/i);
-  assert.match(html, /import it in the/);
+  assert.match(html, /Extract it into a new folder/);
+  assert.match(html, /Import project ZIP in stable/);
   assert.match(html, /id="beta-recovery"/);
   assert.match(html, /src="\/recover\.js"/);
   assert.equal((await (await fetch(betaOrigin + prefix + "/release.json")).json()).available, false);
@@ -237,7 +242,7 @@ test("named betas use a separate loopback origin, preserve beta archives, and re
   assert.equal((await fetch(betaOrigin + "/release.json")).status, 404);
 });
 
-test("serve-channels requires recovery-enabled stable builds and rejects beta in stable API", async (t) => {
+test("stable builds predating beta recovery remain selectable; a beta must supply its own exporter", async (t) => {
   const { root, archive, setAsset } = fixture(t);
   setAsset("tools/browser/beta-recovery.js", "document.querySelector('#beta-recovery').textContent = 'Download project ZIP';");
   publish(root, archive, "v1.2.3");
@@ -250,6 +255,18 @@ test("serve-channels requires recovery-enabled stable builds and rejects beta in
   const recovery = await fetch(betaOrigin + "/recover.js");
   assert.equal(recovery.headers.get("content-type"), "text/javascript; charset=utf-8");
   assert.equal(await recovery.text(), "document.querySelector('#beta-recovery').textContent = 'Download project ZIP';");
+  const inventory = join(root, "inventory.json");
+  const assets = JSON.parse(readFileSync(inventory, "utf8"));
+  delete assets["tools/browser/beta-recovery.js"];
+  writeFileSync(inventory, JSON.stringify(assets));
+  publish(root, archive, "v1.2.4");
+  const mixed = await stageChannels(archive, "v1.2.4", "v1.2.3-beta.1");
+  const older = await listen(t, mixed.server);
+  const retired = await listen(t, mixed.betaServer);
+  assert.equal((await (await fetch(`${older}/release.json`)).json()).version, "1.2.4");
+  assert.equal((await fetch(`${retired}/builds/1.2.3-beta.1${editor}`)).status, 410);
+  assert.equal(await (await fetch(`${retired}/recover.js`)).text(), "document.querySelector('#beta-recovery').textContent = 'Download project ZIP';");
+  assert.throws(() => publish(root, archive, "v1.4.0-beta.1"), /missing .*beta-recovery\.js/);
 });
 
 for (const command of ["serve", "serve-channels"]) test(`${command} prints origin links and promotes further tags over stdin`, { timeout: 1000 }, async (t) => {
