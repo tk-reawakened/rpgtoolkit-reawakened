@@ -108,7 +108,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
   await page.getByRole("button", { name: "Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: /Revert to Saved/i }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revert to Saved", exact: true }).click();
   await expect(title).toHaveValue("Design validation saved title");
   expect(sha256(await backingBytes(page))).toBe(savedHash);
 
@@ -152,7 +152,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
   await page.getByRole("button", { name: "Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
   await page.getByRole("menuitem", { name: /Revert to Saved/i }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revert to Saved", exact: true }).click();
   await expect(title).toHaveValue("Retained failed-write draft");
   expect(sha256(await backingBytes(page))).toBe(recoveredHash);
 

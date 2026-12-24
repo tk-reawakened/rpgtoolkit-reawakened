@@ -75,7 +75,7 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(title).toHaveValue("Not yet");
   await runMenuCommand(page, /Revert to Saved/i, "File");
-  await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Revert to Saved", exact: true }).click();
   await expect(title).toHaveValue("First");
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await expect(page.locator("#host-status")).toContainText("Reverted Main/one.gam to the version on disk.");

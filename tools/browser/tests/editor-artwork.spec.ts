@@ -190,7 +190,7 @@ async function savedArtwork(page: Page, folder: string): Promise<number[]> {
 /** Press the artwork editor's save only when its document has edits, so the acknowledgment proves that save wrote them. */
 async function saveArtwork(page: Page): Promise<void> {
   await expect(page.getByRole("tab", { name: /^Tiles\/art\.tst(?:, unsaved changes)?$/ })).toHaveAttribute("aria-label", "Tiles/art.tst, unsaved changes");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).and(page.locator(".tkr-workbench-save")).click();
 }
 
 async function setup(page: Page, artworkBytes: readonly number[] = artBytes): Promise<string> {
@@ -474,7 +474,7 @@ test("actual browser art gestures stay private until accepted, share history, an
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expectPixel(page, canvas, 5, 7, rgbaAt(initial, 5, 7));
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save", exact: true }).and(page.locator(".tkr-workbench-save"))).toBeDisabled();
 
   await beginStroke(page, canvas, 12, 13);
   await expectPixel(page, canvas, 12, 13, pink);
@@ -483,7 +483,7 @@ test("actual browser art gestures stay private until accepted, share history, an
   await page.mouse.up();
   await expectPixel(page, canvas, 12, 13, rgbaAt(initial, 12, 13));
   await expectPixel(page, mirror, 12, 13, rgbaAt(initial, 12, 13));
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save", exact: true }).and(page.locator(".tkr-workbench-save"))).toBeDisabled();
   await canvas.scrollIntoViewIfNeeded();
 
   await beginStroke(page, canvas, 3, 7, 8, 7);
@@ -535,7 +535,7 @@ test("actual browser art gestures stay private until accepted, share history, an
   await expectPixel(page, mirror, 14, 15, rgbaAt(initial, 14, 15));
   await page.mouse.up();
   await expectPixel(page, mirror, 14, 15, green);
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Save", exact: true }).and(page.locator(".tkr-workbench-save"))).toBeEnabled();
   await saveArtwork(page);
   const saved = changed(accepted, [{ x: 14, y: 15, rgba: green }]);
   await expect.poll(() => savedArtwork(page, folder)).toEqual(saved);
@@ -549,7 +549,7 @@ test("actual browser art gestures stay private until accepted, share history, an
   await expectPixel(page, mirror, 14, 15, rgbaAt(initial, 14, 15));
   await page.keyboard.press("ControlOrMeta+Shift+z");
   await expectPixel(page, mirror, 14, 15, green);
-  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save", exact: true }).and(page.locator(".tkr-workbench-save"))).toBeDisabled();
 
   await openFile(page, "Tiles/other.tst");
   await expectPixel(page, surface(main), 5, 7, rgbaAt(initial, 5, 7));
@@ -2487,7 +2487,7 @@ test("browser native artwork refuses Save As and close Save while crop drafts re
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Revert to Saved/i }).click();
   const revert = page.getByRole("dialog").filter({ hasText: `Revert ${fixture.path} to the version on disk?` });
-  await revert.getByRole("button", { name: "Revert", exact: true }).click();
+  await revert.getByRole("button", { name: "Revert to Saved", exact: true }).click();
   await expect(crop.getByLabel("Width")).toHaveValue("2");
   await expect(firstLayer.getByLabel("Name")).toHaveValue("Ink");
   await expect(editor.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
@@ -2740,7 +2740,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   await (await moveBoardCursor(page.getByRole("region", { name: "Board", exact: true }), 2, 1)).press("Enter");
   await page.locator(".tkr-board-brush").click();
   await expect(page.locator(".tkr-board-state")).toHaveText("Unsaved changes");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).and(page.locator(".tkr-workbench-save")).click();
   await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
   const paintedBoard = await storedBytes(page, folder, "Boards/source.brd");
   expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(savedArt);
