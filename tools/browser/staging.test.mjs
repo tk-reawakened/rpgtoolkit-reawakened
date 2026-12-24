@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { publish, restore, stage } from "./staging.mjs";
+import { publish, restore, stage, stageChannels } from "./staging.mjs";
 
 const tag = "v1.2.3";
 const player = "apps/browser/player.js";
@@ -23,7 +23,7 @@ function fixture(t, { layout = true } = {}) {
   const assets = {};
   for (const path of ["tools/browser/editor-web/index.html", "tools/browser/editor-web/dist/editor-web.js",
     "tools/browser/editor-web/service-worker.js", "packages/runner-web/app/index.html", "apps/service-worker.js",
-    player, "LICENSE", "THIRD_PARTY_NOTICES", "media/extra.bin",
+    player, "tools/browser/beta-recovery.js", "LICENSE", "THIRD_PARTY_NOTICES", "media/extra.bin",
     ...(layout ? ["tools/browser/staging-layout.json"] : [])]) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     const content = path === "tools/browser/staging-layout.json" ? layoutMarker : `original ${path}`;
@@ -88,7 +88,7 @@ test("reject public archive permissions, non-release tags and non-digest lookups
   chmodSync(archive, 0o755);
   assert.throws(() => publish(root, archive, tag), /owner-only/);
   chmodSync(archive, 0o700);
-  for (const invalid of ["v1.02.3", "v1.2", "../v1.2.3", "v1.2.3-beta.1"]) {
+  for (const invalid of ["v1.02.3", "v1.2", "../v1.2.3", "v1.2.3-beta.01", "v1.2.3-beta.0", "v1.2.3-beta"]) {
     assert.throws(() => publish(root, archive, invalid), /Expected staging tag/);
   }
   assert.throws(() => restore(archive, "../private", out), /SHA-256/);
@@ -187,11 +187,78 @@ test("a refused promotion exposes nothing and exact builds retain their own play
   }
 });
 
-test("the serving CLI prints the first tag's minor link and promotes further tags over stdin", { timeout: 1000 }, async (t) => {
+test("named betas use a separate loopback origin, preserve beta archives, and retire in place", async (t) => {
+  const { root, archive, setAsset } = fixture(t);
+  publish(root, archive, tag);
+  publish(root, archive, "v1.3.0-beta.2");
+  publish(root, archive, "v1.3.0-beta.10");
+  publish(root, archive, "v1.3.0-beta.11");
+  const { server, betaServer, minor, promote } = await stageChannels(archive, "v1.2.3", "v1.3.0-beta.10", "v1.3.0-beta.2");
+  const stableOrigin = await listen(t, server);
+  const betaOrigin = await listen(t, betaServer);
+  assert.notEqual(stableOrigin, betaOrigin);
+  assert.equal(minor, "/1.2/");
+  assert.equal((await (await fetch(stableOrigin + "/release.json")).json()).tag, "v1.2.3");
+  assert.equal((await fetch(betaOrigin + "/")).status, 404);
+  assert.equal((await fetch(betaOrigin + "/1.3/")).status, 404);
+  const betaRecord = await (await fetch(betaOrigin + "/release.json")).json();
+  assert.equal(betaRecord.tag, "v1.3.0-beta.10");
+  assert.equal(betaRecord.channel, "beta");
+  const prefix = build("1.3.0-beta.10");
+  const exact = prefix + editor;
+  assert.equal(await (await fetch(betaOrigin + exact)).text(), `original tools/browser/editor-web/index.html`);
+  assert.equal((await fetch(stableOrigin + exact)).status, 404);
+  assert.equal((await fetch(betaOrigin + `/builds/1.2.3${editor}`)).status, 404);
+  for (const alias of [exact.replace("/builds/", "/%62uilds/"), exact.replace("index.html", "index%2ehtml")]) {
+    assert.equal((await fetch(betaOrigin + alias)).status, 404);
+  }
+  assert.equal((await (await fetch(betaOrigin + prefix + "/release.json")).json()).tag, "v1.3.0-beta.10");
+  assert.equal((await fetch(betaOrigin + "/recover.js")).headers.get("content-type"), "text/javascript; charset=utf-8");
+
+  // A beta admitted out of order after stable reaches its target is retired immediately.
+  setAsset(player, "release-target stable player");
+  publish(root, archive, "v1.3.0");
+  promote("v1.3.0");
+  promote("v1.3.0-beta.11");
+  assert.equal((await fetch(betaOrigin + "/release.json")).status, 404);
+  const retired = await fetch(betaOrigin + exact);
+  assert.equal(retired.status, 410);
+  assert.match(retired.headers.get("content-security-policy"), /default-src 'none'; script-src 'self'; base-uri 'none'; frame-ancestors 'none'/);
+  const html = await retired.text();
+  assert.match(html, new RegExp(`href="${stableOrigin}/"`));
+  assert.match(html, /download your project ZIP/i);
+  assert.match(html, /import it in the/);
+  assert.match(html, /id="beta-recovery"/);
+  assert.match(html, /src="\/recover\.js"/);
+  assert.equal((await (await fetch(betaOrigin + prefix + "/release.json")).json()).available, false);
+  assert.equal((await fetch(betaOrigin + "/help/v1.3.0-beta.10/")).status, 200);
+  assert.equal(await (await fetch(betaOrigin + "/recover.js")).text(), "original tools/browser/beta-recovery.js");
+  assert.equal((await fetch(betaOrigin + "/builds/1.3.0-beta.11" + editor)).status, 410);
+  assert.equal((await fetch(betaOrigin + "/release.json")).status, 404);
+});
+
+test("serve-channels requires recovery-enabled stable builds and rejects beta in stable API", async (t) => {
+  const { root, archive, setAsset } = fixture(t);
+  setAsset("tools/browser/beta-recovery.js", "document.querySelector('#beta-recovery').textContent = 'Download project ZIP';");
+  publish(root, archive, "v1.2.3");
+  publish(root, archive, "v1.2.3-beta.1");
+  await assert.rejects(stageChannels(archive, "v1.2.3-beta.1"), /first tag must be a stable/);
+  await assert.rejects(stage(archive, "v1.2.3-beta.1"), /Beta tags require serve-channels/);
+  const { betaServer } = await stageChannels(archive, "v1.2.3");
+  const betaOrigin = await listen(t, betaServer);
+  assert.equal((await fetch(betaOrigin + "/release.json")).status, 404);
+  const recovery = await fetch(betaOrigin + "/recover.js");
+  assert.equal(recovery.headers.get("content-type"), "text/javascript; charset=utf-8");
+  assert.equal(await recovery.text(), "document.querySelector('#beta-recovery').textContent = 'Download project ZIP';");
+});
+
+for (const command of ["serve", "serve-channels"]) test(`${command} prints origin links and promotes further tags over stdin`, { timeout: 1000 }, async (t) => {
   const { root, archive } = fixture(t);
   for (const version of ["1.2.3", "1.2.4", "1.3.0"]) publish(root, archive, `v${version}`);
   const cli = fileURLToPath(new URL("./staging.mjs", import.meta.url));
-  const child = spawn(process.execPath, [cli, "serve", archive, tag, "v1.3.0"], { stdio: ["pipe", "pipe", "inherit"] });
+  const extra = command === "serve-channels" ? ["v1.4.0-beta.1"] : [];
+  for (const beta of extra) publish(root, archive, beta);
+  const child = spawn(process.execPath, [cli, command, archive, tag, "v1.3.0", ...extra], { stdio: ["pipe", "pipe", "inherit"] });
   const closed = once(child, "close");
   t.after(async () => {
     child.kill();
@@ -201,6 +268,11 @@ test("the serving CLI prints the first tag's minor link and promotes further tag
   const first = await lines.next();
   const { origin, pathname } = new URL(first.value);
   assert.equal(pathname, "/1.2/");
+  if (command === "serve-channels") {
+    const betaUrl = new URL((await lines.next()).value);
+    assert.notEqual(betaUrl.origin, origin);
+    assert.equal(betaUrl.pathname, "/builds/1.4.0-beta.1" + editor);
+  }
   const tagAt = async (path) => (await (await fetch(origin + path)).json()).tag;
   assert.equal(await tagAt("/release.json"), "v1.3.0");
   assert.equal(await tagAt("/1.2/release.json"), tag);

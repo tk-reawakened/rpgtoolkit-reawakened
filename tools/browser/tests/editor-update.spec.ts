@@ -299,6 +299,205 @@ for (const storage of ["folder", "browser storage"] as const) {
   });
 }
 
+async function rehearseBeta(run: (links: { stable: string; beta: string; promote: (tag: string) => Promise<void> }) => Promise<void>): Promise<void> {
+  const archive = mkdtempSync(join(tmpdir(), "editor-beta-"));
+  const cli = "tools/browser/staging.mjs";
+  const publish = (tag: string) => execFileSync(process.execPath, [cli, "publish", archive, tag]);
+  try {
+    publish("v1.2.3");
+    publish("v1.3.0-beta.1");
+    const server = spawn(process.execPath, [cli, "serve-channels", archive, "v1.2.3", "v1.3.0-beta.1"], { stdio: ["pipe", "pipe", "inherit"] });
+    const closed = once(server, "close");
+    try {
+      const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
+      const read = async (): Promise<string> => {
+        const line = await lines.next();
+        if (line.done) throw new Error("Staging channels closed unexpectedly");
+        return line.value;
+      };
+      const stable = new URL(await read()).origin;
+      const beta = await read();
+      expect(new URL(beta).origin).not.toBe(stable);
+      expect(new URL(beta).pathname).toBe(`/builds/1.3.0-beta.1${editorUrl}`);
+      await run({ stable, beta, promote: async (tag) => {
+        publish(tag);
+        server.stdin.write(`${tag}\n`);
+        expect(await read()).toBe(`Selected ${tag}`);
+      } });
+    } finally {
+      server.kill();
+      await closed;
+    }
+  } finally {
+    rmSync(archive, { recursive: true, force: true });
+  }
+}
+
+test("named betas isolate copies, keep a dirty tab pinned and recover the saved ZIP after retirement", async ({ page, context, request }) => {
+  test.setTimeout(120_000);
+  await rehearseBeta(async ({ stable, beta, promote }) => {
+    await page.addInitScript(() => { Reflect.deleteProperty(window, "showDirectoryPicker"); });
+    await page.goto(stable);
+    await page.getByRole("button", { name: "New project…" }).press("Enter");
+    const wizard = page.getByRole("dialog", { name: "New project" });
+    await wizard.getByLabel("Game name").fill("Stable Quest");
+    for (const starter of ["Start-up program", "Empty start board", "Empty first character"]) await wizard.getByLabel(starter).check();
+    await wizard.getByRole("button", { name: "Create project" }).click();
+    await expect(page.getByLabel("Game title")).toHaveValue("Stable Quest");
+    await expect(page.locator("#recent-project option")).toHaveText(["Stable Quest (browser storage)"]);
+    const original = { folderName: "tkr-editor-browser-projects", path: `${(await page.locator("#recent-project").inputValue()).slice("browser:".length)}/Main/StableQuest.gam` };
+    const bytes = await readStoredBytes(page, original);
+    expect(bytes).not.toBeNull();
+    await page.getByRole("button", { name: "Reawakened Editor Application menu", exact: true }).click();
+    await page.getByRole("menuitem", { name: "File", exact: true }).click();
+    const backup = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "Download Project ZIP" }).click();
+    const zip = await backup;
+    const preview = await context.newPage();
+    await preview.clock.install();
+    await preview.goto(beta);
+    const badge = preview.locator("#build-badge");
+    await expect(badge).toHaveText("Editor 1.3.0-beta.1");
+    await expect(preview.getByText(/Try a copy first/)).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Check original folder…" })).toBeVisible();
+    await preview.locator("#import-project-file").setInputFiles({
+      name: zip.suggestedFilename(), mimeType: "application/zip", buffer: readFileSync(await zip.path()),
+    });
+    const title = preview.getByLabel("Game title");
+    await expect(title).toHaveValue("Stable Quest");
+    await expect(preview.locator("#recent-project option")).toHaveText(["Stable Quest (beta copy) (browser storage)"]);
+    await title.fill("Beta changes");
+    await title.press("Tab");
+    await expectUnsaved(preview);
+    await promote("v1.3.0-beta.2");
+    await preview.clock.fastForward(editorUpdateCheckIntervalMs);
+    const next = context.waitForEvent("page");
+    await preview.getByRole("button", { name: "Open beta 1.3.0-beta.2 in a new tab" }).click();
+    const newer = await next;
+    await expect(newer.locator("#build-badge")).toHaveText("Editor 1.3.0-beta.2");
+    await expect(newer).toHaveURL(beta.replace("-beta.1", "-beta.2"));
+    await newer.getByRole("button", { name: "New project…" }).press("Enter");
+    await expect(newer.getByRole("dialog", { name: "New project" }).getByText("Browser storage", { exact: true })).toBeVisible();
+    await newer.close();
+    await preview.bringToFront();
+    await expect(preview).toHaveURL(beta);
+    await expect(title).toHaveValue("Beta changes");
+    await expectUnsaved(preview);
+    expect((await request.get(stable)).url()).toBe(`${stable}/builds/1.2.3${editorUrl}`);
+    await preview.getByRole("button", { name: "Save", exact: true }).click();
+    await expectSaved(preview);
+    const script = preview.waitForResponse((response) => response.url().endsWith("/apps/browser/player.js"));
+    await preview.getByRole("button", { name: "Run", exact: true }).click();
+    expect((await script).url()).toBe(`${new URL(beta).origin}/builds/1.3.0-beta.1/apps/browser/player.js`);
+    const screen = preview.frameLocator('iframe[title="Running game"]').locator("#screen");
+    await expect.poll(() => screen.evaluate(() => Reflect.has(window, "__session")), { intervals: [100, 250, 500, 1000], timeout: 15_000 }).toBe(true);
+    await preview.getByRole("group", { name: "Run", exact: true }).getByRole("button", { name: "Stop" }).click();
+    expect(await readStoredBytes(page, original)).toEqual(bytes);
+    expect(await preview.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope))).toEqual([]);
+    await promote("v1.3.0");
+    expect((await preview.reload())?.status()).toBe(410);
+    await expect(preview.getByRole("link", { name: /stable/i })).toHaveAttribute("href", `${stable}/`);
+    const recovery = preview.waitForEvent("download");
+    await preview.getByRole("button", { name: "Download Stable Quest (beta copy) as ZIP" }).click();
+    const restored = await recovery;
+    await page.goto(stable);
+    await expect(page.locator("#build-badge")).toHaveText("Editor 1.3.0");
+    await expect(page.locator("#recent-project option")).toHaveText(["Stable Quest (browser storage)"]);
+    await page.locator("#import-project-file").setInputFiles({
+      name: restored.suggestedFilename(), mimeType: "application/zip", buffer: readFileSync(await restored.path()),
+    });
+    await expect(page.getByLabel("Game title")).toHaveValue("Beta changes");
+    expect(await readStoredBytes(page, original)).toEqual(bytes);
+  });
+});
+
+test("a beta original needs a compatible folder, per-open consent and a write grant", async ({ page, context }) => {
+  await rehearseBeta(async ({ stable, beta }) => {
+    const folderName = "My Original";
+    const main = "Main/Original.gam";
+    // The native chooser cannot run headless. Use a real directory in each origin, with identical starting bytes.
+    await page.addInitScript((name) => {
+      Object.defineProperty(window, "showDirectoryPicker", { value: async () =>
+        (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true }) });
+    }, folderName);
+    await page.goto(stable);
+    await page.getByRole("button", { name: "New project…" }).press("Enter");
+    const wizard = page.getByRole("dialog", { name: "New project" });
+    await wizard.getByLabel("Game name").fill("Original");
+    await wizard.getByRole("button", { name: "Choose folder…" }).click();
+    await wizard.getByRole("button", { name: "Create project" }).click();
+    await expect(page.getByLabel("Game title")).toHaveValue("Original");
+    await expect(page.locator("#recent-project option")).toHaveText([folderName]);
+    const bytes = await readStoredBytes(page, { folderName, path: main });
+    if (!bytes) throw new Error("Stable did not create the original game");
+
+    const preview = await context.newPage();
+    await preview.addInitScript((name) => {
+      Object.defineProperty(window, "showDirectoryPicker", { value: async ({ mode }: { mode: string }) => {
+        if (mode !== "read") throw new Error("Original requested write access before verification");
+        const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
+        Object.defineProperty(root, "requestPermission", { value: async ({ mode }: { mode: string }) => {
+          if (mode !== "readwrite" || !navigator.userActivation.isActive) throw new Error("Missing explicit write request");
+          const attempts = Number(sessionStorage.getItem("grants")) + 1;
+          sessionStorage.setItem("grants", String(attempts));
+          return attempts === 1 ? "denied" : "granted";
+        } });
+        return root;
+      } });
+    }, folderName);
+    await preview.goto(beta);
+    await preview.evaluate(async ({ folderName, bytes }) => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folderName, { create: true });
+      const folder = await root.getDirectoryHandle("Main", { create: true });
+      const file = await folder.getFileHandle("Original.gam", { create: true });
+      const writer = await file.createWritable();
+      await writer.write(Uint8Array.from(bytes));
+      await writer.close();
+      await root.getFileHandle("other.unknown", { create: true });
+    }, { folderName, bytes: [...bytes] });
+    const check = preview.getByRole("button", { name: "Check original folder…" });
+    const status = preview.locator("#host-status");
+    const confirm = preview.getByRole("button", { name: "Edit Original Folder", exact: true });
+    const read = () => readStoredBytes(preview, { folderName, path: main });
+    await check.click();
+    await expect(status).toContainText("other.unknown");
+    await expect(confirm).toHaveCount(0);
+    await preview.evaluate(async (name) => {
+      const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(name);
+      await root.removeEntry("other.unknown");
+    }, folderName);
+    await check.click();
+    await expect(preview.getByRole("dialog")).toContainText(folderName);
+    await preview.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(status).toContainText("No original opened");
+    expect(await preview.evaluate(() => sessionStorage.getItem("grants"))).toBeNull();
+    await check.click();
+    await confirm.click();
+    await expect(status).toContainText("was not granted");
+    expect(await read()).toEqual(bytes);
+    await expect(preview.locator("#recent-project option")).toHaveCount(0);
+    await check.click();
+    await confirm.click();
+    const title = preview.getByLabel("Game title");
+    await expect(title).toHaveValue("Original");
+    await title.fill("Verified edit");
+    await title.press("Tab");
+    await expectUnsaved(preview);
+    await preview.getByRole("button", { name: "Save", exact: true }).click();
+    await expectSaved(preview);
+    const changed = await read();
+    expect(changed).not.toBeNull();
+    expect(changed).not.toEqual(bytes);
+    await preview.reload();
+    await check.click();
+    await expect(confirm).toBeVisible();
+    await expect(preview.locator("#recent-project option")).toHaveCount(0);
+    await confirm.click();
+    await expect(title).toHaveValue("Verified edit");
+    expect(await readStoredBytes(page, { folderName, path: main })).toEqual(bytes);
+  });
+});
+
 interface UpdateTestWindow extends Window {
   __tkrTestFolder?: FileSystemDirectoryHandle;
   __tkrNextFolder?: FileSystemDirectoryHandle;

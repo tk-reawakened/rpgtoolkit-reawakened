@@ -33,6 +33,10 @@ Owner decision, 2026-12-24 ([#5181](https://github.com/tk-reawakened/rpgtoolkit-
 4. To work on an original folder instead, explicitly select it in beta for verification. The check is read-only. The editor must recognize and reproduce the editable documents without an upgrade. Refuse unsupported versions, formats it cannot safely assess, failed reads, and projects needing conversion. Show the folder name and the risk before asking permission to edit. Cancelling gives no write access. Never remember a folder as an approved original for a later open. Continue checking compatibility when writing, including replacement, upgrades and conflict resolution. Use a ZIP copy for work that needs an upgrade.
 5. Publish and select the target stable version (`v1.3.0` here). Its named beta URLs now explain retirement, point to stable, and give instructions for recovering copies. They no longer start that editor. Keep project storage, documentation and private artifacts; do not force a running tab to reload. Export changes before closing it. Do not confuse cycle-end retirement with emergency withdrawal of an unsafe build.
 
+Use the same profile and beta origin for recovery. On the retirement page, download each saved project as a ZIP, then import in stable using browser storage or unpack into a new folder. Do not replace your original. Closing the staging process and starting on a random new port creates a different origin: export before shutting it down.
+
+## Restore a private build
+
 To recover the exact asset tree without rebuilding, supply the recorded digest and a new destination outside the archive:
 
 ```sh
@@ -41,6 +45,6 @@ node tools/browser/staging.mjs restore "$archive" "$digest" ./restored-editor
 
 ## What promotion guarantees
 
-- A staging tag is an immutable archive label `vMAJOR.MINOR.PATCH`, not a mutable branch or a public URL. The build supplies the complete inventory from the editor and player offline shells, their workers and licence notices. Do not edit this input or take it from an untrusted uploader.
+- A staging tag is an immutable archive label `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-beta.N` (N starts at 1), not a mutable branch or a public URL. The build supplies the complete inventory from the editor and player offline shells, their workers, the recovery script and licence notices. Do not edit this input or take it from an untrusted uploader.
 - Promotion verifies every copied file against the build inventory before binding the tag. Missing or changed files, a reused tag or a failed copy cannot replace a release. The digest covers the versioned manifest including each path and SHA-256. A restore or launch checks the binding and all file digests before use.
 - The stage serves only admitted builds’ listed assets, not the checkout or the archive namespace. There is no HTTP promotion, restore or upload endpoint. Only an operator with filesystem access can restore a release. The loopback server is for staging, not a production web server.

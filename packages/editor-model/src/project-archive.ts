@@ -37,9 +37,13 @@ function archiveName(name: string): string {
 
 /** Read the project's saved files into a ZIP. Open documents are never saved for the creator, and nothing is written. */
 export async function prepareProjectArchive(options: PrepareProjectArchiveOptions): Promise<ProjectArchiveOutcome> {
+  const unsaved = await unsavedWorkProblem(options.workspace, options.signal, { doing: "downloading", Doing: "Downloading", again: "download again" });
+  return unsaved === null ? archiveSavedProject(options) : failed(unsaved);
+}
+
+/** A recovery page has no workspace. Export saved files without loading any document or running a writer. */
+export async function archiveSavedProject(options: Omit<PrepareProjectArchiveOptions, "workspace">): Promise<ProjectArchiveOutcome> {
   const { fs, signal } = options;
-  const unsaved = await unsavedWorkProblem(options.workspace, signal, { doing: "downloading", Doing: "Downloading", again: "download again" });
-  if (unsaved !== null) return failed(unsaved);
   const folders = [""];
   const files: PackageFile[] = [];
   let entries = 0;

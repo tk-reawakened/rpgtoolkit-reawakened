@@ -1,40 +1,65 @@
 import type { CommandRegistry } from "@tk-reawakened/editor-model";
 import { editorUpdateCheckIntervalMs } from "./update-lifecycle.ts";
 
-// The shell's own address, not a mutable selector or network request, identifies an installed/offline build.
-const stableVersion = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+const buildVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-beta\.([1-9]\d*))?$/;
+
+function editorBuildPath(version: string): string {
+  return `/builds/${version}/tools/browser/editor-web/index.html`;
+}
+
+export function isBetaVersion(version: string | undefined): boolean {
+  return version !== undefined && buildVersion.exec(version)?.[4] !== undefined;
+}
+
+// The shell's own address, not a mutable selector or network request, identifies the running build.
 export function runningVersion(path: string): string | undefined {
-  const version = /^\/builds\/([^/]+)\/tools\/browser\/editor-web\/index\.html$/.exec(path)?.[1];
-  return version !== undefined && stableVersion.test(version) ? version : undefined;
+  const version = /^\/builds\/([^/]+)\//.exec(path)?.[1];
+  return version !== undefined && buildVersion.test(version) && path === editorBuildPath(version) ? version : undefined;
 }
 
-function newerStable(record: unknown, running: string): string | null {
-  if (typeof record !== "object" || record === null || !("available" in record) || record.available !== true
-    || !("version" in record) || typeof record.version !== "string" || !stableVersion.test(record.version)) return null;
-  const current = running.split(".");
-  for (const [i, part] of record.version.split(".").entries()) {
-    if (part !== current[i]) return BigInt(part) > BigInt(current[i]!) ? record.version : null;
+type ReleaseOffer = { readonly label: string; readonly destination: string };
+
+function isNewerVersion(candidate: RegExpExecArray, running: RegExpExecArray): boolean {
+  // Both versions are in the same channel, so either both matches have a beta ordinal or neither does.
+  for (let i = 1; i < candidate.length; i++) {
+    if (candidate[i] !== running[i]) return BigInt(candidate[i]!) > BigInt(running[i]!);
   }
-  return null;
+  return false;
 }
 
-/** Stable and preview channels can offer a new tab without invoking the worker's replace-this-shell action. */
-export function releaseInvitation(badge: HTMLElement, commands: CommandRegistry, destination: string) {
+function newerRelease(record: unknown, running: RegExpExecArray): ReleaseOffer | null {
+  if (typeof record !== "object" || record === null || !("available" in record) || record.available !== true
+    || !("version" in record) || typeof record.version !== "string") return null;
+  const beta = running[4] !== undefined;
+  const candidate = buildVersion.exec(record.version);
+  if (candidate === null || (candidate[4] !== undefined) !== beta || !isNewerVersion(candidate, running)) return null;
+  if (!beta) {
+    // Resolve the current stable selector on click, independent of the metadata's editor address.
+    return { label: `Open stable ${record.version} in a new tab`, destination: "/" };
+  }
+  const destination = editorBuildPath(record.version);
+  if (!("channel" in record) || record.channel !== "beta" || !("editor" in record) || record.editor !== destination) return null;
+  return { label: `Open beta ${record.version} in a new tab`, destination };
+}
+
+/** Stable and beta builds can offer a new tab without invoking the worker's replace-this-shell action. */
+export function releaseInvitation(badge: HTMLElement, commands: CommandRegistry) {
   const notice = document.createElement("span");
   notice.setAttribute("aria-live", "polite");
   badge.append(notice);
   let unregister: (() => void) | undefined;
-  let offered: string | null = null;
-  return (label: string | null): void => {
-    if (offered === label) return;
-    offered = label;
+  let offered: ReleaseOffer | null = null;
+  return (invitation: ReleaseOffer | null): void => {
+    if (offered?.label === invitation?.label && offered?.destination === invitation?.destination) return;
+    offered = invitation;
     unregister?.();
     notice.replaceChildren();
-    if (label === null) return;
+    if (invitation === null) return;
+    const { label, destination } = invitation;
     const id = "help.openNewerEditor";
     const description = "Open the newer editor in another tab. Your work stays in this tab.";
     unregister = commands.register({ id, category: "Help", label, description,
-      run: () => { window.open(destination, "_blank", "noopener,noreferrer"); },
+      run: () => { window.open(new URL(destination, window.location.origin).href, "_blank", "noopener,noreferrer"); },
     });
     const button = document.createElement("button");
     button.type = "button";
@@ -48,23 +73,23 @@ export function releaseInvitation(badge: HTMLElement, commands: CommandRegistry,
 export function showRelease(version: string, commands: CommandRegistry): void {
   const badge = document.getElementById("build-badge")!;
   badge.textContent = `Editor ${version}`;
-  const offer = releaseInvitation(badge, commands, "/");
+  const offer = releaseInvitation(badge, commands);
+  const running = buildVersion.exec(version)!;
   let checking = false;
   async function check(): Promise<void> {
     if (checking || document.hidden) return;
     checking = true;
-    let latest: string | null = null;
+    let latest: ReleaseOffer | null = null;
     try {
       const response = await fetch("/release.json", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
-      if (response.ok) latest = newerStable(await response.json(), version);
+      if (response.ok) latest = newerRelease(await response.json(), running);
     } catch (error) {
       // An installed shell can start without a network or while deployment metadata is unavailable.
       if (!(error instanceof TypeError || error instanceof SyntaxError || error instanceof DOMException)) throw error;
     } finally {
       checking = false;
     }
-    // Always resolve the current selector on click; never navigate to an address taken from the response.
-    offer(latest === null ? null : `Open stable ${latest} in a new tab`);
+    offer(latest);
   }
   window.addEventListener("online", check);
   window.addEventListener("focus", check);

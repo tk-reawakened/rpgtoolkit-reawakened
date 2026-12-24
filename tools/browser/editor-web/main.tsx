@@ -1,10 +1,10 @@
-import { canStoreBrowserProjects, createBrowserProjectStore, createDocumentActions, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
+import { canStoreBrowserProjects, createBrowserProjectStore, createDocumentActions, createPageDialogs, isBrowserProjectId, createSessionCopy, createWebSettings, createWorkbench, listRecentWebProjects, mountDocumentView, newWebProject, openBetaOriginal, openWebProject, reopenWebProject, webStarterDefinitions, type DocumentView, type UserSettingsStorage, type WebProject, type WebProjectOptions, type Workbench } from "@tk-reawakened/host-web";
 import { PAGE_COMMANDS, PROJECT_OPEN_COMMANDS, STORED_PROJECT_COMMANDS, bindCommands, createCommandRegistry, createDocumentIdentity, createSessionMessageLog, createSessionNotificationCenter, importProjectArchive, type PageCommandContext, type ProjectOpenCommandContext, type StoredProjectCommandContext, type AnyDocument, type ProjectLayout, projectLayoutOfMain } from "@tk-reawakened/editor-model";
 import { aboutCommands, createNotificationCommands, createOpenOutputCommand, firstBoardHelpCommands, mountAboutDialog, mountFirstBoardTutorial, mountNotifications, readFirstBoardTipsEnabled, type FirstBoardHelpSurface, type NotificationFocusReturn, type ViewHandle } from "@tk-reawakened/editor-ui";
 import type { ProjectHandle, SettingsService } from "@tk-reawakened/platform-services";
 import { createWebAudioOutput } from "./audition-output.ts";
 import { registerEditorUpdateLifecycle } from "./update-lifecycle.ts";
-import { runningVersion, showRelease } from "./release.ts";
+import { isBetaVersion, runningVersion, showRelease } from "./release.ts";
 
 const persistentUserSettings: Storage | null = (() => {
   try {
@@ -32,6 +32,7 @@ const helpSettings: Pick<SettingsService, "get" | "set"> = createWebSettings(nul
 /** The code editor the page entry (`page.ts`) chose before this module ran; none leaves programs in a plain text area. */
 const codeEditor = (globalThis as { __tkrCodeEditor?: WebProjectOptions["codeEditor"] }).__tkrCodeEditor;
 const version = runningVersion(location.pathname);
+const beta = isBetaVersion(version);
 const buildRoot = version === undefined ? "" : `/builds/${version}`;
 const playerOptions = {
   playerUrl: `${buildRoot}/packages/runner-web/app/index.html`,
@@ -75,13 +76,23 @@ const reopenButton = document.querySelector<HTMLButtonElement>("#reopen-project"
 const deleteStoredButton = document.querySelector<HTMLButtonElement>("#delete-project")!;
 const importButton = document.querySelector<HTMLButtonElement>("#import-project")!;
 const importInput = document.querySelector<HTMLInputElement>("#import-project-file")!;
-/** A browser that cannot open folders keeps projects in its own storage (ADR 0048); others are unchanged. */
-const browserStorage = typeof (window as { showDirectoryPicker?: unknown }).showDirectoryPicker !== "function" && canStoreBrowserProjects();
+// Beta copies and New always use isolated storage. Picking an original is a separate, guarded action.
+const hasPicker = "showDirectoryPicker" in window && typeof window.showDirectoryPicker === "function";
+const browserStorage = (beta || !hasPicker) && canStoreBrowserProjects();
 let storedProjects: readonly ProjectHandle[] = [];
+folderButton.hidden = !hasPicker && (beta || browserStorage);
 if (browserStorage) {
-  folderButton.hidden = true;
   importButton.hidden = false;
   document.querySelector<HTMLElement>("#browser-storage-label")!.hidden = false;
+}
+if (beta) {
+  folderButton.textContent = "Check original folder…";
+  folderButton.before(importButton);
+  const guidance = document.createElement("p");
+  guidance.textContent = browserStorage
+    ? "Try a copy first. In stable, choose File → Download Project ZIP. Import it here as a separate beta copy. Download your changes before this beta ends."
+    : "Beta copies need browser storage. Use a browser with storage enabled or open a .gam session copy.";
+  newProjectButton.before(guidance);
 }
 const actions = document.querySelector<HTMLElement>("#document-actions")!;
 const mirrorElement = document.querySelector<HTMLElement>("#mirror")!;
@@ -195,7 +206,8 @@ function refreshNotificationCommands(): void {
   pageCommands.registerMany([createOpenOutputCommand(getNotificationLayout, notificationCenter, notificationFocusReturn, getNotificationWorkbenchElement)]);
 }
 mountNotifications(notificationsElement, { center: notificationCenter, commands: pageCommands, focusReturn: notificationFocusReturn });
-registerEditorUpdateLifecycle({
+// Named betas require an online launch so a saved link can show the retirement and recovery page.
+if (!beta) registerEditorUpdateLifecycle({
   hasUnsavedWork,
   waitForPendingWrites: async () => { await commitQueue; },
   registerCommand: (command) => pageCommands.register(command),
@@ -327,13 +339,14 @@ function finishProjectOpen(request: number): void {
 function runOpenProjectFolder(): void {
   const request = beginProjectOpen("Opening project folder…");
   void (async () => {
-    const project = await openWebProject(playerOptions);
+    const project = await (beta ? openBetaOriginal : openWebProject)(playerOptions);
     if (request !== openRequest) {
       if (project) retireProjectIfUnowned(project);
       return;
     }
     if (!project) {
-      reportMessage("A persistent project folder could not be registered. Open a .gam session copy instead; folder changes will not be saved.", "warning");
+      reportMessage(beta ? "No original opened. Import a project ZIP to work on a copy."
+        : "A persistent project folder could not be registered. Open a .gam session copy instead; folder changes will not be saved.", "warning");
       return;
     }
     await openProjectGame(project, request);
@@ -347,7 +360,10 @@ function runNewProject(): void {
   const request = beginProjectOpen("Opening new-project setup…");
   let cancelled = false;
   void (async () => {
-    const result = await newWebProject({ ...playerOptions, element: document.querySelector("main")!, starters: webStarterDefinitions() });
+    const result = await newWebProject({
+      ...playerOptions, element: document.querySelector("main")!, starters: webStarterDefinitions(),
+      ...(beta ? { pickDirectory: null } : {}),
+    });
     if (request !== openRequest) {
       if (result.ok) retireProjectIfUnowned(result.project);
       return;
@@ -373,7 +389,12 @@ function runNewProject(): void {
 function runReopenProject(): void {
   const request = beginProjectOpen("Reopening project…");
   void (async () => {
-    const project = await reopenWebProject(recentSelect.value, playerOptions);
+    const id = recentSelect.value;
+    if (beta && !isBrowserProjectId(id)) {
+      reportMessage("Choose a beta copy or check the original folder again.", "warning");
+      return;
+    }
+    const project = await reopenWebProject(id, playerOptions);
     if (request !== openRequest) {
       if (project) retireProjectIfUnowned(project);
       return;
@@ -396,7 +417,7 @@ recentSelect.addEventListener("change", showDeleteStored);
 /** The welcome screen's project actions, bound to what the page can do now (ADR 0038). */
 function projectOpenContext(): ProjectOpenCommandContext {
   return {
-    canOpenFolder: browserStorage ? "This browser cannot open folders; reopen a project from its storage or make a new one" : true,
+    canOpenFolder: !folderButton.hidden || "This browser cannot open folders; reopen a project from its storage or make a new one",
     canReopen: recentSelect.options.length > 0 || "No project has been opened here yet",
     openFolder: runOpenProjectFolder,
     newProject: runNewProject,
@@ -456,7 +477,8 @@ importInput.addEventListener("change", () => {
   importInput.value = "";
   const request = beginProjectOpen(`Importing ${file.name}…`);
   void (async () => {
-    const imported = await importProjectArchive({ store: createBrowserProjectStore(), fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+    const fileName = beta ? `${file.name.replace(/\.zip$/i, "")} (beta copy).zip` : file.name;
+    const imported = await importProjectArchive({ store: createBrowserProjectStore(), fileName, bytes: new Uint8Array(await file.arrayBuffer()) });
     // The list is read again first: it is what reopening finds the new project in.
     await refreshRecentProjects();
     if (request !== openRequest) return;
@@ -538,7 +560,8 @@ function runOpenSelectedGame(): void {
 }
 openSelectedGame.addEventListener("click", () => { pageCommands.execute("game.openSelected"); });
 async function refreshRecentProjects(): Promise<void> {
-  const projects = await listRecentWebProjects();
+  const recent = await listRecentWebProjects();
+  const projects = beta ? recent?.filter(({ id }) => isBrowserProjectId(id)) : recent;
   recentSelect.replaceChildren();
   if (!projects) {
     recentLabel.hidden = true;

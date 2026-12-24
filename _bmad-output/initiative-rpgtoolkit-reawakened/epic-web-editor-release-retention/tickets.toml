@@ -50,10 +50,9 @@ description = "Stage named betas at direct URLs on the beta origin and implement
 verify = "Open staged beta.1 by direct URL, publish beta.2 to staging, then confirm beta.1 advertises beta.2 but does not load it or move the stable default. Stable recents and browser-owned projects do not appear in beta. Edit a separately named copy made via the supported folder/ZIP path and prove the original is unchanged. Check both allowed and refused original-folder actions under the approved policy and what a retired beta URL shows."
 covers = ["WR-2", "WR-4"]
 after = [2]
-hitl = true
+hitl = false
 risk = "high"
-references = ["#5117 — separate beta origin; use story 2’s notice surface.", "ADR 0048 — browser-stored projects and ZIP backup/import."]
-unknown = "Confirm beta original-folder access (proposed copy-first with compatible opt-in) and beta expiry (proposed end of the target release cycle with an explanatory landing page) before implementation."
+references = ["#5117 — separate beta origin; use story 2’s notice surface.", "ADR 0048 — browser-stored projects and ZIP backup/import.", "Owner decision 2026-12-24: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5181#issuecomment-8021416686 — verified no-upgrade opt-in, retire at target stable with recovery."]
 
 [[entry]]
 id = 5

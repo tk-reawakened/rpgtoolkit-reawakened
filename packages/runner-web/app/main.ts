@@ -82,7 +82,7 @@ declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
 const vscodeApi = document.body.dataset.tkrHost === "vscode" ? acquireVsCodeApi() : null;
 
 // The player document, not the embedding editor or launch payload, pins this build's assets.
-const buildPrefix = /^\/builds\/\d+\.\d+\.\d+(?=\/)/.exec(location.pathname)?.[0] ?? "";
+const buildPrefix = /^\/builds\/(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-beta\.[1-9]\d*)?(?=\/)/.exec(location.pathname)?.[0] ?? "";
 const bundledListingUrl = `${buildPrefix}/apps/browser/bundled.json`;
 const browserAudioWorkletUrl = `${buildPrefix}${defaultWorkletUrl()}`;
 
