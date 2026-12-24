@@ -74,7 +74,6 @@ interface Setup {
   readonly handle: ViewHandle;
   readonly gate: Gate;
   readonly name: HTMLInputElement;
-  readonly apply: HTMLButtonElement;
   readonly save: HTMLButtonElement;
   readonly view: ArtworkSourceViewDocument;
   readonly services: MemoryPlatformServices;
@@ -117,11 +116,9 @@ async function setup(blocked: Pick<ArtworkSourceSnapshot, "readOnly" | "conflict
   ok(layers !== null);
   const name = layers.querySelector<HTMLInputElement>("input");
   ok(name !== null);
-  const apply = [...layers.querySelectorAll("button")].find((candidate) => candidate.textContent === "Apply");
-  ok(apply !== undefined);
   const save = root.querySelector<HTMLButtonElement>('button[data-editor-save="true"]');
   ok(save !== null);
-  return { model, root, handle, gate, name, apply, save, view, services: host, pending };
+  return { model, root, handle, gate, name, save, view, services: host, pending };
 }
 
 test("recipe and override fields are available only to browser-capable artwork hosts", async () => {
@@ -153,7 +150,11 @@ test("recipe and override fields are available only to browser-capable artwork h
 });
 
 async function type(input: HTMLInputElement, value: string): Promise<void> {
-  await act(() => { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(() => { input.focus(); input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); });
+}
+/** Leave a field as Tab does: a browser reports the change, then moves focus. */
+async function leave(input: HTMLInputElement): Promise<void> {
+  await act(() => { input.dispatchEvent(new Event("change", { bubbles: true })); input.blur(); });
 }
 
 async function settleUntil(done: () => boolean, message = "the artwork source editor did not settle"): Promise<void> {
@@ -187,7 +188,7 @@ test("discarding drafts aborts an in-flight recipe preview and ignores its late 
     ok(preview);
     await act(() => preview.click());
     await settleUntil(() => draftSignal !== undefined);
-    const discard = [...s.root.querySelectorAll("button")].find((item) => item.textContent === "Discard unapplied changes");
+    const discard = [...s.root.querySelectorAll("button")].find((item) => item.textContent === "Cancel recipe draft");
     ok(discard);
     await act(() => discard.click());
     ok(draftSignal);
@@ -252,9 +253,8 @@ function scalarControls(root: HTMLElement, collection: keyof typeof SCALAR_NAMES
   const scope = root.querySelector<HTMLElement>(`section[aria-label="Artwork ${collection}"]`);
   ok(scope);
   const input = scope.querySelector<HTMLInputElement>("input");
-  const apply = [...scope.querySelectorAll("button")].find((button) => button.textContent === "Apply");
-  ok(input && apply);
-  return { input, apply };
+  ok(input);
+  return { input };
 }
 test("changing frames cancels a pending draft preview but preserves that frame's JSON draft", async () => {
   const { port } = framePort();
@@ -473,31 +473,20 @@ test("scalar name drafts isolate equal IDs through apply, discard, history and s
     const layers = scalarControls(s.root, "layers");
     const frames = scalarControls(s.root, "frames");
     const regions = scalarControls(s.root, "regions");
-    await type(layers.input, "Layer draft");
-    await type(frames.input, "Frame draft");
-    await type(regions.input, "Region draft");
-    equal(layers.input.value, "Layer draft");
-    equal(frames.input.value, "Frame draft");
-    equal(regions.input.value, "Region draft");
-    await act(async () => {
-      layers.apply.click();
-      ok((await s.pending.settle("query")).ok);
-    });
-    const expected = SHARED_ID_SOURCE.replace("name: Ink,", 'name: "Layer draft",');
-    equal(decoder.decode(s.model.serialize()), expected);
-    equal(frames.input.value, "Frame draft");
-    equal(regions.input.value, "Region draft");
-    equal(s.save.disabled, true);
-    equal((await s.pending.settle("explicit")).ok, false);
-    equal(decoder.decode(s.services.bytesOf(PATH)), SHARED_ID_SOURCE);
-
-    const discard = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Discard unapplied changes");
-    ok(discard);
-    await act(() => discard.click());
+    await type(frames.input, "Frame typed");
+    await leave(frames.input);
+    await act(async () => { ok((await s.pending.settle("query")).ok); });
+    equal(decoder.decode(s.model.serialize()), SHARED_ID_SOURCE.replace("name: Still", 'name: "Frame typed"'), "only the frame that was typed in changed");
+    const frameEdit = s.model.getSnapshot().edits.at(-1);
+    ok(frameEdit);
+    await act(() => { ok(s.model.undo(frameEdit.editId).ok); });
     equal(frames.input.value, "Still");
-    equal(regions.input.value, "Bank");
-    equal(decoder.decode(s.model.serialize()), expected);
+    await type(layers.input, "Layer draft");
+    equal(decoder.decode(s.model.serialize()), SHARED_ID_SOURCE, "text still being typed is not in the source");
     equal(s.save.disabled, false);
+    await act(async () => { ok((await s.pending.settle("explicit")).ok); });
+    const expected = SHARED_ID_SOURCE.replace("name: Ink,", 'name: "Layer draft",');
+    equal(decoder.decode(s.model.serialize()), expected, "a save takes the text still being typed");
     const edit = s.model.getSnapshot().edits.at(-1);
     ok(edit);
     await act(() => { ok(s.model.undo(edit.editId).ok); });
@@ -526,33 +515,21 @@ for (const afterApply of [false, true]) {
       const s = await setup(null, SHARED_ID_SOURCE);
       try {
         s.gate.afterApply = afterApply;
-        for (const collection of SCALAR_COLLECTIONS) {
-          await type(scalarControls(s.root, collection).input, `${collection} draft`);
-        }
-        await act(() => scalarControls(s.root, target).apply.click());
+        const { input } = scalarControls(s.root, target);
+        await type(input, `${target} draft`);
+        await leave(input);
         await settleUntil(() => s.gate.release !== undefined);
         equal(s.model.getSnapshot().artwork[target][0]?.name, afterApply ? `${target} draft` : SCALAR_NAMES[target]);
-        for (const collection of SCALAR_COLLECTIONS) {
-          await type(scalarControls(s.root, collection).input, `${collection} newer`);
-        }
+        await type(input, `${target} newer`);
         await act(async () => {
           s.gate.release!();
           ok((await s.pending.settle("query")).ok);
         });
-        for (const collection of SCALAR_COLLECTIONS) {
-          equal(scalarControls(s.root, collection).input.value, `${collection} newer`);
-          equal(s.model.getSnapshot().artwork[collection][0]?.name, collection === target ? `${target} draft` : SCALAR_NAMES[collection]);
-        }
-        await act(async () => {
-          scalarControls(s.root, target).apply.click();
-          ok((await s.pending.settle("query")).ok);
-        });
-        for (const collection of SCALAR_COLLECTIONS) {
-          equal(scalarControls(s.root, collection).input.value, `${collection} newer`);
-        }
-        const expected = SHARED_ID_SOURCE.replace(`name: ${SCALAR_NAMES[target]}`, `name: "${target} newer"`);
-        equal(decoder.decode(s.model.serialize()), expected);
-        equal(s.save.disabled, true, "other namespaces still have unapplied drafts");
+        equal(input.value, `${target} newer`, "the older acknowledgement does not clear newer text");
+        equal(s.model.getSnapshot().artwork[target][0]?.name, `${target} draft`);
+        await leave(input);
+        await act(async () => { ok((await s.pending.settle("query")).ok); });
+        equal(decoder.decode(s.model.serialize()), SHARED_ID_SOURCE.replace(`name: ${SCALAR_NAMES[target]}`, `name: "${target} newer"`));
         equal(decoder.decode(s.services.bytesOf(PATH)), SHARED_ID_SOURCE);
       } finally {
         await act(async () => {
@@ -630,7 +607,7 @@ test("stale canvas growth refuses replacement and scoped discard preserves anoth
     equal(controls.width.value, "5");
     equal(controls.height.value, "4");
     equal(s.name.value, "Keep this layer draft");
-    equal(s.save.disabled, true);
+    equal(s.save.disabled, false, "a name still being typed goes in with the save");
     equal(s.model.getSnapshot().artwork.layers[0]?.name, "Ink");
   } finally {
     s.handle.dispose();
@@ -639,8 +616,8 @@ test("stale canvas growth refuses replacement and scoped discard preserves anoth
 });
 
 for (const geometry of ["canvas", "crop"] as const) {
-  test(`${geometry} acknowledgement cannot rebase a fresh draft after scoped or global discard`, async () => {
-    for (const discardAll of [false, true]) {
+  test(`${geometry} acknowledgement cannot rebase a fresh draft after its discard`, async () => {
+    {
       const s = await setup();
       try {
         s.gate.afterApply = true;
@@ -664,9 +641,8 @@ for (const geometry of ["canvas", "crop"] as const) {
             ? { type: "grow-artwork-source-canvas", previousCanvas: [first, 4], canvas: [external, 4] }
             : { type: "set-artwork-source-region-rect", frameId: "still", regionId: "bank", previousRect: [0, 0, first, 4], rect: [0, 0, external, 4] }).ok);
         });
-        const discardLabel = discardAll ? "Discard unapplied changes"
-          : geometry === "canvas" ? "Discard canvas changes" : "Discard stale crop draft";
-        const discard = [...(discardAll ? s.root : scope).querySelectorAll("button")].find((button) => button.textContent === discardLabel);
+        const discardLabel = geometry === "canvas" ? "Discard canvas changes" : "Discard crop changes";
+        const discard = [...scope.querySelectorAll("button")].find((button) => button.textContent === discardLabel);
         ok(discard);
         await act(() => discard.click());
         await type(width, String(fresh));
@@ -685,42 +661,131 @@ for (const geometry of ["canvas", "crop"] as const) {
   });
 }
 
-test("a later artwork draft survives an earlier Apply acknowledgment", async () => {
+test("a number the artwork source cannot store stays in its field, stops the save and can be discarded (#5017)", async () => {
   const s = await setup();
   try {
-    await type(s.name, "First");
-    await act(() => s.apply.click());
-    await settleUntil(() => s.gate.release !== undefined);
-    await type(s.name, "Second");
-    equal(s.name.value, "Second");
-    await act(() => s.gate.release!());
-    await settleUntil(() => s.model.getSnapshot().artwork.layers[0]?.name === "First");
-    equal(s.name.value, "Second", "the older acknowledgement must not clear the newer draft");
-    await act(() => s.apply.click());
-    await settleUntil(() => s.model.getSnapshot().artwork.layers[0]?.name === "Second");
-    equal(s.name.value, "Second");
+    s.gate.delayed = false;
+    const opacity = s.root.querySelectorAll<HTMLInputElement>('section[aria-label="Artwork layers"] input')[1];
+    ok(opacity);
+    const before = opacity.value;
+    const stops = async (text: string, reason: RegExp): Promise<void> => {
+      await type(opacity, text);
+      await leave(opacity);
+      await act(async () => { await s.pending.settle("query"); });
+      equal((await s.pending.settle("explicit")).ok, false);
+      const alert = s.root.querySelector('section[aria-label="Artwork layers"] [role="alert"]');
+      ok(reason.test(alert?.textContent ?? ""), alert?.textContent ?? "no reason shown");
+      const discard = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Discard unapplied text");
+      ok(discard);
+      await act(() => discard.click());
+      equal(opacity.value, before);
+      ok(document.activeElement === opacity, "the keyboard is back in the field");
+      ok((await s.pending.settle("explicit")).ok);
+    };
+    await stops("1.5", /whole number/);
+    await stops("", /Enter a number/);
+    await stops("999", /./);
+    equal(s.model.getSnapshot().dirty, false);
   } finally {
     s.handle.dispose();
     s.root.remove();
   }
 });
 
-test("an equal-text artwork draft keeps its unapplied state after an earlier acknowledgment", async () => {
+test("Duplicate frame takes a name still being typed (#5017)", async () => {
   const s = await setup();
   try {
-    await type(s.name, "First");
-    await act(() => s.apply.click());
-    await settleUntil(() => s.gate.release !== undefined);
-    await type(s.name, "First");
-    await act(() => s.gate.release!());
-    await settleUntil(() => s.model.getSnapshot().artwork.layers[0]?.name === "First");
-    ok(s.root.textContent?.includes("Unapplied field changes will not be saved."));
-    equal(s.save.disabled, true, "the newer equal-text draft still blocks Save");
+    s.gate.delayed = false;
+    await type(scalarControls(s.root, "frames").input, "Walk");
+    const duplicate = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Duplicate frame");
+    ok(duplicate);
+    await act(() => duplicate.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.frames.length === 2);
+    deepEqual(s.model.getSnapshot().artwork.frames.map((frame) => frame.name), ["Walk", "Walk copy"]);
   } finally {
     s.handle.dispose();
     s.root.remove();
   }
 });
+
+test("a crop typed on a frame that an undo took away does not stop the save (#5017)", async () => {
+  const s = await setup();
+  try {
+    s.gate.delayed = false;
+    const duplicate = [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Duplicate frame");
+    await act(() => duplicate!.click());
+    await settleUntil(() => s.model.getSnapshot().artwork.frames.length === 2);
+    const copy = s.model.getSnapshot().artwork.frames[1]!;
+    const width = s.root.querySelector<HTMLInputElement>(`[data-artwork-frame="${copy.id}"] input[name="width"]`)!;
+    await type(width, "1");
+    equal((await s.pending.settle("explicit")).ok, false);
+    ok(s.root.textContent?.includes(`is not applied yet (${copy.name})`), "the line says which frame holds it");
+    await act(() => { s.model.undo(); });
+    equal(s.save.disabled, false);
+    equal(s.root.textContent?.includes("is not applied yet"), false);
+    ok((await s.pending.settle("explicit")).ok);
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+test("a name the document refuses does not hold another field back (#5017)", async () => {
+  const s = await setup();
+  try {
+    s.gate.delayed = false;
+    const apply = s.view.apply.bind(s.view);
+    Object.assign(s.view, { apply: (command: ArtworkSourceCommand) => "value" in command && command.value === "Bad"
+      ? Promise.resolve({ ok: false, rejection: { reason: "invalid", message: "Bad is taken." } }) : apply(command) });
+    // Both are left while a first change is on its way, so they are sent together.
+    s.gate.delayed = true;
+    const region = scalarControls(s.root, "regions").input;
+    await type(region, "First");
+    await leave(region);
+    await settleUntil(() => s.gate.release !== undefined);
+    for (const [input, text] of [[s.name, "Bad"], [scalarControls(s.root, "frames").input, "Good"]] as const) { await type(input, text); await leave(input); }
+    await act(async () => { s.gate.release!(); await new Promise<void>((resolve) => setTimeout(resolve, 10)); });
+    equal(s.model.getSnapshot().artwork.frames[0]?.name, "Good");
+    deepEqual([...s.root.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent), ["Bad is taken."]);
+    equal(s.name.value, "Bad");
+  } finally {
+    s.handle.dispose();
+    s.root.remove();
+  }
+});
+
+for (const choice of ["Use the version on disk", "Save my version"] as const) {
+  test(`${choice}: text typed before the conflict ${choice === "Save my version" ? "is saved too" : "goes with the old version"} (#5017)`, async () => {
+    const s = await setup();
+    try {
+      s.gate.delayed = false;
+      const theirs = SOURCE.replace("Ink", "Theirs");
+      await act(() => { s.model.apply({ type: "set-artwork-source-property", collection: "regions", recordId: "bank", property: "name", value: "Edited" }); });
+      ok((await s.services.fs.writeProject("memory-project", PATH, new TextEncoder().encode(theirs))).ok);
+      await type(s.name, "Mine");
+      await act(async () => { equal(await s.model.checkExternal(), "conflict"); });
+      const button = [...s.root.querySelectorAll("button")].find((candidate) => candidate.textContent === choice);
+      ok(button);
+      await leave(s.name);
+      // Not in `act`, which would hold every redraw back until the end. A reload reaches the view after the document
+      // has already changed, as it does from a slower host.
+      const answer = s.view.resolveConflict.bind(s.view);
+      Object.assign(s.view, { resolveConflict: async (which: "keep-local" | "reload") => {
+        const result = await answer(which);
+        if (which === "reload") await new Promise<void>((resolve) => setTimeout(resolve, 5));
+        return result;
+      } });
+      button.click();
+      await new Promise<void>((resolve) => setTimeout(resolve, 40));
+      const { artwork, dirty, conflict } = s.model.getSnapshot();
+      deepEqual([artwork.layers[0]?.name, dirty, conflict], [choice === "Save my version" ? "Mine" : "Theirs", false, null]);
+      equal(s.name.value, artwork.layers[0]?.name);
+    } finally {
+      s.handle.dispose();
+      s.root.remove();
+    }
+  });
+}
 
 test("registered crop commands preserve every axis draft edited during delayed acceptance", async () => {
   const s = await setup();
@@ -806,7 +871,7 @@ test("a stale crop draft survives a second view's geometry edit until registered
     equal(s.model.getSnapshot().artwork.frames[0]?.regions[0]?.rect.toString(), "1,0,3,4");
     equal(firstX.value, "0", "the first view's stale X draft remains available");
     equal(firstWidth.value, "3", "the first view's stale width draft remains available");
-    const discard = [...firstCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard stale crop draft");
+    const discard = [...firstCrop.querySelectorAll("button")].find((candidate) => candidate.textContent === "Discard crop changes");
     ok(discard !== undefined);
     await act(() => discard.click());
     equal(firstCrop.querySelector<HTMLInputElement>('input[name="x"]')?.value, "1");
@@ -881,7 +946,6 @@ for (const afterApply of [false, true]) {
       ok(selectedBank?.textContent?.includes("Bank"));
       equal(s.name.value, "newer layer draft");
       equal(s.model.getSnapshot().artwork.layers[0]?.name, "Ink");
-      equal(s.save.disabled, true);
     } finally {
       await act(async () => {
         s.gate.release?.();

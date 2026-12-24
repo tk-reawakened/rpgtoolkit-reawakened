@@ -271,7 +271,7 @@ test("Test program runs one program under the fixture the panel names", async ()
 test("a named setup is saved in .tkr/launch.json and Save and run runs it with its name as the fixture id", async () => {
   const { el, host, outcomes, finishLaunch } = await setup(["runProgram"], "Prg/hello.prg", MAIN, true);
   await act(() => { [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "Test program")!.click(); });
-  const save = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Save")!;
+  const save = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Save Run Setup")!;
   equal(save.disabled, true, "a setup needs a name");
   equal(el.querySelector(".tkr-run-save .tkr-run-unavailable")?.textContent, "Name setup first");
   await type(labelled<HTMLInputElement>(el, "Setup name", "input"), "Shop test");
@@ -373,7 +373,7 @@ test("a setup save or deletion that finishes after Cancel still updates the setu
   };
   await press("New run setup");
   await type(labelled<HTMLInputElement>(el, "Setup name", "input"), "Late");
-  await press("Save");
+  await press("Save Run Setup");
   await until(() => writes === 1);
   await press("Cancel");
   equal(el.querySelector('[role="dialog"]'), null);
@@ -520,9 +520,9 @@ test("each run setup action says the true reason it is off (#5293)", async () =>
   await act(() => { [...c.el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "Test board")!.click(); });
   equal(c.button("Save and run").title, "Choose party members", "a missing party is not a run in progress");
   await act(() => { [...c.el.querySelectorAll<HTMLButtonElement>('[role="tab"]')][0]!.click(); });
-  await c.press("Save");
+  await c.press("Save Run Setup");
   await until(() => c.state.writes === 1);
-  for (const label of ["Save", "Save and run", "Run once", "Delete"]) equal(c.button(label).title, "Saving setup", label);
+  for (const label of ["Save Run Setup", "Save and run", "Run once", "Delete"]) equal(c.button(label).title, "Saving setup", label);
   c.state.release();
   await until(() => c.el.querySelector('[role="dialog"]') === null);
   await c.dispose();
@@ -536,7 +536,7 @@ test("deleting a run setup is named as the reason the other actions wait (#5293)
   await until(() => !c.button("Save and run").disabled);
   await c.press("Delete");
   await until(() => c.state.writes === 1);
-  for (const label of ["Save", "Save and run", "Run once", "Delete"]) equal(c.button(label).title, "Deleting setup", label);
+  for (const label of ["Save Run Setup", "Save and run", "Run once", "Delete"]) equal(c.button(label).title, "Deleting setup", label);
   c.state.release();
   await until(() => c.el.querySelector('[role="dialog"]') === null);
   await c.dispose();
@@ -549,7 +549,7 @@ test("renaming the chosen setup and cancelling during its save keeps it chosen (
   await choose(list(), "Start");
   await c.press("Edit Start");
   await type(labelled<HTMLInputElement>(c.el, "Setup name", "input"), "Renamed");
-  await c.press("Save");
+  await c.press("Save Run Setup");
   await until(() => c.state.writes === 1);
   await c.press("Cancel");
   c.state.release();
@@ -564,7 +564,7 @@ test("a save that fails after Cancel is reported in the header (#5293)", async (
   const c = await heldControl();
   await c.press("New run setup");
   await type(labelled<HTMLInputElement>(c.el, "Setup name", "input"), "Late");
-  await c.press("Save");
+  await c.press("Save Run Setup");
   await until(() => c.state.writes === 1);
   await c.press("Cancel");
   ok(c.el.querySelector('[role="alert"]') === null);
@@ -583,7 +583,7 @@ test("a setup keeps its own game when it is saved before the project is listed (
   await choose(c.el.querySelector<HTMLSelectElement>('select[aria-label="Run setup"]')!, "Second");
   await c.press("Edit Second");
   await until(() => c.button("Run once").title === "Project files unavailable");
-  await c.press("Save");
+  await c.press("Save Run Setup");
   await until(() => c.state.writes === 1);
   c.state.release();
   await until(() => c.el.querySelector('[role="dialog"]') === null);
@@ -602,7 +602,7 @@ test("a setup saved by a refused Save and run can be saved again under a new nam
   c.state.release();
   await until(() => c.el.textContent!.includes("The player is not available."));
   await type(labelled<HTMLInputElement>(c.el, "Setup name", "input"), "Second");
-  await c.press("Save");
+  await c.press("Save Run Setup");
   await until(() => c.state.writes === 2);
   c.state.release();
   await until(() => c.el.querySelector('[role="dialog"]') === null);
@@ -622,7 +622,7 @@ async function editSetup(c: Awaited<ReturnType<typeof heldControl>>, name: strin
   await c.press(`Edit ${name}`);
 }
 async function saveForm(c: Awaited<ReturnType<typeof heldControl>>): Promise<void> {
-  await c.press("Save");
+  await c.press("Save Run Setup");
   await until(() => c.state.writes === 1);
   c.state.release();
   await until(() => c.el.querySelector('[role="dialog"]') === null);
@@ -716,11 +716,11 @@ test("another game chosen for a board setup takes none of the first game's files
   await until(() => !c.button("Save and run").disabled);
   hold = new Promise<void>((resolve) => { release = resolve; });
   await choose(labelled<HTMLSelectElement>(c.el, "Game", "select"), "Main/other.gam");
-  for (const label of ["Save", "Save and run"]) equal(c.button(label).title, "Loading project files…", label);
+  for (const label of ["Save Run Setup", "Save and run"]) equal(c.button(label).title, "Loading project files…", label);
   deepEqual([...c.el.querySelectorAll<HTMLButtonElement>(".tkr-run-launch button")].map((launch) => launch.title), Array(3).fill("Loading project files…"));
   hold = undefined;
   release();
-  await untilListed(() => !c.button("Save").disabled);
+  await untilListed(() => !c.button("Save Run Setup").disabled);
   equal(c.button("Save and run").title, "Choose party members");
   await saveForm(c);
   deepEqual(savedSetups(c.host), [{ name: "Kept", kind: "board", main: "Main/other.gam", start: { board: "Boards/caves.brd", x: 1, y: 1, layer: 1 }, party: [] }]);
@@ -734,11 +734,11 @@ test("a setup taken back to its first game keeps none of the other game's files 
   await until(() => !c.button("Save and run").disabled);
   const game = (): HTMLSelectElement => labelled<HTMLSelectElement>(c.el, "Game", "select");
   await choose(game(), "Main/other.gam");
-  await untilListed(() => !c.button("Save").disabled);
+  await untilListed(() => !c.button("Save Run Setup").disabled);
   await choose(labelled<HTMLSelectElement>(c.el, "Party", "select"), "Chrs/hero.tem");
   equal(c.button("Save and run").disabled, false, "a member of the game chosen now counts");
   await choose(game(), MAIN);
-  await untilListed(() => !c.button("Save").disabled);
+  await untilListed(() => !c.button("Save Run Setup").disabled);
   equal(c.button("Save and run").title, "Choose party members");
   await choose(labelled<HTMLSelectElement>(c.el, "Party", "select"), "Second/Chrs/hero.tem");
   await saveForm(c);
@@ -757,7 +757,7 @@ test("a folder that cannot be listed does not bring the first game's board or pr
     await editSetup(c, "Kept");
     await until(() => [...c.el.querySelectorAll("option")].some((option) => option.value === "Main/other.gam"));
     await choose(labelled<HTMLSelectElement>(c.el, "Game", "select"), "Main/other.gam");
-    await untilListed(() => !c.button("Save").disabled);
+    await untilListed(() => !c.button("Save Run Setup").disabled);
     ok(![...c.el.querySelectorAll("option")].some((option) => option.value === expected), expected);
     await c.dispose();
   }
@@ -772,9 +772,9 @@ test("a setup taken back to its first game keeps its own files when a folder can
   await until(() => !c.button("Save and run").disabled);
   const game = (): HTMLSelectElement => labelled<HTMLSelectElement>(c.el, "Game", "select");
   await choose(game(), "Main/other.gam");
-  await untilListed(() => !c.button("Save").disabled);
+  await untilListed(() => !c.button("Save Run Setup").disabled);
   await choose(game(), MAIN);
-  await untilListed(() => !c.button("Save").disabled);
+  await untilListed(() => !c.button("Save Run Setup").disabled);
   await saveForm(c);
   deepEqual(savedSetups(c.host), [saved]);
   await c.dispose();
@@ -864,7 +864,7 @@ test("a write that throws after Cancel is reported in the header (#5303)", async
   const c = await heldControl();
   await c.press("New run setup");
   await type(labelled<HTMLInputElement>(c.el, "Setup name", "input"), "Late");
-  await c.press("Save");
+  await c.press("Save Run Setup");
   await until(() => c.state.writes === 1);
   await c.press("Cancel");
   c.state.throws = true;

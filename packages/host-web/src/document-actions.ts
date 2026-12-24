@@ -2,6 +2,7 @@
 // document first, and say what happened. The browser editor page and the desktop editor share them.
 
 import type { AnyDocument, MessageSeverity } from "@tk-reawakened/editor-model";
+import { historyKey, keepsHistoryKey, typedTextTaken, watchTypedText } from "@tk-reawakened/editor-ui";
 import type { WebProject } from "./index.ts";
 import type { Workbench } from "./workbench.ts";
 
@@ -145,24 +146,27 @@ export function createDocumentActions(host: DocumentActionsHost): DocumentAction
   };
 
   const bindKeyboard = (page: Window, execute: (id: "edit.undo" | "edit.redo") => void): void => {
+    watchTypedText(page.document);
     page.addEventListener("keydown", (event) => {
       if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
       const key = event.key.toLowerCase();
       const saving = key === "s" && !event.shiftKey;
-      const undoing = key === "z" && !event.shiftKey;
-      const redoing = key === "z" && event.shiftKey || key === "y" && !event.shiftKey;
-      if (!saving && !undoing && !redoing) return;
+      const history = historyKey(event);
+      if (!saving && history === null) return;
       // A window listener receives keys from modal overlays even though the background workbench is inert.
       if (page.document.querySelector('[role="dialog"][aria-modal="true"], dialog:modal') !== null) {
         if (saving) event.preventDefault();
         return;
       }
-      const target = event.target as HTMLElement | null;
-      if (!saving && (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA" || target?.isContentEditable === true)) return;
+      // A field with typed text keeps its own Undo; any other field of the document undoes the document (story 35.8).
+      if (history !== null && keepsHistoryKey(event.target, history === "redo")) return;
       if ((host.current()?.workbench.activeDocument() ?? null) === null) return;
       event.preventDefault();
       if (saving) save();
-      else execute(undoing ? "edit.undo" : "edit.redo");
+      else {
+        typedTextTaken(page.document);
+        execute(history === "undo" ? "edit.undo" : "edit.redo");
+      }
     });
   };
 

@@ -1,4 +1,5 @@
 import { foldPath, readTileset, type Colorref } from "@tk-reawakened/core";
+import { whileFieldsWait } from "./field-drafts.tsx";
 import {
     BOARD_GUIDE_GROUPS,
     BOARD_REGION_FILTERS,
@@ -770,7 +771,12 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           const settled = await pendingEdits.settle("explicit");
           if (!settled.ok) return { ok: false as const, message: `Not saved: ${settled.message}` };
         }
-        return doc.resolveConflict(choice);
+        return whileFieldsWait(pendingEdits, async () => {
+          const answered = await doc.resolveConflict(choice);
+          // Text typed against the version being replaced goes with it.
+          if (answered.ok && choice === "reload") await pendingEdits.settle("revert");
+          return answered;
+        });
       })
       .then(async (result) => {
         if (!result.ok) {
@@ -778,8 +784,6 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
           return;
         }
         if (choice === "keep-local" && capabilities.has("conflictAutoSave")) await doc.save().catch(() => undefined);
-        // Text typed against the version being replaced goes with it.
-        if (choice === "reload") await pendingEdits.settle("revert");
       })
       .catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error)))
       .finally(() => setResolving(false));

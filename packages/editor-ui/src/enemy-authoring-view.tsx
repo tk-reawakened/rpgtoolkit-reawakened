@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import {
   ENEMY_AI_LEVELS,
   ENEMY_LIST_FIELDS,
@@ -124,6 +125,7 @@ function integerValue(raw: string, minimum: number, maximum: number): number | n
 
 export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, onEdited, pickAsset, open,
   pendingEdits, sections, handlers, onReferenceFocus }: EnemyAuthoringViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const enemy = snapshot.enemy;
   const [drafts, setDrafts] = useState<Drafts>({});
@@ -188,7 +190,7 @@ export function EnemyAuthoringView({ doc, fs: _fs, capabilities: _capabilities, 
           setFeedback(result.rejection.message);
           return;
         }
-        setFeedback('Unsaved enemy change');
+        setFeedback(saveState.note("Unsaved enemy change") ?? "");
         onEdited({ document: doc.identity.key, editId: result.editId, label: 'Edit enemy' });
         if (clear.length > 0) {
           setDrafts((current) => {

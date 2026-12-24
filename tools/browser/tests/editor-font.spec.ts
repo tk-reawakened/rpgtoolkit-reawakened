@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 // Story 13.20 (T-65) in the real browser host, through the shipped editor page: its workbench (files panel, tabs and the
 // bitmap font editor) over an origin-private project folder. A glyph is drawn with the real pointer and the real keyboard,
@@ -160,7 +161,7 @@ test("the bitmap font editor draws a glyph with the pointer and the keyboard, pr
   await page.mouse.move(end.x, end.y, { steps: 4 });
   await page.mouse.up();
   await expect.poll(() => ink(page)).toBe("0,0 0,1 1,1 2,1");
-  await expect(state(page)).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   const rows = [0x80, 0xe0, 0, 0, 0, 0, 0, 0];
   await expectCanvas(page, rows, 8);
   expect(await readProjectFile(page, PATH)).toEqual(ORIGINAL);
@@ -181,7 +182,7 @@ test("the bitmap font editor draws a glyph with the pointer and the keyboard, pr
   await editor(page).locator(".tkr-font-size").fill("8");
   await expectCanvas(page, rows, 8);
   // The preview is view state: nothing it changed reached the file or the font.
-  await expect(state(page)).toHaveText("Unsaved changes", { timeout: 5_000 });
+  await expectUnsaved(page, { timeout: 5_000 });
 
   // The keyboard: the grid's cursor is still on the stroke's last pixel, so go to the first pixel of the first row by key,
   // then walk to the first row's last pixel and press Space.
@@ -221,11 +222,11 @@ test("the bitmap font editor draws a glyph with the pointer and the keyboard, pr
   await expect.poll(() => ink(page)).toBe("0,0");
   await menuCommand(page, "Redo");
   await expect.poll(() => ink(page)).toBe("0,0 0,1 1,1 2,1");
-  await expect(state(page)).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
 
   // Save, and the file holds exactly the edited glyph; every other glyph is the file's own.
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   const saved = fontText((glyph, row) => (glyph === 65 ? (row === 0 ? 0x80 : row === 1 ? 0xe0 : 0) : original(glyph, row)));
   await expect.poll(() => readProjectFile(page, PATH)).toEqual(saved);
 
@@ -234,7 +235,7 @@ test("the bitmap font editor draws a glyph with the pointer and the keyboard, pr
   await expect(page.getByRole("tab", { name: PATH, exact: true })).toHaveCount(0);
   await openFont(page);
   await expect.poll(() => ink(page)).toBe("0,0 0,1 1,1 2,1");
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   await editor(page).locator(".tkr-font-slot").nth(66).click();
   await expect.poll(() => ink(page)).toBe("");
   expect(await readProjectFile(page, PATH)).toEqual(saved);
@@ -279,5 +280,5 @@ test("New font… makes an empty version 2.0 font in the Font folder, and a canc
   // The strip still browses all 256 slots of the new font, and a slot with no glyph is named as empty.
   await expect(editor(page).locator(".tkr-font-slot")).toHaveCount(256);
   await expect(editor(page).locator(".tkr-font-slot").nth(7)).toHaveAttribute("aria-label", "Character 7, empty");
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
 });

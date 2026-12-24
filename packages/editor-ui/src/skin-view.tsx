@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import { createEditTracker, defineCommands, referencePath, resolveDocumentPath, spritePicturePreview, type NativeSkinCommand, type NativeSkinSnapshot, type PendingEdits, type PickOutcome, type ProjectLayout, type SpritePreviewFrame } from "@tk-reawakened/editor-model";
 import type { Capability, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
 import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -128,6 +129,7 @@ function SkinImagePreview({
 
 /** Shared native skin authoring surface: independently choose and inspect each role's actual image. */
 export function NativeSkinView({ doc, capabilities, pendingEdits, onEdited, fs, projectId, layout, pickAsset, resolveLayout }: NativeSkinViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
@@ -239,9 +241,10 @@ export function NativeSkinView({ doc, capabilities, pendingEdits, onEdited, fs, 
   };
   const save = async (): Promise<void> => {
     try {
-      await pendingEdits.settle();
+      const settled = await pendingEdits.settle("explicit");
+      if (!settled.ok) { setMessage(`Not saved: ${settled.message}`); return; }
       const result = await doc.save();
-      setMessage(result.ok ? "Native skin saved." : result.failure.message);
+      setMessage(result.ok ? saveState.note("Native skin saved.") : result.failure.message);
     } catch (error) { setMessage(problem(error)); }
   };
   const resolve = async (choice: "keep-local" | "reload"): Promise<void> => {
@@ -250,7 +253,7 @@ export function NativeSkinView({ doc, capabilities, pendingEdits, onEdited, fs, 
       if (!result.ok) setMessage(result.message);
       else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
         const saved = await doc.save();
-        setMessage(saved.ok ? "Native skin saved." : saved.failure.message);
+        setMessage(saved.ok ? saveState.note("Native skin saved.") : saved.failure.message);
       } else {
         setMessage(null);
       }

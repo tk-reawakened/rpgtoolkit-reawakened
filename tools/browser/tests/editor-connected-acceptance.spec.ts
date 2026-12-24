@@ -6,6 +6,7 @@ import type { Frame, Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { BinaryReader, readBoard, readCharacter, readEnemy, readItem, writeBoard, writeCharacter, writeEnemy } from "@tk-reawakened/core";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved } from "./support/document-state.ts";
 
 // Story 6 (#2967): the connected character, item and enemy authoring journeys, in the shipped browser host (ADR 0049).
 // This spec proves the character and enemy halves and the real battle they reach; the item/NPC board-placement journey
@@ -655,7 +656,7 @@ test("every definition surface opens, navigates and saves by keyboard, with revi
   // board toolbar control keeps the board surface active, while the workbench hides the raw [data-editor-save] button.
   await board.locator(".tkr-board-mode-menu > button").focus();
   await page.keyboard.press("ControlOrMeta+s");
-  await expect(board.locator(".tkr-board-state")).toHaveText("All changes saved", { timeout: 20_000 });
+  await expectSaved(page, { timeout: 20_000 });
   await expect(documentTab(BOARD)).toHaveAccessibleName(BOARD, { timeout: 20_000 });
   const savedBoard = readBoard(new BinaryReader(await readProjectFile(page, BOARD), BOARD));
   if (!savedBoard.ok) throw new Error(savedBoard.error.message);

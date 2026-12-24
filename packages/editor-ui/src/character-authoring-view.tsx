@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import {
   CHARACTER_AUTHORING_COMMANDS,
   CHARACTER_MOVE_FIRST_SLOT,
@@ -174,6 +175,7 @@ function integerValue(raw: string, minimum: number, maximum: number): number | n
 
 /** T-50/T-51/T-53/T-54 fields from `docs/spec/formats/character.md#layout`; shared graphics stay in SpriteView. */
 export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, onEdited, pickAsset, open, canOpen, pendingEdits, sections }: CharacterAuthoringViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const character = snapshot.character;
   const [feedback, setFeedback] = useState("");
@@ -300,7 +302,7 @@ export function CharacterAuthoringView({ doc, fs, capabilities: _capabilities, o
           setFeedback(result.rejection.message);
           return;
         }
-        setFeedback("Character change recorded. Save the document to keep it.");
+        setFeedback(saveState.note("Character change recorded. Save the document to keep it.") ?? "");
         onEdited({ document: doc.identity.key, editId: result.editId, label: "Edit character" });
         if (clear.length > 0) {
           const next = { ...draftsRef.current };

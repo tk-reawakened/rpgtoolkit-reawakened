@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import { createEditTracker, animationTileBitmapBytes, type PendingEdits, type AnimationFrame, type AnimationAuthoring } from "@tk-reawakened/editor-model";
 import { CheckpointView } from "./checkpoint-view.tsx";
 import { ANIMATION_FRAME_LIMIT, fitZoom, listCandidates, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteGifPreview, spritePicturePreview, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, unusableName, type AnimationCommand, type AnimationDocumentSnapshot, type AssetCandidate } from "@tk-reawakened/editor-model";
@@ -83,6 +84,7 @@ function FrameThumbnail({ load, version }: { readonly load: () => Promise<FrameP
 
 /** Story 12.7: author a binary animation in the shared view, with staged image and 4×4 TBM wizards. */
 export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEdits }: AnimationViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
   const submitted = useRef(createEditTracker());
@@ -188,10 +190,11 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
   };
   const save = async (): Promise<boolean> => {
     try {
-      await pendingEdits.settle();
+      const settled = await pendingEdits.settle("explicit");
+      if (!settled.ok) { setMessage(`Not saved: ${settled.message}`); return false; }
       const result = await doc.save();
       if (!result.ok) { setMessage(result.failure.message); return false; }
-      setMessage("Animation saved.");
+      setMessage(saveState.note("Animation saved."));
       return true;
     } catch (error) { setMessage(errorMessage(error)); return false; }
   };

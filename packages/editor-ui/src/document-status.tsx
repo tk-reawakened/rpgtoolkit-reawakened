@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import type { ExternalChange, ReadOnlyReason } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
 import { CommandButton, CommandScope } from "./command-scope.tsx";
@@ -53,16 +54,19 @@ export interface DocumentSaveStateProps {
   readonly stateId?: string;
   readonly saving: boolean;
   readonly dirty: boolean;
+  /** The view holds text the document has not taken. */
+  readonly held?: boolean;
   /** A block of its own (`p`, the default) or a phrase inside a status bar (`span`). */
   readonly as?: "p" | "span";
 }
 
-/** Saving, unsaved, or saved: the same three states in every editor. */
-export function DocumentSaveState({ prefix, stateId, saving, dirty, as = "p" }: DocumentSaveStateProps) {
+/** Saving, unsaved, or saved: the same three states in every editor, or only the first where the tab shows the others. */
+export function DocumentSaveState({ prefix, stateId, saving, dirty, held = false, as = "p" }: DocumentSaveStateProps) {
   const Element = as;
+  const state = useSaveState();
   return (
     <Element id={stateId} class={`${prefix}-state`} role="status">
-      {saving ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}
+      {state.line({ saving, dirty, held })}
     </Element>
   );
 }

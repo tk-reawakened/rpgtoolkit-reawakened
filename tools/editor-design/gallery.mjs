@@ -679,7 +679,7 @@ async function captureShippingPreferences(page, output, phase, mainBytes) {
       await expect(dialog).toBeHidden();
       await expect(appMenu).toBeFocused();
       await expect(mainTab).toHaveAttribute("aria-selected", "true");
-      await expect(page.getByRole("status", { includeHidden: true }).filter({ hasText: /^Unsaved changes$/ })).toHaveCount(0);
+      await expect(page.getByRole("tab", { name: /, unsaved changes$/, includeHidden: true })).toHaveCount(0);
       const bytesAfter = await readMainHash();
       const noGameDirty = bytesBefore === fixtureHash && bytesAfter === bytesBefore;
       if (!noGameDirty) throw new Error(`Editor Preferences changed Main/example.gam (${paneLabel}/${theme})`);
@@ -761,7 +761,7 @@ async function captureShippingCommandPalette(page, output, phase, mainBytes) {
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();
   await expect(mainTab).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("status", { includeHidden: true }).filter({ hasText: /^Unsaved changes$/ })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /, unsaved changes$/, includeHidden: true })).toHaveCount(0);
   const afterHash = await readMainHash();
   if (afterHash !== beforeHash) throw new Error("Command palette changed Main/example.gam bytes");
   record.closedByKeyboard = "Escape";
@@ -1119,7 +1119,7 @@ try {
     await priorDocumentTab.click();
     await expect(priorDocumentTab).toHaveAttribute("aria-selected", "true");
   }
-  await expect(page.getByRole("status", { includeHidden: true }).filter({ hasText: /^Unsaved changes$/ })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /, unsaved changes$/, includeHidden: true })).toHaveCount(0);
   if (includeStates) {
     if (shipping) {
       const documentStates = await captureDocumentStates(page, output, fixtureFiles.find((file) => file.path === "Main/example.gam").bytes, observeState);
@@ -1166,7 +1166,7 @@ try {
       }
     }
   }
-  await expect(page.getByRole("status", { includeHidden: true }).filter({ hasText: /^Unsaved changes$/ })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /, unsaved changes$/, includeHidden: true })).toHaveCount(0);
   const measuredCaptures = shipping ? [...captures, ...states] : captures;
   const manifest = {
     story: shipping ? "11.23 / #2988" : "11.22 / #2987", ...(shipping ? { phase } : {}), capturedAt: new Date().toISOString(), revision, branch,

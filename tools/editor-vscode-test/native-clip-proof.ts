@@ -73,7 +73,7 @@ export async function runVscodeNativeClipProof(page: Page, expect: Expect, workb
   // A visual edit is a VS Code text edit, so it must appear in the native text buffer.
   const clip = await editor();
   await clip.getByLabel("Delay (seconds)").fill("0.5");
-  await clip.getByRole("button", { name: "Apply delay", exact: true }).click();
+  await page.keyboard.press("Tab");
   await reopenAs(/^Text Editor(?:,|$)/);
   await expect((await textEditor()).locator(".view-lines")).toContainText("delay: 0.5");
 

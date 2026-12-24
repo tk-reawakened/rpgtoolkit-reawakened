@@ -20,6 +20,9 @@ function gitMetadata(): ReadonlyMap<string, Uint8Array> {
     execFileSync("git", ["-C", root, "config", "user.name", "SCM conformance"]);
     execFileSync("git", ["-C", root, "config", "user.email", "scm-conformance@example.invalid"]);
     execFileSync("git", ["-C", root, "config", "commit.gpgsign", "false"]);
+    // Git's background maintenance after a commit deletes files while they are read below (#5382).
+    execFileSync("git", ["-C", root, "config", "gc.auto", "0"]);
+    execFileSync("git", ["-C", root, "config", "maintenance.auto", "false"]);
     mkdirSync(join(root, "Main"), { recursive: true });
     writeFileSync(join(root, "Main/example.gam"), fixture);
     writeFileSync(join(root, "Main/second.gam"), retitled(fixture, "Second game"));

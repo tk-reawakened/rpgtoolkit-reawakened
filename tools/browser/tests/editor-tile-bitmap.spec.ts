@@ -12,6 +12,7 @@ import {
   type TileBitmap,
   type TileBitmapCell,
 } from "@tk-reawakened/core";
+import { expectSaved } from "./support/document-state.ts";
 
 // Story 12.8 in the real browser host, through the shipped editor page: its workbench (files panel, tabs, tile bitmap
 // editor and the shared tileset browser) over an origin-private project folder. What the editor's canvas shows is read back from the canvas itself and
@@ -168,7 +169,7 @@ test("the tile bitmap editor lays its grid out as a grid and paints the composit
   expect(lined.data.slice(inside, inside + 4)).toEqual(plain.data.slice(inside, inside + 4));
   await editor.getByLabel("Show grid").uncheck();
   await expectCanvas(canvas, expectedPicture(HOUSE));
-  await expect(editor.locator(".tkr-bitmap-state")).toHaveText("All changes saved");
+  await expectSaved(page);
 
   // Choose tile 2 in the shared browser and draw it on the first cell; the canvas follows, and Save writes the cells.
   await editor.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
@@ -178,7 +179,7 @@ test("the tile bitmap editor lays its grid out as a grid and paints the composit
   await expectCanvas(canvas, expectedPicture(edited));
   expect(await readProjectFile(page, "Bitmap/house.tbm")).toEqual([...bytesOf(HOUSE)]);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(editor.locator(".tkr-bitmap-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await expect.poll(() => readProjectFile(page, "Bitmap/house.tbm")).toEqual([...bytesOf(edited)]);
 });
 

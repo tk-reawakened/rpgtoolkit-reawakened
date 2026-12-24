@@ -8,6 +8,7 @@ import { BinaryReader, newProjectMainFile, readBoard, readMainFile, writeMainFil
 import { boardJourneyFiles, JOURNEY_BOARD } from "@tk-reawakened/editor-vscode-test/board-journey-fixture";
 
 import { finishEditor, launchEditor } from "./editor-app.ts";
+import { expectSaved, expectUnsaved } from "../browser/tests/support/document-state.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -46,7 +47,7 @@ test("edit the title, save, restart, and keep work when the save is refused", as
     await title.fill("After");
     await page.getByLabel("Game title").press("Tab");
     await page.locator(".tkr-workbench-save").click();
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     expect(new Uint8Array(readFileSync(gam))).toEqual(retitled(original, "After"));
     expect(readFileSync(join(project, "notes.txt"), "utf8")).toBe("untouched");
 
@@ -55,12 +56,12 @@ test("edit the title, save, restart, and keep work when the save is refused", as
     await page.getByLabel("Game title").press("Tab");
     await expect(page.locator(".tkr-workbench-save")).toBeEnabled();
     await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     expect(new Uint8Array(readFileSync(gam))).toEqual(retitled(original, "Keyboard"));
     await title.fill("After");
     await page.getByLabel("Game title").press("Tab");
     await page.locator(".tkr-workbench-save").click();
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     await page.screenshot({ path: join(root, "test-results", "editor-tracer.png") });
 
     // The page has no Node, and cannot reach outside the chosen folder or into another project.
@@ -89,7 +90,7 @@ test("edit the title, save, restart, and keep work when the save is refused", as
     await reopened.getByLabel("Game title").press("Tab");
     await reopened.locator(".tkr-workbench-save").click();
     await expect(reopened.getByRole("alert")).toContainText("refused");
-    await expect(reopened.locator(".tkr-settings-state")).toHaveText("Unsaved changes");
+    await expectUnsaved(reopened);
     await expect(reopened.getByLabel("Game title")).toHaveValue("Refused");
     expect(new Uint8Array(readFileSync(gam))).toEqual(saved);
 
@@ -244,7 +245,7 @@ test("a warm second-instance request preserves a field draft when the user keeps
     await expect(title).toHaveValue("Draft held in field");
     await title.press("Tab");
     await page.locator(".tkr-workbench-save").click();
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     const saved = readMainFile(new BinaryReader(new Uint8Array(readFileSync(currentMain)), "current.gam"));
     expect(saved).toMatchObject({ ok: true, value: { gameTitle: "Draft held in field" } });
   } finally {
@@ -279,7 +280,7 @@ test("a candidate removed during the dirty-work confirmation leaves the current 
     await expect(title).toHaveValue("Draft held in field");
     await title.press("Tab");
     await page.locator(".tkr-workbench-save").click();
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     const saved = readMainFile(new BinaryReader(new Uint8Array(readFileSync(currentMain)), "current.gam"));
     expect(saved).toMatchObject({ ok: true, value: { gameTitle: "Draft held in field" } });
   } finally {
@@ -316,7 +317,7 @@ test("a case-conflicting candidate leaves the prior project open and savable", a
     await expect(page.locator("#host-status")).toContainText(/case/i);
     await expect(title).toHaveValue("retained");
     await page.locator(".tkr-workbench-save").click();
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     const saved = readMainFile(new BinaryReader(new Uint8Array(readFileSync(currentMain)), "current.gam"));
     expect(saved).toMatchObject({ ok: true, value: { gameTitle: "retained" } });
   } finally {
@@ -370,7 +371,7 @@ test("the connected board surface opens and edits a placement in the desktop edi
     await inspector.getByLabel("X pixel (bottom-centre)", { exact: true }).fill("208");
     await page.keyboard.press("Tab");
     await page.locator(".tkr-workbench-save").click();
-    await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     const saved = readBoard(new BinaryReader(new Uint8Array(readFileSync(join(project, JOURNEY_BOARD)))));
     if (!saved.ok) throw new Error(saved.error.message);
     expect(saved.value.sprites[1]?.x, "the desktop editor writes the shared board document").toBe(208);
@@ -427,7 +428,7 @@ async function completeWordFromMonacoWorker(page: Page): Promise<void> {
   // A pause while typing splits the text into several edits, so undo until the program is as it was.
   await expect(async () => {
     await page.keyboard.press("ControlOrMeta+z");
-    await expect(page.locator(".tkr-program-state")).toContainText("All changes saved", { timeout: 1_000 });
+    await expectSaved(page, { timeout: 1_000 });
   }).toPass({ timeout: 10_000 });
 }
 
@@ -633,7 +634,7 @@ test("desktop recent-project controls reopen another project, protect unsaved wo
     const programInput = page.getByRole("textbox", { name: /^Program text/ }).first();
     await programInput.focus();
     await page.keyboard.type("@");
-    await expect(page.locator(".tkr-program-state")).toContainText("Unsaved changes");
+    await expectUnsaved(page);
     await page.locator("#recent-project").selectOption(alphaId);
     const reopenButton = page.locator("#reopen-project");
     await expect(reopenButton).toBeEnabled();
@@ -644,7 +645,7 @@ test("desktop recent-project controls reopen another project, protect unsaved wo
     await expect(switchDialog).toContainText("Discard unsaved changes?");
     await switchDialog.getByRole("button", { name: "Keep editing" }).click();
     await expect(page.getByLabel("Game title")).toHaveValue("Beta game");
-    await expect(page.locator(".tkr-program-state")).toContainText("Unsaved changes");
+    await expectUnsaved(page);
 
     // The same switch through the command Palette proves Reopen is bound with the current selection, not a startup snapshot.
     await page.keyboard.press("F1");

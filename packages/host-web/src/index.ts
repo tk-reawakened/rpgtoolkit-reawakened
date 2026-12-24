@@ -666,6 +666,8 @@ export function mountDocumentView(
   projectOwner: ProjectLayoutOwner | null = null,
   resolveOwner?: (path: string) => Promise<ProjectLayoutOwner | null>,
   characterInspector?: HTMLElement,
+  /** The view stands under a tab that shows whether the document has unsaved changes, so it repeats nothing. */
+  tabShowsState = false,
 ): DocumentView {
   const dialogs = project.services.dialogs;
   // A session copy can read the selected image without enabling asset copies into project folders.
@@ -750,6 +752,7 @@ export function mountDocumentView(
         ...(saveSheetBrush === undefined ? {} : { saveSheetBrush }),
       },
       boardPreferences: boardPreferencesFor(project),
+      tabShowsState,
       ...(resolveLayout === undefined ? {} : { resolveLayout }),
       ...(document.kind !== "animation" ? {} : { animationAuthoring: createAnimationAuthoring(webCheckpointEnvironment(project, document.identity.key), asAnimationDocument(document), async () => {
         const saved = await document.save();

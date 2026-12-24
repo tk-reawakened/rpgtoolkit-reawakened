@@ -1030,10 +1030,13 @@ test("conflict reload discards filename drafts and a later blur cannot restore t
     field.dispatchEvent(new Event("input", { bubbles: true }));
     field.focus();
   });
-  equal(await s.doc.checkExternal(), "conflict");
+  const speed = s.el.querySelector<HTMLInputElement>('[aria-label="Speed (seconds per step)"]')!;
+  await act(() => { speed.focus(); speed.value = "0.75"; speed.dispatchEvent(new Event("input", { bubbles: true })); });
+  await act(async () => { equal(await s.doc.checkExternal(), "conflict"); });
+  await act(() => { speed.dispatchEvent(new Event("change", { bubbles: true })); speed.blur(); });
   const reload = [...s.el.querySelectorAll("button")].find((button) => button.textContent === "Reload from disk");
   ok(reload !== undefined);
-  await act(async () => { reload.click(); await Promise.resolve(); });
+  await act(async () => { reload.click(); await new Promise<void>((resolve) => setTimeout(resolve, 20)); });
   equal(s.doc.getSnapshot().conflict, null);
   equal(s.doc.getSnapshot().dirty, false);
   equal(s.doc.getSnapshot().speed, 1.25);
@@ -1264,4 +1267,41 @@ test("cancelling the shared graphics asset chooser preserves its nonempty link a
   deepEqual(s.doc.getSnapshot().edits, before.edits);
   handle.dispose();
   s.el.remove();
+});
+
+test("speed and idle delay each go in when their box is left, as one undo step each (#5019)", async () => {
+  const s = await setup("character", "Chrs/timing.tem", exampleCharacter());
+  const { handle, graphics } = await showAppearance(s);
+  const box = (name: string): HTMLInputElement => graphics.querySelector<HTMLInputElement>(`[aria-label="${name}"]`)!;
+  const enter = async (name: string, value: string, left = true): Promise<void> => {
+    await act(async () => {
+      box(name).focus();
+      box(name).value = value;
+      box(name).dispatchEvent(new Event("input", { bubbles: true }));
+      if (left) { box(name).dispatchEvent(new Event("change", { bubbles: true })); box(name).blur(); }
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
+  };
+  const timing = (): unknown[] => { const now = s.doc.getSnapshot(); return [now.speed, now.idleTime]; };
+  const edits = s.doc.getSnapshot().edits.length;
+  equal([...graphics.querySelectorAll("button")].some((button) => button.textContent === "Apply timing"), false);
+  await enter("Speed (seconds per step)", "0.75");
+  await enter("Idle delay (seconds)", "4");
+  deepEqual(timing(), [0.75, 4]);
+  equal(s.doc.getSnapshot().edits.length, edits + 2);
+
+  await enter("Idle delay (seconds)", "");
+  deepEqual(timing(), [0.75, 4], "an emptied box is no number, not zero");
+  await enter("Speed (seconds per step)", "0");
+  await enter("Idle delay (seconds)", "5");
+  deepEqual(timing(), [0.75, 5], "a wrong speed does not hold the idle delay back");
+  const save = async (): Promise<void> => { await act(async () => { s.el.querySelector<HTMLButtonElement>("[data-editor-save]")!.click(); await new Promise<void>((resolve) => setTimeout(resolve, 0)); }); };
+  await save();
+  equal(s.doc.getSnapshot().dirty, true, "and it stops the save");
+  await act(() => [...graphics.querySelectorAll("button")].find((button) => button.textContent === "Discard unapplied text")!.click());
+  equal(box("Speed (seconds per step)").value, "0.75");
+  await enter("Speed (seconds per step)", "0.5", false);
+  await save();
+  deepEqual([...timing(), s.doc.getSnapshot().dirty], [0.5, 5, false], "a save takes text still being typed");
+  handle.dispose();
 });

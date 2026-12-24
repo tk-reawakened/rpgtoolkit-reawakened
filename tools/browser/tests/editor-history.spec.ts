@@ -6,6 +6,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved } from "./support/document-state.ts";
 
 const validMain = Array.from(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
 
@@ -19,7 +20,7 @@ async function commitTitle(page: Page, text: string): Promise<void> {
 async function saveAllThroughApplicationMenu(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: "Save All" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expectSaved(page);
 }
 
 /**
@@ -134,7 +135,7 @@ test("history is kept in the project, previews a saved version read-only, restor
     await page.setViewportSize({ width, height });
     await page.screenshot({ path: testInfo.outputPath(`history-${width}.png`) });
   }
-  await expect(sourceStatus).toHaveText("All changes saved");
+  await expectSaved(page);
   expect(await projectHash(page, folder)).toBe(latestSave!.sha256);
 
   // Restore asks first; confirming puts the original back, and the restore itself can be undone.
@@ -147,11 +148,11 @@ test("history is kept in the project, previews a saved version read-only, restor
   await panel.getByRole("button", { name: "Confirm restore" }).click();
   await expect(page.locator(".tkr-history > p[role='status']")).toHaveText(/Restore finished/);
   await expect(title).toHaveValue(original);
-  await expect(sourceStatus).toHaveText("All changes saved");
+  await expectSaved(page);
   expect(await projectHash(page, folder)).toBe(checkpoint!.sha256);
   await panel.getByRole("button", { name: "Undo this restore" }).click();
   await expect(title).toHaveValue("Second saved");
-  await expect(sourceStatus).toHaveText("All changes saved");
+  await expectSaved(page);
   expect(await projectHash(page, folder)).toBe(latestSave!.sha256);
 
   // The panel's actions are declared commands (story 11.31, ADR 0038 amendment): while the panel has focus, the palette

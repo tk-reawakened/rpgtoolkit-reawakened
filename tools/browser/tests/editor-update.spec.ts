@@ -9,6 +9,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { editorCacheVersion } from "../editor-cache-version.mjs";
 import { editorUpdateCheckIntervalMs } from "../editor-web/update-lifecycle.ts";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 const editorUrl = "/tools/browser/editor-web/index.html";
 const workerPath = resolve("tools/browser/editor-web/service-worker.js");
@@ -63,8 +64,9 @@ test("a tagged minor serves the saved project in its own player and restores by 
       const title = page.getByLabel("Game title");
       await title.fill("Saved on staging");
       await title.press("Tab");
+      await expectUnsaved(page);
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+      await expectSaved(page);
       await page.goto(origin + minor);
       await page.getByRole("button", { name: "Reopen project" }).press("Enter");
       await expect(title).toHaveValue("Saved on staging");
@@ -421,7 +423,7 @@ test("buffered program typing blocks update preparation before it becomes dirty"
     await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     await focusProgramEnd(page);
     await page.keyboard.type("// buffered update draft");
-    await expect(page.locator(".tkr-program-state")).toHaveText("Unsaved changes");
+    await expect(page.locator(".monaco-editor .view-lines")).toContainText("buffered update draft");
     const loadsBeforeReload = loadCount;
 
     // Preserve Monaco focus so its debounce-buffered draft reaches the update guard before the blur flush.
@@ -461,7 +463,7 @@ test("an asynchronous save blocks update preparation until the write settles", a
     await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     await focusProgramEnd(page);
     await page.keyboard.type("// pending save");
-    await expect(page.locator(".tkr-program-state")).toHaveText("Unsaved changes");
+    await expectUnsaved(page);
     await page.evaluate(() => { (window as UpdateTestWindow).__tkrBlockNextWrite = true; });
     await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
     await page.waitForFunction(() => (window as UpdateTestWindow).__tkrWriteStarted === true);
@@ -475,7 +477,7 @@ test("an asynchronous save blocks update preparation until the write settles", a
     expect(await getWorkerCacheVersion(page, "waiting")).toBe(newCache);
 
     await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.());
-    await expect(page.locator(".tkr-program-state")).toHaveText("All changes saved");
+    await expectSaved(page);
   } finally {
     await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.()).catch(() => undefined);
     writeFileSync(workerPath, originalWorker);

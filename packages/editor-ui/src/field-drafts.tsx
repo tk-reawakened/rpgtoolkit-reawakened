@@ -1,3 +1,4 @@
+import { typedBack, typedTextTaken } from "./field-undo.ts";
 import { createEditTracker, defineCommands, type PendingEdits } from "@tk-reawakened/editor-model";
 import type { JSX } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -22,12 +23,54 @@ export interface FieldDraftRules<Values extends object> {
   changed(drafts: Partial<Values>): Partial<Values>;
   /** The part of `changed` the document can take now. What is left out stays in its field. */
   storable(changed: Partial<Values>): Partial<Values>;
-  /** Send the values as one edit. Resolves with null when the document took them, else with its reason. */
-  send(values: Partial<Values>): Promise<string | null>;
+  /**
+   * Send the values as one edit. Resolves with null when the document took them, else with its reason. A form that
+   * sends its fields one by one names those refused; the others went in.
+   */
+  send(values: Partial<Values>): Promise<string | null | FieldsRefused<Values>>;
   /** Why the host must not go on while a draft is left, in the words after "Not saved:". */
   readonly refusals: Readonly<Record<"explicit" | "guard" | "package-preflight", string>>;
   /** The drafts were dropped because the document went back to its file. */
   reverted?(): void;
+}
+
+export interface FieldsRefused<Values extends object> {
+  readonly message: string;
+  readonly refused: readonly (keyof Values)[];
+}
+
+const listeners = new WeakMap<PendingEdits, Set<() => void>>();
+
+/** Hear every change of the field text held for a document, in whichever of its views: discarding text edits no document. */
+export function onFieldDrafts(pendingEdits: PendingEdits, heard: () => void): () => void {
+  const all = listeners.get(pendingEdits) ?? new Set<() => void>();
+  listeners.set(pendingEdits, all.add(heard));
+  return () => { all.delete(heard); };
+}
+
+/** The forms of a document whose fields must wait, with what to run once they need not. */
+const waits = new WeakMap<PendingEdits, { count: number; readonly then: Set<() => void> }>();
+
+/**
+ * Send no field of this document while `work` runs. The answer to a conflict needs it: the document may be edited again
+ * the moment the disk version is in, and text typed against the old version would go on top of it before the caller
+ * could drop it. The forms have been drawn with the new state before this resolves, so a save may follow at once.
+ */
+export async function whileFieldsWait<Result>(pendingEdits: PendingEdits, work: () => Promise<Result>): Promise<Result> {
+  const wait = waits.get(pendingEdits) ?? { count: 0, then: new Set<() => void>() };
+  wait.count += 1;
+  waits.set(pendingEdits, wait);
+  try {
+    const result = await work();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    return result;
+  } finally {
+    wait.count -= 1;
+    if (wait.count === 0) {
+      waits.delete(pendingEdits);
+      for (const then of wait.then) then();
+    }
+  }
 }
 
 export interface FieldDraftRefusal<Values extends object> {
@@ -80,9 +123,13 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const typingIn = useRef<EventTarget | null>(null);
   const afterDiscard = useRef<(() => void) | null>(null);
 
+  const sendWaiting = useRef((): void => { if (typingIn.current === null) commitNow.current(); });
+  const commitNow = useRef<() => void>(() => undefined);
+
   const publish = (next: Partial<Values>): void => {
     latest.current = next;
     setDrafts(next);
+    for (const heard of listeners.get(rulesNow.current.pendingEdits) ?? []) heard();
   };
   const keep = (test: (field: keyof Values, value: unknown) => boolean): Partial<Values> =>
     Object.fromEntries(Object.entries(latest.current).filter(([field, value]) => test(field as keyof Values, value))) as Partial<Values>;
@@ -104,6 +151,8 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   /** Send every draft the document can take as one edit. One send runs at a time; a change made meanwhile follows it. */
   const commit = (retry = false): void => {
     if (rulesNow.current.readOnly) return;
+    const wait = waits.get(rulesNow.current.pendingEdits);
+    if (wait !== undefined) { wait.then.add(sendWaiting.current); return; }
     if (sending.current !== null) {
       const now = sending.current;
       again.current = true;
@@ -130,14 +179,18 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     void Promise.resolve()
       .then(() => rulesNow.current.send(sent))
       .then((problem) => {
+        const bad = problem === null ? {} : typeof problem === "string" ? sent
+          : Object.fromEntries(Object.entries(sent).filter(([field]) => problem.refused.includes(field as keyof Values))) as Partial<Values>;
+        // Drop only what went in unchanged: a field typed in again while this ran keeps its newer draft.
+        if (Object.keys(bad).length < Object.keys(sent).length) publish(keep((field, value) => !(field in sent) || field in bad || sent[field] !== value));
         if (problem !== null) {
           // Text discarded or typed again while this ran is no longer what was refused.
-          if (Object.entries(sent).some(([field, value]) => latest.current[field as keyof Values] === value)) refuse(problem, sent);
+          if (Object.entries(bad).some(([field, value]) => latest.current[field as keyof Values] === value)) refuse(typeof problem === "string" ? problem : problem.message, bad);
           return;
         }
-        // Drop only what went in unchanged: a field typed in again while this ran keeps its newer draft.
-        publish(keep((field, value) => !(field in sent) || sent[field] !== value));
         if (Object.keys(stillRefused()).length === 0) accept();
+        // Only this form's own box: another form may be typed in by now.
+        if (Object.keys(latest.current).length === 0 && typingIn.current !== null && typingIn.current === document.activeElement) typedTextTaken(document);
       })
       .catch((error: unknown) => refuse(error instanceof Error ? error.message : String(error), sent))
       .finally(() => {
@@ -151,6 +204,8 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
         }
       });
   };
+
+  commitNow.current = () => commit();
 
   const { pendingEdits } = rules;
   useLayoutEffect(() => pendingEdits.register({
@@ -207,7 +262,8 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     events: {
       // Capture phase: a browser runs the re-render, and with it the check above, between the field's own listener and a
       // bubbling one, so the box must be marked before the field stages its text.
-      onInputCapture: (event) => { typingIn.current = event.target; },
+      // Text brought back to its start is no draft to keep: it would stay on top of what a document Undo does next.
+      onInputCapture: (event) => { typingIn.current = typedBack(event.target) ? null : event.target; },
       onChange: () => { typingIn.current = null; commit(); },
       // A browser sends no change event for text typed back to what its box held on arrival, and the document may hold
       // something else by then.

@@ -2,7 +2,7 @@
 
 ## Run a test
 
-The run setup starts your game from its beginning, or goes straight to the board or program you are working on. **Run once** saves nothing as a setup. Give the setup a name and choose **Save** to keep it in the list beside **Run**.
+The run setup starts your game from its beginning, or goes straight to the board or program you are working on. **Run once** saves nothing as a setup. Give the setup a name and choose **Save Run Setup** to keep it in the list beside **Run**.
 
 - **Run game** starts the main file from its start-up.
 - **Test board** starts fresh on the board you choose. Pick one to five characters in order; the first one leads. Column and row count tiles, and the first tile is 1. On a board that uses pixel coordinates they count pixels, and 0 is allowed. The layer starts at 1. The same seed gives the same random numbers each time.

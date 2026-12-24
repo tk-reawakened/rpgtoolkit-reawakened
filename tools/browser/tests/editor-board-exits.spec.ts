@@ -5,6 +5,7 @@ import { BinaryReader, readBoard, writeBoard } from "@tk-reawakened/core";
 import { buildNewBoard } from "@tk-reawakened/editor-model";
 import { boardObjectsProofFiles, OBJECTS_BOARD, openObjectStorage } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved } from "./support/document-state.ts";
 
 // Story 30.5 (#2982): the interaction inspector groups Name/When/Then/Only if/Placement, shows one recognised inline
 // send(...) board exit as fields, and picks an arrival on the destination board. Apply writes the originating board
@@ -165,7 +166,7 @@ test("a recognised interaction exit is edited as fields and its picked arrival a
   const pickedX = await inspector().getByLabel("Exit X", { exact: true }).inputValue();
   const pickedY = await inspector().getByLabel("Exit Y", { exact: true }).inputValue();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(pane().locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   const saved = readBoard(new BinaryReader(await read(page, OBJECTS_BOARD)));
   if (!saved.ok) throw new Error(saved.error.message);
   expect(saved.value.programs[1]!.program).toBe(`send("exits-destination.brd", ${pickedX}, ${pickedY}, 1)`);

@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { readZip, readZipFolders } from "@tk-reawakened/core";
+import { expectSaved } from "./support/document-state.ts";
 
 /** ADR 0048: a browser with no folder picker (Firefox, Safari, Electron panes) keeps projects in its own storage. */
 interface ProofWindow extends Window {
@@ -42,7 +43,7 @@ test("without a folder picker a project is created, reopened after a reload, dow
   await title.fill("Kept in the browser");
   await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expectSaved(page);
 
   await page.reload();
   await openEditor(page);

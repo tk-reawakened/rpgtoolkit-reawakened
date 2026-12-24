@@ -180,7 +180,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
       }
       if (result.ok) {
         project.services.document.edited({ document: document.identity.key, editId: result.editId, label: "Stamp native region brush" });
-        report("Unsaved scene changes.");
+        report("");
       }
       return result;
     },
@@ -211,7 +211,7 @@ export function mountWebTerrainScene(container: HTMLElement, project: WebProject
         if (!result.ok) report(result.rejection.message);
         else {
           project.services.document.edited({ document: document.identity.key, editId: result.editId, label: "Edit scene" });
-          report("Unsaved scene changes.");
+          report("");
         }
       },
       onSave: () => { void save(); },

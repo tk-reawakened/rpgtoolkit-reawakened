@@ -6,6 +6,7 @@ import { moveBoardCursor } from "./board-keyboard.ts";
 import { BinaryReader, readAnimation, readBoard, readCharacter, readItem, readMainFile, readTileBitmap, readZip, writeBoard, writeItem, writeTileBitmap } from "@tk-reawakened/core";
 import { provePackagePlayback } from "@tk-reawakened/editor-vscode-test/package-playback";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectUnsaved } from "./support/document-state.ts";
 
 // The Epic 12 creator acceptance journey in the shipped browser host: the real new-project wizard makes a folder,
 // the creator saves edits through the real editors, reloads, exports the reviewed bytes, and plays only those bytes.
@@ -297,7 +298,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await pointX.pressSequentially("12", { delay: 100 });
   await expect(pointX).toHaveValue("-12");
   await pointX.blur();
-  await expect(characterGraphics.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
+  await expectUnsaved(page);
   // A custom stance is created, undone, redone and deleted through the same registered commands.
   await stanceFamilies.getByRole("button", { name: "Custom", exact: true }).click();
   await characterGraphics.getByLabel("New custom stance name", { exact: true }).fill("Hex");
@@ -316,7 +317,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await characterAuthoring.getByLabel("Character name", { exact: true }).blur();
   await characterAuthoring.getByLabel("Health (HP)", { exact: true }).fill("24");
   await characterAuthoring.getByLabel("Health (HP)", { exact: true }).blur();
-  await expect(characterAuthoring.getByLabel("Character edit status")).toHaveText("Character change recorded. Save the document to keep it.");
+  await expectUnsaved(page);
   await saveActive(page, "Chrs/start.tem");
   await closeSaved(page, "Chrs/start.tem");
   await openFile(page, "Chrs/start.tem");
@@ -345,7 +346,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   const itemInspector = page.getByRole("complementary", { name: "Item inspector", exact: true });
   await itemInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").fill(ANIMATION);
   await itemInspector.getByRole("group", { name: "Directional walk animations" }).getByLabel("South animation file").blur();
-  await expect(itemGraphics.getByText(/Graphics change recorded\. Save the document to keep it\./)).toBeVisible();
+  await expectUnsaved(page);
   await saveActive(page, ITEM);
   await closeSaved(page, ITEM);
   await openFile(page, ITEM);
@@ -612,7 +613,7 @@ test("a fresh browser project is authored, reopened, reviewed, exported and play
   await page.keyboard.type("wait()");
   await page.keyboard.press("Enter");
   await page.keyboard.type("mwincls()");
-  await expect(page.getByRole("region", { name: `Program ${PROGRAM}` }).getByRole("status")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await expect.poll(() => editorText(page)).toContain(START_MARKER);
   await saveActive(page, PROGRAM);
   await expect.poll(async () => new TextDecoder("latin1").decode(bytesOf(await readProjectFile(page, folder, PROGRAM), PROGRAM))).toContain(START_MARKER);

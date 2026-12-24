@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import { ArtworkRepeatPreview } from "./artwork-repeat-preview.tsx";
 import { TileGrabberPanel } from "./tile-grabber-panel.tsx";
 import { TilesetArtBatchDestinationInspector } from "./tileset-art-batch-destination-inspector.tsx";
@@ -94,7 +95,7 @@ const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
     enabled: (context) => context.onSheet || "Open the sheet first", run: (context) => context.selectCells() },
   { id: "tilesetArt.useOnBoard", label: "Use on board", description: "Make this tile the board brush. Nothing is painted until you draw on a board.", category: "Edit",
     enabled: (context) => context.canUseOnBoard, run: (context) => context.useOnBoard() },
-  { id: "tilesetDestination.open", label: "Copy Tile to Tileset", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
+  { id: "tilesetDestination.open", label: "Copy Tile to Tileset…", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
     enabled: (context) => context.destinationAvailable, run: (context) => context.openDestination() },
   { id: "tilesetArt.save", label: "Save", description: "Write this tile artwork as it is now. Nothing is written when there is nothing new to save.", category: "File",
     enabled: (context) => context.canSave, run: (context) => context.saveArtwork() },
@@ -221,6 +222,7 @@ function sameTiles(left: TilesetArtSnapshot["tiles"], right: TilesetArtSnapshot[
 
 /** A tileset pixel editor whose only editable authority is the host's tileset document. */
 export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRevealReady, pickTileImage, tileDestination, isoExport, browser, inspector }: TilesetArtViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -1120,7 +1122,7 @@ export function TilesetArtView({ doc, capabilities, pendingEdits, onEdited, onRe
             <CommandButton command="tilesetArt.flipVertical" display="icon" />
           </> : null}
         </div> : null}
-        <p class="tkr-tileset-art-state" role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
+        <p class="tkr-tileset-art-state" role="status">{saveState.line({ saving: snapshot.saving || savePending, dirty: snapshot.dirty })}</p>
         <CommandButton command="tilesetArt.save" data-editor-save="true">Save</CommandButton>
         <div class="tkr-tile-surface" role="group" aria-label="Artwork surface">
           <CommandButton command="tilesetSurface.openSheet" aria-pressed={surface === "sheet"} />

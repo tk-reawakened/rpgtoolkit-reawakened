@@ -1,3 +1,4 @@
+import { heldText } from "./field-undo.ts";
 import {
   placedVisualEvents,
   projectVisualProgram,
@@ -129,7 +130,7 @@ function MessageCard({ card, readOnly, dispatch, canUp, canDown, source }: {
         event.preventDefault();
         if (!readOnly && draft !== card.message) dispatch({ type: "message", from: card.from, message: draft });
       }}>
-        <label>Message <input type="text" value={draft} readOnly={readOnly}
+        <label>Message <input type="text" value={draft} readOnly={readOnly} {...heldText(draft !== card.message)}
           onInput={(event) => setDraft(event.currentTarget.value)} /></label>
         <button type="submit" data-editor-command-id={`${VISUAL_EVENT_COMMANDS.message}.${card.line}`}
           disabled={readOnly || draft === card.message}>Apply message</button>
@@ -145,9 +146,11 @@ function Code({ children }: { readonly children: ComponentChildren }) {
   return <pre class="tkr-visual-code" aria-label="Generated code"><code>{children}</code></pre>;
 }
 
-function FieldInput({ field, draft, readOnly, onDraft, pickAsset, describedBy }: {
+function FieldInput({ field, draft, held, readOnly, onDraft, pickAsset, describedBy }: {
   readonly field: VisualEventField;
   readonly draft: string;
+  /** The text is not applied to the program yet. */
+  readonly held: boolean;
   readonly readOnly: boolean;
   readonly onDraft: (value: string) => void;
   readonly pickAsset: VisualAssetPicker | undefined;
@@ -156,9 +159,9 @@ function FieldInput({ field, draft, readOnly, onDraft, pickAsset, describedBy }:
   const [picking, setPicking] = useState(false);
   const note = hint(field);
   const input = field.type === "number"
-    ? <input type="number" value={draft} readOnly={readOnly} step={field.integer === true ? 1 : "any"} min={field.minimum} max={field.maximum}
+    ? <input type="number" value={draft} readOnly={readOnly} {...heldText(held)} step={field.integer === true ? 1 : "any"} min={field.minimum} max={field.maximum}
       aria-describedby={note === "" ? undefined : describedBy} onInput={(event) => onDraft(event.currentTarget.value)} />
-    : <input type="text" value={draft} readOnly={readOnly} spellcheck={false}
+    : <input type="text" value={draft} readOnly={readOnly} {...heldText(held)} spellcheck={false}
       aria-describedby={note === "" ? undefined : describedBy} onInput={(event) => onDraft(event.currentTarget.value)} />;
   return (
     <div class="tkr-visual-field">
@@ -203,7 +206,7 @@ function EventCardView({ card, template, readOnly, dispatch, canUp, canDown, pic
           if (!readOnly && changed) dispatch({ type: "edit", from: card.from, values: template.fields.map((field, index) => parseDraft(field, drafts[index]!)) });
         }}>
           {template.fields.map((field, index) => (
-            <FieldInput key={index} field={field} draft={drafts[index]!} readOnly={readOnly} pickAsset={pickAsset}
+            <FieldInput key={index} field={field} draft={drafts[index]!} held={drafts[index] !== String(card.values[index])} readOnly={readOnly} pickAsset={pickAsset}
               describedBy={`tkr-vf-${card.line}-${index}`}
               onDraft={(value) => setDrafts((previous) => previous.map((item, at) => at === index ? value : item))} />
           ))}
@@ -237,7 +240,7 @@ function ConditionCardView({ card, readOnly, dispatch, canUp, canDown }: {
         event.preventDefault();
         if (!readOnly && draft !== card.condition) dispatch({ type: "condition", from: card.from, condition: draft });
       }}>
-        <label>Condition <input type="text" value={draft} readOnly={readOnly} spellcheck={false} aria-describedby={`tkr-vc-${card.line}`}
+        <label>Condition <input type="text" value={draft} readOnly={readOnly} {...heldText(draft !== card.condition)} spellcheck={false} aria-describedby={`tkr-vc-${card.line}`}
           onInput={(event) => setDraft(event.currentTarget.value)} /></label>
         <small id={`tkr-vc-${card.line}`}>A variable, number or quoted text on each side of ==, !=, &lt;, &gt;, &lt;= or &gt;=.</small>
         <button type="submit" data-editor-command-id={`${VISUAL_EVENT_COMMANDS.condition}.${card.line}`} disabled={readOnly || draft === card.condition}>Apply condition</button>
@@ -452,12 +455,12 @@ function LayoutCanvas({ placed, readOnly, dispatch, resetKey }: {
         dispatch({ type: "move", from: active.from, x: coordinate(shown.x), y: coordinate(shown.y) });
       }}>
         <div class="tkr-visual-field">
-          <label>Placed X <input type="number" step="any" min={xField.minimum} value={shown.x} readOnly={readOnly}
+          <label>Placed X <input type="number" step="any" min={xField.minimum} value={shown.x} readOnly={readOnly} {...heldText(shown.x !== String(active.x))}
             aria-describedby={`${listId}-x`} onInput={(event) => setDrafts({ ...shown, x: event.currentTarget.value })} /></label>
           <small id={`${listId}-x`}>{hint(xField)}</small>
         </div>
         <div class="tkr-visual-field">
-          <label>Placed Y <input type="number" step="any" min={yField.minimum} value={shown.y} readOnly={readOnly}
+          <label>Placed Y <input type="number" step="any" min={yField.minimum} value={shown.y} readOnly={readOnly} {...heldText(shown.y !== String(active.y))}
             aria-describedby={`${listId}-y`} onInput={(event) => setDrafts({ ...shown, y: event.currentTarget.value })} /></label>
           <small id={`${listId}-y`}>{hint(yField)}</small>
         </div>

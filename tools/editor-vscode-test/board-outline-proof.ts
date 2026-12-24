@@ -1,3 +1,4 @@
+import { expectDocument, type ExpectDocument } from "./document-state-proof.ts";
 import { BinaryReader, readBoard, writeBoard } from "@tk-reawakened/core";
 import { boardToScreen, buildNewBoard, clampViewport, DEFAULT_ZOOM_INDEX, type BoardShape } from "@tk-reawakened/editor-model";
 import type { expect as playwrightExpect, Locator, Page } from "@playwright/test";
@@ -81,6 +82,8 @@ export interface BoardOutlineProofHost {
   expectProgram(path: string): Promise<void>;
   returnToBoard(): Promise<Locator>;
   save(editor: Locator): Promise<void>;
+  /** Where this host says whether the document is saved; without it, the board's own status line does. */
+  readonly expectDocument?: ExpectDocument;
   undo(editor: Locator): Promise<void>;
   redo(editor: Locator): Promise<void>;
   reopenBoard(path: string): Promise<Locator>;
@@ -158,7 +161,7 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
   await host.settle();
   await inspector().getByLabel("Type", { exact: true }).selectOption("2");
   await expect(inspector().getByText(/This change would edit a locked guide/)).toBeVisible();
-  await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectDocument(host, editor, "All changes saved", expect);
   await inspector().getByRole("button", { name: "Discard unapplied text", exact: true }).click();
   await expect(inspector().getByLabel("Type", { exact: true })).toHaveValue("1");
   await groupControl("Walk-behind", "Lock").click();
@@ -219,7 +222,7 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
   await host.page.mouse.up();
   await host.settle();
   await expect(groupControl("Interactions", "Lock")).toHaveAttribute("aria-pressed", "true");
-  await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectDocument(host, editor, "All changes saved", expect);
   await expect.poll(() => pixel(112, 64)).toEqual(selectedInk);
   expect(await host.read(OUTLINE_BOARD)).toEqual(saved);
 
@@ -262,7 +265,7 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
   await expect(groupControl("Interactions", "Lock")).toHaveAttribute("aria-pressed", "true");
   await expect(await guideItem("Interactions")).toHaveAttribute("aria-checked", "false");
   await host.page.keyboard.press("Escape");
-  await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectDocument(host, editor, "All changes saved", expect);
   expect(await host.read(OUTLINE_BOARD)).toEqual(saved);
 
   // Prove the same exact inspector edit, canvas redraw and persisted record on both shape/layout combinations.
@@ -292,7 +295,7 @@ export async function runBoardOutlineProof(host: BoardOutlineProofHost, expect: 
     await showVertices();
     await text().fill(String(newX));
     await text().press("Tab");
-    await expect(editor.locator(".tkr-board-state")).toHaveText("Unsaved changes");
+    await expectDocument(host, editor, "Unsaved changes", expect);
     await expect.poll(newPixel).toEqual(selectedInk);
     await expect.poll(oldPixel).not.toEqual(selectedInk);
     await host.save(editor);
@@ -335,6 +338,7 @@ export async function runSplitBoardOutlineProof(host: {
   readonly second: Locator;
   focus(view: Locator): Promise<Locator>;
   save(view: Locator): Promise<void>;
+  readonly expectDocument?: ExpectDocument;
   read(path: string): Promise<Uint8Array>;
   expectProgram(path: string): Promise<void>;
   returnToSecond(): Promise<readonly [Locator, Locator]>;
@@ -377,7 +381,7 @@ export async function runSplitBoardOutlineProof(host: {
   const changed = "edited from the unlocked sibling";
   await leftShelf.getByLabel("Handle", { exact: true }).fill(changed);
   await leftShelf.getByLabel("Handle", { exact: true }).press("Tab");
-  await expect(host.second.locator(".tkr-board-state")).toHaveText("Unsaved changes");
+  await expectDocument(host, host.second, "Unsaved changes", expect);
   await host.save(host.first);
   await expect.poll(async () => {
     const board = readBoard(new BinaryReader(await host.read(OUTLINE_BOARD)));

@@ -135,10 +135,9 @@ export function createWorkbench(project, element) {
     title.dispatchEvent(new Event("input", { bubbles: true }));
     title.dispatchEvent(new Event("change", { bubbles: true }));
     await until(() => sessionBDocument.getSnapshot().gameTitle === "Still writable" && sessionBDocument.getSnapshot().dirty);
-    await until(() => activeSettings().querySelector(".tkr-settings-state")?.textContent === "Unsaved changes");
     const button = [...activeSettings().querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === "Save")!;
     button.click();
-    await until(() => activeSettings().textContent?.includes("All changes saved") === true && !sessionBDocument.getSnapshot().dirty);
+    await until(() => !sessionBDocument.getSnapshot().dirty);
     assert.equal(sessionBDocument.getSnapshot().gameTitle, "Still writable", "the newer session's edited title is saved");
   } finally {
     await cleanupBrowserShell(shellPath);

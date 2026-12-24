@@ -1,10 +1,13 @@
-import { SPRITE_APPEARANCE_COMMANDS, SPRITE_POINT_COMMANDS, SPRITE_STANCE_COMMANDS, createEditTracker, kindForPath, classifyImageReference, defaultSpriteStance, planSpriteWalkAssignment, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteAnimationPreview, spriteAnimationSource, spriteBasesFromFile, spriteCustomSupported, spriteGifPreview, spritePicturePreview, spriteStanceEntry, spriteStanceGroup, spriteStanceGroups, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, spriteTimingSupported, spriteWalkSupported, type ActorBase, type ActorPoint, type ApplyResult, type AssetKind, type PendingEdits, type PendingEditWork, type PickOutcome, type SaveResult, type SpriteCommand, type SpriteDocumentSnapshot, type SpritePreviewFrame, type SpriteStanceEntry, type SpriteStanceGroupId } from "@tk-reawakened/editor-model";
+import { useSaveState } from "./save-state.ts";
+import { SPRITE_APPEARANCE_COMMANDS, SPRITE_POINT_COMMANDS, SPRITE_STANCE_COMMANDS, createEditTracker, createPendingEdits, kindForPath, classifyImageReference, defaultSpriteStance, planSpriteWalkAssignment, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteAnimationPreview, spriteAnimationSource, spriteBasesFromFile, spriteCustomSupported, spriteGifPreview, spritePicturePreview, spriteStanceEntry, spriteStanceGroup, spriteStanceGroups, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, spriteTimingSupported, spriteWalkSupported, type ActorBase, type ActorPoint, type ApplyResult, type AssetKind, type PendingEdits, type PendingEditWork, type PickOutcome, type SaveResult, type SpriteCommand, type SpriteDocumentSnapshot, type SpritePreviewFrame, type SpriteStanceEntry, type SpriteStanceGroupId } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
 import { createPortal } from "preact";
 import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
+import { DiscardText, useFieldDrafts, whileFieldsWait } from "./field-drafts.tsx";
+import { NumberInput } from "./number-input.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 
 let viewsMade = 0;
@@ -299,7 +302,12 @@ function PointRemove({ canRemove, remove, label, compact = false }: { readonly c
   </CommandScope>;
 }
 
+type TimingField = "speed" | "idleTime";
+const TIMING_FIELDS: readonly TimingField[] = ["speed", "idleTime"];
+const timingFits = (key: TimingField, text: string): boolean => text.trim() !== "" && Number.isFinite(Number(text)) && (key === "speed" ? Number(text) > 0 : Number(text) >= 0);
+
 export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pickAsset, open, characterInspector }: SpriteViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   // Counts every edit from the moment it is accepted until the document answers, queued ones included (#2613).
   const submitted = useRef(createEditTracker());
@@ -371,7 +379,10 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       lock: (locked) => { saveLockedRef.current = locked; setSaveLocked(locked); },
     };
   }
-  useLayoutEffect(() => pendingEdits?.register(pendingAppearanceWork.current!), [pendingEdits]);
+  // A view mounted without the host's registry keeps its own, so its fields and its save still follow one rule.
+  const ownEdits = useRef<PendingEdits | null>(null);
+  const edits = pendingEdits ?? (ownEdits.current ??= createPendingEdits());
+  useLayoutEffect(() => edits.register(pendingAppearanceWork.current!), [edits]);
   const [template, setTemplate] = useState("");
   const [wizardOpen, setWizardOpen] = useState(false);
   const [selectedStanceId, setSelectedStanceId] = useState<string | null>(null);
@@ -547,28 +558,48 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   if (pendingBaseCommands.current === 0) baseDraft.current = copiedBases(bases);
   const selected = bases[selectedBase] ?? { points: [] };
   const selectedPoints = selected.points.map((point, index) => dragPreview?.index === index ? dragPreview.point : point);
-  const submit = async (command: SpriteCommand, draftKey?: string, draftValue?: string): Promise<boolean> => {
+  const submit = async (command: SpriteCommand, draftKey?: string, draftValue?: string, refused?: (message: string) => void): Promise<boolean> => {
     const finishSubmission = submitted.current.begin();
     try {
       const result = await doc.apply(command);
       if (!result.ok) {
         if (draftKey !== undefined && draftValue !== undefined) appearanceDraftFailures.current.set(draftKey, { value: draftValue, message: result.rejection.message });
-        setFeedback(result.rejection.message);
+        if (refused === undefined) setFeedback(result.rejection.message);
+        else refused(result.rejection.message);
         return false;
       }
       if (draftKey !== undefined && draftValue !== undefined && appearanceDraftFailures.current.get(draftKey)?.value === draftValue) appearanceDraftFailures.current.delete(draftKey);
-      setFeedback("Graphics change recorded. Save the document to keep it.");
+      setFeedback(saveState.note("Graphics change recorded. Save the document to keep it.") ?? "");
       onEdited({ document: doc.identity.key, editId: result.editId, label: "Edit sprite graphics" });
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : "The graphics edit could not be applied.";
       if (draftKey !== undefined && draftValue !== undefined) appearanceDraftFailures.current.set(draftKey, { value: draftValue, message });
-      setFeedback(message);
+      if (refused === undefined) setFeedback(message);
+      else refused(message);
       return false;
     } finally {
       finishSubmission();
     }
   };
+  const timingFields = useFieldDrafts<Record<TimingField, string>>({
+    pendingEdits: edits,
+    readOnly: readOnly || snapshot.conflict !== null || snapshot.saving,
+    changed: (held) => Object.fromEntries(Object.entries(held).filter(([key, text]) => text.trim() === "" || Number(text) !== doc.getSnapshot()[key as TimingField])),
+    storable: (changed) => Object.fromEntries(Object.entries(changed).filter(([key, text]) => timingFits(key as TimingField, text))),
+    send: async (values) => {
+      const now = doc.getSnapshot();
+      const next = (key: TimingField): number => values[key] === undefined ? now[key]! : Number(values[key]);
+      let reason: string | null = null;
+      const accepted = await submit({ type: "set-sprite-timing", speed: next("speed"), idleTime: next("idleTime") }, undefined, undefined, (message) => { reason = message; });
+      return accepted ? null : reason ?? "The change was not made.";
+    },
+    refusals: {
+      explicit: "a movement timing field holds a value the file cannot store; correct it or discard it",
+      guard: "a movement timing field holds a value that is not in the document yet; correct it or discard it",
+      "package-preflight": "movement timing has an error. Fix it or discard it before packaging",
+    },
+  });
   const rebaseBaseDraft = (): void => {
     const committed = copiedBases(doc.getSnapshot().vectorBases ?? []);
     baseDraft.current = queuedBaseEdits.current.reduce((current, next) => next(current), committed);
@@ -675,27 +706,14 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   };
   const saveSprite = async (): Promise<void> => {
     // Every edit this document's views have accepted, this view's and its sibling's, reaches the document before it is written.
-    if (pendingEdits !== undefined) {
-      pendingEdits.lock(true);
-      try {
-        const settled = await pendingEdits.settle("explicit");
-        if (!settled.ok) { setFeedback(`Nothing was saved: ${settled.message}`); return; }
-        const result = await doc.save();
-        setFeedback(result.ok ? "Sprite saved." : result.failure.message);
-      } finally {
-        pendingEdits.lock(false);
-      }
-      return;
-    }
-    pendingAppearanceWork.current!.lock?.(true);
+    edits.lock(true);
     try {
-      await pendingAppearanceWork.current!.idle("explicit");
-      const refusal = pendingAppearanceWork.current!.refusal?.("explicit") ?? null;
-      if (refusal !== null) { setFeedback(`Nothing was saved: ${refusal}`); return; }
+      const settled = await edits.settle("explicit");
+      if (!settled.ok) { setFeedback(`Nothing was saved: ${settled.message}`); return; }
       const result = await doc.save();
-      setFeedback(result.ok ? "Sprite saved." : result.failure.message);
+      setFeedback(result.ok ? saveState.note("Sprite saved.") ?? "" : result.failure.message);
     } finally {
-      pendingAppearanceWork.current!.lock?.(false);
+      edits.lock(false);
     }
   };
   const setPoint = (pointIndex: number, axis: "x" | "y", rawValue: string, value: number): void => {
@@ -897,7 +915,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
     canOpenAnimation: open !== undefined && /\.anm$/i.test(animationValue.trim()),
     shapeAvailable: snapshot.graphicsUnavailable === null,
     shapeEditable: !disabled && snapshot.graphicsUnavailable === null,
-    canSave: !disabled && (snapshot.dirty || characterInspector !== undefined) && !snapshot.saving,
+    canSave: !disabled && !snapshot.saving,
     conflict: snapshot.conflict !== null,
     canReload: snapshot.conflict !== null && capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null,
     togglePlayback: () => setPreviewPlaying((playing) => !playing),
@@ -923,9 +941,13 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       setFeedback(result.ok ? "Conflict resolved; local edits are ready to save." : result.message ?? "Could not keep local changes.");
     },
     reload: async () => {
-      const result = await Promise.resolve(doc.resolveConflict("reload"));
+      const result = await whileFieldsWait(edits, async () => {
+        const answered = await doc.resolveConflict("reload");
+        // Text typed against the version being replaced goes with it.
+        if (answered.ok) { setDrafts({}); timingFields.discard(TIMING_FIELDS); }
+        return answered;
+      });
       setFeedback(result.ok ? "Reloaded the file from disk." : result.message ?? "Could not reload the file.");
-      if (result.ok) setDrafts({});
     },
   });
 
@@ -997,14 +1019,20 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       </div>
     : <CommandButton command="sprite.openAssignmentWizard" class="tkr-sprite-wizard-open">Assign all walk directions…</CommandButton>) : null;
   const timingSupported = spriteTimingSupported(snapshot.actorType, snapshot.minor) && snapshot.speed !== null && snapshot.idleTime !== null;
+  const timingWrong = TIMING_FIELDS.filter((key) => timingFields.drafts[key] !== undefined && !timingFits(key, timingFields.drafts[key]!) || timingFields.refusal?.fields.includes(key) === true);
+  const timingBox = (key: TimingField, label: string, name: string, stored: number) => <label>{label}<span class="tkr-unit-field">
+    <NumberInput id={`${formId}-${key}`} label={name} field={key} value={timingFields.drafts[key] ?? stored} disabled={disabled} invalid={timingWrong.includes(key)}
+      describedBy={timingWrong.includes(key) ? `${formId}-timing-problem` : undefined} onText={(text) => timingFields.stage(key, text)} /><span aria-hidden="true">s</span></span></label>;
   const timing = <fieldset disabled={disabled} class="tkr-sprite-timing">
     <legend>Movement timing</legend>
     {timingSupported
-      ? <form onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); void submit({ type: "set-sprite-timing", speed: Number(form.get("speed")), idleTime: Number(form.get("idleTime")) }); }}>
-          <label>{characterPresentation ? "Seconds per step" : "Speed (seconds per step)"}<span class="tkr-unit-field"><input name="speed" type="number" min="0.000001" step="any" required defaultValue={snapshot.speed!} aria-label="Speed (seconds per step)" /><span aria-hidden="true">s</span></span></label>
-          <label>{characterPresentation ? "Seconds before idle" : "Idle delay (seconds)"}<span class="tkr-unit-field"><input name="idleTime" type="number" min="0" step="any" required defaultValue={snapshot.idleTime!} aria-label="Idle delay (seconds)" /><span aria-hidden="true">s</span></span></label>
-          <button type="submit">Apply timing</button>
-        </form>
+      ? <div class="tkr-sprite-timing-fields" {...timingFields.events}>
+          {timingBox("speed", characterPresentation ? "Seconds per step" : "Speed (seconds per step)", "Speed (seconds per step)", snapshot.speed!)}
+          {timingBox("idleTime", characterPresentation ? "Seconds before idle" : "Idle delay (seconds)", "Idle delay (seconds)", snapshot.idleTime!)}
+          {timingWrong.length > 0 && <p class="tkr-board-object-problem"><span key={timingFields.refusal?.key} id={`${formId}-timing-problem`} role="alert">{timingFields.refusal?.message
+            ?? "Speed must be greater than zero and idle delay cannot be negative."}</span>{" "}
+            <DiscardText disabled={disabled} describedBy={`${formId}-timing-problem`} discard={() => timingFields.discard(timingWrong, () => document.getElementById(`${formId}-${timingWrong[0]}`)?.focus())} /></p>}
+        </div>
       : <p>This file version does not store movement speed and idle delay.</p>}
   </fieldset>;
   const baseCanvasElement = /* The canvas is the drawing surface itself, not a control: its click adds a point at that pixel and every edit goes through the same polygon edit command as the table. */
@@ -1253,7 +1281,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
           {conflictBlock}
           {snapshot.saveError !== null && <p role="alert">{snapshot.saveError.message}</p>}
           <CommandButton command="sprite.saveGraphics" data-editor-save="true">{snapshot.saving ? "Saving…" : "Save"}</CommandButton>
-          <p role="status" aria-live="polite">{feedback || (snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
+          <p role="status" aria-live="polite">{feedback || saveState.note(snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
         </div>
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { defineCommands, type ConflictChoice, type PendingEdits, type SaveFailure } from "@tk-reawakened/editor-model";
+import { onFieldDrafts, whileFieldsWait } from "./field-drafts.tsx";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
@@ -74,6 +75,7 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
   }, []);
   // Another view of this document may hold the text, so its going is heard through the document as well.
   useEffect(() => { if (!pendingEdits.holdsDraft()) setHeld(null); }, [snapshot, pendingEdits]);
+  useEffect(() => onFieldDrafts(pendingEdits, () => { if (!pendingEdits.holdsDraft()) setHeld(null); }), [pendingEdits]);
   const [resolving, setResolving] = useState(false);
   const [conflictChoicesDismissed, setConflictChoicesDismissed] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
@@ -105,7 +107,12 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
           const settled = await pendingEdits.settle("explicit");
           if (!settled.ok) return { ok: false as const, message: `Not saved: ${settled.message}` };
         }
-        return doc.resolveConflict(choice);
+        return whileFieldsWait(pendingEdits, async () => {
+          const answered = await doc.resolveConflict(choice);
+          // Text typed against the version being replaced goes with it.
+          if (answered.ok && choice === "reload") await pendingEdits.settle("revert");
+          return answered;
+        });
       })
       .then(async (result) => {
         if (!result.ok) {
@@ -113,8 +120,6 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
           return;
         }
         if (choice === "keep-local" && capabilities.has("conflictAutoSave")) await doc.save().catch(() => undefined);
-        // Text typed against the version being replaced goes with it.
-        if (choice === "reload") await pendingEdits.settle("revert");
       })
       .catch((error: unknown) => setResolveError(error instanceof Error ? error.message : String(error)))
       .finally(() => setResolving(false));
@@ -186,7 +191,8 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
         prefix="tkr-settings"
         stateId={stateId}
         saving={snapshot.saving || (savePending && snapshot.saveError === saveErrorAtStart.current)}
-        dirty={snapshot.dirty || drafting}
+        dirty={snapshot.dirty}
+        held={drafting}
       />
       <CommandButton command="settings.save" data-editor-save="true" class="tkr-settings-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (

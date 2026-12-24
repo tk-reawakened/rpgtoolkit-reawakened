@@ -15,6 +15,7 @@ import {
   type Viewport,
 } from "@tk-reawakened/editor-model";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved } from "./support/document-state.ts";
 
 // Story 8 (T-25), neighbour aware autotiling, in the shipped browser editor page: the real host-web workbench in Chromium
 // under its strict CSP, the real mouse and keyboard, and the project folder as the browser's own origin-private file
@@ -100,7 +101,7 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   await dialog.getByLabel("Height in tiles").fill("8");
   await dialog.getByLabel("Layers").fill("2");
   await dialog.getByRole("button", { name: "Create board" }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
 
   const shape: BoardShape = { sizeX: 8, sizeY: 8, coordType: 0 };
   const extent = boardExtent(shape);
@@ -251,7 +252,7 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
 
   // The board stores ordinary tile references; nothing marks them as autotiles.
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   const read = readBoard(new BinaryReader(await readFolderFile(page, "Boards/meadow.brd")));
   expect(read.ok).toBe(true);
   if (read.ok) {

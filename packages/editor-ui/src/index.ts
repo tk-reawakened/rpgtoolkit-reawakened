@@ -70,3 +70,4 @@ export type {
   NativeRegionBrushAuthoring, NativeRegionBrushCreateRequest, NativeRegionBrushSelection,
   NativeRegionBrushStampRequest, NativeSceneBrushPort, NativeBrushStampSignal,
 } from "./native-region-brush-port.ts";
+export { DOCUMENT_FIELDS_ATTRIBUTE, historyKey, keepTypedTextUndo, keepsHistoryKey, typedTextTaken, watchTypedText } from "./field-undo.ts";

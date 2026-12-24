@@ -9,6 +9,7 @@ import { BinaryReader, createEmptyMainFile, decodeBoard, readCharacter, readMain
 import type { CheckpointGroup } from "@tk-reawakened/editor-model";
 import { replayWizardProgress } from "@tk-reawakened/editor-vscode-test/history-proof";
 import { evaluateStoredRead, readStoredBytes } from "./support/stored-file.ts";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 interface ProofWindow extends Window {
   __tkrCspViolations?: string[];
@@ -66,7 +67,7 @@ test("browser host mounts the shared settings view and keeps CSP quiet while edi
   await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(title).toHaveValue(nextTitle);
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expectSaved(page);
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).__tkrCspViolations ?? [])).toEqual([]);
 });
 
@@ -630,7 +631,7 @@ test("browser workbench opens, edits, saves, and reopens character and item spri
   await expect(progressionTab).toHaveAttribute("aria-selected", "true");
   await authoring.getByLabel("Maximum level (0 disables progression)").fill("42");
   await authoring.getByLabel("Maximum level (0 disables progression)").blur();
-  await expect(authoring.getByLabel("Character edit status")).toHaveText("Character change recorded. Save the document to keep it.");
+  await expectUnsaved(page);
   // 29.5 / #2966: the section previews the configured growth as a chart and an equivalent table.
   const preview = authoring.getByRole("table", { name: "Level progression preview table" });
   await expect(preview).toBeVisible();
@@ -961,7 +962,7 @@ test("BASIC DEMO run setup and packaging recover from Cancel and unsaved work (#
   const picker = page.getByRole("combobox", { name: "Run setup" });
   await edit.press("Enter");
   await form.getByRole("textbox", { name: "Setup name" }).fill("Late");
-  await form.getByRole("button", { name: "Save", exact: true }).press("Enter");
+  await form.getByRole("button", { name: "Save Run Setup", exact: true }).press("Enter");
   await expect.poll(() => page.evaluate(() => Reflect.get(window, "__setupHeld"))).toBe(true);
   await form.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
   await expect(form).toHaveCount(0);
@@ -1017,7 +1018,7 @@ test("browser folder handle and identity survive reload and re-selection", async
   await title.fill("Stable browser project");
   await page.getByLabel("Game title").press("Tab"); // leaving the field commits it (no Apply step)
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expectSaved(page);
   await page.reload();
   await waitForFolderPicker(page);
   await expect(page.getByLabel("Recent project")).toBeVisible();
@@ -1840,7 +1841,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   const canvas = page.locator("canvas.tkr-board-canvas");
   await canvas.click({ position: { x: 20, y: 20 } });
   const board = page.getByRole("region", { name: "Board", exact: true });
-  await expect(board.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
+  await expectUnsaved(page);
   await board.getByLabel("Layer", { exact: true }).selectOption({ value: "1" });
   const cellGrid = board.getByRole("grid", { name: "Tiles on layer 2" });
   await expect(cellGrid).toHaveCSS("clip-path", "inset(50%)");
@@ -1876,11 +1877,11 @@ test("browser workbench creates a new project in the chosen folder, copies only 
 
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
-  await expect(board.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expectSaved(page);
   await page.getByRole("tab", { name: /^Main\/Quest\.gam/ }).click();
   await expect(page.getByLabel("Initial board", { exact: true })).toHaveValue("Meadow.brd");
   await save.click();
-  await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+  await expectSaved(page);
 
   const readFiles = () => evaluateStoredRead(page, async () => {
     const root = (window as ProofWindow).__tkrTestFolder!;
@@ -2539,7 +2540,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
     await page.getByRole("tab", { name: scriptPath }).click();
     await dismissScriptWriteFailure();
     await expect(scriptEditor.locator(".view-lines")).toContainText("Pending authored edit");
-    await expect(page.locator(".tkr-program-state")).toHaveText("Unsaved changes");
+    await expectUnsaved(page);
     expect(await readPathBytes(scriptPath)).toEqual(scriptBytesBeforeUpgrade);
     await page.getByRole("tab", { name: copyPath, exact: true }).click();
     await dismissScriptWriteFailure();
@@ -2606,7 +2607,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   await page.keyboard.press("Control+A");
   await page.keyboard.type("// Pending authored edit; cancellation and copy-write failure must leave it open.\n");
   await expect(scriptEditor.locator(".view-lines")).toContainText("Pending authored edit");
-  await expect(page.locator(".tkr-program-state")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await dismissScriptWriteFailure();
   expect(await readPathBytes(scriptPath)).toEqual(scriptBytesBeforeUpgrade);
   await page.getByRole("tab", { name: copyPath, exact: true }).click();
@@ -2653,7 +2654,7 @@ test("browser host upgrades the pinned original minor-2 board and runs its reope
   await page.evaluate((name) => (window as ProofWindow).__tkrAllowFileWrite?.(name), scriptPath.split("/").at(-1)!);
   await page.getByRole("tab", { name: scriptPath }).click();
   await page.keyboard.press("Control+S");
-  await expect(page.locator(".tkr-program-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   const savedScriptBytes = await readPathBytes(scriptPath);
   expect(new TextDecoder().decode(new Uint8Array(savedScriptBytes))).toContain("Pending authored edit");
   await page.getByRole("tab", { name: copyPath, exact: true }).click();

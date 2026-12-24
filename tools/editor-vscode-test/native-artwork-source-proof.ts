@@ -224,9 +224,8 @@ export async function runVscodeNativeArtworkSourceProof(
     const current = await editor();
     const layer = await inkLayer();
     await layer.getByLabel("Name").fill(value);
-    await layer.getByLabel("Name").locator("xpath=..").getByRole("button", { name: "Apply", exact: true }).click();
+    await layer.getByLabel("Name").press("Tab");
     await expect(layer.locator("legend")).toContainText(value);
-    await expect(current.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
   };
   const save = async (): Promise<void> => {
     await (await editor()).getByRole("button", { name: "Save", exact: true }).click();
@@ -268,7 +267,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await crop.getByRole("button", { name: "Apply crop" }).click();
   await expect(crop.getByLabel("X")).toHaveValue("1");
   await expect(crop.getByLabel("Width")).toHaveValue("3");
-  await expect(initialView.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
+  await expect(initialView.getByText(/crop, canvas or recipe change is not applied yet/)).toHaveCount(0);
   await expect(mappedCrop).toHaveAttribute("x", "1");
   await expect(mappedCrop).toHaveAttribute("width", "3");
   await command("Undo");
@@ -279,7 +278,7 @@ export async function runVscodeNativeArtworkSourceProof(
   await command("Redo");
   await expect(crop.getByLabel("X")).toHaveValue("1");
   await expect(crop.getByLabel("Width")).toHaveValue("3");
-  // All three records share an ID. Applying the layer name must leave the other two drafts pending.
+  // All three records share an ID. The layer's name must go to the layer alone.
   const layer = await inkLayer();
   const frame = stillRecord(initialView, "frames");
   const region = stillRecord(initialView, "regions");
@@ -288,22 +287,13 @@ export async function runVscodeNativeArtworkSourceProof(
   const regionInput = region.getByLabel("Name");
   await assertUnaffectedNames(initialView, expect);
   await layerInput.fill("Saved Ink");
-  await frameInput.fill("Pending Frame");
-  await regionInput.fill("Pending Region");
-  await expect(layerInput).toHaveValue("Saved Ink");
-  await expect(frameInput).toHaveValue("Pending Frame");
-  await expect(regionInput).toHaveValue("Pending Region");
-  await layerInput.locator("xpath=..").getByRole("button", { name: "Apply", exact: true }).click();
+  await layerInput.press("Tab");
   await expect(layer.locator("legend")).toHaveText("Saved Ink (still)");
   await expect(frame.locator(":scope > legend")).toHaveText("Still (still)");
   await expect(region.locator("legend")).toHaveText("Bank (still)");
-  await expect(frameInput).toHaveValue("Pending Frame");
-  await expect(regionInput).toHaveValue("Pending Region");
-  const saveButton = initialView.getByRole("button", { name: "Save", exact: true });
-  await expect(saveButton).toBeDisabled();
+  await expect(frameInput).toHaveValue("Still");
+  await expect(regionInput).toHaveValue("Bank");
   await expect.poll(() => host.readBacking(path)).toEqual(original);
-  await initialView.getByRole("button", { name: "Discard unapplied changes", exact: true }).click();
-  await expect(saveButton).toBeEnabled();
   await expect(layerInput).toHaveValue("Saved Ink");
   await assertUnaffectedNames(initialView, expect);
   await command("Undo");
@@ -608,9 +598,8 @@ export async function runVscodeNativeArtworkCheckpointRefusalProof(
   const layerName = layer.getByLabel("Name");
   await expect(layerName).toHaveValue("Ink");
   await layerName.fill("Checkpoint Refused Ink");
-  await layerName.locator("xpath=..").getByRole("button", { name: "Apply", exact: true }).click();
+  await layerName.press("Tab");
   await expect(layer.locator("legend")).toContainText("Checkpoint Refused Ink");
-  await expect(editorFrame.getByText(/Unapplied field changes will not be saved/)).toHaveCount(0);
   const savedBefore = await host.readBacking(NATIVE_ARTWORK_SOURCE_PROOF_PATH);
   const failureStart = host.writeFailureDetails().length;
   await host.withCheckpointWriteRefused(async () => {

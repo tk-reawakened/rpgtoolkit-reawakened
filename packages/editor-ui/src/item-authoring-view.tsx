@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import {
   ITEM_REFERENCE_FOLDERS,
   canCreateReference,
@@ -128,6 +129,7 @@ function integerValue(raw: string, minimum: number, maximum: number): number | n
 
 export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, onEdited, pickAsset, referenceCreation, open,
   pendingEdits, sections, handlers, onReferenceFocus }: ItemAuthoringViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const item = snapshot.item;
   const [drafts, setDrafts] = useState<Drafts>({});
@@ -191,7 +193,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
           setFeedback(result.rejection.message);
           return;
         }
-        setFeedback("Unsaved item change");
+        setFeedback(saveState.note("Unsaved item change") ?? "");
         onEdited({ document: doc.identity.key, editId: result.editId, label: "Edit item" });
         if (clear.length > 0) {
           setDrafts((current) => {

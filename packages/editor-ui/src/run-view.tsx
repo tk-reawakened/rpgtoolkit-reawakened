@@ -507,7 +507,7 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
     })),
     { id: "runView.saveAndRun", label: "Save and run", description: "Save the named setup, then start it. A refused save starts nothing.", category: "Run" as const,
       enabled: (context: RunViewCommandContext) => context.saveAndRunReason ?? true, run: (context: RunViewCommandContext) => context.saveAndRun() },
-    { id: "runView.save", label: "Save", description: "Save the named setup without starting it.", category: "Run" as const,
+    { id: "runView.save", label: "Save Run Setup", description: "Save the named setup without starting it.", category: "Run" as const,
       enabled: (context: RunViewCommandContext) => context.saveReason ?? true, run: (context: RunViewCommandContext) => context.save() },
     { id: "runView.delete", label: "Delete", description: "Delete this saved run setup. The form closes when it is gone.", category: "Run" as const,
       enabled: (context: RunViewCommandContext) => context.deleteReason ?? true, run: (context: RunViewCommandContext) => context.deleteSetup() },
@@ -602,7 +602,7 @@ export function RunView({ launcher, fs, layout, main: openMain, active = null, v
             {store === undefined ? null : (
               <>
                 <CommandButton command="runView.saveAndRun">Save and run</CommandButton>
-                <CommandButton command="runView.save">Save</CommandButton>
+                <CommandButton command="runView.save">Save Run Setup</CommandButton>
                 {initial === null ? null : <CommandButton command="runView.delete">Delete</CommandButton>}
               </>
             )}

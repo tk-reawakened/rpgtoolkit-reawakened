@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 import { moveBoardCursor } from "./board-keyboard.js";
+import { expectSaved } from "./support/document-state.ts";
 
 /** How far everything around the canvas is scrolled. */
 const scrolled = async (canvas: Locator): Promise<number> => canvas.evaluate((element) => {
@@ -50,7 +51,7 @@ test("a cell's tile field opens on request, whole and in view, and closes back t
     await page.keyboard.press("Escape");
     await expect(row).toBeHidden();
     await expect(canvas).toBeFocused();
-    await expect(board.locator(".tkr-board-state")).toHaveText("All changes saved");
+    await expectSaved(page);
   }
 
   // Enter paints once and closes; opened again, the field holds the new tile, and Enter then changes nothing (one undo).
@@ -69,7 +70,7 @@ test("a cell's tile field opens on request, whole and in view, and closes back t
   await expect(painted).toBeVisible();
   await canvas.press("Control+z");
   await expect(board.locator(".tkr-board-cell-selected")).toHaveAttribute("aria-label", first!);
-  await expect(board.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectSaved(page);
 
   // The same controls are in the board's menu, for the mouse.
   await board.getByRole("button", { name: "More board actions" }).click();

@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import {
   audioContentOf,
   createEditTracker,
@@ -121,6 +122,7 @@ export function useBattleDataForm<Snapshot extends DocumentSnapshot<Command> & H
   what: string,
   unchanged: (snapshot: Snapshot, command: Command) => boolean,
 ): BattleDataForm<Snapshot, Command> {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
@@ -236,7 +238,7 @@ export function useBattleDataForm<Snapshot extends DocumentSnapshot<Command> & H
         return;
       }
       const result = await doc.save();
-      setMessage(result.ok ? saved : result.failure.message);
+      setMessage(result.ok ? saveState.note(saved) : result.failure.message);
     } catch (error) { setMessage(problem(error)); }
   };
   const resolve = async (choice: "keep-local" | "reload"): Promise<void> => {
@@ -373,6 +375,7 @@ export function SaveBar<Command>({ form, capabilities }: {
   readonly form: BattleDataFormBase<Command>;
   readonly capabilities: ReadonlySet<Capability>;
 }): JSX.Element {
+  const saveState = useSaveState();
   const { snapshot, save, resolve, resolving, message } = form;
   const commands = useEditorCommands(SAVE_BAR_COMMANDS, {
     canSave: !form.disabled && !form.locked && !snapshot.saving,
@@ -388,7 +391,7 @@ export function SaveBar<Command>({ form, capabilities }: {
   return <CommandScope commands={commands} as="div" class="tkr-battle-data-save">
     <p>
       <CommandButton command="battleData.save" data-editor-save="true">Save</CommandButton>
-      {snapshot.dirty ? " Unsaved changes." : ""}
+      {snapshot.dirty ? saveState.note(" Unsaved changes.") : ""}
     </p>
     {snapshot.readOnly !== null && <p role="status">Read only: {snapshot.readOnly.message}</p>}
     {snapshot.conflict !== null && <section role="alert">

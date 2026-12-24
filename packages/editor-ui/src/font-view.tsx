@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import {
   createEditTracker,
   defineCommands,
@@ -125,6 +126,7 @@ const sameRows = (left: readonly number[], right: readonly number[]): boolean =>
  * (ADR 0025 decision 6).
  */
 export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -140,6 +142,7 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
   const [tool, setTool] = useState<Tool>("draw");
   const [draft, setDraft] = useState<readonly number[] | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [held, setHeld] = useState<string | null>(null);
   const [sample, setSample] = useState(FONT_PREVIEW_SAMPLE);
   const [sizeText, setSizeText] = useState("8");
   const [bold, setBold] = useState(false);
@@ -382,7 +385,10 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
     canRedo: (snapshot.canRedo || pendingOwn) && canEdit,
     save: () => {
       setSavePending(true);
-      void pendingEdits.settle().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
+      void pendingEdits.settle("explicit").then(async (settled) => {
+        setHeld(settled.ok ? null : settled.message);
+        if (settled.ok) await doc.save();
+      }).catch(() => undefined).finally(() => setSavePending(false));
     },
     reviewConflict: () => setDismissed(false),
     keepConflict: () => { void resolve("keep-local"); },
@@ -663,9 +669,10 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
         <p class="tkr-font-error" role="alert">The font was not changed: {refusal}</p>
       )}
       <p id={`${ids}-state`} class="tkr-font-state" role="status">
-        {snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
+        {saveState.line({ saving: snapshot.saving || savePending, dirty: snapshot.dirty })}
       </p>
       <CommandButton command="font.save" data-editor-save="true" class="tkr-font-save">Save</CommandButton>
+      {held === null ? null : <p class="tkr-font-error" role="alert">Not saved: {held}</p>}
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (
         <p class="tkr-font-error" role="alert">{failure.message}</p>
       )}

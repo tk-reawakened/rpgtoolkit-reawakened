@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { BinaryReader, readBoard } from "@tk-reawakened/core";
 import { boardObjectsProofFiles, OBJECTS_BOARD, OBJECTS_ITEM, OBJECTS_PROGRAM, openObjectStorage } from "@tk-reawakened/editor-vscode-test/board-objects-proof";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved } from "./support/document-state.ts";
 
 // Story 30.4 (#2980): a board placement names its shared item, Open shows it in its own tab and Return keeps the
 // board's selection and viewport, and New… makes a program through the host's New path and attaches only that file
@@ -143,7 +144,7 @@ test("a board placement opens its shared item and creates a linked program that 
   await board().locator(".tkr-board-redo").click();
   await expect(inspector().getByLabel("Program file", { exact: true })).toHaveValue("created-board-link.prg");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(board().locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   const saved = readBoard(new BinaryReader(await read(page, OBJECTS_BOARD)));
   if (!saved.ok) throw new Error(saved.error.message);
   expect(saved.value.programs[1]?.program, "the saved board stores the created program's reference").toBe("created-board-link.prg");

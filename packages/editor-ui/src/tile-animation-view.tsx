@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import {
   TILE_ANIMATION_COMMANDS,
   TILE_ANIMATION_FRAME_LIMIT,
@@ -51,6 +52,7 @@ function paintCell(target: HTMLCanvasElement | null, strip: Strip | null, index:
  * each frame for as many 60 Hz ticks as a board does. Frames are tiles chosen in the shared tileset browser.
  */
 export function TileAnimationView({ doc, capabilities, onEdited, browser }: TileAnimationViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
   const [ids] = useState(() => {
@@ -284,7 +286,7 @@ export function TileAnimationView({ doc, capabilities, onEdited, browser }: Tile
               )}
           </div>
 
-          <p role="status">{snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}</p>
+          <p role="status">{saveState.line({ saving: snapshot.saving || savePending, dirty: snapshot.dirty })}</p>
           <CommandButton command="tileAnimation.save" data-editor-save="true" class="tkr-tan-save" />
           {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : <p role="alert">{failure.message}</p>}
         </CommandScope>

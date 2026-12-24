@@ -1,3 +1,4 @@
+import { TabShowsState } from "./save-state.ts";
 import type { AuditionPanel } from "./board-audition.ts";
 import { CheckpointView } from "./checkpoint-view.tsx";
 import { NotificationsView, type NotificationsViewProps } from "./notifications.tsx";
@@ -192,6 +193,8 @@ export interface ViewContext {
   readonly pendingEdits?: PendingEdits;
   /** The board-editor preferences (flood behaviour); the defaults of the catalogue when the host gives none. */
   readonly boardPreferences?: BoardPreferencesSource;
+  /** The host's tab shows whether the document has unsaved changes, so the view does not say it again (story 35.10). */
+  readonly tabShowsState?: boolean;
   /** The workbench's contextual inspector target for this view; standalone mounts keep controls inline. */
   readonly characterInspector?: HTMLElement;
   /** The owning host's place for this live canvas's inspector. Standalone/preview boards remain self-contained. */
@@ -459,7 +462,8 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
   const titles: Readonly<Record<string, string>> = { board: "Board", tileset: "Tileset", "tile-bitmap": "Tile bitmap", "tile-animation": "Animated tile", font: "Bitmap font", character: "Character", item: "Item", enemy: "Enemy", program: "Program", animation: "Animation", main: "Game settings", "native-tile": "Native tile", "native-asset-pack": "Native asset pack", "native-clip": "Native animation clip", "artwork-source": "Native artwork source", skin: "Native skin", "battle-background": "Fight background", "special-move": "Special move", "status-effect": "Status effect" };
   let assetRevision = 0;
   const display = (): void => render(createElement(AssetRefreshContext.Provider, { value: assetRevision },
-    createElement("div", { class: "tkr-editor-surface", "data-tkr-editor": titles[document.kind] ?? document.kind }, view)), el);
+    createElement(TabShowsState.Provider, { value: ctx.tabShowsState === true },
+      createElement("div", { class: "tkr-editor-surface", "data-tkr-editor": titles[document.kind] ?? document.kind }, view))), el);
   display();
   return {
     ...(isProgramView(document) ? { revealSource } : {}),
