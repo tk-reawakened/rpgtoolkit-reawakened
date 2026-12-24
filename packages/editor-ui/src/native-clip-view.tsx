@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { ViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandAction } from "./command-action.tsx";
-import { whileFieldsWait } from "./field-drafts.tsx";
+import { whileFieldsWait, useNotSavedLine } from "./field-drafts.tsx";
 import { usePropertyFields } from "./property-fields.tsx";
 
 export type NativeClipViewDocument = ViewDocument<NativeClipSnapshot, NativeClipCommand>;
@@ -53,6 +53,7 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
   const [message, setMessage] = useState<string | null>(null);
+  useNotSavedLine(pendingEdits, setMessage);
   const [resolving, setResolving] = useState(false);
   useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
 

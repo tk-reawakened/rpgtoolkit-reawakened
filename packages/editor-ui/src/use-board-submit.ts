@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { BoardViewDocument } from "./mount.ts";
 
 export interface BoardSubmit {
-  /** Apply one command as one edit; `false` (with `message` set) when it is refused. */
-  readonly submit: (command: BoardCommand) => Promise<boolean>;
+  /** Apply one command as one edit; `false` when it is refused, with `message` set, or `refused` told for a box that shows its own reason. */
+  readonly submit: (command: BoardCommand, refused?: (reason: string) => void) => Promise<boolean>;
   readonly message: string | null;
   readonly clearMessage: () => void;
   readonly setMessage: (text: string | null) => void;
@@ -21,7 +21,8 @@ export function useBoardSubmit(doc: BoardViewDocument, onEdited: (event: Documen
   useEffect(() => pendingEdits.register(tracker.current), [pendingEdits]);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const submit = async (command: BoardCommand): Promise<boolean> => {
+  const submit = async (command: BoardCommand, refused?: (reason: string) => void): Promise<boolean> => {
+    const report = refused ?? setMessage;
     const finish = tracker.current.begin();
     setBusy(true);
     setMessage(null);
@@ -31,11 +32,11 @@ export function useBoardSubmit(doc: BoardViewDocument, onEdited: (event: Documen
       try {
         result = await doc.apply(command);
       } catch (error) {
-        setMessage(`Board unchanged · ${error instanceof Error ? error.message : String(error)}`);
+        report(`Board unchanged · ${error instanceof Error ? error.message : String(error)}`);
         return false;
       }
       if (!result.ok) {
-        setMessage(result.rejection.unchanged === true ? result.rejection.message : `Board unchanged · ${result.rejection.message}`);
+        report(result.rejection.unchanged === true ? result.rejection.message : `Board unchanged · ${result.rejection.message}`);
         return false;
       }
       const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);

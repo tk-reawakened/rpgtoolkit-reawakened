@@ -341,6 +341,14 @@ Filed 2026-12-10 as [Epic 35](https://github.com/tk-reawakened/rpgtoolkit-reawak
 4. A13: the Ctrl/Cmd+Z rule in fields, in every host.
 5. A14 and A15: after the owner decides (decisions 12 and 13 below).
 
+**Done, 2026-12-23.** A1 to A15 are built. A last check of every editor against the rule found forms this audit had missed or had listed as already following it, and they were converted too:
+
+- character, item and enemy authoring dropped or kept back a value the file cannot store, had no Discard, and special moves needed **Apply** ([#5400](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5400));
+- animation, tile bitmap, tile animation, board light, and sprite file name and polygon fields ([#5400](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5400));
+- the visual event cards of a program, which had **Apply message**, **Apply condition**, **Apply placement** and one Apply for each command ([#5401](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5401)).
+
+`packages/editor-ui/test/one-save-rule.test.ts` runs the same check on the definition, animation and tile forms.
+
 ## Target board layout
 
 ```

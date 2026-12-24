@@ -1,7 +1,7 @@
 import { defineCommands } from "./command-definitions.ts";
 
 /**
- * The Moves section's edit actions (story 29.4, #2965; ADR 0038). Applying, removing and choosing the special-move file
+ * The Moves section's edit actions (story 29.4, #2965; ADR 0038). Choosing, removing and opening the special-move file
  * are commands, so the palette and any shortcut reach the same behaviour as the section's buttons.
  *
  * Selecting a slot in the list or the slot selector is view state, not a command: it changes nothing in the file.
@@ -18,8 +18,7 @@ export interface CharacterMoveCommandContext {
   /** True when this host has an opener and the stored file names a special move it can open. */
   readonly canOpenMoveFile: boolean;
   chooseMoveFile(): void | Promise<void>;
-  applyMove(): void;
-  removeMove(): void;
+  removeMove(): void | Promise<void>;
   openMoveFile(): void | Promise<void>;
 }
 
@@ -31,18 +30,10 @@ export const CHARACTER_MOVE_COMMANDS = defineCommands<CharacterMoveCommandContex
   {
     id: "character.chooseMoveFile",
     label: "Choose the special-move file…",
-    description: "Opens the project's special-move picker for the selected slot and puts the chosen reference in the file field. Cancelling changes nothing; Apply still writes the slot.",
+    description: "Opens the project's special-move picker for the selected slot and puts the chosen reference in the slot as one edit that Undo takes back. Cancelling changes nothing.",
     category: "Edit",
     enabled: (context) => allow(!context.disabled && context.pickerAvailable, context.disabled ? "Editing unavailable" : "Type a reference"),
     run: (context) => context.chooseMoveFile(),
-  },
-  {
-    id: "character.applyMove",
-    label: "Apply the special-move slot",
-    description: "Writes the selected special-move slot's edited fields in one edit. An empty file slot is added; a slot with a file is updated, and fields the author did not edit keep their stored values.",
-    category: "Edit",
-    enabled: (context) => allow(!context.disabled, "Editing unavailable"),
-    run: (context) => context.applyMove(),
   },
   {
     id: "character.removeMove",

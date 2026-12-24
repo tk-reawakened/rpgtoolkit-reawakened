@@ -1,7 +1,7 @@
 import { heldText } from "./field-undo.ts";
 import { useSaveState } from "./save-state.ts";
 import { createEditTracker, defineCommands, previewArtworkSource, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkPixelPreviewResult, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
-import { whileFieldsWait } from "./field-drafts.tsx";
+import { whileFieldsWait, useNotSavedLine } from "./field-drafts.tsx";
 import { usePropertyFields } from "./property-fields.tsx";
 import { platformError, type Capability, type DocumentEdited, type FileSystemService, type ReadSignal } from "@tk-reawakened/platform-services";
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -32,6 +32,8 @@ interface ArtworkSourceCommandContext {
   previewRecipeDraft(): void;
   applyRecipeDraft(): void;
   cancelRecipeDraft(): void;
+  readonly canShowUnapplied: boolean;
+  showUnapplied(): void;
 }
 
 const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
@@ -45,6 +47,8 @@ const ARTWORK_SOURCE_COMMANDS = defineCommands<ArtworkSourceCommandContext>([
     enabled: (context) => context.canAnswerConflict || "There is no conflict to answer now.", run: (context) => context.keepMine() },
   { id: "artworkSource.useDisk", label: "Use the version on disk", description: "Replace the artwork in this editor with the file's version on disk.", category: "File",
     enabled: (context) => context.canReload, run: (context) => context.useDisk() },
+  { id: "artworkSource.showUnapplied", label: "Show unapplied change", description: "Select the frame that holds a crop or recipe change you have not applied, so you can apply or discard it there. Nothing in the artwork changes.", category: "View",
+    enabled: (context) => context.canShowUnapplied || "No other frame holds an unapplied change.", run: (context) => context.showUnapplied() },
   { id: "artworkSource.previewRecipeDraft", label: "Preview recipe draft", description: "Preview the composed recipe and overrides you typed without accepting an edit or changing saved bytes.", category: "Edit",
     enabled: (context) => context.canPreviewRecipeDraft || "Enter valid recipe and override JSON for the selected frame first.", run: (context) => context.previewRecipeDraft() },
   { id: "artworkSource.applyRecipeDraft", label: "Apply recipe draft", description: "Accept both selected-frame recipe and override drafts as one undoable artwork edit.", category: "Edit",
@@ -283,6 +287,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const geometryBases = useRef<Record<string, { value: readonly number[] }>>({});
   const dirtyGeometryAxes = useRef(new Set<string>());
   const [message, setMessage] = useState<string | null>(null);
+  useNotSavedLine(pendingEdits, setMessage);
   const [resolving, setResolving] = useState(false);
   // A host without a pixel port has no canvas to edit, so it shows the crop tools it can offer (see activeMode).
   const [mode, setMode] = useState<ArtworkMode>("pixels");
@@ -411,6 +416,9 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
   const artwork = snapshot.artwork;
   const proposals = openProposals(snapshot.artwork, drafts);
   const proposalFrames = snapshot.artwork.frames.filter(({ id }) => proposals.includes(id)).map(({ name }) => name);
+  /** The first other frame with a proposal, once the selected one has none: its Apply and Cancel show only while it is selected. */
+  const unappliedElsewhere = proposals.includes(sharedFrameId) ? undefined
+    : snapshot.artwork.frames.find(({ id }) => proposals.includes(id))?.id;
   const value = (key: string, actual: string | number): string => drafts[key] ?? String(actual);
   const structuredDraftValues = (targetFrameId: string) => {
     const recipeKey = draftKey("structured", targetFrameId, "recipe");
@@ -754,6 +762,8 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
     canPreviewRecipeDraft: recipeDraftReady,
     canApplyRecipeDraft: recipeDraftReady,
     canCancelRecipeDraft: hasSelectedRecipeDraft,
+    canShowUnapplied: unappliedElsewhere !== undefined,
+    showUnapplied: () => { if (unappliedElsewhere !== undefined) selectFrame(unappliedElsewhere); },
     save: () => { void save(); },
     duplicateFrame: () => { void duplicateFrame(); },
     upgradePre2: () => { void fieldsSettled().then((settled) => settled && run({ type: "upgrade-artwork-source-pre2" })).then((accepted) => {
@@ -786,6 +796,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       {capabilities.has("conflictReload") && snapshot.conflict.externalTitle !== null && <CommandButton command="artworkSource.useDisk">Use the version on disk</CommandButton>}
     </section>}
     {proposals.length > 0 && <p role="status">A crop, canvas or recipe change is not applied yet{proposalFrames.length === 0 ? "" : ` (${proposalFrames.join(", ")})`}. Apply or discard it before saving.</p>}
+    {unappliedElsewhere !== undefined && <CommandButton command="artworkSource.showUnapplied" />}
     <ArtworkRegionMap artwork={artwork} preview={loadPreview} frameId={sharedFrameId} onFrameChange={selectFrame} inspectEnabled={!disabled} mutationsEnabled={!disabled}
       cropDraftRegions={cropDraftRegions} regionMapVisible={activeMode === "regions"} {...(nativeBrushRail === undefined ? {} : { nativeBrushRail })} onSelectionChange={onNativeSelectionChange}
       onInspect={inspectCrop} onCreateRegion={createRegion} onEditRegion={editRegion}>
