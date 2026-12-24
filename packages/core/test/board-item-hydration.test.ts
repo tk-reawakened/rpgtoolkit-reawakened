@@ -53,8 +53,17 @@ if (!tokenAnimation.ok) throw new Error(tokenAnimation.error.message);
 const item = {
   ...createEmptyItem(),
   major: 2,
-  minor: 4,
+  minor: 7,
+  speed: 0.05,
+  idleTime: 3,
+  customStances: [],
   name: "Authored token",
+  // The entry spot is occupied. The activation zone reaches an adjacent tile;
+  // its collision base, like the demo pickups', covers only the token's feet.
+  vectorBases: [
+    { points: [{ x: -15, y: -15 }, { x: 15, y: -15 }, { x: 15, y: 0 }, { x: -15, y: 0 }] },
+    { points: [{ x: -36, y: -36 }, { x: 36, y: -36 }, { x: 36, y: 28 }, { x: -36, y: 28 }] },
+  ],
   activationProgram: "item-activation.prg",
   multitaskProgram: "item-multitask.prg",
   movementAnimations: Array(8).fill("token.anm"),
@@ -202,6 +211,8 @@ test("board entry hydrates authored item appearance and board-level programs ove
   equal(sprite.x, 48);
   equal(sprite.y, 63);
   equal(sprite.visible, true);
+  const player = state.sprites.players[0]!;
+  deepEqual([player.x, player.y], [48, 31], "boot places the player north of the occupied start; the token remains usable");
   deepEqual(sprite.visual.movement, item.movementAnimations);
   const placement = state.world.board?.items?.[0];
   ok(placement);

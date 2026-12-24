@@ -19,6 +19,7 @@ import {
   type WorldBoard,
 } from "../src/index.ts";
 import { enqueueMove, enqueuePathMove, setWaypoint } from "../src/sprites/runtime.ts";
+import { unblockedEntry } from "../src/sprites/movement.ts";
 
 function board(vectors: WorldBoard["vectors"] = [], items: WorldBoard["items"] = []): WorldBoard {
   const empty = createEmptyBoard();
@@ -60,6 +61,47 @@ function npcItem(x = 112): NonNullable<WorldBoard["items"]>[number] {
     reserved: 0,
   };
 }
+
+test("item-blocked entry skips a wall and a second item, without allowing a step back through the blocker", () => {
+  const world = board([{ handle: "wall", attributes: 0, closed: 1, layer: 1, type: 1,
+    points: [{ x: 32, y: 0 }, { x: 64, y: 0 }, { x: 64, y: 32 }, { x: 32, y: 32 }] }],
+  [npcItem(48), { ...npcItem(80), slot: 1 }]);
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  const destination = unblockedEntry(sprites, player, world, player, 1, 0);
+  deepEqual(destination, { x: 48, y: 95 });
+  sprites.players = [{ ...player, ...destination }];
+  enqueueDirectionMove(sprites, player.id, "N");
+  runMovementPhase(sprites, world, 0);
+  equal(sprites.players[0]!.movement.lastStepBlocked, true);
+  equal(sprites.players[0]!.y, 95);
+  enqueueDirectionMove(sprites, player.id, "S");
+  runMovementPhase(sprites, world, 1);
+  equal(sprites.players[0]!.y, 99);
+  deepEqual(sprites.items.map(({ x, y, visible }) => [x, y, visible]), [[48, 63, true], [80, 63, true]]);
+});
+
+test("entry uses collision bases on the destination layer, not activation range or hidden items", () => {
+  const world = board([], [{ ...npcItem(48), layer: 2 }]);
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  equal(unblockedEntry(sprites, player, world, player, 1, 0), null);
+  equal(unblockedEntry(sprites, player, world, { x: 80, y: 63 }, 2, 0), null);
+  deepEqual(unblockedEntry(sprites, player, world, { x: 45, y: 63 }, 2, 1), { x: 45, y: 47 });
+  sprites.items = [{ ...sprites.items[0]!, visible: false }];
+  equal(unblockedEntry(sprites, player, world, player, 2, 1), null);
+});
+
+test("a blocked entry prefers room to walk and terminates even on a fully occupied board", () => {
+  const world = { ...board([], [npcItem(48)]), width: 96, height: 64 };
+  const sprites = playerState(world);
+  const player = sprites.players[0]!;
+  // North is free but boxed in. The wider board lets the player walk away to the east.
+  sprites.items = [sprites.items[0]!, ...[16, 80].map((x) => ({ ...sprites.items[0]!, x, y: 31 }))];
+  deepEqual(unblockedEntry(sprites, player, { ...world, width: 128 }, player, 1, 0), { x: 80, y: 63 });
+  deepEqual(unblockedEntry(sprites, player, world, player, 1, 0), { x: 48, y: 31 });
+  equal(unblockedEntry(sprites, player, { ...world, width: 32, height: 32 }, { x: 16, y: 31 }, 1, 0), null);
+});
 
 test("R-50 moves a tile in eight 4-pixel advances and completes at tick 21", () => {
   const currentBoard = board();

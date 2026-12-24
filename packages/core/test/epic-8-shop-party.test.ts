@@ -14,12 +14,13 @@ import {
   restoreGameState,
   startThread,
   snapshot,
+  spriteDraws,
   STOCK_RPG_PLUGIN,
   writeItem,
   type PackageCatalogueEntry,
 } from "../src/index.ts";
 import { shopStockFromThreads } from "../src/menu/shop.ts";
-import { authoredGame, bootHost, catalogue as menuCatalogue, drawnTexts, pad, pointer, press, repoRoot, type HostGame, type Session } from "./stock-menu-rig.ts";
+import { authoredGame, boardBytes, bootHost, catalogue as menuCatalogue, drawnTexts, pad, pointer, press, repoRoot, type HostGame, type Session } from "./stock-menu-rig.ts";
 
 const shopPackage = (() => {
   const path = join(repoRoot, "stock", "stock_rpg");
@@ -179,6 +180,44 @@ test("full-engine CallShop opens the stock menu's shop screen and scripted input
   equal((closed.vm.globals as Record<string, unknown>).after, 1, "the parked CallShop script resumed and ran its next line");
   equal(closed.inventory.gold, 10, "closing changes no gold");
   deepEqual(session.diagnostics, [], "the whole session ran without diagnostics");
+});
+
+test("AddPlayer joins the roster without placing a reserve, including on board re-entry", () => {
+  const base = authoredGame({ allies: 1, startup: "end()\n" });
+  const other = assetKey("boards/other.brd");
+  const game = { ...base, files: new Map(base.files).set(other, boardBytes(0)), index: createAssetIndex([...base.index.paths, other]) };
+  const session = bootHost({ game, catalogue, width: 320, height: 240, startup: 'addplayer("ally1.tem")\nrecruited = 1\n' });
+  const state = session.pump((current) => current.vm.globals.recruited === 1);
+  const [hero, ally] = state.party.members;
+  equal(state.actors.actors.find((actor) => actor.id === ally)?.name, "Ally 1");
+  const drawings = () => spriteDraws(state.sprites).filter((draw) => draw.key === "player");
+  const playerId = () => drawings().map((draw) => draw.id);
+  deepEqual(playerId(), [`player:${hero}`], "recruiting makes no second board sprite");
+
+  startThread(state.vm, {
+    ref: { kind: "inline", text: 'send("other.brd", 4, 4, 1)\nsend("start.brd", 5, 5, 1)\nreserveX = playerx[1]\nreserveLayer = playerlayer[1]\nreturned = 1\n', ir: IR_VERSION },
+    kind: "blocking",
+    owner: "script",
+  });
+  session.pump((current) => current.vm.globals.returned === 1);
+  equal(state.world.board?.key, "boards/start.brd");
+  deepEqual(playerId(), [`player:${hero}`], "board re-entry only places the selected member");
+  equal(state.vm.globals.reservex, 0);
+  equal(state.vm.globals.reservelayer, 0);
+  const arrival = drawings().map(({ x, y, layer }) => [x, y, layer]);
+  deepEqual(arrival, [[144, 159, 1]]);
+
+  startThread(state.vm, {
+    ref: { kind: "inline", text: 'activeplayer("Ally 1")\nselectedAlly = 1\n', ir: IR_VERSION },
+    kind: "blocking",
+    owner: "script",
+  });
+  session.pump((current) => current.vm.globals.selectedally === 1);
+  equal(state.party.selected, ally);
+  equal(state.sprites.selectedPlayer, `player:${ally}`);
+  deepEqual(playerId(), [`player:${ally}`]);
+  deepEqual(drawings().map(({ x, y, layer }) => [x, y, layer]), arrival, "the reserve takes over at the leader's current position");
+  deepEqual(session.diagnostics, []);
 });
 
 test("RPGCode Inn restores active party members including fallen members without charging gold", () => {

@@ -846,17 +846,19 @@ export function applySpriteEffect(state: GameState, name: string, args: readonly
     const file = String(args[0] ?? "");
     const character = args[1] as unknown as Character;
     const member = state.actors.actors.find((value) => value.kind === "party" && value.source === file);
-    const board = state.world.board;
-    if (member === undefined || board === null || board === undefined || state.sprites.players.some((value) => value.actorId === member.id)) return member !== undefined;
+    if (member === undefined || state.sprites.players.some((value) => value.actorId === member.id)) return member !== undefined;
+    const board = state.world.board ?? null;
+    const selected = state.party.selected === member.id;
     createInitialPlayer(state.sprites, board, {
       id: `player:${member.id}`,
       actorId: member.id,
       kind: "player",
       source: file,
-      x: board.start?.x ?? 64,
-      y: board.start?.y ?? 64,
-      layer: board.start?.layer ?? 1,
-      controlled: state.party.selected === member.id,
+      x: board?.start?.x ?? 64,
+      y: board?.start?.y ?? 64,
+      layer: board?.start?.layer ?? 1,
+      controlled: selected,
+      visible: selected,
       character,
     });
     return true;

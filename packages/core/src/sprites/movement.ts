@@ -315,6 +315,43 @@ function offBoard(actor: SpriteActor, board: WorldBoard, x: number, y: number): 
 function free(section: SpritesSection, actor: SpriteActor, board: WorldBoard, x: number, y: number): boolean {
   return boardHit(actor, board, x, y) === null && spriteHit(section, actor, x, y) === null && offBoard(actor, board, x, y) === null;
 }
+/**
+ * E-19 (#5398): only an item occupying the arrival base justifies moving the player.
+ * Return a pixel override, never move the blocker or weaken ordinary step collision.
+ */
+export function unblockedEntry(
+  section: SpritesSection, player: SpriteActor, board: WorldBoard, origin: SpritePoint, layer: number, pixelMovement: number,
+): SpritePoint | null {
+  if (section.items.length === 0) return null;
+  const shape = translateBase(player, fixed(origin.x), fixed(origin.y));
+  if (!section.items.some((item) => item.visible && item.layer === layer &&
+    polygonsOverlap(shape, translateBase(item, fixed(item.x), fixed(item.y))))) return null;
+
+  const actor = player.layer === layer ? player : { ...player, layer };
+  const step = pixelMovement === 0 ? STEP_TILE : STEP_PIXEL;
+  const clear = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x <= board.width && y <= board.height && free(section, actor, board, fixed(x), fixed(y));
+  const maxX = Math.max(Math.abs(origin.x), Math.abs(board.width - origin.x));
+  const maxY = Math.max(Math.abs(origin.y), Math.abs(board.height - origin.y));
+  const limit = Math.floor(maxX / step) + Math.floor(maxY / step);
+  let first: SpritePoint | null = null;
+  // Walk each diamond clockwise from north. No queue or visited set, and no search on ordinary movement.
+  for (let radius = 1; radius <= limit; radius += 1) {
+    let x = origin.x;
+    let y = origin.y - radius * step;
+    for (let side = 0; side < 4; side += 1) {
+      const dx = side === 0 || side === 3 ? step : -step;
+      const dy = side < 2 ? step : -step;
+      for (let i = 0; i < radius; i += 1, x += dx, y += dy) {
+        if (!clear(x, y)) continue;
+        if (clear(x, y - step) || clear(x + step, y) || clear(x, y + step) || clear(x - step, y)) return { x, y };
+        first ??= { x, y };
+      }
+    }
+  }
+  return first;
+}
+
 /** E-138: only the input-selected player is compared with the board's extent. */
 function isSelectedPlayer(actor: SpriteActor): boolean {
   return actor.kind === "player" && actor.controlled === true;

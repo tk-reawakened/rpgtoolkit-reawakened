@@ -137,25 +137,13 @@ export function createDefaultVirtuals(
     if (name === "ambientred") return typeof ambient?.r === "number" ? ambient.r : 0;
     if (name === "ambientgreen") return typeof ambient?.g === "number" ? ambient.g : 0;
     if (name === "ambientblue") return typeof ambient?.b === "number" ? ambient.b : 0;
-    let match = /^playerx\[([0-4])\]$/.exec(name);
-    if (match !== null) {
-      const member = state.party.members[Number(match[1])];
-      const player = asRecord(state.sprites.players.find((value) => value.actorId === member));
-      return typeof player?.x === "number" ? player.x : 0;
+    const position = /^player(x|y|layer)\[([0-4])\]$/.exec(name);
+    if (position !== null) {
+      const member = state.party.members[Number(position[2])];
+      const player = member === undefined ? undefined : state.sprites.players.find((value) => value.actorId === member && value.visible);
+      return player?.[position[1] as "x" | "y" | "layer"] ?? 0;
     }
-    match = /^playery\[([0-4])\]$/.exec(name);
-    if (match !== null) {
-      const member = state.party.members[Number(match[1])];
-      const player = asRecord(state.sprites.players.find((value) => value.actorId === member));
-      return typeof player?.y === "number" ? player.y : 0;
-    }
-    match = /^playerlayer\[([0-4])\]$/.exec(name);
-    if (match !== null) {
-      const member = state.party.members[Number(match[1])];
-      const player = asRecord(state.sprites.players.find((value) => value.actorId === member));
-      return typeof player?.layer === "number" ? player.layer : 0;
-    }
-    match = /^playerhandle\[([0-4])\]$/.exec(name);
+    let match = /^playerhandle\[([0-4])\]$/.exec(name);
     if (match !== null) {
       const member = state.party.members[Number(match[1])];
       return member === undefined ? "" : actors.readActor(member)?.name ?? "";

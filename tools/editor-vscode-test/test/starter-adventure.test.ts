@@ -203,8 +203,8 @@ async function enterBoardThrough(session: GameSession, x: number, y: number, exp
   await session.advance(15);
 }
 
-/** Walk to an adjacent tile of an item/NPC sprite, face it, and press Space to trigger it. */
-async function activateSprite(
+/** Walk to an adjacent tile and face the sprite before pressing Space. */
+async function faceSprite(
   session: GameSession,
   sourceEnd: string,
   approachOffset: { dx: number; dy: number; faceKey: "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" } = { dx: 0, dy: 32, faceKey: "ArrowUp" },
@@ -220,8 +220,49 @@ async function activateSprite(
       ? (dy < 0 ? "ArrowUp" : dy > 0 ? "ArrowDown" : approachOffset.faceKey)
       : (dx < 0 ? "ArrowLeft" : "ArrowRight");
   await session.hold(faceKey, faceKey, 2);
+}
+
+async function activateSprite(...args: Parameters<typeof faceSprite>): Promise<void> {
+  await faceSprite(...args);
+  args[0].press(" ", "Space", " ");
+  await args[0].advance(25);
+}
+
+async function collectAfterBattle(session: GameSession): Promise<void> {
+  await faceSprite(session, "herb-moonleaf-pickup.itm");
+  await settleMovement(session);
+  // Compare the actual map, not the board key. The message occupies the top and
+  // animated sprites can change in the middle. The lower scenery must stay put.
+  function scenery(): string {
+    const { w, h, rgba } = session.composed();
+    return createHash("sha256").update(rgba.subarray((h - 64) * w * 4)).digest("hex");
+  }
+  const map = scenery();
   session.press(" ", "Space", " ");
-  await session.advance(25);
+  let visible = 0;
+  for (let tick = 0; tick < 20; tick += 1) {
+    await session.advance(1);
+    equal(scenery(), map, `Woodland stays visible on pickup tick ${tick}`);
+    const message = session.drawnText().join(" ");
+    if (message.includes("Found Moonleaf Herb!")) {
+      visible += 1;
+      if (visible === 8) session.press("ENTER", "Enter");
+    } else if (visible > 0) {
+      break;
+    }
+  }
+  ok(visible >= 8, "the actual pickup prompt stayed open until dismissed");
+  equal(session.state().ui.message.visible, false);
+  equal(itemCount(session, "item/herb-moonleaf.itm"), 1);
+  equal(findItem(session, "herb-moonleaf-pickup.itm"), undefined);
+}
+
+function assertPipInPartyOnly(session: GameSession): void {
+  const sprites = session.state().sprites;
+  equal(findItem(session, "pip-npc.itm"), undefined, "Pip's NPC has left the trail");
+  equal(session.state().party.members.length, 2);
+  deepEqual(sprites.players.filter((sprite) => sprite.visible).map((sprite) => sprite.id),
+    [sprites.selectedPlayer], "no second player at the board entrance");
 }
 
 async function openMenu(session: GameSession): Promise<void> {
@@ -537,8 +578,13 @@ test("Story 33.10: Run + Win visible encounters, Pip recruitment, Budget Storm +
   const session = await boot(host, mainPath);
   await skipOpening(session);
 
-  // Head to Woodland via Home -> Town.
   await enterBoardThrough(session, 320, 464, "boards/town.brd");
+  await enterBoardThrough(session, 432, 287, "boards/shop.brd");
+  await activateSprite(session, "shopkeeper.itm");
+  await dismissText(session);
+  equal(session.globals()["demo_herb_quest_stage"], 1);
+  await closeShop(session);
+  await enterBoardThrough(session, 304, 464, "boards/town.brd");
   await enterBoardThrough(session, 880, 351, "boards/woodland.brd");
 
   // Encounter 1: Run keeps slime-patrol.itm intact and does not auto-retrigger (stock Run succeeds 2-in-5 per attempt).
@@ -569,13 +615,20 @@ test("Story 33.10: Run + Win visible encounters, Pip recruitment, Budget Storm +
   await dismissText(session);
   equal(session.globals()["demo_enc_woodland_1"], 1, "Encounter 1 victory flag set");
   equal(findItem(session, "slime-patrol.itm"), undefined, "defeated patrol erased");
+  await collectAfterBattle(session);
 
   // Recruit Pip.
   await activateSprite(session, "pip-npc.itm", { dx: -32, dy: 0, faceKey: "ArrowRight" });
   await dismissText(session);
   equal(session.globals()["demo_pip_recruited"], 1, "Pip recruited flag set");
-  equal(session.state().party.members.length, 2, "party now has Rowan + Pip");
-  equal(findItem(session, "pip-npc.itm"), undefined, "recruited Pip erased from trail");
+  assertPipInPartyOnly(session);
+  await enterBoardThrough(session, 16, 351, "boards/town.brd");
+  assertPipInPartyOnly(session);
+  await enterBoardThrough(session, 880, 351, "boards/woodland.brd");
+  assertPipInPartyOnly(session);
+  deepEqual(playerPos(session), { x: 48, y: 351 });
+  equal(await stepMove(session, "ArrowRight"), true, "walk east after returning from town");
+  deepEqual(playerPos(session), { x: 80, y: 351 });
 
   // Encounter 2 (2 foes): test Rowan's Budget Storm (multi-target) + Pip's Hotfix + potion + Win.
   await activateSprite(session, "woodland-ambush.itm", { dx: -32, dy: 0, faceKey: "ArrowRight" });
@@ -721,6 +774,9 @@ test("Story 33.10: Run + Win visible encounters, Pip recruitment, Budget Storm +
 
   // Return to Town -> High School Display Room -> return mascot -> Scope Creep ending.
   await enterBoardThrough(session, 304, 464, "boards/woodland.brd");
+  assertPipInPartyOnly(session);
+  deepEqual(playerPos(session), { x: 816, y: 383 });
+  equal(await stepMove(session, "ArrowLeft"), true, "walk west after returning from the clubhouse");
   await walkTo(session, 720, 383);
   await enterBoardThrough(session, 16, 351, "boards/town.brd");
   await walkTo(session, 688, 351);

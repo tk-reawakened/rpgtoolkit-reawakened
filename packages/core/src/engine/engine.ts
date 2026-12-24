@@ -83,7 +83,7 @@ import { placeSelectedPlayer, selectActor as selectPartyActor, removeActorSprite
 import { reconcileItemPlacementIdentities } from "./item-placement-identity.ts";
 import { battleInProgress, itemBattleHandlerRunning } from "../script/packs/battle.ts";
 import { runAnimationPhase as runActorAnimationPhase } from "../sprites/animation.ts";
-import { boardCollisionAt } from "../sprites/movement.ts";
+import { boardCollisionAt, unblockedEntry } from "../sprites/movement.ts";
 import { resetTriggersSection } from "../triggers/model.ts";
 import { applyTriggerEffect } from "../triggers/runtime.ts";
 import { clearPathfindingCache } from "../sprites/pathfinding.ts";
@@ -588,6 +588,14 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     state,
     (event) => {
       if (event.type === "memberRemoved" && !state.actors.actors.some((actor) => actor.id === event.detail.actorId)) {
+        // The party owner has already selected the successor. Hand over the leader's
+        // board position before removing its sprite, not on the later selection event.
+        if (state.party.selected !== null && state.sprites.players.some((sprite) =>
+          sprite.id === state.sprites.selectedPlayer && sprite.actorId === event.detail.actorId)) {
+          const next = actorId(state.party.selected);
+          selectPartyActor(state.sprites, next);
+          if (init.spriteRuntime !== undefined && init.spriteRuntime.section !== state.sprites) init.spriteRuntime.selectActor(next);
+        }
         removeActorSprite(state.sprites, actorId(event.detail.actorId));
         if (init.spriteRuntime !== undefined && init.spriteRuntime.section !== state.sprites) init.spriteRuntime.removeActor(actorId(event.detail.actorId));
       }
@@ -826,7 +834,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
           runtime.createPlayer(board, {
             id: sprite.id, actorId: member.id, kind: "player", source: file,
             x: sprite.x, y: sprite.y, layer: sprite.layer,
-            controlled: state.party.selected === member.id,
+            controlled: sprite.controlled, visible: sprite.visible,
             character: character.value,
           });
         }
@@ -3372,6 +3380,11 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     state.triggers.boardKey = board.key;
     // Keep the boot poll pending through any blocking board-enter program.
     if (!fromSend) state.triggers.lastKeySeq = -1;
+    if (player !== undefined && player.id === state.sprites.selectedPlayer && hydrated.items.length > 0) {
+      const point = arrival.unit === "tile" ? tileToPixel(coordLayout(board.coordType), board.sizeX, arrival.x, arrival.y) : arrival;
+      const fallback = unblockedEntry(state.sprites, player, board, point, arrival.layer, movementDefaults(mainFile).walking);
+      if (fallback !== null) arrival = { ...fallback, layer: arrival.layer, unit: "pixel" };
+    }
     const placement: PlainData[] = [arrival.x, arrival.y, arrival.layer, arrival.unit];
     const spritePlacement = arrival.unit === "tile"
       ? [...placement, board.coordType, board.sizeX]
@@ -5059,7 +5072,11 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       case "triggers": {
         const suppressed = endOfStepSuppressed ?? hasLiveBlockingThread(state.vm);
         const context: EnginePhaseContext = { endOfStepSuppressed: suppressed };
+        const previous = state.triggers.active;
         for (const registration of registrationByPhase.get(phase) ?? []) runPhaseRegistration(registration, (section, effect) => bus.postEffect(section, effect), context);
+        // Trigger dispatch resets the script screen itself. Its new board frame also
+        // needs the current overlay, not the one baked during an earlier battle (#5396).
+        if (state.triggers.active !== null && state.triggers.active !== previous) captureProgramOverlay();
         if (mainFile !== null) {
           runRandomEncounterPhase(state, {
             fightingDisabled: mainFile.fightingDisabled,
