@@ -68,7 +68,8 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const rulesNow = useRef(rules);
   rulesNow.current = rules;
   const submitted = useRef(createEditTracker());
-  const sending = useRef(false);
+  /** The values being sent, or null. */
+  const sending = useRef<Partial<Values> | null>(null);
   const again = useRef(false);
   /** The send that follows was asked for by a save, so it tries refused values again too. */
   const retrying = useRef(false);
@@ -103,7 +104,14 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   /** Send every draft the document can take as one edit. One send runs at a time; a change made meanwhile follows it. */
   const commit = (retry = false): void => {
     if (rulesNow.current.readOnly) return;
-    if (sending.current) { again.current = true; retrying.current ||= retry; return; }
+    if (sending.current !== null) {
+      const now = sending.current;
+      again.current = true;
+      // A value that is being tried this moment is not tried once more for the same save: the save would never see the
+      // form at rest, and would give that as its reason instead of the document's.
+      retrying.current ||= retry && Object.entries(stillRefused()).some(([field, value]) => now[field as keyof Values] !== value);
+      return;
+    }
     // Text put back to the document's value is no longer a draft. Kept, it would hide the document's next change, such
     // as an undo, and a later save would write it.
     const differs = rulesNow.current.changed(latest.current);
@@ -118,7 +126,7 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     if (retry && sent === fresh && Object.keys(before).length > 0) { again.current = true; retrying.current = true; }
     if (Object.keys(sent).length === 0) return;
     const finish = submitted.current.begin();
-    sending.current = true;
+    sending.current = sent;
     void Promise.resolve()
       .then(() => rulesNow.current.send(sent))
       .then((problem) => {
@@ -134,7 +142,7 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
       .catch((error: unknown) => refuse(error instanceof Error ? error.message : String(error), sent))
       .finally(() => {
         finish();
-        sending.current = false;
+        sending.current = null;
         if (again.current) {
           const ask = retrying.current;
           again.current = false;

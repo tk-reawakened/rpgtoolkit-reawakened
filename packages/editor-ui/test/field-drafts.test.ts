@@ -44,6 +44,10 @@ interface Form {
   hold(): () => void;
   /** The document refuses the next send with this reason. */
   refuse(reason: string): void;
+  /** The document refuses every send that holds this name. */
+  refuseName(name: string, reason: string): void;
+  /** How many times the document was asked. */
+  asked(): number;
   /** The document changes by itself, as an undo does. */
   undoTo(values: Partial<Values>): void;
 }
@@ -56,6 +60,8 @@ function form(readOnly = false): Form {
   const edits = createPendingEdits();
   let gate: Promise<void> | null = null;
   let reason: string | null = null;
+  let banned: { readonly name: string; readonly why: string } | null = null;
+  let asked = 0;
   const wrong = (size: number): boolean => !Number.isInteger(size) || size < 1 || size > 9;
   function View() {
     const model = fields.useFieldDrafts<Values>({
@@ -64,10 +70,12 @@ function form(readOnly = false): Form {
       changed: (drafts) => Object.fromEntries(Object.entries(drafts).filter(([key, value]) => !Object.is(stored[key as keyof Values], value))),
       storable: ({ size, ...rest }) => size === undefined || wrong(size) ? rest : { ...rest, size },
       send: async (values) => {
+        asked += 1;
         const waiting = gate;
         gate = null;
         await waiting;
         if (reason !== null) { const why = reason; reason = null; return why; }
+        if (banned !== null && values.name === banned.name) return banned.why;
         sent.push(values);
         stored = { ...stored, ...values };
         return null;
@@ -92,6 +100,8 @@ function form(readOnly = false): Form {
     refusal: () => root.querySelector("#refusal")!.textContent ?? "",
     hold: () => { let open = (): void => {}; gate = new Promise((resolve) => { open = resolve; }); return () => open(); },
     refuse: (why) => { reason = why; },
+    refuseName: (name, why) => { banned = { name, why }; },
+    asked: () => asked,
     undoTo: (values) => { stored = { ...stored, ...values }; render(h(View, null), root); },
   };
 }
@@ -299,4 +309,16 @@ test("a value the document refused does not hold back the next field, and is sti
   equal(f.refusal(), "Size is locked still: size");
   deepEqual(await f.edits.settle("explicit"), { ok: true });
   deepEqual(f.stored, { name: "Fen", size: 6, round: false });
+});
+
+test("a save beside a refused value gives the document's reason, and asks it only a few times (#5015)", async () => {
+  const f = form();
+  f.refuseName("Fen", "Name is taken");
+  type(f.name, "Fen"); leave(f.name);
+  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "refused", message: "Name is taken" }, "while the text is being handed over");
+  ok(f.asked() <= 2, `asked ${f.asked()} times`);
+  type(f.size, "5");
+  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "refused", message: "Name is taken" }, "with another field typed beside it");
+  deepEqual(f.sent, [{ size: 5 }]);
+  ok(f.asked() <= 4, `asked ${f.asked()} times`);
 });
