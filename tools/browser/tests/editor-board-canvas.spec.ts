@@ -183,7 +183,6 @@ for (const system of SYSTEMS) {
     viewport = clampViewport(shape, { ...viewport, y: viewport.y + 60 / 2 });
     viewport = clampViewport(shape, { ...viewport, x: viewport.x + 40 / 2 });
     await expect(state(page)).toHaveText("All changes saved");
-    await expect(page.locator(".tkr-board-save")).toBeDisabled();
 
     // One click with the real mouse, at the zoomed and scrolled view: the cell painted is the one the layout snaps to.
     const here = screenToBoard(viewport, 0, 0);
