@@ -10,6 +10,7 @@ export async function writeBrowserShellModule(shellPath: string, hostModulePath:
   const imports = [
     ["@tk-reawakened/host-web", hostModulePath],
     ["./audition-output.ts", resolve("tools/browser/editor-web/audition-output.ts")],
+    ["./release.ts", resolve("tools/browser/editor-web/release.ts")],
     ["./update-lifecycle.ts", resolve("tools/browser/editor-web/update-lifecycle.ts")],
   ] as const;
 
