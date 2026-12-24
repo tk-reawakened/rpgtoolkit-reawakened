@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import { decodeTexture } from "@tk-reawakened/core";
 import {
   createEditTracker,
@@ -221,6 +222,7 @@ const GEOMETRY_COMMANDS = defineCommands<GeometryCommandContext>([
 ]);
 
 export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, readFile, previewStorage }: NativeGeometryViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
   const submitted = useRef(createEditTracker());
@@ -445,7 +447,7 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
     try {
       await pendingEdits.settle();
       const result = await doc.save();
-      setMessage(result.ok ? "Saved." : result.failure.message);
+      setMessage(result.ok ? saveState.note("Saved.") : result.failure.message);
     } catch (error) { setMessage(problem(error)); }
   };
   const resolve = async (choice: "keep-local" | "reload"): Promise<void> => {
@@ -455,7 +457,7 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
       if (!result.ok) setMessage(result.message);
       else if (choice === "keep-local" && capabilities.has("conflictAutoSave")) {
         const saved = await doc.save();
-        setMessage(saved.ok ? "Saved." : saved.failure.message);
+        setMessage(saved.ok ? saveState.note("Saved.") : saved.failure.message);
       } else { if (choice === "reload") setDraft(null); setMessage(null); }
     } catch (error) { setMessage(problem(error)); }
     finally { setResolving(false); }

@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import { SPRITE_APPEARANCE_COMMANDS, SPRITE_POINT_COMMANDS, SPRITE_STANCE_COMMANDS, createEditTracker, createPendingEdits, kindForPath, classifyImageReference, defaultSpriteStance, planSpriteWalkAssignment, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteAnimationPreview, spriteAnimationSource, spriteBasesFromFile, spriteCustomSupported, spriteGifPreview, spritePicturePreview, spriteStanceEntry, spriteStanceGroup, spriteStanceGroups, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, spriteTimingSupported, spriteWalkSupported, type ActorBase, type ActorPoint, type ApplyResult, type AssetKind, type PendingEdits, type PendingEditWork, type PickOutcome, type SaveResult, type SpriteCommand, type SpriteDocumentSnapshot, type SpritePreviewFrame, type SpriteStanceEntry, type SpriteStanceGroupId } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
 import { createPortal } from "preact";
@@ -306,6 +307,7 @@ const TIMING_FIELDS: readonly TimingField[] = ["speed", "idleTime"];
 const timingFits = (key: TimingField, text: string): boolean => text.trim() !== "" && Number.isFinite(Number(text)) && (key === "speed" ? Number(text) > 0 : Number(text) >= 0);
 
 export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pickAsset, open, characterInspector }: SpriteViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   // Counts every edit from the moment it is accepted until the document answers, queued ones included (#2613).
   const submitted = useRef(createEditTracker());
@@ -567,7 +569,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
         return false;
       }
       if (draftKey !== undefined && draftValue !== undefined && appearanceDraftFailures.current.get(draftKey)?.value === draftValue) appearanceDraftFailures.current.delete(draftKey);
-      setFeedback("Graphics change recorded. Save the document to keep it.");
+      setFeedback(saveState.note("Graphics change recorded. Save the document to keep it.") ?? "");
       onEdited({ document: doc.identity.key, editId: result.editId, label: "Edit sprite graphics" });
       return true;
     } catch (error) {
@@ -709,7 +711,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       const settled = await edits.settle("explicit");
       if (!settled.ok) { setFeedback(`Nothing was saved: ${settled.message}`); return; }
       const result = await doc.save();
-      setFeedback(result.ok ? "Sprite saved." : result.failure.message);
+      setFeedback(result.ok ? saveState.note("Sprite saved.") ?? "" : result.failure.message);
     } finally {
       edits.lock(false);
     }
@@ -1279,7 +1281,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
           {conflictBlock}
           {snapshot.saveError !== null && <p role="alert">{snapshot.saveError.message}</p>}
           <CommandButton command="sprite.saveGraphics" data-editor-save="true">{snapshot.saving ? "Saving…" : "Save"}</CommandButton>
-          <p role="status" aria-live="polite">{feedback || (snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
+          <p role="status" aria-live="polite">{feedback || saveState.note(snapshot.dirty ? "Unsaved sprite changes." : "All sprite changes saved.")}</p>
         </div>
       </div>
     </div>

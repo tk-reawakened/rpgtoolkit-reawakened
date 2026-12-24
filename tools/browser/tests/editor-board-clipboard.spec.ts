@@ -6,6 +6,7 @@ import { moveBoardCursor } from "./board-keyboard.ts";
 import { BinaryReader, readBoard, type Board } from "@tk-reawakened/core";
 import { boardToScreen, cellCentre, clampViewport, type BoardShape, type Cell } from "@tk-reawakened/editor-model";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 // Story 13.13 in the shipped browser editor page: the real `host-web` workbench in Chromium copies, cuts and pastes a
 // region of tiles and whole vectors through the browser's real clipboard with the real keyboard, and the saved board file
@@ -53,7 +54,7 @@ async function readSaved(page: Page, folder: string): Promise<Board> {
 const state = (page: Page) => page.locator(".tkr-board-state");
 const save = async (page: Page): Promise<void> => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
 };
 const tilesOf = (board: Board, layer: number): string[] => {
   const cells = board.sizeX * board.sizeY;
@@ -96,7 +97,7 @@ test("production browser workbench: copy a region with the keyboard, paste it on
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 6 });
   await page.mouse.up();
-  await expect(state(page)).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
 
   // Select all and copy from the keyboard, on the canvas.
   const board = page.getByRole("region", { name: "Board", exact: true });
@@ -153,7 +154,7 @@ test("production browser workbench: copy, cut and paste whole vectors, with the 
   await expect(question).toBeVisible();
   await question.getByRole("button", { name: "Cancel" }).click();
   await expect(question).toHaveCount(0);
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   await page.getByRole("button", { name: "Cut", exact: true }).click();
   await page.getByRole("dialog", { name: /Cut 2 vectors\?/ }).getByRole("button", { name: "Cut and renumber" }).click();
   await save(page);
@@ -170,5 +171,5 @@ test("production browser workbench: copy, cut and paste whole vectors, with the 
   await page.getByLabel("Select point 1").uncheck();
   await page.getByRole("button", { name: "Copy", exact: true }).click();
   await expect(page.locator(".tkr-board-message")).toContainText("Select every point · Board unchanged");
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
 });

@@ -1,6 +1,7 @@
 // Story 11.6 (#1704): the form over every game setting, rendered over the real model and the in-memory host.
 // It edits like the character editor (UX review 2026-12): typed text goes in when its field is left, a choice at once,
 // each as one undo step; a value with an error stays in its field and never reaches the document. No Apply, no Cancel.
+import { createPendingEdits } from "@tk-reawakened/editor-model";
 import { after, before, test } from "node:test";
 import { deepEqual, doesNotMatch, equal, match, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
@@ -251,6 +252,25 @@ test("Save takes text still being typed, and refuses text the file cannot store 
   deepEqual(alerts(), [], "the reason goes with the text");
   await click(save);
   equal(s.doc.getSnapshot().dirty, false);
+});
+
+test("discarding text in one view clears the refused save it caused in the other view (#5375)", async () => {
+  const s = await shown();
+  const other = document.createElement("div");
+  document.body.append(other);
+  const pendingEdits = createPendingEdits();
+  const first = document.createElement("div");
+  document.body.append(first);
+  await act(() => {
+    for (const el of [first, other]) mount(el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host, pendingEdits });
+  });
+  const refused = (el: HTMLElement): boolean => (el.textContent ?? "").includes("Not saved:");
+  await enter(field(first, "Game speed (−4 to +4)"), "9");
+  await choose(field(other, "Full screen"), true);
+  await click(button(other, "Save"));
+  equal(refused(other), true);
+  await click(button(first, "Discard unapplied text"));
+  equal(refused(other), false);
 });
 
 test("movement keys are captured as physical keys, conflicts are warned about, and Unbind clears a direction", async () => {

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import { readStoredBytes } from "./support/stored-file.ts";
+import { expectSaved } from "./support/document-state.ts";
 
 // Story 11.7 (#1705), the browser host: a real `.prg` edited in Monaco under the accepted CSP of ADR 0029, with the
 // language server in a worker, over the real standalone page and a project folder. The VS Code half of the proof is
@@ -462,7 +463,7 @@ test("a program edits and saves in Monaco with colouring, bookmarks, call tips, 
   await expect.poll(() => editorText(page)).toContain("\ny = 2");
   await page.keyboard.press("ControlOrMeta+s");
   const saved = await savedText(page, PROGRAM, (text) => text.endsWith("y = 2"));
-  await expect(page.locator(".tkr-program-state")).toContainText("All changes saved");
+  await expectSaved(page);
   expect(saved.slice(0, '// Intro scene\r\nfunction greet(name) {\r\n    mwin("Hello, caf\u00e9")\r\n}\r\n:retry\r\n** Wrap up\r\nx = 1 // trailing'.length)).toBe('// Intro scene\r\nfunction greet(name) {\r\n    mwin("Hello, caf\u00e9")\r\n}\r\n:retry\r\n** Wrap up\r\nx = 1 // trailing');
   expect(saved).toContain("mwin(");
   expect(saved.endsWith("\r\ny = 2")).toBe(true);
@@ -547,7 +548,7 @@ test("visual events edit, save, and run the same program in the real player", as
   await page.keyboard.press("ControlOrMeta+s");
   const saved = await savedText(page, programPath, (text) => text.includes('mwin("Tracer browser proof")'));
   await expect(message).toHaveValue("Tracer browser proof");
-  await expect(state).toHaveText("All changes saved");
+  await expectSaved(page);
   expect(saved).toBe(`${original}mwin("Tracer browser proof")\r\nwait()\r\nmwincls()\r\n`);
   await page.getByRole("button", { name: "New run setup" }).click();
   const form = page.getByRole("dialog", { name: "New run setup" });
@@ -622,7 +623,7 @@ test("visual events preserve near-misses, edit only the message, and remove only
   expect(await savedText(page, PROGRAM, (text) => text === source)).toBe(source);
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => editorText(page)).toBe(source);
-  await expect(page.locator(".tkr-program-state")).toHaveText("All changes saved");
+  await expectSaved(page);
 
   const message = pane.getByRole("textbox", { name: "Message", exact: true });
   await message.fill("Updated");
@@ -644,7 +645,7 @@ test("visual events preserve near-misses, edit only the message, and remove only
   expect(await savedText(page, PROGRAM, (text) => text === removed)).toBe(removed);
   await pane.getByRole("button", { name: "Open in editor", exact: true }).click();
   await expect(programInput).toBeFocused();
-  await expect(page.locator(".tkr-program-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await page.keyboard.press("ControlOrMeta+z");
   await expect(message).toHaveValue("Updated");
 });
@@ -784,7 +785,7 @@ test("structured visual events: every category, pointer, keyboard and numeric pl
   const saved = await savedText(page, programPath, (value) => value.includes("Structured proof"));
   expect(saved).toBe(`${program.replaceAll("\n", "\r\n")}\r\n`);
   await expect(pane.getByRole("group", { name: "Code the builder does not edit", exact: true })).toContainText("// creator note");
-  await expect(page.locator(".tkr-program-state")).toHaveText("All changes saved");
+  await expectSaved(page);
 
   // The saved program runs in the real player and draws where the cards say.
   await page.getByRole("button", { name: "New run setup" }).click();
@@ -924,7 +925,7 @@ test.describe("language server unavailable", () => {
     await page.keyboard.press("ControlOrMeta+s");
     const unserved = await savedText(page, PROGRAM, (text) => text.endsWith("z = 3"));
     expect(unserved.endsWith("x = 1 // trailing\r\nz = 3")).toBe(true);
-    await expect(page.locator(".tkr-program-state")).toContainText("All changes saved");
+    await expectSaved(page);
     // Header and command insertion do not use the server.
     await page.getByRole("button", { name: "Insert header" }).click();
     await expect.poll(() => editorText(page)).toMatch(/^\/\/ intro\.prg/);

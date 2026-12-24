@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { createEmptyMainFile, newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import { applyMainSettings, buildNewBoard } from "@tk-reawakened/editor-model";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved } from "./support/document-state.ts";
 
 const toneSeconds = 0.24;
 
@@ -160,7 +161,7 @@ test("editor auditions real WAV, SF3-in-SF2-named MIDI banks and Ogg Opus, and S
   await field.fill("unsupported.ogg");
   await play.click();
   await expect(group.getByRole("alert")).toHaveText('Audition plays WAV, MIDI, Ogg Opus, Ogg Vorbis, MP3 and FLAC files, judged by their contents. "unsupported.ogg" is not one of those. No decoder accepts these bytes: not WAV, MIDI, Ogg Opus, Ogg Vorbis, MP3 or FLAC.');
-  await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   const onDisk = await evaluateStoredRead(page, async ({ folder, paths }) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folder);
     const digests: string[] = [];

@@ -5,6 +5,7 @@ import type { Locator, Page } from "@playwright/test";
 import { BinaryReader, readBoard } from "@tk-reawakened/core";
 import { boardToScreen, cellCentre, clampViewport, type BoardShape, type Cell } from "@tk-reawakened/editor-model";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 // Story 13.12 in the shipped browser editor page: the real `host-web` workbench in Chromium paints shading on the real
 // canvas with the real mouse and keyboard, adds and moves a light, converts it to shading, undoes the conversion, saves to
@@ -105,7 +106,7 @@ test("production browser workbench: paint shading, move and bake a light, undo, 
   await page.mouse.down();
   await page.mouse.move(b.x, b.y, { steps: 6 });
   await page.mouse.up();
-  await expect(state(page)).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
 
   const panel = page.locator(".tkr-board-lighting");
   await panel.locator("summary").first().click(); // Lights and shading starts closed in the board shelf since #2978.
@@ -122,7 +123,7 @@ test("production browser workbench: paint shading, move and bake a light, undo, 
   await page.mouse.move(shadeTo.x, shadeTo.y, { steps: 6 });
   await page.mouse.up();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   const shaded = await readBoardFile(page, folder);
   expect(shaded.ok).toBe(true);
   if (shaded.ok) {
@@ -148,7 +149,7 @@ test("production browser workbench: paint shading, move and bake a light, undo, 
   await page.getByRole("toolbar", { name: "Board view" }).getByRole("button", { name: "Undo", exact: true }).click();
   await expect(panel.getByLabel("Light 1 type")).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   const lit = await readBoardFile(page, folder);
   expect(lit.ok).toBe(true);
   if (lit.ok) {
@@ -171,7 +172,7 @@ test("production browser workbench: paint shading, move and bake a light, undo, 
   await expect(boardRow).toHaveAccessibleName(/^glow\.brd, [^,]+$/);
   await boardRow.dblclick();
   await expect(centreX).toHaveValue("96");
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
 });
 
 test("production browser workbench: Convert reviews before baking, Cancel changes no byte, Apply is one undo, and a failed save keeps the conversion", async ({ page }) => {
@@ -199,7 +200,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
     await expect(centreX).toHaveValue("96", { timeout: 1000 });
   }).toPass({ timeout: 15000 });
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   const saved = await boardBytes(page, folder);
   const before = await readBoardFile(page, folder);
   expect(before.ok).toBe(true);
@@ -215,7 +216,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await expect(review).toBeVisible();
   await expect(review).toContainText(/adds shade to \d+ of the 64 shade cells/);
   await expect(review.locator("canvas.tkr-board-light-preview")).toBeVisible();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   await expect(centreX).toBeDisabled();
   await expect(review.getByRole("button", { name: "Cancel converting Light 1" })).toBeFocused();
 
@@ -223,7 +224,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await page.keyboard.press("Escape");
   await expect(review).toHaveCount(0);
   await expect(convert).toBeFocused();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   await expect(centreX).toBeEnabled();
   await expect(centreX).toHaveValue("96");
 
@@ -238,7 +239,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await expect(review).toHaveCount(0);
   await disclosure.click();
   await expect(review).toHaveCount(0);
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   expect(await boardBytes(page, folder)).toEqual(saved);
   const afterCancel = await readBoardFile(page, folder);
   expect(afterCancel.ok && afterCancel.value.lights).toEqual(before.ok && before.value.lights);
@@ -253,7 +254,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   
   await page.keyboard.press("Escape");
   await expect(review).toHaveCount(0);
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
 
   // A region path is pending on the canvas. Enter on the review's Cancel button belongs to the button, not to the board's
   // "finish the path" shortcut, so nothing is stored; the pending path is still the board's afterwards.
@@ -271,7 +272,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await expect(review.getByRole("button", { name: "Cancel converting Light 1" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(review).toHaveCount(0);
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   expect(await boardBytes(page, folder)).toEqual(saved);
   await expect(convert).toBeFocused();
   await page.locator(".tkr-board-mode-menu > button").click(); // Board modes are a menu since #2978.
@@ -282,12 +283,12 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await review.getByRole("button", { name: "Apply conversion of Light 1 to shading" }).click();
   await expect(review).toHaveCount(0);
   await expect(panel.getByLabel("Light 1 type")).toHaveCount(0);
-  await expect(state(page)).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await holdBoardLock(page, folder);
   try {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.locator(".tkr-board-error[role=alert]")).toBeVisible();
-    await expect(state(page)).toHaveText("Unsaved changes");
+    await expectUnsaved(page);
     await expect(panel.getByLabel("Light 1 type")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
     expect(await boardBytes(page, folder)).toEqual(saved);
@@ -295,7 +296,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
     await releaseBoardLock(page);
   }
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   const baked = await readBoardFile(page, folder);
   expect(baked.ok).toBe(true);
   if (baked.ok) {
@@ -307,7 +308,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await undo.click();
   await expect(panel.getByLabel("Light 1 type")).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   const restored = await readBoardFile(page, folder);
   expect(restored.ok && restored.value.lights).toEqual(before.ok && before.value.lights);
 });
@@ -333,7 +334,7 @@ test("production browser workbench: the lights and shading panel works by keyboa
   await page.getByRole("img", { name: "The board as the engine draws it", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Space");
-  await expect(state(page)).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
 
   // The Convert review is part of the panel the layout checks below cover.
   await panel.getByRole("button", { name: "Add spotlight" }).click();

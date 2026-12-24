@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import {
   trackedText, copyTracked, changePendingText, applyTrackedChanges, mergePendingText, trackedRangeStart, trackedTextChanges, type TrackedText, type PendingText, type TextTree } from "./program-text.ts";
 import {
@@ -309,6 +310,7 @@ function entryNamed(entries: readonly CommandReferenceEntry[], name: string): Co
 }
 
 export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset, inspector, openLocation, inspectorDrawer }: ProgramViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -1038,7 +1040,7 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   };
 
   const conflict = snapshot.conflict;
-  const stateText = snapshot.saving ? "Saving…" : snapshot.dirty || typing ? "Unsaved changes" : "All changes saved";
+  const stateText = saveState.line({ saving: snapshot.saving, dirty: snapshot.dirty || typing });
   const referenceOnScreen = showReference && !focusMode;
   const commandContext: ProgramCommandContext = {
     canSave: !readOnly,

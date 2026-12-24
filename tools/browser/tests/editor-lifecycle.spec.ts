@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 const validMain = Array.from(readFileSync(new URL("../../../docs/spec/examples/game/Main/example.gam", import.meta.url)));
 
@@ -53,7 +54,7 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   // Undo and redo by editId through the host's application menu.
   await commitTitle(page, title, "First");
   await commitTitle(page, title, "Second");
-  await expect(page.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
+  await expectUnsaved(page);
   await runMenuCommand(page, /^Undo\b/, "Edit");
   await expect(title).toHaveValue("First");
   await runMenuCommand(page, /^Undo\b/, "Edit");
@@ -67,7 +68,7 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   await page.getByRole("button", { name: "Expand bottom panel" }).click();
   await page.locator(".tkr-panel-group-tab[data-command='view.show.output']").click();
   await expect(page.getByLabel("Output messages")).toContainText("Saved Main/one.gam.");
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expectSaved(page);
 
   // Revert returns to the file on disk; backing out of it first keeps the work.
   await commitTitle(page, title, "Not yet");
@@ -77,7 +78,7 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   await runMenuCommand(page, /Revert to Saved/i, "File");
   await page.getByRole("dialog").getByRole("button", { name: "Revert to Saved", exact: true }).click();
   await expect(title).toHaveValue("First");
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expectSaved(page);
   await expect(page.locator("#host-status")).toContainText("Reverted Main/one.gam to the version on disk.");
 
   // A cancelled close keeps the view and its work; Don't Save closes it.
@@ -95,9 +96,9 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   await page.getByRole("button", { name: "Open selected game" }).click();
   await expect(page.locator("#host-status")).toContainText("Main/two.gam");
   await expect(title).toBeVisible();
-  await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await commitTitle(page, title, "Mine");
-  await expect(page.locator(".tkr-settings-state")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   const outside = await page.evaluate(async ({ bytes, folderName }: { readonly bytes: readonly number[]; readonly folderName: string }) => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle(folderName);
     const main = await root.getDirectoryHandle("Main");
@@ -124,5 +125,5 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   await expect(page.getByLabel("Game title")).toHaveValue("Mine");
   await conflict.getByRole("button", { name: "Use the version on disk" }).click();
   await expect(page.getByLabel("Game title")).toHaveValue("Theirs");
-  await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
+  await expectSaved(page);
 });

@@ -12,6 +12,7 @@ import { declaredProjectLayoutOfMainFromBytes } from "@tk-reawakened/editor-mode
 
 import { createProjectFiles, type EditorBridge } from "@tk-reawakened/host-desktop/testing";
 import { finishEditor, launchEditor } from "./editor-app.ts";
+import { expectSaved } from "../browser/tests/support/document-state.ts";
 
 function mainBytes(gameTitle: string, projectPath = ""): Uint8Array {
   const written = writeMainFile({ ...newProjectMainFile(), gameTitle, projectPath });
@@ -882,7 +883,7 @@ test("a linked project root is rejected without losing the current project's fil
     await expect(page.locator("#host-status")).toContainText("link");
     await expect(title).toHaveValue("still here");
     await page.locator(".tkr-workbench-save").click();
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     expect(new Uint8Array(readFileSync(currentMain))).toEqual(mainBytes("still here"));
   } finally {
     await finishEditor(running, base);
@@ -927,7 +928,7 @@ test("picker and game-choice cancellation preserve an unapplied field draft", as
 
     await title.press("Tab");
     await page.locator(".tkr-workbench-save").click();
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     expect(new Uint8Array(readFileSync(currentMain))).toEqual(mainBytes("Draft kept"));
   } finally {
     await finishEditor(running, base);

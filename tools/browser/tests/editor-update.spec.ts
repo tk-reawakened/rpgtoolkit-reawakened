@@ -5,6 +5,7 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { editorCacheVersion } from "../editor-cache-version.mjs";
 import { editorUpdateCheckIntervalMs } from "../editor-web/update-lifecycle.ts";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 const editorUrl = "/tools/browser/editor-web/index.html";
 const workerPath = resolve("tools/browser/editor-web/service-worker.js");
@@ -335,7 +336,7 @@ test("buffered program typing blocks update preparation before it becomes dirty"
     await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     await focusProgramEnd(page);
     await page.keyboard.type("// buffered update draft");
-    await expect(page.locator(".tkr-program-state")).toHaveText("Unsaved changes");
+    await expectUnsaved(page);
     const loadsBeforeReload = loadCount;
 
     // Preserve Monaco focus so its debounce-buffered draft reaches the update guard before the blur flush.
@@ -375,7 +376,7 @@ test("an asynchronous save blocks update preparation until the write settles", a
     await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     await focusProgramEnd(page);
     await page.keyboard.type("// pending save");
-    await expect(page.locator(".tkr-program-state")).toHaveText("Unsaved changes");
+    await expectUnsaved(page);
     await page.evaluate(() => { (window as UpdateTestWindow).__tkrBlockNextWrite = true; });
     await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
     await page.waitForFunction(() => (window as UpdateTestWindow).__tkrWriteStarted === true);
@@ -389,7 +390,7 @@ test("an asynchronous save blocks update preparation until the write settles", a
     expect(await getWorkerCacheVersion(page, "waiting")).toBe(newCache);
 
     await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.());
-    await expect(page.locator(".tkr-program-state")).toHaveText("All changes saved");
+    await expectSaved(page);
   } finally {
     await page.evaluate(() => (window as UpdateTestWindow).__tkrReleaseWrite?.()).catch(() => undefined);
     writeFileSync(workerPath, originalWorker);

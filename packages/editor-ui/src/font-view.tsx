@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import {
   createEditTracker,
   defineCommands,
@@ -125,6 +126,7 @@ const sameRows = (left: readonly number[], right: readonly number[]): boolean =>
  * (ADR 0025 decision 6).
  */
 export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
     viewsMade += 1;
@@ -663,7 +665,7 @@ export function FontView({ doc, capabilities, onEdited, pendingEdits }: FontView
         <p class="tkr-font-error" role="alert">The font was not changed: {refusal}</p>
       )}
       <p id={`${ids}-state`} class="tkr-font-state" role="status">
-        {snapshot.saving || savePending ? "Saving…" : snapshot.dirty ? "Unsaved changes" : "All changes saved"}
+        {saveState.line({ saving: snapshot.saving || savePending, dirty: snapshot.dirty })}
       </p>
       <CommandButton command="font.save" data-editor-save="true" class="tkr-font-save">Save</CommandButton>
       {failure === null || (failure.kind === "conflict" && conflict !== null) ? null : (

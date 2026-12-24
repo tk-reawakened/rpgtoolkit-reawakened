@@ -788,3 +788,17 @@ test("a title the document changes under a committed draft replaces it: a revert
   equal(s.doc.getSnapshot().dirty, false);
 });
 
+test("where the host's tab shows unsaved changes, the view repeats nothing but still says why a save failed (#5022)", async () => {
+  const s = await setup();
+  const line = (): string => s.el.querySelector(".tkr-settings-state")?.textContent ?? "missing";
+  let handle: ReturnType<Mount> | undefined;
+  await act(() => { handle = mount(s.el, { nativeRegionBrushAuthoring: null, document: s.doc, services: s.host, pendingEdits: s.pending, tabShowsState: true }); });
+  equal(line(), "");
+  await act(() => { s.doc.apply({ type: "set-game-title", title: "Changed" }); });
+  equal(s.doc.getSnapshot().dirty, true);
+  equal(line(), "");
+  ok((await s.host.fs.writeProject("memory-project", PATH, exampleTextMain())).ok);
+  await act(async () => { await s.doc.save(); });
+  ok(s.el.querySelector(".tkr-settings-conflict") !== null, "the conflict is shown in the view");
+  handle!.dispose();
+});

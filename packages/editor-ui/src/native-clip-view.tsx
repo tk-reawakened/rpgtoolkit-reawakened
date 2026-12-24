@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import { createEditTracker, type NativeClipCommand, type NativeClipSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
 import type { Capability, DocumentEdited } from "@tk-reawakened/platform-services";
 import type { JSX } from "preact";
@@ -47,6 +48,7 @@ function clipProblem(path: Path, value: string | number): string | null {
 
 /** Story 27.6: edit only supported native clip properties; the model owns authored-text preservation and validation. */
 export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: NativeClipViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const submitted = useRef(createEditTracker());
   const queue = useRef(Promise.resolve());
@@ -89,7 +91,7 @@ export function NativeClipView({ doc, pendingEdits, capabilities, onEdited }: Na
       const settled = await pendingEdits.settle("explicit");
       if (!settled.ok) { setMessage(`Not saved: ${settled.message}`); return; }
       const result = await doc.save();
-      setMessage(result.ok ? "Native clip saved." : result.failure.message);
+      setMessage(result.ok ? saveState.note("Native clip saved.") : result.failure.message);
     } catch (error) { setMessage(problem(error)); }
   };
   const resolve = async (choice: "keep-local" | "reload"): Promise<void> => {

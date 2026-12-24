@@ -750,6 +750,7 @@ export function mountDocumentView(
         ...(saveSheetBrush === undefined ? {} : { saveSheetBrush }),
       },
       boardPreferences: boardPreferencesFor(project),
+      tabShowsState: true,
       ...(resolveLayout === undefined ? {} : { resolveLayout }),
       ...(document.kind !== "animation" ? {} : { animationAuthoring: createAnimationAuthoring(webCheckpointEnvironment(project, document.identity.key), asAnimationDocument(document), async () => {
         const saved = await document.save();

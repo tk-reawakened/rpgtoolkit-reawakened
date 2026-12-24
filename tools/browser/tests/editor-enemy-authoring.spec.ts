@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { BinaryReader, newProjectMainFile, readEnemy, writeEnemy, writeMainFile, type Enemy } from '@tk-reawakened/core';
 import { expect, test, type Page } from '@playwright/test';
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectUnsaved } from "./support/document-state.ts";
 
 // Story 29.8 (#1734) in the shipped browser host: an enemy document edits its combat behaviour, moves, tactics,
 // rewards and battle stances, saves, reopens and undoes through the real workbench.
@@ -141,7 +142,7 @@ test('an enemy authors combat, moves, tactics, rewards and battle art, then save
   await expect(families.getByRole('button', { name: 'Idle', exact: true })).toHaveCount(0);
   await expect(families.getByRole('button', { name: 'Battle', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await retype(page, 'Rest animation file', ANIMATION);
-  await expect(editor.getByText(/Unsaved enemy change|Graphics change recorded/).first()).toBeVisible();
+  await expectUnsaved(page);
 
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('tab', { name: new RegExp(`^${ENEMY.replaceAll('.', '\\.')}$`) })).toBeVisible();

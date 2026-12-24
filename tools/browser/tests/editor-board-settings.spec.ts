@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { BinaryReader, readBoard, type Board, type Result } from "@tk-reawakened/core";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 // Story 30.6 in the shipped browser editor: board settings stay in the shelf while the real canvas stays visible, an
 // appearance draft previews on that canvas, and the background image, image type, colour and ambient survive Save and
@@ -116,9 +117,9 @@ test("board settings preview and persist a background image and atmosphere on th
   await expect.poll(() => canvasHash(canvas)).not.toBe(withColour);
   await expect(canvas).toBeVisible();
 
-  await expect(page.locator(".tkr-board-state")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectSaved(page);
 
   const stored = await readBoardFile(page, folder);
   expect(stored.ok).toBe(true);

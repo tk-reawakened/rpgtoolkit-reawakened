@@ -10,6 +10,7 @@ import { boardToScreen, clampViewport } from "@tk-reawakened/editor-model";
 import { CURATION_A, CURATION_B, CURATION_DEDUPE, CURATION_DEDUPE_BOARD, CURATION_GPH_16, CURATION_GPH_16_B, CURATION_GPH_32, CURATION_ISO, CURATION_NATIVE_ANIMATION, CURATION_NATIVE_BRUSH_OUTPUT, CURATION_NATIVE_COPY, CURATION_NATIVE_DUPLICATE, CURATION_NATIVE_OUTPUT, CURATION_REFERENCE_BOARD, CURATION_SQUARE_16, CURATION_SQUARE_32, curationFixtureFiles, nativeCurationFixtureFiles, type CurationFixtureFile } from "@tk-reawakened/editor-vscode-test/curation-fixture";
 import { runManagedCurationBrushProof, runNativeCurationCopyProof } from "@tk-reawakened/editor-vscode-test/native-curation-journey";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved } from "./support/document-state.ts";
 
 interface PickerWindow extends Window {
   __tkrPickerReady?: true;
@@ -295,7 +296,7 @@ test("browser host curates real legacy tilesets through review, cancel and saved
   await page.getByRole("button", { name: "Edit tile artwork", exact: true }).click();
   const artwork = page.getByRole("region", { name: "Tileset artwork", exact: true });
   await expect(artwork.getByLabel("Tile", { exact: true })).toHaveValue("1");
-  await expect(artwork.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   const artworkCanvas = artwork.getByRole("img", { name: "Pixel canvas", exact: true });
   await expect.poll(() => artworkCanvas.evaluate((element) => {
     const canvas = element as HTMLCanvasElement;

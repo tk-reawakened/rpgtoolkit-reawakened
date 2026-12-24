@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { newProjectMainFile, writeMainFile } from "@tk-reawakened/core";
 import { finishEditor, launchEditor } from "./editor-app.ts";
+import { expectSaved, expectUnsaved } from "../browser/tests/support/document-state.ts";
 
 for (const dirty of [true, false]) {
   test(`native Close with a newer menu publication in flight (${dirty ? "dirty" : "clean"})`, async () => {
@@ -21,7 +22,7 @@ for (const dirty of [true, false]) {
       const settings = page.locator(".tkr-settings-state");
       await expect(title).toHaveValue("Close race probe");
       await title.focus();
-      await expect(settings).toHaveText("All changes saved");
+      await expectSaved(page);
       await expect.poll(() => app.evaluate(({ Menu }) =>
         Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.close")?.enabled ?? false)).toBe(true);
       const recent = page.locator("#recent-project");
@@ -76,7 +77,7 @@ for (const dirty of [true, false]) {
       if (dirty) {
         await title.fill("Unsaved before close");
         await title.press("Tab");
-        await expect(settings).toHaveText("Unsaved changes");
+        await expectUnsaved(page);
       } else {
         const setupButton = page.getByRole("button", { name: "New run setup" });
         await setupButton.click();
@@ -85,7 +86,7 @@ for (const dirty of [true, false]) {
         await setup.getByRole("button", { name: "Cancel" }).click();
         await expect(setup).toHaveCount(0);
         await expect(page.locator('[role="dialog"][aria-modal="true"], dialog[open]')).toHaveCount(0);
-        await expect(settings).toHaveText("All changes saved");
+        await expectSaved(page);
       }
       await expect(page.locator('[role="dialog"][aria-modal="true"], dialog[open]')).toHaveCount(0);
       await app.evaluate(({ BrowserWindow, Menu }, pageUrl) => {
@@ -106,7 +107,7 @@ for (const dirty of [true, false]) {
         await expect(confirmation).toHaveCount(0);
         await expect(page.locator('[role="dialog"][aria-modal="true"], dialog[open]')).toHaveCount(0);
         await expect(title).toHaveValue("Unsaved before close");
-        await expect(settings).toHaveText("Unsaved changes");
+        await expectUnsaved(page);
       } else {
         await expect(title).toHaveCount(0);
       }

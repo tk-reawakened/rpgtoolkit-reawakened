@@ -1,5 +1,5 @@
 import { defineCommands, type ConflictChoice, type PendingEdits, type SaveFailure } from "@tk-reawakened/editor-model";
-import { whileFieldsWait } from "./field-drafts.tsx";
+import { onFieldDrafts, whileFieldsWait } from "./field-drafts.tsx";
 import type { Capabilities, DocumentEdited } from "@tk-reawakened/platform-services";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
@@ -75,6 +75,7 @@ export function SettingsView({ doc, capabilities, pendingEdits, onEdited }: Sett
   }, []);
   // Another view of this document may hold the text, so its going is heard through the document as well.
   useEffect(() => { if (!pendingEdits.holdsDraft()) setHeld(null); }, [snapshot, pendingEdits]);
+  useEffect(() => onFieldDrafts(pendingEdits, () => { if (!pendingEdits.holdsDraft()) setHeld(null); }), [pendingEdits]);
   const [resolving, setResolving] = useState(false);
   const [conflictChoicesDismissed, setConflictChoicesDismissed] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);

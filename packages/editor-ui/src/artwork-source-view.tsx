@@ -1,4 +1,5 @@
 import { heldText } from "./field-undo.ts";
+import { useSaveState } from "./save-state.ts";
 import { createEditTracker, defineCommands, previewArtworkSource, type ApplyResult, type ArtworkPixelAuthoring, type ArtworkPixelPreviewResult, type ArtworkSourceCommand, type ArtworkSourceSnapshot, type PendingEdits } from "@tk-reawakened/editor-model";
 import { whileFieldsWait } from "./field-drafts.tsx";
 import { usePropertyFields } from "./property-fields.tsx";
@@ -234,6 +235,7 @@ function CanvasGrowthEditor({ canvas, disabled, value, revision, hasDraft, basel
 }
 
 export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, previewStorage, nativeRegionBrushAuthoring, nativeArtworkPixelAuthoring }: ArtworkSourceViewProps) {
+  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const recipeEditingAvailable = capabilities.has("artworkSourceRecipeEditing");
   const assetRevision = useContext(AssetRefreshContext);
@@ -387,7 +389,7 @@ export function ArtworkSourceView({ doc, capabilities, pendingEdits, onEdited, p
       const settled = await pendingEdits.settle("explicit");
       if (!settled.ok) { setMessage(`Not saved: ${settled.message}`); return; }
       const result = await doc.save();
-      setMessage(result.ok ? "Artwork source saved." : result.failure.message);
+      setMessage(result.ok ? saveState.note("Artwork source saved.") : result.failure.message);
     } catch (error) { setMessage(problem(error)); }
   };
   const resolve = async (choice: "keep-local" | "reload"): Promise<void> => {

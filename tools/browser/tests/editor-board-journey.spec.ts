@@ -15,6 +15,7 @@ import {
   JOURNEY_PROGRAM,
   boardJourneyFiles,
 } from "@tk-reawakened/editor-vscode-test/board-journey-fixture";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 // Story 30.7 (#2984): one creator journey through the connected board surface in the shipped browser workbench
 // (ADR 0049). The individual steps have their own focused proofs (30.2-30.6); this spec chains them on one board,
@@ -197,7 +198,7 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   const outlineRow = async (label: string): Promise<Locator> => (await showOutline()).getByRole("button", { name: label, exact: true });
   const save = async (): Promise<void> => {
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(state()).toHaveText("All changes saved");
+    await expectSaved(page);
   };
   const viewport = async () => {
     const size = await canvas().evaluate((element) => ({ width: (element as HTMLCanvasElement).width, height: (element as HTMLCanvasElement).height }));
@@ -231,14 +232,14 @@ test("the connected board journey paints, shapes, places, visits, edits an exit 
   await expect(tile).toBeVisible();
   await tile.click();
   await expect(tile).toHaveAttribute("aria-pressed", "true");
-  await expect(state()).toHaveText("All changes saved");
+  await expectSaved(page);
   const from = await point(16, 15);
   const to = await point(112, 79);
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 8 });
   await page.mouse.up();
-  await expect(state()).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await expect(page.locator('.tkr-board-cell[aria-label$=": village.tst1"]')).not.toHaveCount(0);
   await save();
   const painted = isBoard(await read(page, JOURNEY_BOARD));
@@ -727,7 +728,7 @@ test("the real board test saves first, names a refused save, launches a fixed sn
   await inspector().locator("summary", { hasText: "Board settings" }).click();
   await inspector().getByLabel("Ambient RGB Red", { exact: true }).fill("41");
   await page.keyboard.press("Tab");
-  await expect(board().locator(".tkr-board-state")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   expect(await describe()).toEqual(first);
   await run().getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
@@ -740,7 +741,7 @@ test("the real board test saves first, names a refused save, launches a fixed sn
   await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
   await page.evaluate(() => Reflect.deleteProperty(window, "__tkrFailSaveName"));
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(board().locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectSaved(page);
 
   // The next run saves first and records the changed bytes as a new snapshot.
   await run().getByRole("button", { name: "Run", exact: true }).click();

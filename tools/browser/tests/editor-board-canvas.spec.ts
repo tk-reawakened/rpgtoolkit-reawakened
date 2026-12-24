@@ -20,6 +20,7 @@ import {
   type Viewport,
 } from "@tk-reawakened/editor-model";
 import { evaluateStoredRead } from "./support/stored-file.ts";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 // Story 12.10 in the shipped browser editor page (`tools/browser/editor-web/index.html`): the real `host-web` workbench in Chromium, under the page's strict CSP,
 // creates a board in each coordinate layout through its own "New board…" dialog, then draws on the real canvas with the
@@ -143,7 +144,7 @@ for (const system of SYSTEMS) {
     await dialog.getByLabel("Layers").fill("2");
     await dialog.getByRole("button", { name: "Create board" }).click();
     await expect(page.getByRole("heading", { name: "Board", exact: true })).toBeVisible();
-    await expect(state(page)).toHaveText("All changes saved");
+    await expectSaved(page);
 
     const shape: BoardShape = { sizeX: 8, sizeY: 8, coordType: system.coordType };
     const extent = boardExtent(shape);
@@ -153,7 +154,7 @@ for (const system of SYSTEMS) {
     // Choose the second tile as the brush: a selection, not an edit.
     await page.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
     await expect(page.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source')).toHaveAttribute("aria-pressed", "true");
-    await expect(state(page)).toHaveText("All changes saved");
+    await expectSaved(page);
 
     // The proof below relies on the 8 × 8 board fitting the view at 100%, so zooming back re-centres it. Since #2978 the
     // board shelf sits beside the canvas; folding the inspector away gives the canvas the width this board needs.
@@ -182,7 +183,7 @@ for (const system of SYSTEMS) {
     await page.keyboard.up("Shift");
     viewport = clampViewport(shape, { ...viewport, y: viewport.y + 60 / 2 });
     viewport = clampViewport(shape, { ...viewport, x: viewport.x + 40 / 2 });
-    await expect(state(page)).toHaveText("All changes saved");
+    await expectSaved(page);
 
     // One click with the real mouse, at the zoomed and scrolled view: the cell painted is the one the layout snaps to.
     const here = screenToBoard(viewport, 0, 0);
@@ -190,12 +191,12 @@ for (const system of SYSTEMS) {
     expect(target, "a cell lies a quarter of the way into the zoomed view").not.toBeNull();
     const at = onPage(box, viewport, shape, target!);
     await page.mouse.click(at.x, at.y);
-    await expect(state(page)).toHaveText("Unsaved changes");
+    await expectUnsaved(page);
     await expect(tileButtons(page, "village.tst2")).toHaveCount(1);
     await expect(cellButton(page, target!, "village.tst2")).toBeVisible();
     await page.getByRole("toolbar", { name: "Board view" }).getByRole("button", { name: "Undo", exact: true }).click();
     await expect(tileButtons(page, "village.tst2")).toHaveCount(0);
-    await expect(state(page)).toHaveText("All changes saved");
+    await expectSaved(page);
 
     // Back to 100% (the zoom steps are fixed and the view re-centres the small board), then one drag across the board.
     await canvas.scrollIntoViewIfNeeded();
@@ -221,7 +222,7 @@ for (const system of SYSTEMS) {
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await page.mouse.up();
-    await expect(state(page)).toHaveText("Unsaved changes");
+    await expectUnsaved(page);
     await expect(cellButton(page, near(-2, -1), "village.tst2")).toBeVisible();
     await expect(cellButton(page, near(2, 1), "village.tst2")).toBeVisible();
     const drawn = await tileButtons(page, "village.tst2").count();
@@ -253,13 +254,13 @@ for (const system of SYSTEMS) {
     await expect(page.locator(".tkr-board-layers-disclosure")).toHaveAttribute("open", ""); // Layers is an open section of the board shelf since #2978.
     await page.getByLabel("Layer 1", { exact: false }).first().uncheck();
     await expect.poll(pixel).not.toBe(withTile);
-    await expect(state(page)).toHaveText("Unsaved changes", { timeout: 1_000 });
+    await expectUnsaved(page, { timeout: 1_000 });
     await page.getByRole("button", { name: "Show all", exact: true }).click();
     await expect.poll(pixel).toBe(withTile);
 
     // Save, and read the saved board back from the project folder.
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(state(page)).toHaveText("All changes saved");
+    await expectSaved(page);
     const saved = await readFolderFile(page, folder, "Boards/meadow.brd");
     const read = readBoard(new BinaryReader(saved));
     expect(read.ok).toBe(true);
@@ -286,7 +287,7 @@ for (const system of SYSTEMS) {
     await page.mouse.down();
     await page.mouse.move(cornerB.x, cornerB.y, { steps: 6 });
     await page.mouse.up();
-    await expect(state(page)).toHaveText("Unsaved changes");
+    await expectUnsaved(page);
     const edge = await tileButtons(page, "village.tst2").count();
     expect(edge).toBeGreaterThan(base);
     await page.mouse.move(cornerA.x, cornerA.y);
@@ -300,7 +301,7 @@ for (const system of SYSTEMS) {
     await expect.poll(() => tileButtons(page, "village.tst2").count()).toBe(edge);
     await page.keyboard.press("Control+z");
     await expect.poll(() => tileButtons(page, "village.tst2").count()).toBe(base);
-    await expect(state(page)).toHaveText("All changes saved");
+    await expectSaved(page);
 
     // A stamp that changes only the shading (the tile under it is the stamp's own tile) still redraws the rendered canvas,
     // and so do its Undo and Redo. The picture depends on the shading as well as the tiles.
@@ -375,9 +376,9 @@ test("focused editor palette, shared Save and keyboard result visibility", async
   await expect(tileField).toBeFocused();
   await tileField.fill("village.tst1");
   await tileField.press("Enter");
-  await expect(state(page)).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   // Switching editor kind removes all board actions and exposes the new editor's controls.
   await page.getByRole("tab", { name: /Game\/example.gam/ }).click();
   await page.keyboard.press("Control+Shift+P");
@@ -407,12 +408,12 @@ test("production browser board export downloads the current view and full board 
   await create.getByRole("button", { name: "Create board" }).click();
 
   const canvas = page.locator("canvas.tkr-board-canvas");
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   const boardBytesBeforeEdit = await readFolderFile(page, folder, "Boards/export-proof.brd");
   await page.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
   const [canvasWidth, canvasHeight] = await canvas.evaluate((element) => [(element as HTMLCanvasElement).width, (element as HTMLCanvasElement).height]);
   await canvas.click({ position: { x: canvasWidth / 2, y: canvasHeight / 2 } });
-  await expect(state(page)).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await expect(tileButtons(page, "village.tst2")).toHaveCount(1);
   await page.keyboard.press("Control+Shift+P");
   const modalSearch = page.getByRole("combobox", { name: "Search commands and files" });
@@ -429,12 +430,12 @@ test("production browser board export downloads the current view and full board 
   await page.keyboard.press("Control+S");
   await page.keyboard.press("Control+Z");
   await expect(prepare).toBeFocused();
-  await expect(state(page)).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   expect(Array.from(await readFolderFile(page, folder, "Boards/export-proof.brd"))).toEqual(Array.from(boardBytesBeforeEdit));
   await expect(tileButtons(page, "village.tst2")).toHaveCount(1);
   await modal.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(state(page)).toHaveText("All changes saved");
+  await expectSaved(page);
   const boardBytes = await readFolderFile(page, folder, "Boards/export-proof.brd");
   const parsed = readBoard(new BinaryReader(boardBytes));
   if (!parsed.ok) throw new Error(parsed.error.message);

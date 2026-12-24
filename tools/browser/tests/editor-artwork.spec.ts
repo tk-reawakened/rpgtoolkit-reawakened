@@ -10,6 +10,7 @@ import { readScene as readNativeScene, readTileset as readNativeTileset, writeTi
 import { runTracerScene } from "@tk-reawakened/runner-harness";
 import { drawNativeShape } from "@tk-reawakened/editor-vscode-test/native-geometry-fixture";
 import { evaluateStoredRead, readStoredFile, storedReadAttempt } from "./support/stored-file.ts";
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 type ProofWindow = Window & typeof globalThis & {
   __tkrCspViolations: string[];
@@ -335,7 +336,7 @@ test("the workbench tileset drawer follows the editor and preserves unsaved shee
   await toggle.click();
   await expect(drawer).toContainText("Tile 2");
   await expectPixel(page, canvas, 3, 7, pink);
-  await expect(main.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
+  await expectUnsaved(page);
   await main.getByRole("button", { name: "Line", exact: true }).click();
   await openExactValues(main);
   await main.getByLabel("Pixel X", { exact: true }).fill("4");
@@ -592,15 +593,15 @@ test("actual browser rotates a tile through the shared action and undoes it as o
   await rotate.focus();
   await page.keyboard.press("Enter");
   await expect(rotate).toBeFocused();
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await canvas.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expectPixel(page, canvas, 2, 4, marker);
   await expectPixel(page, canvas, 27, 2, rotatedBefore);
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await page.keyboard.press("ControlOrMeta+z");
   await expectPixel(page, canvas, 2, 4, tilePixel(artBytes, 0, 2, 4));
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await main.getByLabel("Brush color").fill("#ff00ff");
   await beginStroke(page, canvas, 2, 4);
   await page.mouse.up();
@@ -608,12 +609,12 @@ test("actual browser rotates a tile through the shared action and undoes it as o
   await clearTile.focus();
   await page.keyboard.press("Enter");
   await expect(clearTile).toBeFocused();
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await canvas.focus();
   await page.keyboard.press("ControlOrMeta+z");
   await expectPixel(page, canvas, 2, 4, marker);
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await assertCleanSurface(page, errors, testInfo);
 });
 test("actual browser exports a separate reopened ISO tileset without changing the TST or preview", async ({ page }, testInfo) => {
@@ -1322,7 +1323,7 @@ test("actual browser queues distinct transforms activated during a pending edit"
   await page.keyboard.press("ControlOrMeta+z");
   await expectPixel(page, canvas, 2, 4, marker);
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await assertCleanSurface(page, errors, testInfo);
 });
 
@@ -1341,12 +1342,12 @@ test("actual browser wrap-scroll rejects a blank amount and a full-period scroll
   await expect(scrollEast).toBeDisabled();
   await amount.fill("");
   await expect(scrollEast).toBeDisabled();
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await expect(main.getByRole("alert")).toHaveCount(0);
   await amount.fill("32");
   await expect(scrollEast).toBeEnabled();
   await scrollEast.click();
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await expect(main.getByRole("alert")).toHaveCount(0);
   await assertCleanSurface(page, errors, testInfo);
 });
@@ -1937,7 +1938,7 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   await recipeFrame.getByRole("button", { name: "Apply recipe draft", exact: true }).click();
   await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(sharedEditor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expectSaved(page);
   const savedSource = artworkSourceCodec.read(new Uint8Array(await storedBytes(page, folder, sourcePath)), sourcePath);
   if (!savedSource.ok) throw new Error("The saved shared artwork source must remain parseable.");
   expect(savedSource.value.text).toContain("# Keep this note before the middle input");
@@ -1964,7 +1965,7 @@ test("browser native kitbash recipe saves, revises, reopens, and regenerates wit
   await overrideFrame.getByRole("button", { name: "Apply recipe draft", exact: true }).click();
   await expect(reopened.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(reopened.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expectSaved(page);
   await page.getByRole("button", { name: `Close ${variantPath}`, exact: true }).click();
   await openFile(page, variantPath);
   const finalEditor = page.getByRole("main", { name: "Native artwork source" });
@@ -1998,7 +1999,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await firstLayer.getByLabel("Name").press("Tab");
   const afterNormalSave = fixture.source.replace("name: Ink,", 'name: "Ink revised",');
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expectSaved(page);
   await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterNormalSave)));
   await expect(editor).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
 
@@ -2226,7 +2227,7 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   const enclosingCrop = editor.locator('[data-artwork-frame="still"][data-artwork-region="enclosing"]');
   await enclosingCrop.getByLabel("X").focus();
   await command("Save");
-  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expectSaved(page);
   await expect.poll(() => storedBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(after)));
   for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
@@ -2563,7 +2564,7 @@ test("browser native artwork keeps same-ID layer, frame and region names indepen
   await expect(layers.getByRole("listitem").first().getByLabel("Name")).toHaveValue("Layer draft");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const saved = source.replace("name: Ink", 'name: "Layer draft"');
-  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expectSaved(page);
   await expect.poll(() => storedBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(saved)));
   for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
@@ -2645,7 +2646,7 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
 
   const boardCanvas = page.locator("canvas.tkr-board-canvas");
   await expect(boardCanvas).toBeVisible();
-  await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   const original = tilePixel(artBytes, 1, 3, 7);
   // The composed picture must have replaced the editor's empty background (#1e1e1e) before reference pixels are read.
   await expect.poll(() => boardPixel(boardCanvas, 5, 7)).not.toEqual([30, 30, 30, 255]);
@@ -2722,9 +2723,9 @@ test("a board's browser opens the chosen .tst tile, its asymmetric pixel saves, 
   // Paint the empty cell and save: the intended cell shows the new pixel in the composed picture, and nothing else moved.
   await (await moveBoardCursor(page.getByRole("region", { name: "Board", exact: true }), 2, 1)).press("Enter");
   await page.locator(".tkr-board-brush").click();
-  await expect(page.locator(".tkr-board-state")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   await page.getByRole("button", { name: "Save", exact: true }).and(page.locator(".tkr-workbench-save")).click();
-  await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   const paintedBoard = await storedBytes(page, folder, "Boards/source.brd");
   expect(await storedBytes(page, folder, "Tiles/art.tst")).toEqual(savedArt);
   expect(await storedBytes(page, folder, "Tiles/other.tst")).toEqual(otherBytes);
@@ -2823,7 +2824,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await tileSeams.getByRole("button", { name: "Source neighbors", exact: true }).click();
   await expectPixel(page, tileSeams.locator("canvas"), 87, 21, [0, 0, 0, 0], [288, 288]);
   await expectPixel(page, tileSeams.locator("canvas"), 183, 117, pink, [288, 288]);
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await openExactValues(main);
   await main.getByRole("combobox", { name: "Tile", exact: true }).selectOption({ value: "1" });
   await tileSeams.getByRole("button", { name: "Repeat", exact: true }).click();
@@ -2865,7 +2866,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expect.poll(async () => (await canvas.boundingBox())!.width).toBe(defaultWidth * 2);
   await main.getByRole("button", { name: "Zoom sheet out", exact: true }).click();
   await cellGrid.click();
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   const visiblePixel = (x: number, y: number): Promise<number[]> => canvas.evaluate((element, at) => {
     if (!(element instanceof HTMLCanvasElement)) throw new Error("Missing sheet canvas");
     return Array.from(element.getContext("2d")!.getImageData(at.x, at.y, 1, 1).data);
@@ -2883,7 +2884,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expect.poll(() => visiblePixel(2, 0)).toEqual(blue);
   await expectPixel(page, seamCanvas, 6, 0, [0, 0, 0, 0], [288, 288]);
   await canvas.press("Enter");
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("Unsaved changes");
+  await expectUnsaved(page);
   expect(await visiblePixel(0, 0)).toEqual(blue);
   await expectPixel(page, seamCanvas, 6, 0, blue, [288, 288]);
   await canvas.press("Enter");
@@ -2927,7 +2928,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await expectStroke(transparent);
   expect(await previewPixel()).toEqual([0, 0, 0, 0]);
   await page.mouse.up();
-  await expect(main.locator(".tkr-tileset-art-state")).toHaveText("All changes saved");
+  await expectSaved(page);
   await page.mouse.move(...point(28, 6));
   await page.mouse.down();
   await page.mouse.move(...point(35, 6));
@@ -3040,7 +3041,7 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     await expect(activeBoard.locator(".tkr-board-brush-state")).toHaveText("Stamp: ridge.tbm, 2 × 1 cells");
     await activeBoard.getByRole("button", { name: "Draw", exact: true }).click({ timeout: 5000 });
     await (await moveBoardCursor(activeBoard, index + 1, index + 1)).press("Space", { timeout: 5000 });
-    await expect(activeBoard.locator(".tkr-board-state")).toHaveText("Unsaved changes");
+    await expectUnsaved(page);
     await page.getByRole("button", { name: "Save", exact: true }).click();
     const read = async () => readBoard(new BinaryReader(new Uint8Array(await storedBytes(page, folder, path)), path));
     const expectedRefs = Array<string>(8).fill("");
@@ -3305,7 +3306,7 @@ test("browser native artwork draws moves and resizes stable regions without publ
   await expect.poll(() => geometry(whole)).toEqual([0, 0, 64, 48]);
   expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(source)));
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expectSaved(page);
   const saved = await storedBytes(page, folder, fixture.path);
   const before = artworkSourceCodec.read(new TextEncoder().encode(source), fixture.path);
   const after = artworkSourceCodec.read(new Uint8Array(saved), fixture.path);
@@ -3913,7 +3914,7 @@ start: {x: 16, y: 31, floor: ground}
   await sharedEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Apply recipe draft", exact: true }).click();
   await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Artwork source saved.", { exact: true })).toBeVisible();
+  await expectSaved(page);
   expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
   expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
   await page.getByRole("button", { name: `Close ${nestedPath}`, exact: true }).click();
@@ -3930,7 +3931,7 @@ start: {x: 16, y: 31, floor: ground}
   await variantEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Apply recipe draft", exact: true }).click();
   await expect(variantEditor.getByRole("status").filter({ hasText: "Recipe and overrides applied as one undoable source edit." })).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Artwork source saved.", { exact: true })).toBeVisible();
+  await expectSaved(page);
   expect(await storedBytes(page, folder, outputPath)).toEqual(firstOutput);
   expect(await storedBytes(page, folder, boardPath)).toEqual(savedBoard);
   const savedSource = await storedBytes(page, folder, sourcePath);
@@ -4451,7 +4452,7 @@ start: {x: 16, y: 31, floor: ground}
   await expect(artwork.locator('svg[aria-label="Region map"]')).toHaveAttribute("viewBox", "0 0 128 64");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("tab", { name: sourcePath, exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(artwork.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expectSaved(page);
   const grownSource = await storedBytes(page, folder, sourcePath);
   const grown = artworkSourceCodec.read(new Uint8Array(grownSource), sourcePath);
   if (!grown.ok) throw new Error("The saved grown artwork source must decode.");
@@ -5245,7 +5246,7 @@ test("browser duplicates a native artwork frame and saves isolated frame edits",
   await crop.getByLabel("X", { exact: true }).fill("0");
   await crop.getByRole("button", { name: "Apply crop", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expectSaved(page);
   const saved = artworkSourceCodec.read(new Uint8Array(await storedBytes(page, folder, fixture.path)), fixture.path);
   const originalBytes = fixture.files.find(file => file.path === fixture.path)!.bytes;
   const original = artworkSourceCodec.read(new Uint8Array(originalBytes), fixture.path);
@@ -5299,7 +5300,7 @@ test("browser native pixel New Paint Layer selects a transparent cel and saves m
   await expect(layer).toHaveValue(paintId, optionTimeout);
   await expectPixel(page, canvas, 0, 0, [0, 0, 0, 0], 4);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(editor.getByRole("status").filter({ hasText: /^Artwork source saved\.$/ })).toBeVisible();
+  await expectSaved(page);
   const savedBytes = await storedBytes(page, folder, fixture.path);
   const saved = artworkSourceCodec.read(new Uint8Array(savedBytes), fixture.path);
   const original = artworkSourceCodec.read(new Uint8Array(originalBytes), fixture.path);

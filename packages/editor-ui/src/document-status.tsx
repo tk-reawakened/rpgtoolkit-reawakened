@@ -1,3 +1,4 @@
+import { useSaveState } from "./save-state.ts";
 import type { ExternalChange, ReadOnlyReason } from "@tk-reawakened/editor-model";
 import type { ComponentChildren } from "preact";
 import { CommandButton, CommandScope } from "./command-scope.tsx";
@@ -57,12 +58,13 @@ export interface DocumentSaveStateProps {
   readonly as?: "p" | "span";
 }
 
-/** Saving, unsaved, or saved: the same three states in every editor. */
+/** Saving, unsaved, or saved: the same three states in every editor, or only the first where the tab shows the others. */
 export function DocumentSaveState({ prefix, stateId, saving, dirty, as = "p" }: DocumentSaveStateProps) {
   const Element = as;
+  const state = useSaveState();
   return (
     <Element id={stateId} class={`${prefix}-state`} role="status">
-      {saving ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved"}
+      {state.line({ saving, dirty })}
     </Element>
   );
 }

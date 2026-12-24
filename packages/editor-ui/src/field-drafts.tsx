@@ -39,6 +39,15 @@ export interface FieldsRefused<Values extends object> {
   readonly refused: readonly (keyof Values)[];
 }
 
+const listeners = new WeakMap<PendingEdits, Set<() => void>>();
+
+/** Hear every change of the field text held for a document, in whichever of its views: discarding text edits no document. */
+export function onFieldDrafts(pendingEdits: PendingEdits, heard: () => void): () => void {
+  const all = listeners.get(pendingEdits) ?? new Set<() => void>();
+  listeners.set(pendingEdits, all.add(heard));
+  return () => { all.delete(heard); };
+}
+
 /** The forms of a document whose fields must wait, with what to run once they need not. */
 const waits = new WeakMap<PendingEdits, { count: number; readonly then: Set<() => void> }>();
 
@@ -120,6 +129,7 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const publish = (next: Partial<Values>): void => {
     latest.current = next;
     setDrafts(next);
+    for (const heard of listeners.get(rulesNow.current.pendingEdits) ?? []) heard();
   };
   const keep = (test: (field: keyof Values, value: unknown) => boolean): Partial<Values> =>
     Object.fromEntries(Object.entries(latest.current).filter(([field, value]) => test(field as keyof Values, value))) as Partial<Values>;

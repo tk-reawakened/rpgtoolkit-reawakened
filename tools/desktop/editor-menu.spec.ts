@@ -11,6 +11,7 @@ import { buildNewBoard, createBoardDocument, createDocumentIdentity } from "@tk-
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 
 import { finishEditor, launchEditor } from "./editor-app.ts";
+import { expectSaved } from "../browser/tests/support/document-state.ts";
 
 function bytes(gameTitle = "Menu proof", projectPath = ""): Uint8Array {
   const written = writeMainFile({ ...newProjectMainFile(), gameTitle, projectPath });
@@ -357,7 +358,7 @@ test("native application menu follows the command registry and saves through the
       });
       await expect.poll(() => heldNativeMenuPublicationCount(app)).toBeGreaterThan(0);
       await clickNativeCommand(app, "file.save");
-      await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+      await expectSaved(page);
     } finally {
       await releaseNativeMenuPublications(app);
     }
@@ -394,7 +395,7 @@ test("native application menu follows the command registry and saves through the
     });
     try {
       await page.keyboard.press(process.platform === "darwin" ? "Meta+s" : "Control+s");
-      await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+      await expectSaved(page);
       const saveClicks = await page.evaluate(() => (window as Window & { __tkrSaveShortcutClicks?: number }).__tkrSaveShortcutClicks ?? 0);
       expect(saveClicks).toBe(1);
     } finally {
@@ -592,7 +593,7 @@ test("native application menu follows the command registry and saves through the
     await expect.poll(() => app.evaluate(({ Menu }) =>
       Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.enabled ?? false)).toBe(true);
     await clickNativeCommand(app, "file.save");
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
     const projectSwitchReadback = readMainFile(new BinaryReader(new Uint8Array(readFileSync(gamePath)), gamePath));
     assert.equal(projectSwitchReadback.ok, true);
     if (projectSwitchReadback.ok) expect(projectSwitchReadback.value.gameTitle).toBe("Unsaved before project switch");
@@ -640,7 +641,7 @@ test("native application menu follows the command registry and saves through the
     await closeDialog.getByRole("button", { name: "Cancel" }).click();
     await expect(title).toHaveValue("Unsaved draft before close");
     await clickNativeCommand(app, "file.save");
-    await expect(page.locator(".tkr-settings-state")).toHaveText("All changes saved");
+    await expectSaved(page);
 
     await clickNativeCommand(app, "view.commandPalette");
 
