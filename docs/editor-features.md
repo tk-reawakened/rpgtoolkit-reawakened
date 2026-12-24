@@ -353,7 +353,7 @@ For **Replace tile** and **Append tile**, Apply stages one undoable edit; Save w
 
 ### Copy a tile into another legacy tileset
 
-Use **Copy Tile to Tileset** to copy the selected tile's accepted pixels, or choose **Another tileset** in image import to copy the reviewed crop. Enter a `.tst` filename in the current game's `Tiles` folder and choose **Review destination**. Use the next slot to append or enter an existing slot to overwrite it. A new file starts at tile 1 in true color at the source tile's stored size. An existing file keeps its size, palette and all slots other than the one you replace. The editor does not scale pixels, convert alpha, or write to an open destination.
+Use **Copy Tile to Tileset…** to copy the selected tile's accepted pixels, or choose **Another tileset** in image import to copy the reviewed crop. Enter a `.tst` filename in the current game's `Tiles` folder and choose **Review destination**. Use the next slot to append or enter an existing slot to overwrite it. A new file starts at tile 1 in true color at the source tile's stored size. An existing file keeps its size, palette and all slots other than the one you replace. The editor does not scale pixels, convert alpha, or write to an open destination.
 
 Cancel leaves both files unchanged. **Copy Tile to Tileset** checks the source and destination again; if either changed since review, review the current files rather than overwriting the newer work. It keeps a recovery checkpoint before replacing the destination. Like a normal project save, this coordinates with other editor views but cannot lock files against other applications. The source file and source history are unchanged. Use the destination's recovery history to restore an overwritten slot.
 
