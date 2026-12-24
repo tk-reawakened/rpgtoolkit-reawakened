@@ -25,6 +25,18 @@ An ordinary form field has no third layer: no Apply or Cancel between the field 
 
 A staged proposal may keep an undo history of its own, separate from the document's. Tileset curation does (owner ruling, 2026-12-23): its **Undo curation** and **Redo curation** step through the preview only, and the document's Undo never does. Such a control names the proposal, so it is not mistaken for the document's Undo.
 
+**One name for each global action.** The header, the menus, the command palette and Help use the same words:
+
+| Action | Name |
+| --- | --- |
+| Write the focused document's file | **Save** |
+| Write every document with unsaved changes | **Save All** |
+| Write the focused document under another name | **Save As…** |
+| Drop unsaved changes and read the file again | **Revert to Saved** |
+| Close the focused tab | **Close Tab** (it asks **Save**, **Don't Save** or **Cancel** when there are unsaved changes) |
+
+The palette lists **Save** once, for the focused editor, and not again as that editor's own command. The word is kept for writing the document's file. An action that writes something else says what it does: **Export PNG…**, **Copy Tile to Tileset**, **Copy Tiles to Tileset** and **Make Brush from Selection**. A staged proposal is accepted with **Apply**, with or without the name of the change, and dropped with **Cancel**.
+
 A shared Save button and Ctrl/Cmd+S command save the focused editor through its existing save flow, including pending edits and conflict handling. It is disabled when the editor cannot save. Save All remains a separate command. Standalone editor mounts retain their own Save control. General file-watching and external-change explanations belong in [Saving and external file changes](help/saving.md), available from Help and the command palette, rather than persistent editor banners. Actual conflicts, read-only states and save failures remain visible where they require attention.
 
 The board's tools, history and view controls use compact icons in one wrapping strip alongside the current layer. Each icon has an accessible name, a tooltip on hover and keyboard focus (including its shortcut), a visible focus indicator and a non-colour-only selected state. Layer visibility is a disclosure so the canvas stays prominent. The board heading, cell dimensions and layer count share its row instead of occupying a separate row above the tools. Existing keyboard and document semantics remain unchanged.
@@ -274,7 +286,7 @@ Choose **Export PNG…** in the board editor, or invoke it from the focused edit
 
 * **Current view** renders only the requested viewport through the AD-29 compositor, retaining the full-board parallax coordinates and matching the displayed canvas's camera, zoom and `#1e1e1e` padding; **Whole board** exports the full board extent and all layers. Both omit editor guides, grid, selection, cursor and drag overlays, and can independently include or omit sprites, placed images, painted shading and lighting. Hiding placed images does not hide the background image.
 * **Output limits.** Exports are capped at 16 million pixels. Current-view export preserves the canvas dimensions; whole-board export preserves the board’s full pixel dimensions.
-* **Host output.** Browser hosts provide an explicit **Download PNG** action and report that the browser download was started, not that it was saved; VS Code hosts provide **Save PNG** through the native Save As picker and report success only after the file write completes. A host without image export says that PNG export is unavailable; it does not write into the project as a fallback. Cancel remains available during preparation and invalidates any late result.
+* **Host output.** The action is **Export PNG…** in every host. Browser hosts report that the browser download was started, not that it was saved; VS Code hosts open the native Save As picker and report success only after the file write completes. A host without image export says that PNG export is unavailable; it does not write into the project as a fallback. Cancel remains available during preparation and invalidates any late result.
 
 ---
 
@@ -335,9 +347,9 @@ The preview shows the image's alpha. Choose **Replace tile** to keep the current
 
 For **Replace tile** and **Append tile**, Apply stages one undoable edit; Save writes it through the normal tileset editor. A crop with partial alpha, a color that the tile's palette cannot store, or opaque RGB (0, 1, 2) in a true-color tileset is refused rather than converted. Cancel and stale destination revisions do not write any tile pixels. To save the crop without changing the opened tileset, choose [**Another tileset**](#save-a-tile-into-another-legacy-tileset).
 
-### Save a tile into another legacy tileset
+### Copy a tile into another legacy tileset
 
-Use **Save Tile to Tileset** to copy the selected tile's accepted pixels, or choose **Another tileset** in image import to save the reviewed crop. Enter a `.tst` filename in the current game's `Tiles` folder and choose **Review destination**. Use the next slot to append or enter an existing slot to overwrite it. A new file starts at tile 1 in true color at the source tile's stored size. An existing file keeps its size, palette and all slots other than the one you replace. The editor does not scale pixels, convert alpha, or write to an open destination.
+Use **Copy Tile to Tileset** to copy the selected tile's accepted pixels, or choose **Another tileset** in image import to save the reviewed crop. Enter a `.tst` filename in the current game's `Tiles` folder and choose **Review destination**. Use the next slot to append or enter an existing slot to overwrite it. A new file starts at tile 1 in true color at the source tile's stored size. An existing file keeps its size, palette and all slots other than the one you replace. The editor does not scale pixels, convert alpha, or write to an open destination.
 
 Cancel leaves both files unchanged. Save checks the source and destination again; if either changed since review, review the current files rather than overwriting the newer work. It keeps a recovery checkpoint before replacing the destination. Like a normal project save, this coordinates with other editor views but cannot lock files against other applications. The source file and source history are unchanged. Use the destination's recovery history to restore an overwritten slot.
 
