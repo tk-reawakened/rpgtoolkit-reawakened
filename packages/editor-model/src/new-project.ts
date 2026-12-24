@@ -458,6 +458,10 @@ interface Listing {
   readonly entries: Map<string, { readonly name: string; readonly kind: "file" | "directory" | "link" }>;
 }
 
+/** Counts include only completed operations in this phase. A phase with no known total is indeterminate. */
+export type NewProjectProgress = { readonly label: string; readonly completed: number; readonly total: number }
+  | { readonly label: string; readonly completed?: never; readonly total?: never };
+
 /**
  * Create the project in the destination (T-04). Every planned path is checked first: any existing destination file blocks
  * creation, even when its bytes match the planned output, and type mismatches are reported without writing anything.
@@ -466,9 +470,13 @@ interface Listing {
  * it. Names are compared ASCII-folded; differently-cased existing reserved asset folders are refused because stored
  * references use their canonical spelling, which may not resolve on case-sensitive storage.
  */
-export async function createNewProject(storage: NewProjectStorage, settings: NewProjectSettings, definitions: readonly StarterDefinition[] = STARTER_DEFINITIONS, history?: WizardHistory): Promise<CreateProjectResult> {
+export async function createNewProject(
+  storage: NewProjectStorage, settings: NewProjectSettings, definitions: readonly StarterDefinition[] = STARTER_DEFINITIONS,
+  history?: WizardHistory, report?: (progress: NewProjectProgress) => void,
+): Promise<CreateProjectResult> {
   const problems = validateNewProject(settings, definitions);
   if (problems.length > 0) return { ok: false, reason: "invalid", problems, message: problems[0]!.message };
+  if (settings.starters.length > 0) report?.({ label: "Checking starter content…" });
   // A pack-backed item is verified against its recorded hashes before anything is planned, so a bad bundle writes nothing.
   for (const definition of definitions) {
     if (!settings.starters.includes(definition.id) || definition.verify === undefined) continue;
@@ -484,6 +492,7 @@ export async function createNewProject(storage: NewProjectStorage, settings: New
     return { ok: false, reason: "failed", message: `The starter content names ${plan.deferred.join(", ")} as deferred and did not verify it. Nothing was written.`, written: [], pending: plan.files.map((file) => file.path) };
   }
 
+  report?.({ label: "Checking the project folder…" });
   const listings = new Map<string, Listing>();
   const unreadable = (path: string, message: string): CreateProjectResult => ({ ok: false, reason: "failed", message: `Could not read ${path === "" ? "the destination folder" : path}: ${message}`, written: [], pending: plan.files.map((file) => file.path) });
   const listing = async (folder: string): Promise<Listing | { readonly failure: string }> => {
@@ -563,7 +572,6 @@ export async function createNewProject(storage: NewProjectStorage, settings: New
     return { path: resolved.join("/") };
   };
 
-  const nestedFolders: string[] = [];
   const actions: { readonly file: PlannedFile; readonly path: string }[] = [];
   for (const file of plan.files) {
     const resolved = await resolvePath(file.path);
@@ -572,11 +580,11 @@ export async function createNewProject(storage: NewProjectStorage, settings: New
     const parts = resolved.path.split("/");
     for (let index = 1; index < parts.length; index += 1) {
       const folder = parts.slice(0, index).join("/");
-      if (!nestedFolders.some((existing) => foldPath(existing) === foldPath(folder)) && !toMake.some((existing) => foldPath(existing) === foldPath(folder))) {
+      if (!toMake.some((existing) => foldPath(existing) === foldPath(folder))) {
         const stat = await storage.stat(folder);
         if (stat.ok) continue;
         if (stat.error.code !== "not-found") return unreadable(folder, stat.error.message);
-        nestedFolders.push(folder);
+        toMake.push(folder);
       }
     }
     actions.push({ file, path: resolved.path });
@@ -594,15 +602,15 @@ export async function createNewProject(storage: NewProjectStorage, settings: New
   if (group !== null && !group.ok) {
     return { ok: false, reason: "failed", message: `The project was not created because its history checkpoint could not be recorded: ${group.message}. Nothing was written.`, written, pending: todo.map((action) => action.path) };
   }
-  for (const folder of toMake) {
-    const made = await storage.createFolder(folder);
-    if (!made.ok) return failed(`Could not create the folder ${folder}: ${made.error.message} ${describeProgress(written, todo.map((action) => action.path))}`, todo.map((action) => action.path));
-  }
-  for (const folder of nestedFolders) {
+  for (const [completed, folder] of toMake.entries()) {
+    report?.({ label: "Creating project folders…", completed, total: toMake.length });
     const made = await storage.createFolder(folder);
     if (!made.ok) return failed(`Could not create the folder ${folder}: ${made.error.message} ${describeProgress(written, todo.map((action) => action.path))}`, todo.map((action) => action.path));
   }
   for (const [index, action] of todo.entries()) {
+    report?.(action.file.role === "main"
+      ? { label: "Saving the main file…" }
+      : { label: "Importing starter content…", completed: index, total: todo.length - 1 });
     const result = await storage.write(action.path, action.file.bytes);
     if (!result.ok) {
       const pending = todo.slice(index).map((item) => item.path);

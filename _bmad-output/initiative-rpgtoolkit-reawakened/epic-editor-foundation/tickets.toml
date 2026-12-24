@@ -498,3 +498,16 @@ references = ["docs/adr/0038-every-editor-action-is-a-registered-command.md", "d
 after = [6, 31, 32]
 hitl = false
 risk = "medium"
+
+[[entry]]
+id = 41
+tracker_id = "#5399"
+type = "story"
+title = "Show progress while creating a new project"
+description = "Keep creators informed during folder creation and starter content import, including a large BASIC DEMO project."
+verify = "Hold a real folder and starter write open; the wizard shows the matching stage and count, blocks duplicate creation, clears progress on failure and opens the finished game. Blank projects skip import."
+covers = ["CAP-15", "CAP-18", "T-04"]
+after = [10]
+hitl = false
+risk = "low"
+references = ["docs/editor-features.md#reawakened-rules-for-the-new-project-wizard-story-1110", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5399"]

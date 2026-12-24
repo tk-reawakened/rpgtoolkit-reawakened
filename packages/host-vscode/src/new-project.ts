@@ -4,6 +4,8 @@ import {
   suggestedMainFile,
   validateNewProject,
   type NewProjectProblem,
+  type NewProjectProgress,
+  type CreateProjectResult,
   type NewProjectSettings,
   type NewProjectStorage,
   type StarterDefinition,
@@ -17,6 +19,8 @@ import {
  * question, or the folder dialog, creates nothing.
  */
 export interface NewProjectUi {
+  /** Show progress only after the creator accepts the destination. */
+  withProgress?(create: (report: (value: NewProjectProgress) => void) => Promise<CreateProjectResult>): PromiseLike<CreateProjectResult>;
   /** Ask for a line of text; `undefined` when the user dismisses it. `validate` answers a problem to show, or `null`. */
   input(question: { readonly title: string; readonly prompt: string; readonly value: string; readonly validate: (value: string) => string | null }): Promise<string | undefined>;
   /**
@@ -106,7 +110,9 @@ export async function runNewProject<Handle>(env: NewProjectEnvironment<Handle>):
   if (destination === undefined) return cancelled;
 
   try {
-    const created = await createNewProject(destination.storage, settings, starters, destination.history);
+    const create = (report?: (value: NewProjectProgress) => void) =>
+      createNewProject(destination.storage, settings, starters, destination.history, report);
+    const created = await (ui.withProgress ? ui.withProgress(create) : create());
     if (!created.ok) return { ok: false, reason: "refused", message: created.message };
     return { ok: true, handle: destination.handle, mainPath: created.mainPath, written: created.written };
   } catch (error) {
