@@ -3,11 +3,14 @@ import { createEditTracker, animationTileBitmapBytes, type PendingEdits, type An
 import { CheckpointView } from "./checkpoint-view.tsx";
 import { ANIMATION_FRAME_LIMIT, fitZoom, listCandidates, projectLayoutForDocumentPath, referencePath, reservedFolder, spriteAnimationCanvasPreview, spriteGifPreview, spritePicturePreview, spriteTileBitmapPreviewFromAssets, spriteTileFrameFromReference, unusableName, type AnimationCommand, type AnimationDocumentSnapshot, type AssetCandidate } from "@tk-reawakened/editor-model";
 import type { DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
+import type { JSX } from "preact";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
 import type { ViewDocument } from "./mount.ts";
 import { TilesetBrowser, type TilesetBrowserContext } from "./tileset-browser.tsx";
+import { useNotSavedLine } from "./field-drafts.tsx";
+import { usePropertyFields, type PropertyFieldLook } from "./property-fields.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandAction } from "./command-action.tsx";
 import { DocumentHeader, documentFileName, documentFolders } from "./document-header.tsx";
@@ -82,6 +85,22 @@ function FrameThumbnail({ load, version }: { readonly load: () => Promise<FrameP
   return <span class="tkr-animation-thumb" aria-hidden="true">{picture === null ? null : <canvas ref={canvas} />}</span>;
 }
 
+const CHANNELS = { red: "r", green: "g", blue: "b" } as const;
+const BOX_IN_FRAME = { image: true, sound: true, red: true, green: true, blue: true };
+const BOX_LABELS: Readonly<Record<string, string>> = {
+  image: "Image reference", sound: "Sound reference", red: "Red", green: "Green", blue: "Blue",
+  width: "Canvas width", height: "Canvas height", delay: "Global delay (seconds)",
+};
+
+/** What the animation holds for a box: `width`, `height`, `delay`, or `frame:<index>:<name>`. Null when there is no such frame. */
+function storedAt(now: AnimationDocumentSnapshot, key: string): string | number | null {
+  const [name, index, part] = key.split(":");
+  if (name !== "frame") return now[name as "width" | "height" | "delay"];
+  const frame = now.frames[Number(index)];
+  if (frame === undefined) return null;
+  return part === "image" || part === "sound" ? frame[part] : frame.transparent[CHANNELS[part as keyof typeof CHANNELS]];
+}
+
 /** Story 12.7: author a binary animation in the shared view, with staged image and 4×4 TBM wizards. */
 export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEdits }: AnimationViewProps) {
   const saveState = useSaveState();
@@ -102,7 +121,7 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
   const [selected, setSelected] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [typed, setTyped] = useState<Readonly<Partial<Record<"image" | "sound" | "red" | "green" | "blue" | "width" | "height" | "delay", string>>>>({});
+  useNotSavedLine(pendingEdits, setMessage);
   const [preview, setPreview] = useState<{ readonly width: number; readonly height: number; readonly rgba: Uint8Array } | null>(null);
   const [imageCandidates, setImageCandidates] = useState<readonly AssetCandidate[]>([]);
   const [imageSelection, setImageSelection] = useState<ReadonlySet<string>>(new Set());
@@ -173,20 +192,59 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
     return () => { active = false; };
   }, [imagesOpen, browser]);
 
-  const run = (command: AnimationCommand | (() => AnimationCommand)): Promise<boolean> => {
+  /** Send one edit after those before it, made from the document as it is by then. Resolves with the reason it was refused, or null. */
+  const send = (command: () => AnimationCommand): Promise<string | null> => {
     const finish = submitted.current.begin();
     const operation = queue.current.then(async () => {
       try {
-        const result = await doc.apply(typeof command === "function" ? command() : command);
-        if (!result.ok) { setMessage(result.rejection.message); return false; }
+        const result = await doc.apply(command());
+        if (!result.ok) return result.rejection.message;
         const edit = doc.getSnapshot().edits.find((entry) => entry.editId === result.editId);
         onEdited({ document: doc.identity.key, editId: result.editId, label: edit?.label ?? "Edit the animation" });
-        setMessage(null); return true;
-      } catch (error) { setMessage(errorMessage(error)); return false; }
+        setMessage(null); return null;
+      } catch (error) { return errorMessage(error); }
       finally { finish(); }
     });
     queue.current = operation.then(() => undefined);
     return operation;
+  };
+  const run = async (command: AnimationCommand): Promise<boolean> => {
+    const problem = await send(() => command);
+    if (problem !== null) { setMessage(problem); return false; }
+    // A frame's boxes are known by its place, so text left in one would belong to another frame now. One added at the end moves none.
+    if (command.type !== "insert-animation-frame" || command.index < doc.getSnapshot().frames.length - 1) fields.drop((key) => key.startsWith("frame:"));
+    return true;
+  };
+  const fields = usePropertyFields({
+    pendingEdits,
+    readOnly: busy || readOnly || snapshot.conflict !== null || snapshot.saving,
+    stored: (key) => storedAt(doc.getSnapshot(), key),
+    problem: (key, value) => {
+      if (typeof value === "string") return null;
+      const name = key.split(":").at(-1);
+      if (name === "delay") return value >= 0 ? null : "Enter zero or more seconds.";
+      if (name === "width" || name === "height") return Number.isInteger(value) && value >= 1 ? null : "Enter a whole number of at least 1.";
+      return Number.isInteger(value) && value >= 0 && value <= 255 ? null : "Enter a whole number from 0 to 255.";
+    },
+    send: (key, value) => send(() => {
+      const now = doc.getSnapshot();
+      const [name, index, part] = key.split(":");
+      if (name === "delay") return { type: "set-animation-delay", delay: value as number };
+      if (name !== "frame") return { type: "set-animation-canvas", width: now.width, height: now.height, [name!]: value };
+      const frame = now.frames[Number(index)] ?? EMPTY_FRAME;
+      const channel = CHANNELS[part as keyof typeof CHANNELS];
+      return { type: "set-animation-frame", index: Number(index), frame: channel === undefined ? { ...frame, [part!]: value } : { ...frame, transparent: { ...frame.transparent, [channel]: value as number } } };
+    }),
+    // A frame's box may belong to a frame that is not shown, so a refusal names the frame.
+    noun: (key) => {
+      const [name, index, part] = key.split(":");
+      return name === "frame" ? `${BOX_LABELS[part!]} of frame ${Number(index) + 1}` : BOX_LABELS[name!]!;
+    },
+  });
+  const field = (name: string, look: PropertyFieldLook = {}): JSX.Element | null => {
+    const key = name in BOX_IN_FRAME ? `frame:${currentIndex}:${name}` : name;
+    const stored = storedAt(snapshot, key);
+    return fields.field(key, BOX_LABELS[name]!, stored ?? "", disabled || stored === null, { stacked: true, ...look });
   };
   const save = async (): Promise<boolean> => {
     try {
@@ -198,24 +256,6 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
       return true;
     } catch (error) { setMessage(errorMessage(error)); return false; }
   };
-  const updateFrame = async (field: "image" | "sound" | "red" | "green" | "blue", text: string): Promise<void> => {
-    if (["red", "green", "blue"].includes(field)) {
-      const value = Number(text);
-      if (!Number.isInteger(value) || value < 0 || value > 255) { setMessage("Transparency key channels must be whole numbers from 0 to 255."); return; }
-      const channel = field === "red" ? "r" : field === "green" ? "g" : "b";
-      await run(() => { const frame = doc.getSnapshot().frames[currentIndex] ?? EMPTY_FRAME; return { type: "set-animation-frame", index: currentIndex, frame: { ...frame, transparent: { ...frame.transparent, [channel]: value } } }; });
-    } else await run(() => ({ type: "set-animation-frame", index: currentIndex, frame: { ...(doc.getSnapshot().frames[currentIndex] ?? EMPTY_FRAME), [field]: text } }));
-    setTyped((previous) => { const next = { ...previous }; if (next[field] === text) delete next[field]; return next; });
-  };
-  const scalar = async (field: "width" | "height" | "delay", text: string): Promise<void> => {
-    const value = Number(text);
-    if (!Number.isFinite(value)) { setMessage(`${field} must be a number.`); return; }
-    const success = field === "delay"
-      ? await run({ type: "set-animation-delay", delay: value })
-      : await run(() => ({ type: "set-animation-canvas", width: field === "width" ? value : doc.getSnapshot().width, height: field === "height" ? value : doc.getSnapshot().height }));
-    if (success) setTyped((previous) => { const next = { ...previous }; if (next[field] === text) delete next[field]; return next; });
-  };
-  const typeValue = (field: keyof typeof typed): string => typed[field] ?? String(field === "red" ? current.transparent.r : field === "green" ? current.transparent.g : field === "blue" ? current.transparent.b : field === "image" || field === "sound" ? current[field] : snapshot[field]);
   const stageImages = async (): Promise<void> => {
     const preparation = ++imagePreparation.current;
     const selectedCandidates = imageOrder;
@@ -365,27 +405,27 @@ export function AnimationView({ doc, fs, authoring, onEdited, browser, pendingEd
       </details>
     </section>}
       </div>
-      <aside class="tkr-animation-properties" aria-label="Animation properties">
+      <aside class="tkr-animation-properties" aria-label="Animation properties" {...fields.events}>
         <section class="tkr-animation-frame-editor" aria-label={`Frame ${currentIndex + 1} properties`}>
           <h3>Frame {snapshot.frames.length === 0 ? "" : currentIndex + 1}</h3>
-          <label>Image reference <input value={typeValue("image")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, image: value })); void updateFrame("image", value); }} /></label>
+          {field("image")}
           {/\.tbm$/i.test(current.image.trim()) && browser?.openSource !== undefined && <CommandAction command="animation.openFrameImage" description="Open this frame's tile bitmap in its own editor. Nothing in the animation changes." run={() => {
         const origin = identity.path;
         const path = referencePath(layout, "bitmaps", current.image.trim());
         void browser.openSource?.({ path, tile: null, context: null }).then((message) => { if (doc.identity.path === origin && message !== null) setMessage(message); });
       }}>Open frame image</CommandAction>}
-          <label>Sound reference <input value={typeValue("sound")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, sound: value })); void updateFrame("sound", value); }} /></label>
+          {field("sound")}
           <fieldset><legend>Transparency key (RGB)</legend>
-        {(["red", "green", "blue"] as const).map((channel) => <label key={channel}>{channel} <input type="number" min="0" max="255" value={typeValue(channel)} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, [channel]: value })); void updateFrame(channel, value); }} /></label>)}
+        {["red", "green", "blue"].map((channel) => field(channel, { minimum: 0, maximum: 255 }))}
       </fieldset>
         </section>
         <section class="tkr-animation-settings" aria-label="Whole animation">
           <h3>Whole animation</h3>
           <div class="tkr-animation-size">
-          <label>Canvas width <input type="number" min="1" step="1" value={typeValue("width")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, width: value })); void scalar("width", value); }} /></label>
-          <label>Canvas height <input type="number" min="1" step="1" value={typeValue("height")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, height: value })); void scalar("height", value); }} /></label>
+          {field("width", { minimum: 1 })}
+          {field("height", { minimum: 1 })}
           </div>
-          <label>Global delay (seconds) <input type="number" min="0" step="0.001" value={typeValue("delay")} disabled={disabled} onInput={(event) => { const value = event.currentTarget.value; setTyped((state) => ({ ...state, delay: value })); void scalar("delay", value); }} /></label>
+          {field("delay", { minimum: 0, step: 0.001 })}
         </section>
       </aside>
     </div>

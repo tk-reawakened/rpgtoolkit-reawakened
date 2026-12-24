@@ -720,6 +720,12 @@ test("a crop typed on a frame that an undo took away does not stop the save (#50
     await type(width, "1");
     equal((await s.pending.settle("explicit")).ok, false);
     ok(s.root.textContent?.includes(`is not applied yet (${copy.name})`), "the line says which frame holds it");
+    const chooser = s.root.querySelector<HTMLSelectElement>(".tkr-artwork-pixel-editor select, .tkr-artwork-region-map select")!;
+    await act(() => { chooser.value = s.model.getSnapshot().artwork.frames[0]!.id; chooser.dispatchEvent(new Event("change", { bubbles: true })); });
+    const show = (): HTMLButtonElement | undefined => [...s.root.querySelectorAll("button")].find((button) => button.textContent === "Show unapplied change");
+    ok(show(), "the frame that holds it can be selected from the line (#5386)");
+    await act(() => show()!.click());
+    equal(show(), undefined, "it is selected, so its own Apply and Discard are on screen");
     await act(() => { s.model.undo(); });
     equal(s.save.disabled, false);
     equal(s.root.textContent?.includes("is not applied yet"), false);

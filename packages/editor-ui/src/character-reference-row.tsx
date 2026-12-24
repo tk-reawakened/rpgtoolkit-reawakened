@@ -1,16 +1,14 @@
 import type { ComponentChildren, JSX } from "preact";
 
-export function CharacterReferenceRow({ label, input, actions, actionsLabel, children }: {
-  readonly label: string;
-  readonly input: JSX.IntrinsicElements["input"];
+/** A file box with its actions under it, and what else there is to say about the file. */
+export function CharacterReferenceRow({ input, actions, actionsLabel, children }: {
+  readonly input: JSX.Element;
   readonly actions: ComponentChildren;
   readonly actionsLabel: string;
   readonly children?: ComponentChildren;
 }) {
   return <div>
-    <label class="tkr-character-reference">{label}
-      <span class="tkr-character-reference-row"><input {...input} /></span>
-    </label>
+    {input}
     <div role="group" aria-label={actionsLabel} class="tkr-character-reference-actions">{actions}</div>
     {children}
   </div>;

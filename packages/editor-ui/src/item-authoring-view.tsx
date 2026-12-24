@@ -1,8 +1,6 @@
-import { useSaveState } from "./save-state.ts";
 import {
   ITEM_REFERENCE_FOLDERS,
   canCreateReference,
-  createEditTracker,
   ITEM_CAPABILITIES,
   ITEM_EQUIP_BONUSES,
   ITEM_EQUIP_SLOTS,
@@ -18,14 +16,15 @@ import {
   type PickOutcome,
   type ReferenceCreation,
   type SpriteCommand,
+  type SpriteDocumentSnapshot,
 } from "@tk-reawakened/editor-model";
 import type { Capabilities, DocumentEdited, FileSystemService } from "@tk-reawakened/platform-services";
 import type { ComponentChildren, JSX } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect } from "preact/hooks";
 import { CommandButton } from "./command-scope.tsx";
 import type { SpriteViewDocument } from "./sprite-view.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
-import { IntegerField } from "./integer-field.tsx";
+import { useSpriteForm } from "./sprite-form.tsx";
 
 /**
  * The item editor's four authoring sections (story 29.7, #1722;
@@ -33,6 +32,8 @@ import { IntegerField } from "./integer-field.tsx";
  * views of the one `.itm` document; Appearance stays the shared SpriteView. Capability switches are commands in the
  * workspace; the field entry here is an edit, as ADR 0038 decision 1 says.
  */
+
+type ItemFields = NonNullable<SpriteDocumentSnapshot["item"]>;
 
 export interface ItemAuthoringHandlers {
   choose(field: ItemReferenceField): void;
@@ -62,12 +63,6 @@ export interface ItemAuthoringViewProps {
   readonly handlers: { current: ItemAuthoringHandlers | null };
   readonly onReferenceFocus: (field: ItemReferenceField | null) => void;
 }
-
-type Drafts = Readonly<Record<string, string>>;
-type Cleanup = readonly (readonly [string, string])[];
-type PendingDraft = { readonly generation: number; readonly count: number };
-
-let viewsMade = 0;
 
 const REFERENCE_LABELS: Readonly<Record<ItemReferenceField, string>> = {
   battleAnimation: "Battle animation",
@@ -116,155 +111,28 @@ function panelProps(sections: ItemPanels, section: ItemSection): JSX.IntrinsicEl
   };
 }
 
-function without(drafts: Drafts, key: string): Drafts {
-  const { [key]: _removed, ...rest } = drafts;
-  return rest;
-}
-
-function integerValue(raw: string, minimum: number, maximum: number): number | null {
-  if (raw.trim() === "") return null;
-  const value = Number(raw);
-  return Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : null;
-}
-
 export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, onEdited, pickAsset, referenceCreation, open,
   pendingEdits, sections, handlers, onReferenceFocus }: ItemAuthoringViewProps) {
-  const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const item = snapshot.item;
-  const [drafts, setDrafts] = useState<Drafts>({});
-  const [feedback, setFeedback] = useState("");
-  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
-  const [ids] = useState(() => {
-    viewsMade += 1;
-    return `tkr-item-${viewsMade}`;
-  });
-  const [pendingCount, setPendingCount] = useState(0);
-  const submitted = useRef(createEditTracker());
-  const draftVersions = useRef(new Map<string, number>());
-  const mutationGeneration = useRef(0);
-  const observedSnapshot = useRef(snapshot);
-  const pendingDraftKeys = useRef(new Map<string, PendingDraft>());
   const disabled = snapshot.readOnly !== null || snapshot.conflict !== null || snapshot.saving;
   const layout = projectLayoutForDocumentPath(doc.identity.path);
 
-  const isDraftPending = (key: string): boolean => {
-    const pending = pendingDraftKeys.current.get(key);
-    return pending?.generation === mutationGeneration.current && pending.count > 0;
-  };
-
-  useLayoutEffect(() => { pendingEdits?.register(submitted.current); }, [pendingEdits]);
-
-  useEffect(() => {
-    observedSnapshot.current = doc.getSnapshot();
-    return doc.subscribe(() => {
-      const previous = observedSnapshot.current;
-      const next = doc.getSnapshot();
-      observedSnapshot.current = next;
-      if (previous.conflict !== null && next.conflict === null && !next.dirty && next.edits.length === 0) {
-        mutationGeneration.current += 1;
-        pendingDraftKeys.current.clear();
-        draftVersions.current.clear();
-        setDrafts({});
-        setErrors({});
-        setFeedback("Reloaded from disk");
-      }
-    });
-  }, [doc]);
-
-  const submit = (command: SpriteCommand, clear: Cleanup = []): void => {
-    const generation = mutationGeneration.current;
-    const finishSubmission = submitted.current.begin();
-    for (const [key] of clear) {
-      const pending = pendingDraftKeys.current.get(key);
-      pendingDraftKeys.current.set(key, { generation, count: pending?.generation === generation ? pending.count + 1 : 1 });
-    }
-    setPendingCount((count) => count + 1);
-    void (async (): Promise<void> => {
-      try {
-        if (generation !== mutationGeneration.current) return;
-        if (doc.getSnapshot().conflict !== null) {
-          setFeedback("Resolve conflict first");
-          return;
-        }
-        const result = await doc.apply(command);
-        if (generation !== mutationGeneration.current) return;
-        if (!result.ok) {
-          setFeedback(result.rejection.message);
-          return;
-        }
-        setFeedback(saveState.note("Unsaved item change") ?? "");
-        onEdited({ document: doc.identity.key, editId: result.editId, label: "Edit item" });
-        if (clear.length > 0) {
-          setDrafts((current) => {
-            const next = { ...current };
-            for (const [key, value] of clear) if (next[key] === value) delete next[key];
-            return next;
-          });
-        }
-      } catch (error) {
-        if (generation === mutationGeneration.current) setFeedback(error instanceof Error ? error.message : "Change not applied");
-      } finally {
-        for (const [key] of clear) {
-          const pending = pendingDraftKeys.current.get(key);
-          if (pending?.generation !== generation) continue;
-          if (pending.count <= 1) pendingDraftKeys.current.delete(key);
-          else pendingDraftKeys.current.set(key, { generation, count: pending.count - 1 });
-        }
-        setPendingCount((count) => Math.max(0, count - 1));
-        finishSubmission();
-      }
-    })();
-  };
-
-  const text = (key: string, value: string): string => drafts[key] ?? value;
-  const editText = (key: string, value: string): void => {
-    draftVersions.current.set(key, (draftVersions.current.get(key) ?? 0) + 1);
-    setDrafts((current) => ({ ...current, [key]: value }));
-  };
-  const setError = (key: string, message: string | null): void => setErrors((current) => {
-    if (message === null) return key in current ? without(current, key) : current;
-    return current[key] === message ? current : { ...current, [key]: message };
-  });
+  const form = useSpriteForm({ doc, pendingEdits, onEdited, noun: "item", disabled });
+  const { feedback, setFeedback } = form;
+  const submit = (command: SpriteCommand): void => { void form.submit(command); };
 
   const referenceCommand = (field: ItemReferenceField, value: string): SpriteCommand =>
     field === "battleAnimation" ? { type: "set-item-battle-animation", file: value } : { type: "set-item-text", field, value };
 
-  const applyTextValue = (key: string, value: string, command: (value: string) => SpriteCommand): void => {
-    if (value.includes("\0")) { setFeedback("Invalid character"); return; }
-    submit(command(value), [[key, value]]);
-  };
-
-  const commitInteger = (raw: string, minimum: number, maximum: number, current: number, command: (value: number) => SpriteCommand, key: string): void => {
-    const value = integerValue(raw, minimum, maximum);
-    if (value === null) {
-      const message = `Enter a whole number from ${minimum} to ${maximum}.`;
-      setError(key, message);
-      setFeedback(message);
-      return;
-    }
-    setError(key, null);
-    if (value === current && !isDraftPending(key)) {
-      setDrafts((draft) => without(draft, key));
-      return;
-    }
-    submit(command(value), [[key, raw]]);
-  };
-
   const choose = async (field: ItemReferenceField): Promise<void> => {
     if (pickAsset === undefined) { setFeedback("Type a reference"); return; }
     const label = REFERENCE_LABELS[field];
-    const version = draftVersions.current.get(field) ?? 0;
-    const generation = mutationGeneration.current;
+    const typed = form.fields.typed(field);
     try {
       const outcome = await pickAsset({ kind: REFERENCE_KINDS[field], extensions: REFERENCE_EXTENSIONS[field], field: `Choose the item's ${label.toLowerCase()}` });
-      if (!outcome.chosen || generation !== mutationGeneration.current) return;
-      if ((draftVersions.current.get(field) ?? 0) !== version) {
-        setFeedback("Newer edit kept");
-        return;
-      }
-      editText(field, outcome.reference);
-      applyTextValue(field, outcome.reference, (value) => referenceCommand(field, value));
+      if (!outcome.chosen) return;
+      form.place(field, typed, outcome.reference);
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Picker failed");
     }
@@ -276,21 +144,14 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       return;
     }
     const label = REFERENCE_LABELS[field];
-    const version = draftVersions.current.get(field) ?? 0;
-    const generation = mutationGeneration.current;
+    const typed = form.fields.typed(field);
     try {
       const outcome = await referenceCreation!.create({ kind: REFERENCE_KINDS[field], extensions: REFERENCE_EXTENSIONS[field], field: `New item ${label.toLowerCase()}` });
       if (!outcome.created) {
         if (outcome.message !== undefined) setFeedback(outcome.message);
         return;
       }
-      if (generation !== mutationGeneration.current) return;
-      if ((draftVersions.current.get(field) ?? 0) !== version) {
-        setFeedback("Newer edit kept");
-        return;
-      }
-      editText(field, outcome.reference);
-      applyTextValue(field, outcome.reference, (value) => referenceCommand(field, value));
+      form.place(field, typed, outcome.reference);
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "File not created");
     }
@@ -305,10 +166,8 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
     if (message !== null) setFeedback(message);
   };
 
-  const referenceValue = (field: ItemReferenceField): string => {
-    if (field === "battleAnimation") return snapshot.battleAnimations[0] ?? "";
-    return item?.[field] ?? "";
-  };
+  const referenceValue = (field: ItemReferenceField, now: SpriteDocumentSnapshot = snapshot): string =>
+    field === "battleAnimation" ? now.battleAnimations[0] ?? "" : now.item?.[field] ?? "";
 
   useEffect(() => {
     handlers.current = {
@@ -325,27 +184,18 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
     return () => { handlers.current = null; };
   });
 
-  const textInput = (label: string, key: string, value: string, command: (value: string) => SpriteCommand, extraDisabled = false, onFocus?: () => void): JSX.Element => (
-    <label>{label}<input aria-label={label} value={text(key, value)} disabled={disabled || extraDisabled}
-      onFocus={onFocus}
-      onInput={(event) => editText(key, event.currentTarget.value)}
-      onBlur={(event) => { if (drafts[key] !== undefined) applyTextValue(key, event.currentTarget.value, command); }} /></label>
-  );
+  const textInput = (label: string, key: string, read: (item: ItemFields) => string, command: (value: string) => SpriteCommand, extraDisabled = false): JSX.Element =>
+    form.text(key, label, (now) => read(now.item!), command, disabled || extraDisabled);
 
-  const numericInput = (label: string, key: string, value: number, minimum: number, maximum: number,
-    command: (value: number) => SpriteCommand, extraDisabled = false): JSX.Element => {
-    const error = errors[key];
-    const errorId = `${ids}-error-${key.replace(/[^a-zA-Z0-9]/g, "-")}`;
-    return <IntegerField key={key} label={label} value={text(key, String(value))} minimum={minimum} maximum={maximum} disabled={disabled || extraDisabled} error={error} errorId={errorId} announceError
-      onInput={(raw) => editText(key, raw)}
-      onCommit={(raw) => commitInteger(raw, minimum, maximum, value, command, key)} />;
-  };
+  const numericInput = (label: string, key: string, read: (item: ItemFields) => number, minimum: number, maximum: number,
+    command: (value: number) => SpriteCommand, extraDisabled = false): JSX.Element =>
+    form.number(key, label, (now) => read(now.item!), { minimum, maximum }, command, disabled || extraDisabled);
 
   const referenceRow = (field: ItemReferenceField, disabledByCapability: boolean): JSX.Element => {
     const label = REFERENCE_LABELS[field];
     const commandSuffix = field[0]?.toUpperCase() ?? "";
     return <div class="tkr-item-reference">
-      {textInput(label, field, referenceValue(field), (value) => referenceCommand(field, value), disabledByCapability, () => onReferenceFocus(field))}
+      {form.text(field, label, (now) => referenceValue(field, now), (value) => referenceCommand(field, value), disabled || disabledByCapability, { onFocus: () => onReferenceFocus(field) })}
       <span class="tkr-item-reference-actions">
         <CommandButton command={`item.choose${commandSuffix}${field.slice(1)}`} aria-label={`Choose ${label.toLowerCase()}`}>Choose…</CommandButton>
         {canCreateReference(referenceCreation, REFERENCE_KINDS[field]) && <CommandButton command="item.createReference"
@@ -375,20 +225,20 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
   const inactiveNote = (label: string, on: boolean): ComponentChildren =>
     on ? null : <p class="tkr-item-inactive"><span><strong>{label}</strong> is off</span>{" · "}<span>Enable in Overview</span>{" · "}<span>Values kept</span></p>;
 
-  return <section class="tkr-item-authoring" aria-label="Item authoring">
+  return <section class="tkr-item-authoring" aria-label="Item authoring" {...form.fields.events}>
     <div {...panelProps(sections, "overview")} class="tkr-definition-panel tkr-item-panel tkr-item-overview">
       {/* The character editor's Overview shape (connected-editor mockup): identity, then values, then what it can do. */}
       <fieldset class="tkr-item-identity">
         <legend>Identity</legend>
-        {textInput("Item name", "name", item.name, (value) => ({ type: "set-item-text", field: "name", value }))}
-        {textInput("Description", "description", item.description, (value) => ({ type: "set-item-text", field: "description", value }))}
+        {textInput("Item name", "name", (now) => now.name, (value) => ({ type: "set-item-text", field: "name", value }))}
+        {textInput("Description", "description", (now) => now.description, (value) => ({ type: "set-item-text", field: "description", value }))}
       </fieldset>
       <fieldset class="tkr-item-value">
         <legend>Price</legend>
         <div class="tkr-item-prices">
-          {numericInput("Buy price", "buyPrice", item.buyPrice, range.minimum, range.maximum,
+          {numericInput("Buy price", "buyPrice", (now) => now.buyPrice, range.minimum, range.maximum,
             (value) => ({ type: "set-item-price", field: "buyPrice", value }))}
-          {numericInput("Sell price", "sellPrice", item.sellPrice, range.minimum, range.maximum,
+          {numericInput("Sell price", "sellPrice", (now) => now.sellPrice, range.minimum, range.maximum,
             (value) => ({ type: "set-item-price", field: "sellPrice", value }))}
         </div>
         <label class="tkr-item-check"><input type="checkbox" aria-label="Key item" checked={item.keyItem === 1} disabled={disabled}
@@ -416,10 +266,10 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
             onChange={(event) => submit({ type: "set-item-equip-slot", index: slot.index, value: event.currentTarget.checked ? 1 : 0 })} />{slot.label}
         </label>)}</div>
       </fieldset>
-      {textInput("Accessory name", "accessoryName", item.accessoryName, (value) => ({ type: "set-item-text", field: "accessoryName", value }), equipDisabled)}
+      {textInput("Accessory name", "accessoryName", (now) => now.accessoryName, (value) => ({ type: "set-item-text", field: "accessoryName", value }), equipDisabled)}
       <fieldset class="tkr-item-bonuses" disabled={disabled || equipDisabled}>
         <legend>Bonuses while equipped</legend>
-        <div class="tkr-item-bonus-grid">{ITEM_EQUIP_BONUSES.map((label, index) => numericInput(label, `equipBonus-${index}`, item.equipBonus[index] ?? 0, range.minimum, range.maximum,
+        <div class="tkr-item-bonus-grid">{ITEM_EQUIP_BONUSES.map((label, index) => numericInput(label, `equipBonus-${index}`, (now) => now.equipBonus[index] ?? 0, range.minimum, range.maximum,
           (value) => ({ type: "set-item-bonus", index, value }), equipDisabled))}</div>
       </fieldset>
       <fieldset class="tkr-item-programs" disabled={disabled || equipDisabled}>
@@ -438,7 +288,7 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
         <p class="tkr-item-hint">{item.usedBy === 0 ? <><span>Everyone may equip</span>{" · "}<span>Names kept</span></> : "Listed characters only"}</p>
         <div class="tkr-item-character-slots">
           {Array.from({ length: 50 }, (_, index) => index + 1).map((slot) => textInput(`Character slot ${slot}`, `character-${slot}`,
-            item.allowedCharacters[slot] ?? "", (value) => ({ type: "set-item-character", index: slot, value }), equipDisabled))}
+            (now) => now.allowedCharacters[slot] ?? "", (value) => ({ type: "set-item-character", index: slot, value }), equipDisabled))}
         </div>
         <p class="tkr-item-hint"><span>Matching slot required</span>{" · "}<span>Menu use unaffected</span></p>
       </fieldset>
@@ -463,9 +313,9 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
         <legend>Menu use</legend>
         {inactiveNote("Menu-usable", !menuDisabled)}
         <p class="tkr-item-hint"><span>Negatives reduce</span>{" · "}<span>Affects item user</span>{" · "}<span>Ignores eligibility</span></p>
-        {numericInput("Menu HP change", "menuUseHp", item.menuUseHp, range.minimum, range.maximum,
+        {numericInput("Menu HP change", "menuUseHp", (now) => now.menuUseHp, range.minimum, range.maximum,
           (value) => ({ type: "set-item-use", context: "menu", field: "hp", value }), menuDisabled)}
-        {numericInput("Menu SMP change", "menuUseSmp", item.menuUseSmp, range.minimum, range.maximum,
+        {numericInput("Menu SMP change", "menuUseSmp", (now) => now.menuUseSmp, range.minimum, range.maximum,
           (value) => ({ type: "set-item-use", context: "menu", field: "smp", value }), menuDisabled)}
         {referenceRow("menuUseProgram", menuDisabled)}
       </fieldset>
@@ -473,9 +323,9 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
         <legend>Used in battle</legend>
         {inactiveNote("Battle-usable", !battleDisabled)}
         <p class="tkr-item-hint"><span>Negatives reduce</span>{" · "}<span>Battle chooses target</span></p>
-        {numericInput("Battle HP change", "battleUseHp", item.battleUseHp, range.minimum, range.maximum,
+        {numericInput("Battle HP change", "battleUseHp", (now) => now.battleUseHp, range.minimum, range.maximum,
           (value) => ({ type: "set-item-use", context: "battle", field: "hp", value }), battleDisabled)}
-        {numericInput("Battle SMP change", "battleUseSmp", item.battleUseSmp, range.minimum, range.maximum,
+        {numericInput("Battle SMP change", "battleUseSmp", (now) => now.battleUseSmp, range.minimum, range.maximum,
           (value) => ({ type: "set-item-use", context: "battle", field: "smp", value }), battleDisabled)}
         {referenceRow("battleUseProgram", battleDisabled)}
       </fieldset>
@@ -483,6 +333,6 @@ export function ItemAuthoringView({ doc, fs: _fs, capabilities: _capabilities, o
       {referenceNote}
     </div>
 
-    <p class="tkr-definition-status" role="status">{feedback}{pendingCount > 0 ? ` (${pendingCount} pending)` : ""}</p>
+    <p class="tkr-definition-status" role="status">{feedback}{form.pending > 0 ? ` (${form.pending} pending)` : ""}</p>
   </section>;
 }

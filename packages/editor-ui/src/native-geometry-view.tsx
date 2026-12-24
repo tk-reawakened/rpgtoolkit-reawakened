@@ -18,6 +18,7 @@ import { AssetRefreshContext } from "./asset-refresh.ts";
 import { commandPart } from "./command-id.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import type { ViewDocument } from "./mount.ts";
+import { useNotSavedLine } from "./field-drafts.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { reloadReason } from "./document-status.tsx";
 export interface NativeGeometryViewProps {
@@ -234,6 +235,7 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
   const [assetId, setAssetId] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  useNotSavedLine(pendingEdits, setMessage);
   const [pointer, setPointer] = useState<Point | null>(null);
   const [resolving, setResolving] = useState(false);
   const [preview, setPreview] = useState<PicturePreview | null>(null);

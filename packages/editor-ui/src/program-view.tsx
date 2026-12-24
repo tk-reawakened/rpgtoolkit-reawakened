@@ -12,6 +12,7 @@ import {
   insertHeaderCommand,
   projectVisualProgram,
   visualEventActionLabel,
+  type TextEdit,
   type CommandReferenceEntry,
   type ConflictChoice,
   type ConflictResult,
@@ -32,7 +33,8 @@ import { createPlainTextSurface, type LanguageNavigation, type NavigationAction,
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { HelpDocument, type HelpInvokerRef } from "./help-document.tsx";
-import { VisualEventPane, type VisualAssetPicker, type VisualEventAction } from "./visual-event-pane.tsx";
+import { onFieldDrafts, useNotSavedLine, useOwnPendingEdits } from "./field-drafts.tsx";
+import { GONE, VisualEventPane, type VisualAssetPicker, type VisualEventAction, type VisualFieldEdit } from "./visual-event-pane.tsx";
 import type { ViewDocument } from "./mount.ts";
 import { reloadReason } from "./document-status.tsx";
 
@@ -309,7 +311,7 @@ function entryNamed(entries: readonly CommandReferenceEntry[], name: string): Co
   return entries.find((entry) => entry.name.toLowerCase() === wanted);
 }
 
-export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset, inspector, openLocation, inspectorDrawer }: ProgramViewProps) {
+export function ProgramView({ doc, capabilities, onEdited, pendingEdits: givenPendingEdits, createSurface, language, project, preferences, reference, settleMs, onRevealReady, pickAsset, inspector, openLocation, inspectorDrawer }: ProgramViewProps) {
   const saveState = useSaveState();
   const snapshot = useDocumentSnapshot(doc);
   const [ids] = useState(() => {
@@ -335,8 +337,12 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   });
   const control = useRef(initialControl);
   const host = useRef<HTMLDivElement>(null);
+  const pendingEdits = useOwnPendingEdits(givenPendingEdits);
   const [showVisualEvents, setShowVisualEvents] = useState(false);
   const [visualError, setVisualError] = useState<string | null>(null);
+  const visualEventsMounted = useRef(false);
+  /** The latest edits made by the visual events' own boxes, each by the text it was made in. */
+  const fieldEdits = useRef(new Map<string, { readonly edit: TextEdit; readonly after: string }>());
   const referenceSearch = useRef<HTMLInputElement>(null);
   const referenceToggleId = `${ids}-reference-toggle`;
   const drawer = inspector === undefined ? undefined : inspectorDrawer;
@@ -593,28 +599,30 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
       await tracker.idle();
     },
   }), [tracker]);
-  useEffect(() => pendingEdits?.register(work), [pendingEdits, work]);
+  useEffect(() => pendingEdits.register(work), [pendingEdits, work]);
 
   /** Apply a command made by the view itself (header, command insertion) after the typing before it. */
   const applyTextCommand = async (command: EditTextCommand): Promise<boolean> => {
+    const problem = await submitTextCommand(command);
+    setMessage(problem);
+    return problem === null;
+  };
+
+  /** As above, but resolves with the document's reason for refusing it, or null, for a box that shows its own. */
+  const submitTextCommand = async (command: EditTextCommand): Promise<string | null> => {
     const ctl = control.current;
     const end = tracker.begin();
     try {
       const result = await latest.current.doc.apply(command);
-      if (!result.ok) {
-        setMessage(result.rejection.message);
-        return false;
-      }
+      if (!result.ok) return result.rejection.message;
       const current = latest.current.doc.getSnapshot();
       const changed = applyTrackedChanges(ctl.document, command.edits, allocateTextId, current.text);
       ctl.document = changed;
       ctl.documentKey = latest.current.doc.identity.key;
-      setMessage(null);
       latest.current.onEdited({ document: latest.current.doc.identity.key, editId: result.editId, label: command.label ?? "Edit text" });
-      return true;
+      return null;
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : String(error));
-      return false;
+      return error instanceof Error ? error.message : String(error);
     } finally {
       end();
     }
@@ -692,7 +700,16 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
     });
   };
 
-  const save = (): Promise<SaveResult | null> => {
+  const save = async (): Promise<SaveResult | null> => {
+    // The box being typed in is part of what is saved, and text the program cannot hold is never left out in silence.
+    if (pendingEdits.holdsDraft()) {
+      const settled = await pendingEdits.settle("explicit");
+      if (!settled.ok) { setMessage(`Not saved: ${settled.message}`); return null; }
+    }
+    return saveText();
+  };
+
+  const saveText = (): Promise<SaveResult | null> => {
     // A save behind queued history owns only the typing that existed when it was requested.
     // Keep later typing buffered until that captured revision has been applied and saved.
     if (historyQueued.current || queuedSaveBoundaries.current > 0) {
@@ -980,6 +997,47 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
     });
   };
 
+  /**
+   * An action on a card, made against `text`, for the program as it is now. Leaving a box to press a card's button puts
+   * the box's text in first, so the button's place in the program can be out by that edit. Any other change refuses it.
+   */
+  const actionAfterFieldEdits = (action: VisualEventAction, text: string, now: string): VisualEventAction | null => {
+    let moved = action;
+    let at = text;
+    for (let steps = fieldEdits.current.size; at !== now; steps -= 1) {
+      const step = steps > 0 ? fieldEdits.current.get(at) : undefined;
+      if (step === undefined) return null;
+      const place = (offset: number): number => offset < step.edit.to ? offset : offset + step.edit.text.length - (step.edit.to - step.edit.from);
+      if ("from" in moved) moved = { ...moved, from: place(moved.from) };
+      else if (moved.at !== undefined) moved = { ...moved, at: place(moved.at) };
+      at = step.after;
+    }
+    return moved;
+  };
+
+  const editVisualField: VisualFieldEdit = (build) => {
+    flush();
+    return enqueueCommand(async () => {
+      await tracker.idle();
+      const current = latest.current.doc.getSnapshot();
+      const action = latest.current.doc !== doc || current.readOnly !== null ? null : build(current.text);
+      if (action === null) return GONE;
+      const result = applyVisualEventAction(projectVisualProgram(current.text, current.compiled), action);
+      if (!result.ok) return result.reason;
+      const problem = await submitTextCommand({ type: "edit-text", edits: [result.edit], label: visualEventActionLabel(action) });
+      if (problem !== null) return problem;
+      const after = latest.current.doc.getSnapshot().text;
+      if (after !== current.text) {
+        fieldEdits.current.set(current.text, { edit: result.edit, after });
+        if (fieldEdits.current.size > 20) fieldEdits.current.delete(fieldEdits.current.keys().next().value!);
+      }
+      setMessage(null);
+      setVisualError(null);
+      syncFromDocument(true);
+      return null;
+    });
+  };
+
   const actOnVisualEvent = (action: VisualEventAction): void => {
     if (action.type === "open") {
       const region = projectVisualProgram(snapshot.text).regions.find((part) => part.from === action.from && part.type === "opaque");
@@ -1008,12 +1066,13 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
       await tracker.idle();
       const currentDoc = latest.current.doc;
       const current = currentDoc.getSnapshot();
-      if (currentDoc !== doc || current.text !== snapshot.text || current.readOnly !== null) {
+      const moved = currentDoc !== doc || current.readOnly !== null ? null : actionAfterFieldEdits(action, snapshot.text, current.text);
+      if (moved === null) {
         setVisualError("The program changed before this edit. Try again from the updated source.");
         return;
       }
       const projection = projectVisualProgram(current.text, current.compiled);
-      const result = applyVisualEventAction(projection, action);
+      const result = applyVisualEventAction(projection, moved);
       if (!result.ok) {
         setVisualError(result.reason);
         return;
@@ -1040,7 +1099,14 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
   };
 
   const conflict = snapshot.conflict;
-  const stateText = saveState.line({ saving: snapshot.saving, dirty: snapshot.dirty || typing });
+  const visualEventsVisible = showVisualEvents && !focusMode && !snapshot.compiled;
+  // Hiding the pane must not drop text it still holds: a save goes on naming it, and showing the pane brings it back.
+  visualEventsMounted.current = visualEventsVisible || (visualEventsMounted.current && !snapshot.compiled && pendingEdits.holdsDraft());
+  useNotSavedLine(pendingEdits, setMessage);
+  // A card's box holds its own text, so this view hears of it here and draws its unsaved line again.
+  const [, setCardHolds] = useState(false);
+  useEffect(() => onFieldDrafts(pendingEdits, () => setCardHolds(pendingEdits.holdsDraft())), [pendingEdits]);
+  const stateText = saveState.line({ saving: snapshot.saving, dirty: snapshot.dirty, held: typing || pendingEdits.holdsDraft() });
   const referenceOnScreen = showReference && !focusMode;
   const commandContext: ProgramCommandContext = {
     canSave: !readOnly,
@@ -1197,9 +1263,10 @@ export function ProgramView({ doc, capabilities, onEdited, pendingEdits, createS
           </nav>
         )}
         <div class="tkr-program-text" ref={host} />
-        {focusMode || !showVisualEvents || snapshot.compiled ? null : (
-          <div id={visualEventsId} class="tkr-program-visual-events">
-            <VisualEventPane source={snapshot.text} readOnly={readOnly} error={visualError} onAction={actOnVisualEvent} {...(pickAsset === undefined ? {} : { pickAsset })} />
+        {!visualEventsMounted.current ? null : (
+          <div id={visualEventsId} class="tkr-program-visual-events" hidden={!visualEventsVisible}>
+            <VisualEventPane source={snapshot.text} readOnly={readOnly} error={visualError} onAction={actOnVisualEvent}
+              pendingEdits={pendingEdits} readSource={() => latest.current.doc.getSnapshot().text} editField={editVisualField} {...(pickAsset === undefined ? {} : { pickAsset })} />
           </div>
         )}
         {focusMode || !showReference || inspector !== undefined ? null : referencePanel}
