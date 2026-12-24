@@ -1,3 +1,4 @@
+import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
@@ -326,8 +327,9 @@ test("navigator disclosures and editable Game settings", async ({ page }, testIn
   await expect(title).toBeVisible();
   await title.fill("Navigator Proof");
   await title.press("Tab");
+  await expectUnsaved(page);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await expectSaved(page);
 
   await page.getByRole("button", { name: "Close Main/example.gam", exact: true }).click();
   await settings.click();
