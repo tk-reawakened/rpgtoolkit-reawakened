@@ -275,6 +275,9 @@ test("stable builds predating beta recovery remain selectable; a beta must suppl
   assert.equal((await (await fetch(`${older}/release.json`)).json()).version, "1.2.4");
   assert.equal((await fetch(`${retired}/builds/1.2.3-beta.1${editor}`)).status, 410);
   assert.equal(await (await fetch(`${retired}/recover.js`)).text(), "document.querySelector('#beta-recovery').textContent = 'Download project ZIP';");
+  const { withdraw } = await import("./staging.mjs");
+  withdraw(archive, "v1.2.3-beta.1", "unsafe beta exporter");
+  assert.equal((await fetch(`${retired}/recover.js`)).status, 410);
   assert.throws(() => publish(root, archive, "v1.4.0-beta.1"), /missing .*beta-recovery\.js/);
 });
 
@@ -409,6 +412,21 @@ test("withdraw records a private immutable receipt and blocks exact launch URLs 
   }
 });
 
+test("a damaged withdrawn release retains its refusal and Help without preventing a healthy restart", async (t) => {
+  const { withdraw } = await import("./staging.mjs");
+  const { root, archive } = fixture(t);
+  const digest = publish(root, archive, tag);
+  publish(root, archive, "v1.2.4");
+  writeFileSync(join(archive, digest, "assets", player), "damaged");
+  await assert.rejects(stage(archive, tag, "v1.2.4"), /Changed asset/);
+  withdraw(archive, tag, "damage confirmed");
+  const origin = await listen(t, (await stage(archive, tag, "v1.2.4")).server);
+  assert.equal((await fetch(origin + "/1.2/")).url, origin + build("1.2.4") + editor);
+  assert.equal((await fetch(origin + build("1.2.3") + editor)).status, 410);
+  assert.equal((await fetch(origin + build("1.2.3") + "/" + player)).status, 410);
+  assert.equal((await fetch(origin + `/help/${tag}/`)).status, 200);
+});
+
 test("withdraw keeps minor pins on their own lines and a new compatible patch restores service", async (t) => {
   const { withdraw } = await import("./staging.mjs");
   const { root, archive, setAsset } = fixture(t);
@@ -441,9 +459,12 @@ test("withdraw keeps minor pins on their own lines and a new compatible patch re
         const body = await page.text();
         assert.match(body, /withdrawn|unavailable/i, path);
         if (safeVersion) {
-          const link = /\bhref=["'](\/[^"']*)["']/.exec(body)?.[1];
+          const link = /\bhref=["']([^"']+)["']/.exec(body)?.[1];
           assert.ok(link, "unavailable pin should link to a safe stable build");
-          const safePage = await fetch(origin + link);
+          assert.equal(link, "/", "the safe editor stays on the same storage origin, including localhost");
+          const destination = new URL(link, origin);
+          assert.equal(destination.origin, origin);
+          const safePage = await fetch(destination);
           assert.equal(safePage.status, 200);
           assert.equal(new URL(safePage.url).pathname, build(safeVersion) + editor);
           await safePage.body.cancel();
@@ -515,6 +536,10 @@ test("withdraw is independent by channel and a stable fallback does not revive a
   }
 
   withdraw(archive, tag, "remaining stable incident");
+  assert.equal(await (await fetch(betaOrigin + "/recover.js")).text(), `original ${recovery}`);
+  assert.match(await (await fetch(betaOrigin + first + editor)).text(), /Download|download/);
+  withdraw(archive, firstBeta, "no safe exporter left");
+  assert.doesNotMatch(await (await fetch(betaOrigin + first + editor)).text(), /recover\.js/);
   const unavailableRecovery = await fetch(betaOrigin + "/recover.js");
   assert.equal(unavailableRecovery.status, 410);
   assert.doesNotMatch(await unavailableRecovery.text(), /target stable recovery script|original tools\/browser\/beta-recovery\.js/);

@@ -194,6 +194,7 @@ function retiredEditor(response, version, stableOrigin) {
   <h1>Beta ${version} retired</h1>
   <p>The target stable release has shipped. This beta no longer starts.</p>
   <p>If you still have the beta open, download your project ZIP before closing that tab.</p>
+  <p>This page does not change other open tabs, local projects or archived builds. Keep the beta documentation and private artifacts.</p>
   <p>To recover a saved beta copy, download its Project ZIP below. Extract it into a new folder and open that folder in the
   ${stableOrigin ? `<a href="${stableOrigin}/" target="_blank" rel="noopener noreferrer">stable editor</a>` : "stable editor once it is available"}.
   If your browser uses browser storage instead of folders, choose Import project ZIP in stable. Do not overwrite your original.</p>
@@ -213,8 +214,8 @@ function unavailable(response, label, safeOrigin, recover) {
 <title>Editor unavailable</title></head><body><main>
 <h1>${label} is unavailable</h1>
 <p>This release was withdrawn for safety. Your local projects have not been deleted. Keep a backup before switching versions.</p>
-${safeOrigin ? `<p><a href="${safeOrigin}/">Open the safe stable editor</a></p>` : "<p>No safe stable release is available right now.</p>"}
-${recover && safeOrigin ? '<p>Download saved beta copies here before moving to stable.</p><section id="beta-recovery"></section><script defer src="/recover.js"></script>' : ""}
+${safeOrigin ? `<p><a href="${safeOrigin}">Open the safe stable editor</a></p>` : "<p>No safe stable release is available right now.</p>"}
+${recover ? '<p>Download saved beta copies here before moving to stable.</p><section id="beta-recovery"></section><script defer src="/recover.js"></script>' : ""}
 </main></body></html>`);
 }
 
@@ -227,7 +228,8 @@ function prepareStage(archive, tag, moreTags, withBeta) {
 
   // Expiry follows the highest admitted stable, not the current fallback. Never resurrect an expired beta.
   const retired = (build) => !newer(build, latestStable, 3);
-  const withdrawn = (build) => lstatSync(withdrawalPath(archive, build.record.tag), { throwIfNoEntry: false }) !== undefined;
+  const hasReceipt = (tag) => lstatSync(withdrawalPath(archive, tag), { throwIfNoEntry: false }) !== undefined;
+  const withdrawn = (build) => build.blockedAtStartup || hasReceipt(build.record.tag);
   function safe(preferred, builds, minor) {
     if (!preferred || !withdrawn(preferred)) return preferred;
     let selected;
@@ -238,6 +240,11 @@ function prepareStage(archive, tag, moreTags, withBeta) {
     return selected;
   }
   const activeStable = () => safe(latestStable, stableBuilds);
+  const recoverySource = () => {
+    const stable = activeStable();
+    // An expired beta may supply its standalone exporter even without a safe stable. Withdrawn assets never may.
+    return stable && Object.hasOwn(stable.assets, RECOVERY_SCRIPT) ? stable : safe(latestBeta, betaBuilds);
+  };
   const activeBeta = () => {
     const build = safe(latestBeta, betaBuilds);
     return build && !retired(build) ? build : undefined;
@@ -254,25 +261,29 @@ function prepareStage(archive, tag, moreTags, withBeta) {
     const digest = sha256(readFileSync(join(archive, tag)));
     const { tag: archivedTag, root, assets, channel } = releaseByDigest(archive, digest);
     if (archivedTag !== tag || channel !== (beta ? "beta" : "staging")) throw new Error("Staging tag or channel mismatch");
-    if (beta) requireRecovery(assets);
-    verifyAssets(root, assets);
-    if (!Object.hasOwn(assets, LAYOUT_MARKER) || readFileSync(join(root, LAYOUT_MARKER), "utf8") !== LAYOUT_CAPABILITY) {
+    // Retain verified metadata for refusal pages, Help and beta expiry even when damage prompted withdrawal.
+    const blockedAtStartup = hasReceipt(tag);
+    if (!blockedAtStartup) {
+      if (beta) requireRecovery(assets);
+      verifyAssets(root, assets);
+    }
+    if (assets[LAYOUT_MARKER] !== sha256(LAYOUT_CAPABILITY)) {
       throw new Error("Release does not support version-prefixed staging layout with online launch checks");
     }
 
     const minor = beta ? undefined : `/${major}.${minorVersion}/`;
     const prefix = `/builds/${version}`;
     const record = {
-      tag, version, channel, minor, digest, available: true,
+      tag, version, channel, minor, digest, available: !blockedAtStartup,
       editor: prefix + EDITOR_PATH,
       player: { entry: prefix + PLAYER, script: `${prefix}/${SCRIPT}`, sha256: assets[SCRIPT] },
       docs: { snapshot: `fixture-${tag}`, href: `/help/${tag}/` },
     };
     const parts = [BigInt(major), BigInt(minorVersion), BigInt(patch)];
     if (beta) parts.push(BigInt(sequence));
-    const build = { record, json: JSON.stringify(record), parts, prefix, root, assets };
+    const build = { record, json: JSON.stringify(record), parts, prefix, root, assets, blockedAtStartup };
 
-    // Commit the admission and selectors together only after the complete release has been verified.
+    // A blocked record participates in version ordering, but can never serve executable assets.
     builds.set(version, build);
     if (beta) {
       if (newer(build, latestBeta)) latestBeta = build;
@@ -306,7 +317,7 @@ function prepareStage(archive, tag, moreTags, withBeta) {
       const route = metadata ? path.slice(0, -"release.json".length) : path;
       const preferred = route === "/" ? latestStable : pins.get(route);
       const json = (body) => response.writeHead(200, { "content-type": "application/json" }).end(body);
-      const stableLink = () => activeStable() && loopbackOrigin(server);
+      const stableLink = () => activeStable() && (beta ? `${loopbackOrigin(server)}/` : "/");
       if (!beta && preferred) {
         const selected = route === "/" ? activeStable() : safe(preferred, stableBuilds, route);
         if (metadata) {
@@ -321,9 +332,9 @@ function prepareStage(archive, tag, moreTags, withBeta) {
         if (selected) return json(selected.json);
       }
       if (beta && path === "/recover.js") {
-        const stable = activeStable();
-        if (!stable) return response.writeHead(410).end();
-        return serveAsset(request, response, RECOVERY_SCRIPT, join(stable.root, RECOVERY_SCRIPT));
+        const source = recoverySource();
+        if (!source) return response.writeHead(410).end();
+        return serveAsset(request, response, RECOVERY_SCRIPT, join(source.root, RECOVERY_SCRIPT));
       }
 
       const help = /^\/help\/v([^/]+)\/$/.exec(path);
@@ -342,13 +353,13 @@ function prepareStage(archive, tag, moreTags, withBeta) {
       if (!Object.hasOwn(build.assets, relative)) return response.writeHead(404).end();
       if (disabled) {
         if (path === build.record.editor || path === build.record.player.entry) {
-          return unavailable(response, `Editor ${build.record.version}`, stableLink(), beta);
+          return unavailable(response, `Editor ${build.record.version}`, stableLink(), beta && recoverySource());
         }
         return response.writeHead(410).end();
       }
       if (path === build.record.editor) {
         if (rawPath !== path) return response.writeHead(404).end();
-        if (beta && retired(build)) return retiredEditor(response, build.record.version, stableLink());
+        if (beta && retired(build)) return retiredEditor(response, build.record.version, activeStable() && loopbackOrigin(server));
       }
       if (relative === "LICENSE" || relative === "THIRD_PARTY_NOTICES") {
         return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(readFileSync(join(build.root, relative)));

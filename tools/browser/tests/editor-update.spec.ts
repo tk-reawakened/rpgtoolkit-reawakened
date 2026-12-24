@@ -178,7 +178,7 @@ test("an installed release honors online withdrawal without losing browser proje
       expect((await returning.goto(pin))?.status()).toBe(410);
       await expect(returning).toHaveURL(pin);
       const safe = returning.getByRole("link", { name: "Open the safe stable editor" });
-      await expect(safe).toHaveAttribute("href", `${origin}/`);
+      await expect(safe).toHaveAttribute("href", "/");
       await safe.click();
       await expect(returning).toHaveURL(`${origin}/builds/1.2.3${editorUrl}`);
       const badge = returning.locator("#build-badge");
