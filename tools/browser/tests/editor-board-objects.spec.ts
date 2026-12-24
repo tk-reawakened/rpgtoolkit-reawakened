@@ -245,7 +245,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   const originalOtherBytes = await read(page, SECOND_BOARD);
   await otherX.fill("219");
   await page.keyboard.press("Tab");
-  await expectUnsaved(page);
+  await expect(page.getByRole("tab", { name: `${SECOND_BOARD}, unsaved changes`, exact: true }), "the split document's own tab says so").toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => {
     const parsed = readBoard(new BinaryReader(await read(page, SECOND_BOARD)));
@@ -300,6 +300,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await openFile(page, OBJECTS_BOARD);
 
   await runBoardObjectsProof({
+    expectDocument: (state) => state === "Unsaved changes" ? expectUnsaved(page) : expectSaved(page),
     inspector,
     page,
     read: (path) => read(page, path),
@@ -448,6 +449,7 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
     return board();
   };
   await runBoardOutlineProof({
+    expectDocument: (state) => state === "Unsaved changes" ? expectUnsaved(page) : expectSaved(page),
     page,
     read: (path) => read(page, path),
     openBoard: open,
@@ -523,6 +525,7 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
   await expect(walls(duplicate)).toHaveAttribute("aria-pressed", "true");
   await expect(walls(primary)).toHaveAttribute("aria-pressed", "false");
   await runSplitBoardOutlineProof({
+    expectDocument: (state) => state === "Unsaved changes" ? expectUnsaved(page) : expectSaved(page),
     first: primary,
     second: duplicate,
     read: (path) => read(page, path),

@@ -1,3 +1,4 @@
+import { expectDocument, type ExpectDocument } from "./document-state-proof.ts";
 import { readFileSync } from "node:fs";
 import { BinaryReader, readAnimation, readBoard, readItem, writeAnimation, writeBoard, writeItem } from "@tk-reawakened/core";
 import { boardToScreen, buildNewBoard, clampViewport } from "@tk-reawakened/editor-model";
@@ -61,6 +62,7 @@ export interface BoardObjectsProofHost {
   reopenBoard(path: string): Promise<Locator>;
   inspector(): Locator;
   save(editor: Locator): Promise<void>;
+  readonly expectDocument?: ExpectDocument;
   undo(editor: Locator): Promise<void>;
   redo(editor: Locator): Promise<void>;
   read(path: string): Promise<Uint8Array>;
@@ -209,13 +211,13 @@ export async function runBoardObjectsProof(host: BoardObjectsProofHost, expect: 
     const [r, , b] = await patch(128, 169, 1, 1);
     return r! > 150 && b! > 75;
   }).toBe(true);
-  await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
+  await expectDocument(host, editor, "All changes saved", expect);
   const undo = editor.locator(".tkr-board-undo");
   if (await undo.count() > 0) await expect(undo).toBeDisabled();
   else {
     await host.undo(editor);
     await host.settle();
-    await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
+    await expectDocument(host, editor, "All changes saved", expect);
   }
   expect(await host.read(OBJECTS_BOARD)).toEqual(originalBytes);
 
