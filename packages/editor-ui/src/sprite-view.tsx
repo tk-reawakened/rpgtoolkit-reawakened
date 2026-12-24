@@ -562,12 +562,17 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
   if (pendingBaseCommands.current === 0) baseDraft.current = copiedBases(bases);
   const selected = bases[selectedBase] ?? { points: [] };
   const selectedPoints = selected.points.map((point, index) => dragPreview?.index === index ? dragPreview.point : point);
+  /** Keep why this text was refused, and draw again: the same words as the last refusal would redraw nothing. */
+  const refuseDraft = (key: string, value: string, message: string): void => {
+    appearanceDraftFailures.current.set(key, { value, message });
+    setDrafts((current) => ({ ...current }));
+  };
   const submit = async (command: SpriteCommand, draftKey?: string, draftValue?: string, refused?: (message: string) => void): Promise<boolean> => {
     const finishSubmission = submitted.current.begin();
     try {
       const result = await doc.apply(command);
       if (!result.ok) {
-        if (draftKey !== undefined && draftValue !== undefined) appearanceDraftFailures.current.set(draftKey, { value: draftValue, message: result.rejection.message });
+        if (draftKey !== undefined && draftValue !== undefined) refuseDraft(draftKey, draftValue, result.rejection.message);
         if (refused === undefined) setFeedback(result.rejection.message);
         else refused(result.rejection.message);
         return false;
@@ -578,7 +583,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : "The graphics edit could not be applied.";
-      if (draftKey !== undefined && draftValue !== undefined) appearanceDraftFailures.current.set(draftKey, { value: draftValue, message });
+      if (draftKey !== undefined && draftValue !== undefined) refuseDraft(draftKey, draftValue, message);
       if (refused === undefined) setFeedback(message);
       else refused(message);
       return false;
@@ -886,8 +891,7 @@ export function SpriteView({ doc, fs, capabilities, onEdited, pendingEdits, pick
     const stance = snapshot.customStances[entry.index];
     const name = draft.trim();
     if (stance !== undefined && name === "") {
-      appearanceDraftFailures.current.set(nameKeyFor(entry), { value: draft, message: "Enter a stance name." });
-      setDrafts((drafted) => ({ ...drafted }));
+      refuseDraft(nameKeyFor(entry), draft, "Enter a stance name.");
       return;
     }
     if (stance === undefined || name === stance.handle) return;

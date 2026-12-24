@@ -1366,6 +1366,8 @@ test("a refused animation file and a blank stance name give their reason and Dis
     const stored = s.el.querySelector<HTMLInputElement>(file)!.value;
     await leave(file, "\u2603 bad");
     equal(alerts().length, 1);
+    await leave(file, "\u2603 worse");
+    equal(alerts().length, 1, "refused again in the same words");
     await act(() => discard()!.click());
     equal(s.el.querySelector<HTMLInputElement>(file)!.value, stored);
     equal(discard(), null);
