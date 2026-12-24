@@ -441,7 +441,7 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
       same(await editor.close("save"), false, "a close whose save fails keeps the tab");
       same(editor.title(), "Do not lose me", "the work is still there");
       host.refuseWrites(false);
-      same(await editor.close("discard"), true, "Don't save closes it");
+      same(await editor.close("discard"), true, "Don't Save closes it");
       same(host.modelsOpen(), 0, "and drops the model");
       sameBytes(await host.disk(GAME), fixture, "discarding wrote nothing");
       const reopened = await host.open(GAME);

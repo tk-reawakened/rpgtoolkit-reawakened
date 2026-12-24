@@ -36,12 +36,12 @@ test("native clip editing preserves comments and changes only the selected prope
   const editor = await openClip();
   await editor.getByLabel("Delay (seconds)").fill("0.1");
   await expect(editor.getByRole("status")).toContainText("not saved until you apply them");
-  await expect(page.getByRole("button", { name: "Save active editor", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
   await editor.getByRole("button", { name: "Discard unapplied changes" }).click();
   await expect(editor.getByLabel("Delay (seconds)")).toHaveValue("0.08");
   await editor.getByLabel("Delay (seconds)").fill("0.25");
   await editor.getByRole("button", { name: "Apply delay", exact: true }).click();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   const readSaved = () => evaluateStoredRead(page, async () => {
     const root = (window as ProofWindow).__clipFolder!;
     const file = await (await (await root.getDirectoryHandle("Misc")).getFileHandle("sword-swing.tkranm")).getFile();
@@ -60,7 +60,7 @@ test("native clip editing preserves comments and changes only the selected prope
     await writer.write(text);
     await writer.close();
   }, original.replace("delay: 0.08", "delay: 0.45"));
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(reopened.getByRole("alert")).toBeVisible();
   await reopened.getByRole("button", { name: "Use the version on disk" }).click();
   await expect(reopened.getByLabel("Delay (seconds)")).toHaveValue("0.45");

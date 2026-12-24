@@ -270,7 +270,7 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
     {
       id: "file.saveAll",
       category: "File",
-      label: "Save All Open Documents",
+      label: "Save All",
       run: () => {
         if (onSaveAll !== undefined) {
           onSaveAll();
@@ -282,7 +282,7 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
     ...(onSaveAs === undefined && workspace === undefined ? [] : [{
       id: "file.saveAs",
       category: "File" as const,
-      label: "Save Active Document As…",
+      label: "Save As…",
       run: () => {
         if (onSaveAs !== undefined) {
           onSaveAs();
@@ -295,7 +295,7 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
     {
       id: "file.revert",
       category: "File",
-      label: "Revert Active Document",
+      label: "Revert to Saved",
       run: () => {
         if (onRevert !== undefined) {
           onRevert();
@@ -308,7 +308,7 @@ export function createWorkbenchCommands(options: WorkbenchCommandSourceOptions):
     {
       id: "file.close",
       category: "File",
-      label: "Close Active Tab",
+      label: "Close Tab",
       run: () => {
         if (onCloseActive !== undefined) {
           onCloseActive();

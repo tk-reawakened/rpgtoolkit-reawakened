@@ -1328,7 +1328,6 @@ test("canceling an export ignores its late preview result", async () => {
         services: {
           ...s.host,
           imageExport: {
-            actionLabel: "Download PNG",
             completion: "started",
             saveFile: async () => { saves += 1; return { ok: true, value: true }; },
           },

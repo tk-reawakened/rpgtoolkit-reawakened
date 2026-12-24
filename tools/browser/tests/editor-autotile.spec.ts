@@ -250,7 +250,7 @@ test("original autotile sets: recognised by name, previewed, painted, reshaped, 
   await expect(ordinary).toContainText("Ordinary tileset");
 
   // The board stores ordinary tile references; nothing marks them as autotiles.
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
   const read = readBoard(new BinaryReader(await readFolderFile(page, "Boards/meadow.brd")));
   expect(read.ok).toBe(true);

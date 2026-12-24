@@ -123,7 +123,7 @@ test("Files imports an older board as one same-stem scene and the scene's first 
   const firstCell = editor.getByRole("button", { name: /^Cell 0, 0:/ });
   await firstCell.click();
   await expect(firstCell).toHaveAccessibleName(/empty override/);
-  const save = page.getByRole("button", { name: "Save active editor", exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   const authorize = page.getByRole("dialog").filter({ hasText: "Generated outputs conflict with existing project files." });
   await expect(authorize).toContainText("Boards/old.brd");

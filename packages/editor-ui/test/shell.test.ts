@@ -1690,10 +1690,10 @@ test("workbench toolbar keeps one Save control and retains Save All in File and 
     dispose: () => {},
   };
   const s = await setup(["folderWrite"], FILES, { launcher, main: "Main/example.gam" });
-  ok(button(s.el, "Save active editor"), "the shared Save action stays visible");
+  ok(button(s.el, "Save"), "the shared Save action stays visible");
   equal(s.el.querySelector(".tkr-workbench-save-all"), null, "Save All is not duplicated beside the shared Save action");
 
-  await menuItem(s.el, "Application menu", "Save All Open Documents");
+  await menuItem(s.el, "Application menu", "Save All");
 
   const runGroup = s.el.querySelector<HTMLElement>(".tkr-run-control");
   ok(runGroup, "the run group remains visible");
@@ -1705,11 +1705,11 @@ test("workbench toolbar keeps one Save control and retains Save All in File and 
   await click(button(s.el, "Command palette"));
   const search = s.el.querySelector<HTMLInputElement>(".tkr-command-palette-input")!;
   await act(() => {
-    search.value = "> Save All Open Documents";
+    search.value = "> Save All";
     search.dispatchEvent(new Event("input", { bubbles: true }));
   });
   await settle();
-  ok(s.el.querySelector('[role="option"]')?.textContent?.includes("Save All Open Documents"),
+  ok(s.el.querySelector('[role="option"]')?.textContent?.includes("Save All"),
     "Save All stays registered in the command palette");
 });
 

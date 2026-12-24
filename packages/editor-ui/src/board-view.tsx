@@ -1184,7 +1184,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
             {exportPending && exportBytes === null ? "Preparing PNG…" : "Prepare PNG"}
           </CommandButton>
           {exportBytes === null || exportFileName === null ? null : (
-            <CommandButton command="board.savePng">{imageExport?.actionLabel ?? "Save PNG"}</CommandButton>
+            <CommandButton command="board.savePng" />
           )}
           <CommandButton command="board.cancelExport">Cancel</CommandButton>
         </dialog>

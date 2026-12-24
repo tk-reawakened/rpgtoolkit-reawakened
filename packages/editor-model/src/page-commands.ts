@@ -33,7 +33,7 @@ export interface PageCommandContext {
 export const PAGE_COMMANDS = defineCommands<PageCommandContext>([
   {
     id: "file.saveAll",
-    label: "Save All Open Documents",
+    label: "Save All",
     description: "Saves every open document that has unsaved changes. Text a code editor is still holding is handed to its document first, so the last words are included; a document that cannot be saved keeps its changes and reports why.",
     category: "File",
     enabled: (page) => page.canSaveAll,
@@ -41,7 +41,7 @@ export const PAGE_COMMANDS = defineCommands<PageCommandContext>([
   },
   {
     id: "file.saveAs",
-    label: "Save Active Document As…",
+    label: "Save As…",
     description: "Saves the active document under another name or folder and opens the new copy. Asks where first; when the source cannot be closed after the copy is written, it stays open and the new path is reported.",
     category: "File",
     enabled: (page) => page.canSaveAs,
@@ -49,7 +49,7 @@ export const PAGE_COMMANDS = defineCommands<PageCommandContext>([
   },
   {
     id: "file.revert",
-    label: "Revert Active Document",
+    label: "Revert to Saved",
     description: "Discards the active document's unsaved changes and reads it again from disk. Asks you to confirm first; cancelling changes nothing.",
     category: "File",
     enabled: (page) => page.canRevert,
@@ -57,7 +57,7 @@ export const PAGE_COMMANDS = defineCommands<PageCommandContext>([
   },
   {
     id: "file.close",
-    label: "Close Active Tab",
+    label: "Close Tab",
     description: "Closes the active tab. Unsaved changes are put to you first; cancelling leaves the tab open.",
     category: "File",
     keys: "Ctrl+W",

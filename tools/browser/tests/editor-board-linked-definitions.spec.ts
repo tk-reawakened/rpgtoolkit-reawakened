@@ -111,7 +111,7 @@ test("a board placement opens its shared item and creates a linked program that 
   await item.getByRole("tab", { name: "Overview", exact: true }).click();
   await item.getByLabel("Item name", { exact: true }).fill("Linked definition item");
   await item.getByLabel("Item name", { exact: true }).blur();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Return to board", exact: true }).click();
   await expect(board()).toBeVisible();
   await expect(inspector().getByLabel("Stored slot", { exact: true })).toHaveValue("1");
@@ -142,7 +142,7 @@ test("a board placement opens its shared item and creates a linked program that 
   await expect(inspector().getByLabel("Program file", { exact: true })).toHaveValue("objects-link.prg");
   await board().locator(".tkr-board-redo").click();
   await expect(inspector().getByLabel("Program file", { exact: true })).toHaveValue("created-board-link.prg");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(board().locator(".tkr-board-state")).toHaveText("All changes saved");
   const saved = readBoard(new BinaryReader(await read(page, OBJECTS_BOARD)));
   if (!saved.ok) throw new Error(saved.error.message);

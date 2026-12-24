@@ -36,7 +36,7 @@ interface BatchCommandContext {
 
 const BATCH_COMMANDS = defineCommands<BatchCommandContext>([
   { id: "tilesetBatchDestination.review", label: "Review batch destination", description: "Review this project tileset before copying the imported tiles into it.", category: "Edit", enabled: (context) => context.canReview || "Enter a matching filename and valid start slot, then wait for other requests to finish", run: (context) => context.review() },
-  { id: "tilesetBatchDestination.save", label: "Save Imported Tiles to Tileset", description: "Copy every imported tile into the explicitly reviewed tileset slots.", category: "Edit", enabled: (context) => context.canSave || "Review this destination and its exact tile slots first", run: (context) => context.save() },
+  { id: "tilesetBatchDestination.save", label: "Copy Tiles to Tileset", description: "Copy every imported tile into the explicitly reviewed tileset slots.", category: "Edit", enabled: (context) => context.canSave || "Review this destination and its exact tile slots first", run: (context) => context.save() },
   { id: "tilesetBatchDestination.back", label: "Back to Tile Extraction", description: "Return to the tile extraction draft while keeping it open.", category: "Edit", enabled: (context) => !context.pending || "Wait for the tile request to finish", run: (context) => context.back() },
   { id: "tilesetBatchDestination.cancel", label: "Cancel Batch Destination", description: "Close the batch destination inspector without changing the destination tileset.", category: "Edit", enabled: (context) => !context.pending || "Wait for the tile copy to finish", run: (context) => context.cancel() },
 ]);
@@ -185,7 +185,7 @@ export function TilesetArtBatchDestinationInspector({ id, service, items, source
     {review === null ? null : <>
       <p role="status">Reviewed {review.review.path}. {review.review.tileCount} tile{review.review.tileCount === 1 ? "" : "s"}; revision {review.review.revision ?? "new file"}.</p>
       {identityCurrent && validSlot ? <p>{`Save ${count} tile${count === 1 ? "" : "s"} as slots ${start}–${start + count - 1} in ${review.review.path}; existing slots in that range are replaced.`}</p> : null}
-      <CommandButton command="tilesetBatchDestination.save" id={`${id}-save`}>Save Imported Tiles to Tileset</CommandButton>
+      <CommandButton command="tilesetBatchDestination.save" id={`${id}-save`}>Copy Tiles to Tileset</CommandButton>
     </>}
     <CommandButton command="tilesetBatchDestination.back" id={`${id}-back`}>Back to extraction</CommandButton>
     <CommandButton command="tilesetBatchDestination.cancel">Cancel</CommandButton>

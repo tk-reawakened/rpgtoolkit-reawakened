@@ -89,7 +89,7 @@ test("board properties, linked-program return and separately owned startup edits
       await page.getByRole("button", { name: `Close ${path}`, exact: true }).click();
       await expect(page.getByRole("tab", { name: path, exact: true })).toHaveCount(0);
     },
-    save: async () => { await page.getByRole("button", { name: "Save active editor", exact: true }).click(); },
+    save: async () => { await page.getByRole("button", { name: "Save", exact: true }).click(); },
     expectBoard: async (path) => {
       await expect(page.getByRole("tab", { name: path, exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(board()).toBeVisible();
@@ -123,7 +123,7 @@ test("board properties, linked-program return and separately owned startup edits
     },
     saveMain: async () => {
       await openFile(page, main);
-      await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await openFile(page, PROPERTIES_BOARD);
     },
     settle: () => page.waitForTimeout(80),

@@ -224,7 +224,7 @@ test("the bitmap font editor draws a glyph with the pointer and the keyboard, pr
   await expect(state(page)).toHaveText("Unsaved changes");
 
   // Save, and the file holds exactly the edited glyph; every other glyph is the file's own.
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
   const saved = fontText((glyph, row) => (glyph === 65 ? (row === 0 ? 0x80 : row === 1 ? 0xe0 : 0) : original(glyph, row)));
   await expect.poll(() => readProjectFile(page, PATH)).toEqual(saved);

@@ -421,7 +421,7 @@ test("a clean source Save As blocks tab closing and project switching until its 
     await expect(page.getByRole("button", { name: "Check this tab" })).toBeVisible();
     await page.evaluate(() => { (window as UpdateTestWindow).__tkrBlockNextWrite = true; });
     await page.getByRole("button", { name: "Application menu" }).click();
-    await page.getByRole("menuitem", { name: /Save Active Document As/i }).click();
+    await page.getByRole("menuitem", { name: /Save As/i }).click();
     const saveDialog = page.getByRole("dialog", { name: `Save ${programPath} as` });
     await saveDialog.getByLabel(`Save ${programPath} as`).fill("Prg/copy.prg");
     await saveDialog.getByRole("button", { name: "Save", exact: true }).click();

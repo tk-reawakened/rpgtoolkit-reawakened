@@ -251,7 +251,7 @@ test("cancelling a draft writes nothing and leaves the document clean", async ()
     await click(buttonOf(root, "New walk-behind region"));
     await type(fieldOf(root, "Shape label") as HTMLInputElement, "Roof");
     await click(buttonOf(root, "Add point"));
-    await click(buttonOf(root, "Cancel draft"));
+    await click(buttonOf(root, "Cancel"));
     equal(root.querySelector("fieldset[aria-label='Shape being drawn']"), null);
     ok(status(root).includes("Nothing was written"));
     equal(text(), TILE);

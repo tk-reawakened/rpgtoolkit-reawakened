@@ -1079,7 +1079,7 @@ async function draftWorkspace() {
   return { host, workspace, doc: opened.document };
 }
 
-test("closing a document that only holds a field's text asks first, so Don't save is an answer and Save is refused with the reason (#3385)", HELD, async () => {
+test("closing a document that only holds a field's text asks first, so Don't Save is an answer and Save is refused with the reason (#3385)", HELD, async () => {
   const { host, workspace, doc } = await draftWorkspace();
   const { work } = draftView(true);
   workspace.pendingEdits(doc).register(work);
@@ -1092,7 +1092,7 @@ test("closing a document that only holds a field's text asks first, so Don't sav
   equal(host.questions.length, 1, "closing asked about the text");
   deepEqual(host.bytesOf(PATH), exampleMain(9), "nothing was written");
   host.answerQuestions("discard");
-  deepEqual(await lease.close(), { closed: true }, "Don't save closes without a save");
+  deepEqual(await lease.close(), { closed: true }, "Don't Save closes without a save");
   lease.dispose();
 });
 

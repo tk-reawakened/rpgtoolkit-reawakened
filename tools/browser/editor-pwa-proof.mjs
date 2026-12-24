@@ -118,7 +118,7 @@ try {
   await openProject();
   await gameTitle.fill(title);
   await gameTitle.press("Tab");
-  await app.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await app.getByRole("button", { name: "Save", exact: true }).click();
   await app.getByRole("status").filter({ hasText: "All changes saved" }).waitFor();
   const stored = await browserPage.evaluate(async () => {
     const storage = await navigator.storage.getDirectory();

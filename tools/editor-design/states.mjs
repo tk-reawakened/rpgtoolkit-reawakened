@@ -90,7 +90,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
     };
   });
   try {
-    await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.waitForFunction(() => Reflect.get(window, "__designSavingEntered") === true, undefined, { timeout: 5_000, polling: 100 });
     await expect(editor.locator(".tkr-settings-state")).toHaveText("Saving…");
     expect(sha256(await backingBytes(page))).toBe(originalHash);
@@ -107,7 +107,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
   await editTitle(page, "Discard this readback-control draft");
   await page.getByRole("button", { name: "Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Revert Active Document/i }).click();
+  await page.getByRole("menuitem", { name: /Revert to Saved/i }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
   await expect(title).toHaveValue("Design validation saved title");
   expect(sha256(await backingBytes(page))).toBe(savedHash);
@@ -132,7 +132,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
     };
   });
   try {
-    await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.waitForFunction(() => Reflect.get(window, "__designNativeWriteError")?.name === "NoModificationAllowedError", undefined, { timeout: 5_000, polling: 100 });
     const failure = editor.locator(".tkr-settings-error");
     await expect(failure).toBeVisible();
@@ -144,14 +144,14 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
   } finally {
     await page.evaluate(() => Reflect.get(window, "__designReleaseWriteLock")());
   }
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(editor.locator(".tkr-settings-state")).toHaveText("All changes saved");
   expect(sha256(await backingBytes(page))).not.toBe(savedHash);
   const recoveredHash = sha256(await backingBytes(page));
   await editTitle(page, "Discard post-failure readback control");
   await page.getByRole("button", { name: "Application menu", exact: true }).click();
   await page.getByRole("menuitem", { name: "File", exact: true }).click();
-  await page.getByRole("menuitem", { name: /Revert Active Document/i }).click();
+  await page.getByRole("menuitem", { name: /Revert to Saved/i }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
   await expect(title).toHaveValue("Retained failed-write draft");
   expect(sha256(await backingBytes(page))).toBe(recoveredHash);
@@ -167,7 +167,7 @@ export async function captureDocumentStates(page, output, externalMainBytes, obs
   }, Array.from(externalMainBytes));
   const outsideHash = sha256(externalMainBytes);
   expect(sha256(await backingBytes(page))).toBe(outsideHash);
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   const conflict = page.getByRole("group", { name: "Changed on disk", exact: true });
   await expect(conflict).toBeVisible();
   await conflict.scrollIntoViewIfNeeded();

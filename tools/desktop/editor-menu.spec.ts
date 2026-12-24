@@ -255,7 +255,7 @@ test("native application menu follows the command registry and saves through the
       };
     })).toMatchObject({
       categories: expect.arrayContaining(["File", "Edit", "Selection", "View", "Go", "Run", "Help"]),
-      file: expect.arrayContaining(["Open Project Folder…", "Save Active Document (Ctrl+S)", "Close Active Tab (Ctrl+W)"]),
+      file: expect.arrayContaining(["Open Project Folder…", "Save (Ctrl+S)", "Close Tab (Ctrl+W)"]),
       commandIds: expect.arrayContaining(["tkr:command:file.openProject", "tkr:command:file.save"]),
     });
     const commands = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.flatMap((item) => item.submenu?.items.map((child) => child.id) ?? []) ?? []);

@@ -123,7 +123,7 @@ test("review and save bind the chosen consecutive slots", async () => {
   const status = root.textContent ?? "";
   ok(status.includes("Tiles/a.tst") && status.includes("5 tiles") && status.includes("rev-9"));
   equal(root.querySelector<HTMLInputElement>("#t-slot")!.value, "4");
-  await click(button(root, "Save Imported Tiles"));
+  await click(button(root, "Copy Tiles to Tileset"));
   const second = requests[1]!;
   ok(second.action === "save-batch");
   if (second.action !== "save-batch") return;
@@ -161,7 +161,7 @@ test("a refused save preserves the chosen slot and returns to the extraction dra
   await type(root.querySelector<HTMLInputElement>("#t-file")!, "a.tst");
   await type(root.querySelector<HTMLInputElement>("#t-slot")!, "4");
   await click(button(root, "Review destination"));
-  await click(button(root, "Save Imported Tiles"));
+  await click(button(root, "Copy Tiles to Tileset"));
   equal(saved.length, 0);
   ok((root.textContent ?? "").includes("Tileset changed on disk."));
   equal(root.querySelector<HTMLInputElement>("#t-slot")!.value, "4");
@@ -175,7 +175,7 @@ test("no-change outcome is reported without a successful-save receipt", async ()
   await type(root.querySelector<HTMLInputElement>("#t-file")!, "a.tst");
   await type(root.querySelector<HTMLInputElement>("#t-slot")!, "1");
   await click(button(root, "Review destination"));
-  await click(button(root, "Save Imported Tiles"));
+  await click(button(root, "Copy Tiles to Tileset"));
   equal(saved.length, 0);
   ok((root.textContent ?? "").includes("No changes needed;"));
   ok(!(root.textContent ?? "").includes("Saved 3 tiles"));

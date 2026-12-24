@@ -214,7 +214,7 @@ const GEOMETRY_COMMANDS = defineCommands<GeometryCommandContext>([
     enabled: (context) => context.canAddPoint || "Start a shape first.", run: (context) => context.addPoint() },
   { id: "geometry.applyShape", label: "Apply shape", description: "Add or replace this shape in the asset as one undoable edit. Nothing is saved until Save.", category: "Edit",
     enabled: (context) => context.canApply || "Give the shape whole-number points with no problem first.", run: (context) => context.applyShape() },
-  { id: "geometry.cancelDraft", label: "Cancel draft", description: "Throw away the shape being drawn. Nothing is written.", category: "Edit",
+  { id: "geometry.cancelDraft", label: "Cancel", description: "Throw away the shape being drawn. Nothing is written.", category: "Edit",
     enabled: (context) => context.hasDraft || "There is no shape draft to cancel.", run: (context) => context.cancelDraft() },
   { id: "geometry.removeShape", label: "Remove shape", description: "Remove the selected shape from the asset as one undoable edit. Nothing is saved until Save.", category: "Edit",
     enabled: (context) => context.canRemoveShape || "Choose an existing shape first.", run: (context) => context.removeShape() },
@@ -579,7 +579,7 @@ export function NativeGeometryView({ doc, pendingEdits, capabilities, onEdited, 
       <CommandButton command="geometry.addPoint">Add point</CommandButton>
       {checked.problem !== null && <p data-tkr-geometry-problem="true">{checked.problem}</p>}
       <CommandButton command="geometry.applyShape">Apply shape</CommandButton>
-      <CommandButton command="geometry.cancelDraft">Cancel draft</CommandButton>
+      <CommandButton command="geometry.cancelDraft">Cancel</CommandButton>
       {draft.index !== null && <CommandButton command="geometry.removeShape">Remove shape</CommandButton>}
     </fieldset>}
   </CommandScope>;

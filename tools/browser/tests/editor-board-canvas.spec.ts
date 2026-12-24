@@ -259,7 +259,7 @@ for (const system of SYSTEMS) {
     await expect.poll(pixel).toBe(withTile);
 
     // Save, and read the saved board back from the project folder.
-    await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(state(page)).toHaveText("All changes saved");
     const saved = await readFolderFile(page, folder, "Boards/meadow.brd");
     const read = readBoard(new BinaryReader(saved));
@@ -377,7 +377,7 @@ test("focused editor palette, shared Save and keyboard result visibility", async
   await tileField.fill("village.tst1");
   await tileField.press("Enter");
   await expect(state(page)).toHaveText("Unsaved changes");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
   // Switching editor kind removes all board actions and exposes the new editor's controls.
   await page.getByRole("tab", { name: /Game\/example.gam/ }).click();
@@ -434,7 +434,7 @@ test("production browser board export downloads the current view and full board 
   expect(Array.from(await readFolderFile(page, folder, "Boards/export-proof.brd"))).toEqual(Array.from(boardBytesBeforeEdit));
   await expect(tileButtons(page, "village.tst2")).toHaveCount(1);
   await modal.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
   const boardBytes = await readFolderFile(page, folder, "Boards/export-proof.brd");
   const parsed = readBoard(new BinaryReader(boardBytes));
@@ -470,9 +470,9 @@ test("production browser board export downloads the current view and full board 
   await page.getByRole("button", { name: /Export Board Image/ }).click();
   await expect(modal).toBeVisible();
   await modal.getByRole("button", { name: "Prepare PNG" }).click();
-  await expect(modal.getByRole("button", { name: "Download PNG" })).toBeEnabled();
+  await expect(modal.getByRole("button", { name: "Export PNG…" })).toBeEnabled();
   const viewDownloadPromise = page.waitForEvent("download");
-  await modal.getByRole("button", { name: "Download PNG" }).click();
+  await modal.getByRole("button", { name: "Export PNG…" }).click();
   const viewDownload = await viewDownloadPromise;
   expect(viewDownload.suggestedFilename()).toBe("export-proof.png");
   const viewPath = await viewDownload.path();
@@ -491,9 +491,9 @@ test("production browser board export downloads the current view and full board 
   const wholeDialog = page.getByRole("dialog", { name: "Export board image" });
   await wholeDialog.getByLabel("Whole board").check();
   await wholeDialog.getByRole("button", { name: "Prepare PNG" }).click();
-  await expect(wholeDialog.getByRole("button", { name: "Download PNG" })).toBeEnabled();
+  await expect(wholeDialog.getByRole("button", { name: "Export PNG…" })).toBeEnabled();
   const wholeDownloadPromise = page.waitForEvent("download");
-  await wholeDialog.getByRole("button", { name: "Download PNG" }).click();
+  await wholeDialog.getByRole("button", { name: "Export PNG…" }).click();
   const wholeDownload = await wholeDownloadPromise;
   const wholePath = await wholeDownload.path();
   if (wholePath === null) throw new Error("The browser did not provide the whole-board PNG file");

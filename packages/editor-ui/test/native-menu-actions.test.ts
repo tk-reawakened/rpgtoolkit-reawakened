@@ -38,7 +38,7 @@ test("a native menu invocation cannot retarget a command after focus changes", (
 test("a native menu click from a recent publication runs when its command was not rebound", () => {
   const registry = createCommandRegistry();
   const published = createPublishedNativeMenus(2);
-  const save: WorkbenchCommand = { id: "file.save", category: "File", label: "Save Active Document", run: () => {} };
+  const save: WorkbenchCommand = { id: "file.save", category: "File", label: "Save", run: () => {} };
   const other: WorkbenchCommand = { id: "settings.save", category: "File", label: "Game settings: Save", disabled: true, run: () => {} };
   registry.registerMany([save, other]);
   published.record(1, commandsOf(registry));

@@ -53,8 +53,8 @@ test("SCM operates on the selected Electron project folder and commits only stag
 
     await page.locator(".tkr-editor-area > .tkr-editor").getByLabel("Game title").fill("Saved after source control opened");
     await page.locator(".tkr-editor-area > .tkr-editor").getByRole("heading", { name: "Game settings" }).click();
-    await page.getByRole("button", { name: "Save active editor" }).click();
-    await expect(page.getByRole("button", { name: "Save active editor" })).toBeDisabled();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Stage Main/demo.gam", exact: true })).toBeVisible();
     const previewTitle = page.getByLabel("Unstaged next content").getByLabel("Game title");
     await expect(previewTitle).toHaveValue("Saved after source control opened");

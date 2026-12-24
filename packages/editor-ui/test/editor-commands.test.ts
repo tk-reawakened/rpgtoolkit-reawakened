@@ -1,7 +1,8 @@
 import { h, render } from "preact";
 import * as toolkit from "../dist/command-scope.js";
 import { after, afterEach, before, test } from "node:test";
-import { equal, ok } from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { createCommandRegistry } from "@tk-reawakened/editor-model";
 import { connectEditorCommands } from "../dist/editor-commands.js";
@@ -88,6 +89,53 @@ test("disabled actions and Save reflect current state and cannot bypass it", asy
   await settle(); equal(registry.execute('file.save'), false);
   const undo = registry.filter('Board: Undo')[0]!; equal(undo.disabled, true); equal(registry.execute(undo.id), false);
   save.removeAttribute("aria-disabled"); await settle(); equal(registry.execute('file.save'), true); equal(saves, 2);
+});
+
+test("each global action has one name, and Save means writing the document's file (#5014)", () => {
+  // Read from the sources, because most editors keep their command sets to themselves.
+  const names = new Map<string, Set<string>>();
+  for (const folder of ["../src/", "../../editor-model/src/"]) {
+    const base = new URL(folder, import.meta.url);
+    for (const file of readdirSync(base).filter((name) => /\.tsx?$/.test(name))) {
+      for (const [, id, label] of readFileSync(new URL(file, base), "utf8").matchAll(/id: "([\w.]+)",\s*(?:category: "\w+"(?: as const)?,\s*)?label: "([^"]*)"/g)) {
+        names.set(id!, (names.get(id!) ?? new Set()).add(label!));
+      }
+    }
+  }
+  const nameOf = (id: string): string[] => [...names.get(id) ?? []];
+  deepEqual(nameOf("file.save"), ["Save"]);
+  deepEqual(nameOf("file.saveAll"), ["Save All"]);
+  deepEqual(nameOf("file.saveAs"), ["Save As…"]);
+  deepEqual(nameOf("file.revert"), ["Revert to Saved"]);
+  deepEqual(nameOf("file.close"), ["Close Tab"]);
+  deepEqual(nameOf("board.savePng"), ["Export PNG…"]);
+  deepEqual(nameOf("tilesetSheet.saveBrush"), ["Make Brush from Selection"]);
+  deepEqual([...nameOf("tilesetDestination.open"), ...nameOf("tilesetDestination.save")], ["Copy Tile to Tileset", "Copy Tile to Tileset"]);
+  deepEqual(nameOf("tilesetBatchDestination.save"), ["Copy Tiles to Tileset"]);
+  const saves = [...names].flatMap(([id, labels]) => [...labels].filter((label) => /^save\b/i.test(label)).map((label) => ({ id, label })));
+  deepEqual(saves.filter(({ label }) => label !== "Save").map(({ id }) => id).sort(), ["file.saveAll", "file.saveAs", "runView.saveAndRun", "visualFixtures.saveAndRun"]);
+  ok(saves.length > 12, "the editors' own Save commands were read");
+});
+
+test("an editor's own Save command is listed once, as the global Save (#5014)", async () => {
+  const { scope, slot, registry } = setup();
+  const commands = createCommandRegistry();
+  let saves = 0;
+  commands.registerMany([
+    { id: "settings.save", category: "File", label: "Save", run: () => { saves += 1; } },
+    { id: "settings.other", category: "File", label: "Other", run: () => {} },
+  ]);
+  const root = document.createElement("div");
+  root.setAttribute("data-tkr-editor", "Game settings");
+  slot.append(root);
+  renderRoot = root;
+  render(h(toolkit.CommandScope, { commands }, h(toolkit.CommandButton, { command: "settings.save", "data-editor-save": "true" })), root);
+  dispose = connectEditorCommands(scope, registry);
+  await settle();
+  equal(registry.filter("Other").length, 1);
+  deepEqual(registry.filter("Save").map((entry) => [entry.id, entry.label]), [["file.save", "Save"]]);
+  equal(registry.execute("file.save"), true);
+  equal(saves, 1);
 });
 
 test("collapsed actions reveal themselves; fields focus; data choices stay out of the palette", () => {

@@ -226,7 +226,7 @@ test("the VS Code sprite bridge previews project GIFs and saves edits that survi
   for (let round = 0; round < 100 && !element.textContent?.includes("Animated GIF preview"); round += 1) await new Promise((resolve) => setTimeout(resolve, 1));
   ok(element.textContent?.includes("Animated GIF preview"), "the VS Code bridge returns project GIF bytes to the shared preview");
   equal(element.querySelectorAll('canvas[role="img"]').length, 1);
-  const save = [...element.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Save sprite");
+  const save = [...element.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Save");
   ok(save !== undefined);
   await act(() => { save.click(); });
   for (let round = 0; round < 100 && model.getSnapshot().dirty; round += 1) await new Promise((resolve) => setTimeout(resolve, 1));

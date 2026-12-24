@@ -71,7 +71,7 @@ export async function drawNativeShape(surface: Page | Frame, expect: Expect, kin
   const addShape = editor.getByRole("button", { name: kind === "solid" ? "New solid barrier" : "New walk-behind region", exact: true });
   await addShape.click();
   await editor.getByLabel("Shape label", { exact: true }).fill("Discard this draft");
-  await editor.getByRole("button", { name: "Cancel draft", exact: true }).click();
+  await editor.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(editor.getByLabel("Shape label", { exact: true })).toHaveCount(0);
   await addShape.click();
   await editor.getByLabel("Shape label", { exact: true }).fill(label);

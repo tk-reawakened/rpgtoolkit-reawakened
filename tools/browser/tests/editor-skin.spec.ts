@@ -104,7 +104,7 @@ test("the native skin editor chooses, previews, undoes, keeps a refused save's d
     },
     undo: () => menuCommand(page, "Undo"),
     redo: () => menuCommand(page, "Redo"),
-    save: async () => { await page.getByRole("button", { name: "Save active editor", exact: true }).click(); },
+    save: async () => { await page.getByRole("button", { name: "Save", exact: true }).click(); },
     expectRefusalShown: async () => { await expect(page.getByText(/Could not save .*Permission denied/).first()).toBeVisible(); },
     expectDirty: async (dirty) => {
       if (dirty) await expect(tab).toHaveAccessibleName(/unsaved changes/);

@@ -214,7 +214,6 @@ test("ISO export waits for submitted edits and uses the acknowledged document sn
   const services = {
     ...host,
     imageExport: {
-      actionLabel: "Save ISO",
       completion: "saved" as const,
       async saveFile(fileName: string, bytes: Uint8Array) {
         exportedName = fileName;
@@ -275,7 +274,6 @@ test("a pending ISO export stops if its tileset view unmounts before settlement"
   const services = {
     ...host,
     imageExport: {
-      actionLabel: "Save ISO",
       completion: "saved" as const,
       async saveFile() {
         saveCalls += 1;
@@ -327,7 +325,6 @@ test("ISO export reports the colliding tile and leaves the destination and sourc
   const services = {
     ...host,
     imageExport: {
-      actionLabel: "Save ISO",
       completion: "saved" as const,
       async saveFile() {
         writes += 1;
@@ -606,7 +603,7 @@ test("another-tileset image crops require explicit destination review before sav
         pickTileImage: async () => ({ ok: true, value: { name: "art.png", bytes: png } }), tileDestination });
     });
     const directDestination = el.querySelector<HTMLButtonElement>('[data-command="tilesetDestination.open"]');
-    ok(directDestination && directDestination.textContent?.includes("Save Tile to Tileset"));
+    ok(directDestination && directDestination.textContent?.includes("Copy Tile to Tileset"));
     await act(() => directDestination.click());
     ok(el.querySelector('[aria-label="Another tileset destination"]'));
     const destinationCancel = el.querySelector<HTMLButtonElement>('[data-command="tilesetDestination.cancel"]');

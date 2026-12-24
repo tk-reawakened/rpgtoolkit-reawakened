@@ -62,7 +62,7 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   await expect(title).toHaveValue("First");
 
   // Save All summarizes the footer; Output retains one line for each document.
-  await runMenuCommand(page, /Save All Open Documents/i, "File");
+  await runMenuCommand(page, /Save All/i, "File");
   await expect(page.locator("#host-status")).toHaveText("Saved 1 file.");
   await page.getByRole("button", { name: "Expand bottom panel" }).click();
   await page.locator(".tkr-panel-group-tab[data-command='view.show.output']").click();
@@ -71,22 +71,22 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
 
   // Revert returns to the file on disk; backing out of it first keeps the work.
   await commitTitle(page, title, "Not yet");
-  await runMenuCommand(page, /Revert Active Document/i, "File");
+  await runMenuCommand(page, /Revert to Saved/i, "File");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(title).toHaveValue("Not yet");
-  await runMenuCommand(page, /Revert Active Document/i, "File");
+  await runMenuCommand(page, /Revert to Saved/i, "File");
   await page.getByRole("dialog").getByRole("button", { name: "Revert", exact: true }).click();
   await expect(title).toHaveValue("First");
   await expect(page.getByRole("status").filter({ hasText: "All changes saved" })).toBeVisible();
   await expect(page.locator("#host-status")).toContainText("Reverted Main/one.gam to the version on disk.");
 
-  // A cancelled close keeps the view and its work; Don't save closes it.
+  // A cancelled close keeps the view and its work; Don't Save closes it.
   await commitTitle(page, title, "Close me");
-  await runMenuCommand(page, /Close Active Tab/i, "File");
+  await runMenuCommand(page, /Close Tab/i, "File");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(title).toHaveValue("Close me");
-  await runMenuCommand(page, /Close Active Tab/i, "File");
-  await page.getByRole("dialog").getByRole("button", { name: "Don't save" }).click();
+  await runMenuCommand(page, /Close Tab/i, "File");
+  await page.getByRole("dialog").getByRole("button", { name: "Don't Save" }).click();
   await expect(title).toHaveCount(0);
 
   // Another program changes the file; the editor finds it when saving and never writes over it.
@@ -116,7 +116,7 @@ test("the browser host undoes by editId, saves all, cancels a close, reverts, an
   }, { bytes: validMain, folderName: folder });
   expect(outside).toBe(true);
 
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   const conflict = page.getByRole("group", { name: "Changed on disk" });
   await expect(conflict).toBeVisible();
   await expect(conflict).toContainText("Mine");

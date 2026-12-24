@@ -192,7 +192,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await inspector().getByLabel("X pixel (bottom-centre)", { exact: true }).fill("208");
   await inspector().getByRole("button", { name: "Apply", exact: true }).click();
   await settle();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await settle();
   await expect(firstView.locator(".tkr-board-state")).toHaveText("All changes saved");
   const editedBytes = await read(page, OBJECTS_BOARD);
@@ -203,7 +203,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await focusView(secondView, "vectors");
   await secondView.locator(".tkr-board-undo").click();
   await settle();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await settle();
   await expect(secondView.locator(".tkr-board-state")).toHaveText("All changes saved");
   expect(await read(page, OBJECTS_BOARD)).toEqual(originalBytes);
@@ -249,7 +249,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await otherX.fill("219");
   await inspector().getByRole("button", { name: "Apply", exact: true }).click();
   await expect(secondView.locator(".tkr-board-state")).not.toHaveText("All changes saved");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(async () => {
     const parsed = readBoard(new BinaryReader(await read(page, SECOND_BOARD)));
     return parsed.ok ? parsed.value.sprites[1]?.x : null;
@@ -260,7 +260,7 @@ test("board objects render, edit, visit definitions and survive browser save and
   await focusView(secondView, "sprites");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(otherX).toHaveValue(originalOtherX);
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => read(page, SECOND_BOARD)).toEqual(originalOtherBytes);
 
   await page.locator('[data-command="browser.closeSplitView"]').click();
@@ -339,7 +339,7 @@ test("board objects render, edit, visit definitions and survive browser save and
       await openFile(page, path); await expect(board()).toBeVisible(); return board();
     },
     save: async (editor) => {
-      await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
       await page.waitForTimeout(80);
     },
@@ -465,7 +465,7 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
       return board();
     },
     save: async (editor) => {
-      await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(editor.locator(".tkr-board-state")).toHaveText("All changes saved");
     },
     undo: (editor) => editor.locator(".tkr-board-undo").click(),
@@ -534,7 +534,7 @@ test("the board scene outline, canvas and inspector share one keyboard-accessibl
       return page.locator(".tkr-board-inspector:visible");
     },
     save: async (view) => {
-      await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(view.locator(".tkr-board-state")).toHaveText("All changes saved");
     },
     expectProgram: async (path) => {

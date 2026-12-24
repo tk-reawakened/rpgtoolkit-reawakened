@@ -52,7 +52,7 @@ async function readSaved(page: Page, folder: string): Promise<Board> {
 
 const state = (page: Page) => page.locator(".tkr-board-state");
 const save = async (page: Page): Promise<void> => {
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
 };
 const tilesOf = (board: Board, layer: number): string[] => {

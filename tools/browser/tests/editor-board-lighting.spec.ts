@@ -121,7 +121,7 @@ test("production browser workbench: paint shading, move and bake a light, undo, 
   await page.mouse.down();
   await page.mouse.move(shadeTo.x, shadeTo.y, { steps: 6 });
   await page.mouse.up();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
   const shaded = await readBoardFile(page, folder);
   expect(shaded.ok).toBe(true);
@@ -147,7 +147,7 @@ test("production browser workbench: paint shading, move and bake a light, undo, 
   await expect(panel.getByLabel("Light 1 type")).toHaveCount(0);
   await page.getByRole("toolbar", { name: "Board view" }).getByRole("button", { name: "Undo", exact: true }).click();
   await expect(panel.getByLabel("Light 1 type")).toBeVisible();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
   const lit = await readBoardFile(page, folder);
   expect(lit.ok).toBe(true);
@@ -198,7 +198,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
     await centreX.blur();
     await expect(centreX).toHaveValue("96", { timeout: 1000 });
   }).toPass({ timeout: 15000 });
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
   const saved = await boardBytes(page, folder);
   const before = await readBoardFile(page, folder);
@@ -285,16 +285,16 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   await expect(state(page)).toHaveText("Unsaved changes");
   await holdBoardLock(page, folder);
   try {
-    await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.locator(".tkr-board-error[role=alert]")).toBeVisible();
     await expect(state(page)).toHaveText("Unsaved changes");
     await expect(panel.getByLabel("Light 1 type")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Save active editor", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
     expect(await boardBytes(page, folder)).toEqual(saved);
   } finally {
     await releaseBoardLock(page);
   }
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
   const baked = await readBoardFile(page, folder);
   expect(baked.ok).toBe(true);
@@ -306,7 +306,7 @@ test("production browser workbench: Convert reviews before baking, Cancel change
   // One undo brings back exactly the light that was reviewed.
   await undo.click();
   await expect(panel.getByLabel("Light 1 type")).toBeVisible();
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(state(page)).toHaveText("All changes saved");
   const restored = await readBoardFile(page, folder);
   expect(restored.ok && restored.value.lights).toEqual(before.ok && before.value.lights);

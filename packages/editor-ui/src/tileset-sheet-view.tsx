@@ -66,7 +66,7 @@ const SHEET_COMMANDS = defineCommands<SheetCommandContext>([
     enabled: selectedEdit, run: (context) => context.transform("flip-vertical") },
   { id: "tilesetSheet.grow", label: "Grow sheet", description: "Add paintable cells without changing tile numbers. Saves the tileset before the larger layout; project History can restore the layout.", category: "Edit",
     enabled: (context) => context.canGrow || "Choose writable bitmap", run: (context) => context.grow() },
-  { id: "tilesetSheet.saveBrush", label: "Save selection as brush", description: "Persist the selected sheet cells as a new legacy bitmap brush.", category: "File",
+  { id: "tilesetSheet.saveBrush", label: "Make Brush from Selection", description: "Persist the selected sheet cells as a new legacy bitmap brush.", category: "File",
     enabled: (context) => context.canSaveBrush, run: (context) => context.saveBrush() },
   { id: "tilesetSheet.useOnBoard", label: "Use on board", description: "Make this the board brush. A saved layout becomes a stamp of the whole sheet; with all tiles shown, the selected tile becomes the brush. Nothing is painted until you draw on a board.", category: "Edit",
     enabled: (context) => context.canUseOnBoard || "Select a tile, or choose a saved sheet layout", run: (context) => context.useOnBoard() },

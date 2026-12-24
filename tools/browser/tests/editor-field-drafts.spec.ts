@@ -13,7 +13,7 @@ test("typed text goes in when its field is left, and text the file cannot store 
   const title = page.getByLabel("Game title");
   await expect(title).toHaveValue("Drafts", { timeout: 30_000 });
   const unsaved = page.getByRole("tab", { name: /Drafts\.gam, unsaved changes$/ });
-  const save = page.getByRole("button", { name: "Save active editor", exact: true });
+  const save = page.getByRole("button", { name: "Save", exact: true });
 
   // Real keys, so the browser redraws the form between them.
   await title.click();

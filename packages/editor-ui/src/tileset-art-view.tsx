@@ -94,7 +94,7 @@ const TILESET_ART_VIEW_COMMANDS = defineCommands<TilesetArtViewCommandContext>([
     enabled: (context) => context.onSheet || "Open the sheet first", run: (context) => context.selectCells() },
   { id: "tilesetArt.useOnBoard", label: "Use on board", description: "Make this tile the board brush. Nothing is painted until you draw on a board.", category: "Edit",
     enabled: (context) => context.canUseOnBoard, run: (context) => context.useOnBoard() },
-  { id: "tilesetDestination.open", label: "Save Tile to Tileset", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
+  { id: "tilesetDestination.open", label: "Copy Tile to Tileset", description: "Open the destination review inspector to copy the accepted tile raster into another project tileset.", category: "Edit",
     enabled: (context) => context.destinationAvailable, run: (context) => context.openDestination() },
   { id: "tilesetArt.save", label: "Save", description: "Write this tile artwork as it is now. Nothing is written when there is nothing new to save.", category: "File",
     enabled: (context) => context.canSave, run: (context) => context.saveArtwork() },

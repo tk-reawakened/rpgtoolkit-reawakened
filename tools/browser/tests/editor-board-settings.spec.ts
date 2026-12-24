@@ -118,7 +118,7 @@ test("board settings preview and persist a background image and atmosphere on th
 
   await shelf.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.locator(".tkr-board-state")).toHaveText("Unsaved changes");
-  await page.getByRole("button", { name: "Save active editor", exact: true }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator(".tkr-board-state")).toHaveText("All changes saved");
 
   const stored = await readBoardFile(page, folder);

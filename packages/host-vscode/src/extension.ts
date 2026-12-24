@@ -148,7 +148,7 @@ export function registerGameSettings(context: vscode.ExtensionContext): () => nu
       if (!isIso && !isPng) return platformError("invalid-path", "Only .iso and .png exports can be saved.");
       const destination = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(folder.uri, fileName),
-        saveLabel: isIso ? "Save ISO" : "Save PNG",
+        saveLabel: isIso ? "Export ISO" : "Export PNG",
         filters: isIso ? { "ISO tilesets": ["iso"] } : { PNG: ["png"] },
       });
       if (destination === undefined) return platformOk(false);
