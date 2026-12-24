@@ -3907,7 +3907,7 @@ start: {x: 16, y: 31, floor: ground}
   expect(revisedRecipe.inputs[0]!.recolour).toEqual([{ from: [220, 30, 40], to: [40, 60, 220] }]);
   revisedRecipe.inputs[0]!.recolour = [{ from: [220, 30, 40], to: [255, 255, 255] }];
   await recipeField.fill(JSON.stringify(revisedRecipe));
-  await expect(sharedEditor.getByRole("status").filter({ hasText: "A crop, canvas or recipe change is not applied yet." })).toBeVisible();
+  await expect(sharedEditor.getByRole("status").filter({ hasText: "A crop, canvas or recipe change is not applied yet (Still)." })).toBeVisible();
   await sharedEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Preview recipe draft", exact: true }).click();
   await expect(sharedEditor.getByRole("status").filter({ hasText: "Recipe and override draft previewed." })).toBeVisible();
   await sharedEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Apply recipe draft", exact: true }).click();
@@ -3924,7 +3924,7 @@ start: {x: 16, y: 31, floor: ground}
   const revisedOverrides = JSON.parse(await overridesField.inputValue()) as { rect: number[]; recolour: { from: number[]; to: number[] }[] }[];
   revisedOverrides[0]!.recolour = [{ from: [255, 255, 255], to: [255, 255, 0] }];
   await overridesField.fill(JSON.stringify(revisedOverrides));
-  await expect(variantEditor.getByRole("status").filter({ hasText: "A crop, canvas or recipe change is not applied yet." })).toBeVisible();
+  await expect(variantEditor.getByRole("status").filter({ hasText: "A crop, canvas or recipe change is not applied yet (Still)." })).toBeVisible();
   await variantEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Preview recipe draft", exact: true }).click();
   await expect(variantEditor.getByRole("status").filter({ hasText: "Recipe and override draft previewed." })).toBeVisible();
   await variantEditor.getByRole("group", { name: "Still (still)" }).getByRole("button", { name: "Apply recipe draft", exact: true }).click();
