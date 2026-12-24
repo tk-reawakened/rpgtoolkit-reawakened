@@ -132,6 +132,7 @@ const statusEffectFieldCodec: DocumentCodec<StatusEffect, StatusEffectFieldComma
   read: (bytes, path) => readStatusEffect(new BinaryReader(bytes, path)),
   write: writeStatusEffect,
   readOnlyReason,
+  formatVersion: (model) => `${model.major}.${model.minor}`,
   isCommand: isStatusEffectCommand,
   apply,
   label,

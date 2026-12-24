@@ -190,6 +190,18 @@ export const mainCodec: DocumentCodec<MainFile, MainCommand, MainDocumentFields>
   read: (bytes, path) => readMainFile(new BinaryReader(bytes, path)),
   write: writeMainFile,
   readOnlyReason,
+  formatVersion: (model) => `${model.major}.${model.minor}`,
+  formatVersionInBytes: (bytes) => {
+    const magic = "RPGTLKIT MAIN";
+    if (bytes.length < magic.length + 5 || String.fromCharCode(...bytes.subarray(0, magic.length)) !== magic || bytes[magic.length] !== 0) return undefined;
+    const major = bytes[magic.length + 1]! | (bytes[magic.length + 2]! << 8);
+    const minor = bytes[magic.length + 3]! | (bytes[magic.length + 4]! << 8);
+    return `${major}.${minor}`;
+  },
+  formatRepresentationInBytes: (bytes) => {
+    const binary = new BinaryReader(bytes).isBinaryAt(MAIN_MAGIC.length);
+    return binary.ok ? binary.value ? "binary main file" : "Toolkit 2 text main file" : undefined;
+  },
   isCommand: isMainCommand,
   apply: (model, command) => (command.type === "set-game-title" ? { ...model, gameTitle: command.title } : applyMainSettings(model, command.changes)),
   label: labelOf,

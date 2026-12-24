@@ -7,7 +7,7 @@ import type { ReadSignal } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { createArtworkPixelAuthoring, createDocumentIdentity, createDocumentWorkspace, createEditTracker, createMainDocument, createPendingEdits, openMainDocument, type ArtworkPixelAuthoring, type ArtworkPixelFs, type ArtworkSourceDocument, type PendingEditWork, type RevertResult } from "../src/index.ts";
 import { resolveDocumentPath } from "../src/workspace.ts";
-import { exampleMain, titleOf, withTitle } from "./fixtures.ts";
+import { exampleMain, exampleTextMain, titleOf, withTitle } from "./fixtures.ts";
 
 /** The game title of a document the workspace opened, which the workspace types by lifecycle only. */
 function titleOfDocument(document: { getSnapshot(): unknown }): string {
@@ -103,6 +103,222 @@ test("a save reads the file first and writes nothing when another program change
   ok((await doc.save()).ok, "keeping the local version writes it");
   equal(titleOf(host.bytesOf(PATH)!), "Mine");
   equal(doc.getSnapshot().dirty, false);
+});
+
+test("a stale writer cannot choose keep-local over a newly incompatible main file", async () => {
+  const original = exampleMain(9);
+  const incompatible = original.slice();
+  incompatible[1820] = 0; // The reader accepts minor 9, but the writer does not reproduce it byte for byte.
+  const { host, doc } = await open(original);
+  ok(doc.apply({ type: "set-game-title", title: "Pending local edit" }).ok);
+  host.seed(PATH, incompatible);
+
+  equal(await doc.checkExternal(), "conflict");
+  const refusedSave = await doc.save();
+  ok(!refusedSave.ok);
+  equal(refusedSave.failure.kind, "conflict");
+  const choice = await doc.resolveConflict("keep-local");
+  ok(!choice.ok);
+  equal(choice.reason, "cannot-keep-local");
+  ok(choice.message.includes("minor 9"));
+  equal(doc.getSnapshot().gameTitle, "Pending local edit");
+  equal(doc.getSnapshot().dirty, true);
+  equal(doc.getSnapshot().canUndo, true);
+  deepEqual(host.bytesOf(PATH), incompatible);
+  const editId = doc.getSnapshot().edits.at(-1)!.editId;
+  deepEqual(doc.undo(), { ok: true, editId });
+  equal(doc.getSnapshot().gameTitle, "Example Game");
+  ok(doc.getSnapshot().conflict !== null, "undoing to the original title does not settle the incompatible conflict");
+  deepEqual(host.bytesOf(PATH), incompatible);
+  ok(doc.redo().ok);
+  equal(doc.getSnapshot().gameTitle, "Pending local edit");
+  equal(doc.getSnapshot().dirty, true);
+});
+
+test("a newer recognizable but unreadable main version cannot be treated as a truncated write recovery", async () => {
+  const original = exampleMain(9);
+  const newer = original.slice();
+  newer[0x10] = 10;
+  newer[0x11] = 0;
+  const host = createMemoryPlatformServices({ files: { [PATH]: original } });
+  let writes = 0;
+  const opened = await openMainDocument({
+    readProject: (projectId, path) => host.fs.readProject(projectId, path),
+    writeProject: async (_projectId, path, _bytes) => {
+      writes += 1;
+      host.seed(path, new Uint8Array(0));
+      return { ok: false, error: { code: "io-error", message: "write truncated the file" } };
+    },
+  }, identity);
+  ok(opened.ok);
+  const doc = opened.document;
+  ok(doc.apply({ type: "set-game-title", title: "Keep me" }).ok);
+  const failed = await doc.save();
+  ok(!failed.ok);
+  equal(failed.failure.kind, "write");
+  equal(writes, 1);
+  equal(doc.getSnapshot().dirty, true);
+  host.seed(PATH, newer);
+  equal(await doc.checkExternal(), "conflict");
+  const choice = await doc.resolveConflict("keep-local");
+  ok(!choice.ok);
+  equal(choice.reason, "cannot-keep-local");
+  ok(choice.message.includes("cannot read"));
+  equal(doc.getSnapshot().gameTitle, "Keep me");
+  equal(doc.getSnapshot().dirty, true);
+  deepEqual(host.bytesOf(PATH), newer);
+});
+
+test("a malformed external file cannot be overwritten by Keep Local", async () => {
+  const { host, doc } = await open(exampleMain(9));
+  ok(doc.apply({ type: "set-game-title", title: "Pending" }).ok);
+  const malformed = Uint8Array.of(0x01, 0x02, 0x03);
+  host.seed(PATH, malformed);
+
+  equal(await doc.checkExternal(), "conflict");
+  const choice = await doc.resolveConflict("keep-local");
+  ok(!choice.ok);
+  equal(choice.reason, "cannot-keep-local");
+  ok(choice.message.includes("cannot read"));
+  equal(doc.getSnapshot().gameTitle, "Pending");
+  equal(doc.getSnapshot().dirty, true);
+  deepEqual(host.bytesOf(PATH), malformed);
+});
+
+test("a stale Keep Local revision check first raises a compatible disk revision changed since the choice", async () => {
+  const original = exampleMain(8);
+  const upgraded = exampleMain(9);
+  const { host, doc } = await open(original);
+  ok(doc.restoreVersion(upgraded, "Restore minor 9").ok);
+
+  const accepted = withTitle(upgraded, "Accepted version");
+  host.seed(PATH, accepted);
+  equal(await doc.checkExternal(), "conflict");
+  ok((await doc.resolveConflict("keep-local")).ok);
+  ok(doc.undo().ok);
+  equal(doc.getSnapshot().minor, 8);
+
+  const latest = withTitle(original, "Compatible latest disk version");
+  host.seed(PATH, latest);
+  const refused = await doc.save();
+  ok(!refused.ok);
+  equal(refused.failure.kind, "conflict");
+  equal(doc.getSnapshot().conflict?.externalTitle, "Compatible latest disk version");
+  equal(doc.getSnapshot().minor, 8);
+  equal(doc.getSnapshot().dirty, true);
+  deepEqual(host.bytesOf(PATH), latest);
+});
+
+test("a supported different main revision cannot be replaced by stale Keep Local", async () => {
+  const original = exampleMain(9);
+  const { host, doc } = await open(original);
+  ok(doc.apply({ type: "set-game-title", title: "Mine" }).ok);
+  const external = exampleMain(8);
+  host.seed(PATH, external);
+  equal(await doc.checkExternal(), "conflict");
+  ok(doc.getSnapshot().conflict !== null);
+  const choice = await doc.resolveConflict("keep-local");
+  ok(!choice.ok);
+  equal(choice.reason, "cannot-keep-local");
+  ok(choice.message.includes("2.8"));
+  ok(doc.getSnapshot().dirty);
+  deepEqual(host.bytesOf(PATH), external);
+});
+
+test("Save As preserves D2.1 byte copies but refuses an incompatible existing target", async () => {
+  const readonlyBytes = exampleMain(9);
+  readonlyBytes[1820] = 0;
+  const { host, doc } = await open(readonlyBytes);
+  equal(doc.getSnapshot().readOnly?.code, "no-same-version-writer");
+
+  const incompatibleTarget = createDocumentIdentity("memory-project", "Other/old.gam");
+  host.seed(incompatibleTarget.path, readonlyBytes);
+  const refused = await doc.saveAs(host.fs, incompatibleTarget);
+  ok(!refused.ok);
+  equal(refused.failure.kind, "read-only");
+  deepEqual(host.bytesOf(incompatibleTarget.path), readonlyBytes);
+
+  const compatibleTarget = createDocumentIdentity("memory-project", "Other/compatible.gam");
+  host.seed(compatibleTarget.path, exampleMain(9));
+  const copied = await doc.saveAs(host.fs, compatibleTarget);
+  ok(copied.ok);
+  deepEqual(host.bytesOf(compatibleTarget.path), readonlyBytes, "a read-only source is copied byte-for-byte into a compatible target");
+
+  const absentTarget = createDocumentIdentity("memory-project", "Other/new.gam");
+  ok((await doc.saveAs(host.fs, absentTarget)).ok);
+  deepEqual(host.bytesOf(absentTarget.path), readonlyBytes, "an absent target receives the byte-exact read-only copy");
+});
+
+test("fresh incompatible opens remain read-only, including a readable but unreproducible main revision", async () => {
+  const incompatible = exampleMain(9);
+  incompatible[1820] = 0;
+  const host = createMemoryPlatformServices({ files: { [PATH]: incompatible } });
+  const opened = await openMainDocument(host.fs, identity);
+  ok(opened.ok);
+  equal(opened.document.getSnapshot().readOnly?.code, "no-same-version-writer");
+  const saved = await opened.document.save();
+  ok(!saved.ok);
+  equal(saved.failure.kind, "read-only");
+  deepEqual(host.bytesOf(PATH), incompatible);
+});
+
+test("Keep Local cannot save an older history revision over the accepted newer disk revision", async () => {
+  const original = exampleMain(8);
+  const { host, doc } = await open(original);
+  const upgraded = exampleMain(9);
+  ok(doc.restoreVersion(upgraded, "Restore minor 9").ok);
+
+  const external = withTitle(upgraded, "Edited by another tab");
+  host.seed(PATH, external);
+  equal(await doc.checkExternal(), "conflict");
+  ok((await doc.resolveConflict("keep-local")).ok);
+  deepEqual(host.bytesOf(PATH), external);
+
+  ok(doc.undo().ok, "undo the restore returns the outgoing model to minor 8");
+  equal(doc.getSnapshot().minor, 8);
+  equal(doc.getSnapshot().dirty, true);
+  const refused = await doc.save();
+  ok(!refused.ok);
+  equal(refused.failure.kind, "conflict");
+  ok(refused.failure.message.includes("uses format 2.9"));
+  equal(doc.getSnapshot().dirty, true);
+  deepEqual(host.bytesOf(PATH), external);
+});
+
+test("Save As cannot replace a binary main file with the same-version Toolkit 2 text representation", async () => {
+  const text = exampleTextMain();
+  const { host, doc } = await open(text);
+  equal(doc.getSnapshot().readOnly?.code, "no-same-version-writer");
+
+  const target = createDocumentIdentity("memory-project", "Other/binary.gam");
+  const binary = exampleMain(0);
+  host.seed(target.path, binary);
+  const refused = await doc.saveAs(host.fs, target);
+  ok(!refused.ok);
+  equal(refused.failure.kind, "read-only");
+  ok(refused.failure.message.includes("Toolkit 2 text main file"));
+  deepEqual(host.bytesOf(target.path), binary);
+
+  const absent = createDocumentIdentity("memory-project", "Other/text-copy.gam");
+  ok((await doc.saveAs(host.fs, absent)).ok);
+  deepEqual(host.bytesOf(absent.path), text, "an absent target receives the read-only text bytes without conversion");
+});
+
+test("a text mainForm header cannot overwrite binary 2.0 through Save As", async () => {
+  const original = exampleTextMain();
+  const lineEnd = original.indexOf(10);
+  const header = Uint8Array.from([...`RPGTLKIT mainForm\n`].map((char) => char.charCodeAt(0)));
+  const text = Uint8Array.from([...header, ...original.subarray(lineEnd + 1)]);
+  const { host, doc } = await open(text);
+  equal(doc.getSnapshot().readOnly?.code, "no-same-version-writer");
+
+  const target = createDocumentIdentity("memory-project", "Other/binary.gam");
+  const binary = exampleMain(0);
+  host.seed(target.path, binary);
+  const refused = await doc.saveAs(host.fs, target);
+  ok(!refused.ok);
+  equal(refused.failure.kind, "read-only");
+  deepEqual(host.bytesOf(target.path), binary);
 });
 
 test("loading the version on disk replaces the content and starts a new history; a missing file cannot be loaded", async () => {

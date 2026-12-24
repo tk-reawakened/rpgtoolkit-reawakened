@@ -1,4 +1,4 @@
-// One staging origin, one verified editor + player pair. See docs/web-editor-staging.md.
+// One staging origin, with a verified editor + player pair for every admitted build. See docs/web-editor-staging.md.
 import { hash } from "node:crypto";
 import { createServer } from "node:http";
 import {
@@ -6,12 +6,15 @@ import {
   renameSync, rmSync, writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { serveAsset } from "./serve.mjs";
 
 const EDITOR_PATH = "/tools/browser/editor-web/index.html";
 const PLAYER = "/packages/runner-web/app/index.html";
 const SCRIPT = "apps/browser/player.js";
+const LAYOUT_MARKER = "tools/browser/staging-layout.json";
+const LAYOUT_CAPABILITY = '{"assetPrefix":"build-version"}';
 const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const sha256 = (bytes) => hash("sha256", bytes);
 
@@ -123,21 +126,51 @@ export function restore(archive, digest, destination) {
   }
 }
 
-export async function stage(archive, tag) {
-  checkArchive(archive);
-  const digest = sha256(readFileSync(tagFile(archive, tag)));
-  const release = releaseByDigest(archive, digest);
-  if (release.tag !== tag) throw new Error("Staging tag mismatch");
-  const { root, assets, channel } = release;
-  verifyAssets(root, assets);
-  const version = tag.slice(1);
-  const minor = `/${version.slice(0, version.lastIndexOf("."))}/`;
-  const record = {
-    tag, version, channel, minor, digest, available: true,
-    editor: EDITOR_PATH,
-    player: { entry: PLAYER, script: `/${SCRIPT}`, sha256: assets[SCRIPT] },
-    docs: { snapshot: `fixture-${tag}`, href: `/help/${tag}/` },
-  };
+function newer(candidate, current) {
+  if (!current) return true;
+  for (let i = 0; i < candidate.parts.length; i++) {
+    if (candidate.parts[i] !== current.parts[i]) return candidate.parts[i] > current.parts[i];
+  }
+  return false;
+}
+
+export async function stage(archive, tag, ...moreTags) {
+  const builds = new Map();
+  const pins = new Map();
+  let latest;
+
+  function promote(tag) {
+    checkArchive(archive);
+    const label = tagFile(archive, tag);
+    const version = tag.slice(1);
+    if (builds.has(version)) throw new Error(`Tag already selected: ${tag}`);
+    const digest = sha256(readFileSync(label));
+    const { tag: archivedTag, root, assets, channel } = releaseByDigest(archive, digest);
+    if (archivedTag !== tag || channel !== "staging") throw new Error("Staging tag or channel mismatch");
+    verifyAssets(root, assets);
+    if (!Object.hasOwn(assets, LAYOUT_MARKER) || readFileSync(join(root, LAYOUT_MARKER), "utf8") !== LAYOUT_CAPABILITY) {
+      throw new Error("Release does not support version-prefixed staging layout");
+    }
+
+    const minor = `/${version.slice(0, version.lastIndexOf("."))}/`;
+    const prefix = `/builds/${version}`;
+    const record = {
+      tag, version, channel, minor, digest, available: true,
+      editor: prefix + EDITOR_PATH,
+      player: { entry: prefix + PLAYER, script: `${prefix}/${SCRIPT}`, sha256: assets[SCRIPT] },
+      docs: { snapshot: `fixture-${tag}`, href: `/help/${tag}/` },
+    };
+    const build = { record, json: JSON.stringify(record), parts: version.split(".").map(BigInt), prefix, root, assets };
+
+    // Commit the admission and selectors together only after the complete release has been verified.
+    builds.set(version, build);
+    if (newer(build, pins.get(minor))) pins.set(minor, build);
+    if (newer(build, latest)) latest = build;
+    return minor;
+  }
+
+  const minor = promote(tag);
+  for (const extra of moreTags) promote(extra);
   const server = createServer((request, response) => {
     response.setHeader("cache-control", "no-store");
     response.setHeader("x-content-type-options", "nosniff");
@@ -145,21 +178,37 @@ export async function stage(archive, tag) {
     if (!["GET", "HEAD"].includes(request.method)) return response.writeHead(405, { allow: "GET, HEAD" }).end();
     let path;
     try {
-      path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+      // Do not normalize dot segments: requests into one exact build must never resolve into another.
+      const query = request.url.indexOf("?");
+      path = decodeURIComponent(query === -1 ? request.url : request.url.slice(0, query));
     } catch {
       return response.writeHead(400).end();
     }
-    if (path === minor) return response.writeHead(302, { location: record.editor }).end();
-    if (path === "/release.json") return response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(record));
-    if (path === record.docs.href) return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(`Help fixture for ${version}`);
-    const relative = path.slice(1);
-    if (!Object.hasOwn(assets, relative)) return response.writeHead(404).end();
-    if (path === "/LICENSE" || path === "/THIRD_PARTY_NOTICES") {
-      return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(readFileSync(join(root, relative)));
+    if (path === "/release.json" || path.endsWith("/release.json")) {
+      const selected = path === "/release.json" ? latest : pins.get(path.slice(0, -"release.json".length));
+      if (selected) return response.writeHead(200, { "content-type": "application/json" }).end(selected.json);
     }
-    serveAsset(request, response, relative, join(root, relative));
+
+    const selected = path === "/" ? latest : pins.get(path);
+    if (selected) return response.writeHead(302, { location: selected.record.editor }).end();
+
+    const help = /^\/help\/v([^/]+)\/$/.exec(path);
+    if (help && builds.has(help[1])) {
+      return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(`Help fixture for ${help[1]}`);
+    }
+
+    const exact = /^\/builds\/([^/]+)\/(.+)$/s.exec(path);
+    const build = exact && builds.get(exact[1]);
+    if (!build) return response.writeHead(404).end();
+    const relative = exact[2];
+    if (relative === "release.json") return response.writeHead(200, { "content-type": "application/json" }).end(build.json);
+    if (!Object.hasOwn(build.assets, relative)) return response.writeHead(404).end();
+    if (relative === "LICENSE" || relative === "THIRD_PARTY_NOTICES") {
+      return response.writeHead(200, { "content-type": "text/plain; charset=utf-8" }).end(readFileSync(join(build.root, relative)));
+    }
+    serveAsset(request, response, relative, join(build.root, relative), null, build.prefix);
   });
-  return { server, minor };
+  return { server, minor, promote };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -167,7 +216,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (command === "publish") console.log(publish(resolve("dist/web-release"), archive, key));
   else if (command === "restore") restore(archive, key, out);
   else if (command === "serve") {
-    const { server, minor } = await stage(archive, key);
-    server.listen(0, "127.0.0.1", () => console.log(`http://127.0.0.1:${server.address().port}${minor}`));
+    const { server, minor, promote } = await stage(archive, key, ...process.argv.slice(5));
+    server.listen(0, "127.0.0.1", () => {
+      console.log(`http://127.0.0.1:${server.address().port}${minor}`);
+      createInterface({ input: process.stdin, crlfDelay: Infinity }).on("line", (line) => {
+        const tag = line.trim();
+        try {
+          promote(tag);
+          console.log(`Selected ${tag}`);
+        } catch (error) {
+          console.log(`Refused ${tag}: ${error.message}`);
+        }
+      });
+    });
   } else throw new Error("Expected publish, restore or serve; see docs/web-editor-staging.md");
 }

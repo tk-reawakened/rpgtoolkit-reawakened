@@ -62,6 +62,21 @@ test("board-owned settings, links, threads, constants, titles and player start s
   deepEqual(after.sprites, before.sprites);
 });
 
+test("a stale board writer refuses Keep Local when disk has an unreadable pre-vector revision", async () => {
+  const previous = exampleBoard(3);
+  const { host, doc } = await open();
+  ok(doc.apply({ type: "set-tile", layer: 0, x: 1, y: 1, tile: "village.tst8" }).ok);
+  host.seed(PATH, previous);
+
+  equal(await doc.checkExternal(), "conflict");
+  const choice = await doc.resolveConflict("keep-local");
+  ok(!choice.ok);
+  equal(choice.reason, "cannot-keep-local");
+  ok(choice.message.includes("cannot read"));
+  equal(doc.getSnapshot().dirty, true);
+  deepEqual(host.bytesOf(PATH), previous);
+});
+
 test("board settings reject an unrepresentable stored value without changing the document", async () => {
   const { doc } = await open();
   const properties = { ...doc.getSnapshot().properties, battleSkill: 100_000 };

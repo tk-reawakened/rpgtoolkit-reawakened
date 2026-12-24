@@ -24,7 +24,7 @@ export const PART_BYTES = 1024 * 1024;
 export const PLAYER_PAGE = "packages/runner-web/app/index.html";
 const SOURCE_URL = "https://github.com/tk-reawakened/rpgtoolkit-reawakened/commit/";
 
-const SCRIPT = '<script src="/apps/browser/player.js"></script>';
+const SCRIPT = '<script src="../../../apps/browser/player.js"></script>';
 const TITLE = "<title>TK Reawakened player</title>";
 const STYLE_END = "</style>";
 const BODY_END = "</body>";

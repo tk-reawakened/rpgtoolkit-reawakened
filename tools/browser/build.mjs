@@ -186,5 +186,11 @@ if (process.argv.includes("--staging")) {
     writeFileSync(target, bytes);
     inventory[path] = hash("sha256", bytes);
   }
+  const layoutPath = "tools/browser/staging-layout.json";
+  const layout = Buffer.from('{"assetPrefix":"build-version"}');
+  const layoutTarget = join(output, layoutPath);
+  mkdirSync(dirname(layoutTarget), { recursive: true });
+  writeFileSync(layoutTarget, layout);
+  inventory[layoutPath] = hash("sha256", layout);
   writeFileSync(join(output, "inventory.json"), JSON.stringify(inventory));
 }

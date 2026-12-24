@@ -19,7 +19,7 @@ test("the page is the player's page with a start screen, a footer naming the bui
   assert.match(page, /<button type="button" id="demo-start-button" disabled>/);
   assert.match(page, /<script src="\/demo\/start\.js"><\/script>/);
   // The player itself loads only after the demo script has set its package: nothing here names it.
-  assert.doesNotMatch(page, /<script src="\/apps\/browser\/player\.js">/);
+  assert.doesNotMatch(page, /<script src="[^"]*\/apps\/browser\/player\.js">/);
   // The game's own elements are untouched.
   assert.match(page, /<canvas id="screen"[^>]*>/);
   assert.match(page, /<div id="stage">/);

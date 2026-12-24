@@ -1,7 +1,11 @@
 // The build injects a content-derived version and the exact editor shell URLs.
 // Project files never pass through this allowlist. The player owns different caches.
-const cacheName = `tkr-editor-shell-${__EDITOR_VERSION__}`;
-const cacheLifecycleLockName = "tkr-editor-shell-cache-lifecycle";
+const scope = new URL(self.registration.scope);
+// A leading path puts pinned caches outside the cleanup prefix used by older bare editor workers.
+const scopePrefix = scope.pathname.startsWith("/builds/") ? scope.pathname : "";
+const cachePrefix = `${scopePrefix}tkr-editor-shell-`;
+const cacheName = `${scopePrefix}tkr-editor-shell-${__EDITOR_VERSION__}`;
+const cacheLifecycleLockName = `${cachePrefix}cache-lifecycle`;
 const cacheLocks = self.navigator?.locks;
 const urls = __EDITOR_SHELL__.map((path) => new URL(path, self.location.href).href);
 const shell = new Set(urls);
@@ -15,14 +19,13 @@ self.addEventListener("install", (event) => {
 
 async function deleteOlderShellCaches() {
   const names = await caches.keys();
-  await Promise.all(names.filter((name) => name.startsWith("tkr-editor-shell-") && name !== cacheName)
+  await Promise.all(names.filter((name) => name.startsWith(cachePrefix) && name !== cacheName)
     .map((name) => caches.delete(name)));
 }
 
 function isEditorClient(client) {
   if (client === null || typeof client !== "object" || !("id" in client) || !("url" in client)) return false;
   try {
-    const scope = new URL(self.registration.scope);
     const url = new URL(client.url);
     return url.origin === scope.origin && url.pathname.startsWith(scope.pathname);
   } catch {

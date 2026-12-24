@@ -177,6 +177,7 @@ export const tileAnimationCodec: DocumentCodec<Model, TileAnimationCommand, Tile
   },
   write,
   readOnlyReason,
+  formatVersion: (model) => `${model.file.major}.${model.file.minor}`,
   isCommand: isTileAnimationCommand,
   apply,
   label,

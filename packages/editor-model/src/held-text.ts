@@ -66,6 +66,7 @@ export function withHeldText<Model, Command, Fields extends object>(
     },
     write: (model) => codec.write(model.value),
     readOnlyReason: (model, bytes) => codec.readOnlyReason(model.value, bytes),
+    formatVersion: (model) => codec.formatVersion?.(model.value),
     isCommand: (value): value is Command | HoldFieldTextCommand => isHold(value, fields) || codec.isCommand(value),
     apply: (model, command) => {
       if (isHold(command, fields)) {
