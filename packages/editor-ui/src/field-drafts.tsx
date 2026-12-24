@@ -70,9 +70,11 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const submitted = useRef(createEditTracker());
   const sending = useRef(false);
   const again = useRef(false);
+  /** The send that follows was asked for by a save, so it tries refused values again too. */
+  const retrying = useRef(false);
   const refusals = useRef(0);
   /** The document's reason while a value it refused is still a draft: a save that stops on it says this. */
-  const refused = useRef<FieldDraftRefusal<Values> | null>(null);
+  const refused = useRef<(FieldDraftRefusal<Values> & { readonly values: Partial<Values> }) | null>(null);
   /** The box being typed in: the target of the last input event, until its change event. */
   const typingIn = useRef<EventTarget | null>(null);
   const afterDiscard = useRef<(() => void) | null>(null);
@@ -84,9 +86,13 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   const keep = (test: (field: keyof Values, value: unknown) => boolean): Partial<Values> =>
     Object.fromEntries(Object.entries(latest.current).filter(([field, value]) => test(field as keyof Values, value))) as Partial<Values>;
   const holds = (): boolean => Object.keys(rulesNow.current.changed(latest.current)).length > 0;
+  /** The values the document refused that are drafts yet, just as it refused them. */
+  const stillRefused = (): Partial<Values> => keep((field, value) => refused.current !== null && field in refused.current.values && refused.current.values[field] === value);
   const refuse = (message: string, sent: Partial<Values>): void => {
     refusals.current += 1;
-    refused.current = { message, fields: Object.keys(sent) as (keyof Values)[], key: refusals.current };
+    // One reason is shown at a time, but every refused value still held must be there to discard.
+    const values = { ...stillRefused(), ...sent };
+    refused.current = { message, fields: Object.keys(values) as (keyof Values)[], key: refusals.current, values };
     setRefusal(refused.current);
   };
   const accept = (): void => {
@@ -95,15 +101,21 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   };
 
   /** Send every draft the document can take as one edit. One send runs at a time; a change made meanwhile follows it. */
-  const commit = (): void => {
+  const commit = (retry = false): void => {
     if (rulesNow.current.readOnly) return;
-    if (sending.current) { again.current = true; return; }
+    if (sending.current) { again.current = true; retrying.current ||= retry; return; }
     // Text put back to the document's value is no longer a draft. Kept, it would hide the document's next change, such
     // as an undo, and a later save would write it.
     const differs = rulesNow.current.changed(latest.current);
     if (Object.keys(latest.current).some((field) => !(field in differs))) publish(keep((field) => field in differs));
     if (refused.current !== null && !refused.current.fields.some((field) => field in latest.current)) accept();
-    const sent = rulesNow.current.storable(rulesNow.current.changed(latest.current));
+    const takeable = rulesNow.current.storable(rulesNow.current.changed(latest.current));
+    // A refused value is tried again when it is typed again or a save asks, never beside another field's value: that
+    // one would be refused with it.
+    const before = stillRefused();
+    const fresh = Object.fromEntries(Object.entries(takeable).filter(([field]) => !(field in before))) as Partial<Values>;
+    const sent = Object.keys(fresh).length === 0 && retry ? takeable : fresh;
+    if (retry && sent === fresh && Object.keys(before).length > 0) { again.current = true; retrying.current = true; }
     if (Object.keys(sent).length === 0) return;
     const finish = submitted.current.begin();
     sending.current = true;
@@ -111,15 +123,20 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
       .then(() => rulesNow.current.send(sent))
       .then((problem) => {
         if (problem !== null) { refuse(problem, sent); return; }
-        accept();
         // Drop only what went in unchanged: a field typed in again while this ran keeps its newer draft.
         publish(keep((field, value) => !(field in sent) || sent[field] !== value));
+        if (Object.keys(stillRefused()).length === 0) accept();
       })
       .catch((error: unknown) => refuse(error instanceof Error ? error.message : String(error), sent))
       .finally(() => {
         finish();
         sending.current = false;
-        if (again.current) { again.current = false; commit(); }
+        if (again.current) {
+          const ask = retrying.current;
+          again.current = false;
+          retrying.current = false;
+          commit(ask);
+        }
       });
   };
 
@@ -135,7 +152,7 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
     idle: async (reason) => {
       // Ctrl+S keeps focus in the box, so text still being typed goes in before a save, autosave, save guard or package
       // check reads the document. A query or a revert sends nothing.
-      if (reason === "explicit" || reason === "autosave" || reason === "guard" || reason === "package-preflight") commit();
+      if (reason === "explicit" || reason === "autosave" || reason === "guard" || reason === "package-preflight") commit(true);
       await submitted.current.idle(reason);
       if (reason !== "revert") return;
       publish({});
@@ -161,7 +178,13 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   return {
     drafts,
     refusal,
-    stage: (field, value) => publish({ ...latest.current, [field]: value }),
+    stage: (field, value) => {
+      if (refused.current !== null && field in refused.current.values) {
+        const { [field]: _again, ...values } = refused.current.values;
+        refused.current = { ...refused.current, values: values as Partial<Values> };
+      }
+      publish({ ...latest.current, [field]: value });
+    },
     choose: () => { typingIn.current = null; },
     discard: (fields, then, kept = {}) => {
       typingIn.current = null;

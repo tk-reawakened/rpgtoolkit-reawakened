@@ -27,6 +27,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { BoardViewDocument } from "./mount.ts";
 import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.tsx";
 import { DiscardText, useFieldDrafts } from "./field-drafts.tsx";
+import { NumberInput, typedNumber } from "./number-input.tsx";
 
 let inspectorsMade = 0;
 
@@ -139,30 +140,6 @@ function fieldProblems(changed: Partial<ObjectDrafts>, record: RecordValue, boar
 /** The fields that must wait: a stairs type waits for its target layer. */
 const heldFields = (problems: Partial<Record<keyof ObjectDrafts, string>>): readonly string[] =>
   "attributes" in problems ? [...Object.keys(problems), "type"] : Object.keys(problems);
-const asInt = (value: string): number => value.trim() === "" ? Number.NaN : Number(value);
-
-/**
- * A number field that never rewrites what is being typed. A browser gives a number field holding only `-` an empty
- * value; writing the record's number back at that moment would clear the sign, so `-5` would become `5`.
- */
-function NumberInput({ label, field, value, disabled, invalid = false, describedBy, onText }: {
-  readonly label: string;
-  readonly field: string;
-  readonly value: string | number;
-  readonly disabled: boolean;
-  readonly invalid?: boolean;
-  readonly describedBy?: string | undefined;
-  readonly onText: (text: string) => void;
-}) {
-  const [typed, setTyped] = useState<{ readonly text: string; readonly before: string | number } | null>(null);
-  // Once the record has taken the typed number, its old number coming back is Discard or Undo, not a refusal.
-  useEffect(() => { setTyped((now) => now !== null && !Object.is(value, now.before) && Object.is(Number(value), asInt(now.text)) ? { ...now, before: value } : now); }, [value]);
-  // The record may take the typed number, or refuse it and stay as it was. Any other number came from elsewhere.
-  const current = typed !== null && (Object.is(Number(value), asInt(typed.text)) || Object.is(value, typed.before));
-  return <input aria-label={label} data-draft-field={field} aria-describedby={describedBy} type="number" value={current ? typed.text : Number.isNaN(value) ? "" : String(value)} aria-invalid={invalid ? true : undefined} disabled={disabled}
-    onInput={(event) => { setTyped({ text: event.currentTarget.value, before: value }); onText(event.currentTarget.value); }}
-    onBlur={() => setTyped(null)} />;
-}
 
 /** The picked arrival in the destination's own words, for the inspector's status line. */
 function arrivalPointText(target: BoardExitTarget, x: number, y: number, layer: number): string {
@@ -313,7 +290,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
   const field = (label: string, key: keyof ObjectDrafts, value: string | number, change: (value: string) => void, numeric = false, reason = true) => <><label class="tkr-board-object-field">{label}{numeric
     ? <NumberInput label={label} field={key} value={value} disabled={disabled} invalid={problems[key] !== undefined} describedBy={describedBy(key)} onText={change} />
     : <input aria-label={label} data-draft-field={key} type="text" value={String(value)} disabled={disabled} onInput={(event) => change(event.currentTarget.value)} />}</label>{reason ? problem(key) : null}</>;
-  const pointTable = (points: readonly BoardPoint[]) => <><details open={verticesOpen} onToggle={(event) => setVerticesOpen(event.currentTarget.open)}><summary>Vertices (board pixels){points.map((point, index) => storable(point.x) && storable(point.y) ? null : <strong key={index} class="tkr-board-object-vertex-error"> Fix point {index + 1} · {pointProblem([point])?.text}</strong>)}</summary><fieldset class="tkr-board-object-points"><legend>Exact vertices</legend>{points.map((point, index) => <fieldset key={index}><legend>Point {index + 1}</legend><label><input type="checkbox" aria-label={`Select point ${index + 1}`} checked={pointSelection.includes(index)} disabled={disabled} onChange={(event) => onSelectPoints(event.currentTarget.checked ? [...pointSelection, index] : pointSelection.filter((selected) => selected !== index))} />Select</label>{(["x", "y"] as const).map((axis) => <label>{axis.toUpperCase()}<NumberInput label={`Point ${index + 1} ${axis.toUpperCase()}`} field="points" value={point[axis]} invalid={!storable(point[axis])} disabled={disabled} onText={(text) => stage("points", points.map((p, i) => i === index ? { ...p, [axis]: asInt(text) } : p))} /></label>)}</fieldset>)}</fieldset></details>{problem("points")}</>;
+  const pointTable = (points: readonly BoardPoint[]) => <><details open={verticesOpen} onToggle={(event) => setVerticesOpen(event.currentTarget.open)}><summary>Vertices (board pixels){points.map((point, index) => storable(point.x) && storable(point.y) ? null : <strong key={index} class="tkr-board-object-vertex-error"> Fix point {index + 1} · {pointProblem([point])?.text}</strong>)}</summary><fieldset class="tkr-board-object-points"><legend>Exact vertices</legend>{points.map((point, index) => <fieldset key={index}><legend>Point {index + 1}</legend><label><input type="checkbox" aria-label={`Select point ${index + 1}`} checked={pointSelection.includes(index)} disabled={disabled} onChange={(event) => onSelectPoints(event.currentTarget.checked ? [...pointSelection, index] : pointSelection.filter((selected) => selected !== index))} />Select</label>{(["x", "y"] as const).map((axis) => <label>{axis.toUpperCase()}<NumberInput label={`Point ${index + 1} ${axis.toUpperCase()}`} field="points" value={point[axis]} invalid={!storable(point[axis])} disabled={disabled} onText={(text) => stage("points", points.map((p, i) => i === index ? { ...p, [axis]: typedNumber(text) } : p))} /></label>)}</fieldset>)}</fieldset></details>{problem("points")}</>;
   const check = (label: string, checked: boolean, change: (checked: boolean) => void) => <label><input type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={(event) => change(event.currentTarget.checked)} />{label}</label>;
   /** Text typed just before a button was pressed is on its way to the board; what follows must see it there. */
   const settleTyped = async (): Promise<void> => { if (holdingNow.current) await pendingEdits.settle("query"); };
@@ -541,7 +518,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
     if (draft === null) return null;
     if (mode === "vectors") {
       const v = draft as BoardVector;
-      return <>{field("Handle", "handle", v.handle, (x) => stage("handle", x))}<label>Type<select aria-label="Type" value={v.type} disabled={disabled} onChange={(e) => { stage("type", Number(e.currentTarget.value)); }}><option value="0">None</option><option value="1">Solid</option><option value="2">Under</option><option value="8">Stairs</option><option value="16">Waypoint</option>{v.type === 4 && <option value="4" disabled>Deprecated unidirectional (loaded)</option>}</select></label>{check("Closed", v.closed !== 0, (on) => stage("closed", on ? (v.closed || -1) : 0))}{field("Layer", "layer", v.layer, (x) => stage("layer", asInt(x)), true)}{v.type === 2 && <fieldset><legend>Under options</legend>{([1, 2, 4] as const).map((bit, i) => check(["Include background", "All lower layers", "Frame intersection trigger"][i]!, flag(v.attributes, bit), (on) => stage("attributes", withFlag(v.attributes, bit, on))))}</fieldset>}{v.type === 8 && field("Stairs target layer", "attributes", v.attributes, (x) => stage("attributes", asInt(x)), true)}{pointTable(v.points)}</>;
+      return <>{field("Handle", "handle", v.handle, (x) => stage("handle", x))}<label>Type<select aria-label="Type" value={v.type} disabled={disabled} onChange={(e) => { stage("type", Number(e.currentTarget.value)); }}><option value="0">None</option><option value="1">Solid</option><option value="2">Under</option><option value="8">Stairs</option><option value="16">Waypoint</option>{v.type === 4 && <option value="4" disabled>Deprecated unidirectional (loaded)</option>}</select></label>{check("Closed", v.closed !== 0, (on) => stage("closed", on ? (v.closed || -1) : 0))}{field("Layer", "layer", v.layer, (x) => stage("layer", typedNumber(x)), true)}{v.type === 2 && <fieldset><legend>Under options</legend>{([1, 2, 4] as const).map((bit, i) => check(["Include background", "All lower layers", "Frame intersection trigger"][i]!, flag(v.attributes, bit), (on) => stage("attributes", withFlag(v.attributes, bit, on))))}</fieldset>}{v.type === 8 && field("Stairs target layer", "attributes", v.attributes, (x) => stage("attributes", typedNumber(x)), true)}{pointTable(v.points)}</>;
     }
     if (mode === "programs") {
       const p = draft as BoardProgram;
@@ -554,7 +531,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
           <label>Trigger<select aria-label="Trigger" value={p.activationType & 1} disabled={disabled} onChange={(e) => { stage("activationType", (p.activationType & ~1) | Number(e.currentTarget.value) as never); }}><option value="0">Step on</option><option value="1">Key press</option></select></label>
           {check("Repeat while inside", flag(p.activationType, 2), (on) => stage("activationType", withFlag(p.activationType, 2, on) as never))}
           {check("Stop movement", flag(p.activationType, 4), (on) => stage("activationType", withFlag(p.activationType, 4, on) as never))}
-          {field("Repeat distance (pixels)", "repeatDistance", p.repeatDistance, (x) => stage("repeatDistance", asInt(x) as never), true)}
+          {field("Repeat distance (pixels)", "repeatDistance", p.repeatDistance, (x) => stage("repeatDistance", typedNumber(x) as never), true)}
         </section>
         <section class="tkr-board-inspector-section" data-inspector-section="then">
           <h3 class="tkr-reference-heading">Then</h3>
@@ -589,7 +566,7 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
         </section>
         <section class="tkr-board-inspector-section" data-inspector-section="placement">
           <h3 class="tkr-reference-heading">Placement on this board</h3>
-          {field("Layer", "layer", p.layer, (x) => stage("layer", asInt(x) as never), true)}
+          {field("Layer", "layer", p.layer, (x) => stage("layer", typedNumber(x) as never), true)}
           {pointTable(p.points)}
         </section>
       </>;
@@ -600,8 +577,8 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
       const at = pixelToTile(layout, snapshot.sizeX, s.x, s.y);
       const tile = fields.drafts.tile ?? { column: at.x, row: at.y };
       const positionInputs = positionUnits === "tiles"
-        ? <>{field("X tile", "tile", tile.column, (x) => stage("tile", { ...tile, column: asInt(x) }), true, false)}{field("Y tile", "tile", tile.row, (y) => stage("tile", { ...tile, row: asInt(y) }), true)}</>
-        : <>{field("X pixel (bottom-centre)", "x", s.x, (x) => stage("x", asInt(x)), true)}{field("Y pixel (bottom-centre)", "y", s.y, (x) => stage("y", asInt(x)), true)}</>;
+        ? <>{field("X tile", "tile", tile.column, (x) => stage("tile", { ...tile, column: typedNumber(x) }), true, false)}{field("Y tile", "tile", tile.row, (y) => stage("tile", { ...tile, row: typedNumber(y) }), true)}</>
+        : <>{field("X pixel (bottom-centre)", "x", s.x, (x) => stage("x", typedNumber(x)), true)}{field("Y pixel (bottom-centre)", "y", s.y, (x) => stage("y", typedNumber(x)), true)}</>;
       return <>
         <section class="tkr-board-inspector-section" data-inspector-section="definition">
           <h3 class="tkr-reference-heading">Shared definition</h3>
@@ -630,12 +607,12 @@ export function BoardObjectsView(props: BoardObjectsViewProps) {
           <p class="tkr-board-placement-note">Activation and multitask programs, position and conditions are stored on this placement. The item definition is shared.</p>
           <label>Position units<select aria-label="Position units" value={positionUnits} disabled={props.disabled} onChange={(event) => setPositionUnits(event.currentTarget.value as "pixels" | "tiles")}><option value="pixels">Pixels</option><option value="tiles">Tiles</option></select></label>
           {positionInputs}
-          {field("Layer", "layer", s.layer, (x) => stage("layer", asInt(x)), true)}
+          {field("Layer", "layer", s.layer, (x) => stage("layer", typedNumber(x)), true)}
         </section>
       </>;
     }
     const image = draft as BoardImage;
-    return <><h3 class="tkr-reference-heading">Board image</h3>{referenceRow("file", image.file, (x) => stage("file", x as never), { input: "Image file", choose: "Choose image", create: "New image", open: "Open image" })}{image.file !== "" && !/\.tbm$/i.test(image.file) ? <p>Only tile-bitmap (.tbm) images can be opened here. Other picture formats can be replaced with Choose image.</p> : null}<h3 class="tkr-reference-heading">Placement on this board</h3>{field("Left (pixels)", "left", image.left, (x) => stage("left", asInt(x as never)), true)}{field("Top (pixels)", "top", image.top, (x) => stage("top", asInt(x as never)), true)}{field("Layer", "layer", image.layer, (x) => stage("layer", asInt(x as never)), true)}<fieldset><legend>Transparent RGB</legend>{(["r", "g", "b"] as const).map((channel) => <label class="tkr-board-object-field" key={channel}>{channel.toUpperCase()}<NumberInput label={channel.toUpperCase()} field="transparent" value={image.transparent[channel]} disabled={disabled} invalid={problems.transparent !== undefined && !(Number.isInteger(image.transparent[channel]) && image.transparent[channel] >= 0 && image.transparent[channel] <= 255)} describedBy={describedBy("transparent")} onText={(text) => stage("transparent", { ...image.transparent, [channel]: asInt(text) })} /></label>)}{problem("transparent")}<CommandButton command="board.object.pickTransparentColour">Pick colour from canvas</CommandButton></fieldset></>;
+    return <><h3 class="tkr-reference-heading">Board image</h3>{referenceRow("file", image.file, (x) => stage("file", x as never), { input: "Image file", choose: "Choose image", create: "New image", open: "Open image" })}{image.file !== "" && !/\.tbm$/i.test(image.file) ? <p>Only tile-bitmap (.tbm) images can be opened here. Other picture formats can be replaced with Choose image.</p> : null}<h3 class="tkr-reference-heading">Placement on this board</h3>{field("Left (pixels)", "left", image.left, (x) => stage("left", typedNumber(x as never)), true)}{field("Top (pixels)", "top", image.top, (x) => stage("top", typedNumber(x as never)), true)}{field("Layer", "layer", image.layer, (x) => stage("layer", typedNumber(x as never)), true)}<fieldset><legend>Transparent RGB</legend>{(["r", "g", "b"] as const).map((channel) => <label class="tkr-board-object-field" key={channel}>{channel.toUpperCase()}<NumberInput label={channel.toUpperCase()} field="transparent" value={image.transparent[channel]} disabled={disabled} invalid={problems.transparent !== undefined && !(Number.isInteger(image.transparent[channel]) && image.transparent[channel] >= 0 && image.transparent[channel] <= 255)} describedBy={describedBy("transparent")} onText={(text) => stage("transparent", { ...image.transparent, [channel]: typedNumber(text) })} /></label>)}{problem("transparent")}<CommandButton command="board.object.pickTransparentColour">Pick colour from canvas</CommandButton></fieldset></>;
   };
   const editable = !disabled;
   const notEditable = locked && !props.disabled ? "Unlock group first" : "Board not editable";

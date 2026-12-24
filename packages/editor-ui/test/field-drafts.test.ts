@@ -208,7 +208,7 @@ test("the document's own refusal names the fields it was about, and they stay dr
   equal(f.refusal(), "No such letter: name");
   equal(f.name.value, "Bryn");
   ok(f.edits.holdsDraft());
-  leave(f.name);
+  type(f.name, "Bryn"); leave(f.name);
   await settled();
   equal(f.refusal(), "", "taking the text clears the reason");
   deepEqual(f.sent, [{ name: "Bryn" }]);
@@ -274,4 +274,29 @@ test("text typed back to what its box held on arrival is settled on leaving, tho
   await settled();
   deepEqual(f.sent, [{ name: "Bryn" }, { name: "Rowan" }]);
   equal(f.edits.holdsDraft(), false);
+});
+
+test("a value the document refused does not hold back the next field, and is still there to discard (#5015)", async () => {
+  const f = form();
+  f.refuse("Name is taken");
+  type(f.name, "Fen"); leave(f.name);
+  await settled();
+  equal(f.refusal(), "Name is taken: name");
+  type(f.size, "5"); leave(f.size);
+  await settled();
+  deepEqual(f.sent, [{ size: 5 }], "the size goes in without the refused name");
+  equal(f.name.value, "Fen");
+  equal(f.refusal(), "Name is taken: name", "the reason stays while the refused text does");
+  f.refuse("Size is locked");
+  type(f.size, "6"); leave(f.size);
+  await settled();
+  equal(f.refusal(), "Size is locked: name,size", "one Discard reaches both");
+  type(f.name, "Fen"); leave(f.name);
+  await settled();
+  deepEqual(f.sent, [{ size: 5 }, { name: "Fen" }], "the same text typed again is tried again");
+  f.refuse("Size is locked still");
+  equal((await f.edits.settle("explicit")).ok, false, "and a save tries what is left");
+  equal(f.refusal(), "Size is locked still: size");
+  deepEqual(await f.edits.settle("explicit"), { ok: true });
+  deepEqual(f.stored, { name: "Fen", size: 6, round: false });
 });
