@@ -79,6 +79,8 @@ import type { TilesetBrowserContext } from "./tileset-browser.tsx";
 import type { BoardArtworkVisitContext } from "./source-visit.ts";
 import { TilesetArtView } from "./tileset-art-view.tsx";
 import { AboutDialog, type AboutDialogProps } from "./about-dialog.tsx";
+import { HelpDocument } from "./help-document.tsx";
+import { CREATOR_HELP } from "./help-content.generated.ts";
 import { AnimationView, type AnimationViewDocument } from "./animation-view.tsx";
 import { ProgramView, type InspectorDrawer, type ProgramPreferencesSource, type ProgramViewDocument } from "./program-view.tsx";
 import type { TextSurfaceFactory } from "./text-surface.ts";
@@ -353,6 +355,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       doc: document,
       capabilities,
       onEdited,
+      pendingEdits,
       ...(ctx.browser === undefined ? {} : { browser: ctx.browser }),
     });
   } else if (isTileAnimationView(document)) {
@@ -360,6 +363,7 @@ export function mount(el: HTMLElement, ctx: ViewContext): ViewHandle {
       doc: document,
       capabilities,
       onEdited,
+      pendingEdits,
       ...(ctx.browser === undefined ? {} : { browser: ctx.browser }),
     });
   } else if (isFontView(document)) {
@@ -497,6 +501,26 @@ function mountElement(el: HTMLElement, vnode: Parameters<typeof render>[0]): Vie
 /** Render shared first-board Help; the host owns the panel and preference storage. */
 export function mountFirstBoardTutorial(el: HTMLElement, props: FirstBoardTutorialProps): ViewHandle {
   return mountElement(el, createElement(FirstBoardTutorial, props));
+}
+
+/** The welcome screen has no workbench yet. Use the same article, command and modal there. */
+export function newProjectHelpCommand(el: HTMLElement, invoker: HTMLElement, afterClose: () => void) {
+  const topic = CREATOR_HELP.newProject;
+  return {
+    id: "help.newProject",
+    category: "Help" as const,
+    label: topic.title,
+    run: () => {
+      const view = mountElement(el, createElement(HelpDocument, {
+        ...topic,
+        invoker: { current: invoker },
+        onClose: () => {
+          view.dispose();
+          afterClose();
+        },
+      }));
+    },
+  };
 }
 
 /** Show the modal About dialog in `el`; the host disposes the handle from `onClose`. */

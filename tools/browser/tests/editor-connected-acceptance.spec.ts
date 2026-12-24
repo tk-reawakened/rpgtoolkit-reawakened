@@ -206,7 +206,6 @@ test("authored character and enemy reach the saved game and a real battle", asyn
   await retype(page, "Minimum level", "0");
   await retype(page, "Condition variable", "BattleReady");
   await retype(page, "Required variable value", "1");
-  await character.getByRole("button", { name: "Apply special-move slot 1", exact: true }).click();
 
   // Equipment: one accessory position this character lets an item name.
   await character.getByRole("tab", { name: "Equipment", exact: true }).click();
@@ -436,7 +435,6 @@ test("undo and redo span sections, and a file changed on disk resolves without l
   await retype(page, "Minimum level", "0");
   await retype(page, "Condition variable", "BattleReady");
   await retype(page, "Required variable value", "1");
-  await character.getByRole("button", { name: "Apply special-move slot 1", exact: true }).click();
   await character.getByRole("tab", { name: "Progression", exact: true }).click();
   await retype(page, "Maximum level (0 disables progression)", "30");
   await character.getByLabel("Level-up type", { exact: true }).selectOption("1");

@@ -1,9 +1,10 @@
-import { addLight, moveLightNode, newLight, previewLightConversion, removeLight, setLightColour, setLightType, SHADE_TOOLS, type LightConversionPreview, type LightType, type LightEdit, type SetBoardFieldsCommand, type ShadeTool } from "@tk-reawakened/editor-model";
+import { addLight, moveLightNode, newLight, previewLightConversion, removeLight, setLightColour, setLightType, SHADE_TOOLS, type LightConversionPreview, type LightType, type LightEdit, type PendingEdits, type SetBoardFieldsCommand, type ShadeTool } from "@tk-reawakened/editor-model";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { BoardSubmit } from "./use-board-submit.ts";
 import type { BoardViewDocument } from "./mount.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
 import { CommandAction } from "./command-action.tsx";
+import { usePropertyFields } from "./property-fields.tsx";
 
 /** What the pointer does on the board canvas: nothing special, paint shade cells, or move light nodes. */
 export type ShadeCanvasMode = "off" | "shading" | "lighting";
@@ -28,6 +29,8 @@ export interface BoardLightingViewProps {
   readonly ui: ShadeUi;
   readonly onUi: (next: ShadeUi) => void;
   readonly board: BoardSubmit;
+  /** The board's registry: a save takes the light box being typed in and stops on a number no light can hold. */
+  readonly pendingEdits: PendingEdits;
   /** Start closed, as the board shelf's disclosure; the author opens it. Its canvas modes start only from inside it. */
   readonly collapsed?: boolean;
 }
@@ -115,7 +118,7 @@ function describeConversion(name: string, preview: LightConversionPreview): stri
  * the board's shading and removes it in a single edit (docs/spec/formats/board.md#lights). The shade brush is
  * (64,64,64) until changed; there is no brush size.
  */
-export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = false }: BoardLightingViewProps) {
+export function BoardLightingView({ doc, disabled, ui, onUi, board, pendingEdits, collapsed = false }: BoardLightingViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const brush = ui.brush;
   const setBrush = (next: ShadeUi["brush"] | ((current: ShadeUi["brush"]) => ShadeUi["brush"])): void => onUi({ ...ui, brush: typeof next === "function" ? next(ui.brush) : next });
@@ -229,6 +232,42 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = 
     if (!edit.ok) { setMessage(edit.message); return; }
     void submitFields({ lights: edit.lights });
   };
+  /** One light's number: `<light>:node:<which>:<axis>` or `<light>:colour:<which>:<channel>`. */
+  const lightNumber = (key: string): { readonly stored: number; readonly edit: (value: number) => LightEdit } | null => {
+    const board = doc.getSnapshot();
+    const [index, part, which, axis] = key.split(":") as [string, "node" | "colour", string, "x" | "y" | "r" | "g" | "b"];
+    const light = board.lights[Number(index)];
+    if (part === "node") {
+      const node = light?.nodes[Number(which)];
+      return node === undefined ? null : { stored: node[axis as "x" | "y"], edit: (value) => moveLightNode(board, Number(index), Number(which), { ...node, [axis]: value }) };
+    }
+    const colour = light?.colours[Number(which)];
+    return colour === undefined ? null : { stored: colour[axis as "r" | "g" | "b"], edit: (value) => setLightColour(board, Number(index), Number(which) as 0 | 1, { ...colour, [axis]: value }) };
+  };
+  const lightFields = usePropertyFields({
+    pendingEdits,
+    readOnly: disabled || review !== null,
+    stored: (key) => lightNumber(key)?.stored ?? null,
+    problem: (key, value) => !Number.isInteger(value) ? "Enter a whole number."
+      : key.includes(":colour:") && Math.abs(Number(value)) > 255 ? "Enter a whole number from −255 to 255." : null,
+    send: async (key, value) => {
+      const edit = lightNumber(key)?.edit(Number(value));
+      if (edit === undefined) return "This light is no longer on the board.";
+      if (!edit.ok) return edit.message;
+      let reason = "The change was not made.";
+      return await submit({ type: "set-board-fields", fields: { lights: edit.lights } }, (told) => { reason = told; }) ? null : reason;
+    },
+    noun: (key) => `a number of light ${Number(key.split(":")[0]) + 1}`,
+  });
+  // A light's boxes are known by its place, so text left in one would show under another light once the list shifts.
+  const lightsSeen = useRef(snapshot.lights);
+  useEffect(() => {
+    const before = lightsSeen.current;
+    lightsSeen.current = snapshot.lights;
+    if (before.length === snapshot.lights.length) return;
+    const moved = before.findIndex((light, index) => JSON.stringify(light) !== JSON.stringify(snapshot.lights[index]));
+    if (moved >= 0) lightFields.drop((key) => Number(key.split(":")[0]) >= moved);
+  }, [snapshot.lights]);
   const number = (label: string, value: number, change: (next: number) => void, min?: number, max?: number): preact.JSX.Element => (
     <label class="tkr-board-property">{label}
       <input aria-label={label} type="number" value={value} disabled={locked} {...(min === undefined ? {} : { min })} {...(max === undefined ? {} : { max })}
@@ -264,7 +303,7 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = 
         {number("Shade row", row, setRow, 1, grid.height)}
         <CommandAction command="boardLighting.shadeCell" description="Paint the shading brush onto the cell at the entered column and row as one undoable board edit. Nothing is saved until Save." disabled={locked} run={() => { void submit({ type: "set-shade-cells", cells: [{ x: column - 1, y: row - 1, ...brush }] }); }}>Shade cell</CommandAction>
       </fieldset>
-      <fieldset class="tkr-board-lights" ref={lightsGroup} tabIndex={-1}>
+      <fieldset class="tkr-board-lights" ref={lightsGroup} tabIndex={-1} {...lightFields.events}>
         <legend>Lights</legend>
         <CommandAction command="boardLighting.addSpotlight" description="Add a spotlight to this board as one undoable edit. Nothing is saved until Save." disabled={locked} run={() => addNew(0)}>Add spotlight</CommandAction>
         <CommandAction command="boardLighting.addGradient" description="Add a gradient light to this board as one undoable edit. Nothing is saved until Save." disabled={locked} run={() => addNew(1)}>Add gradient</CommandAction>
@@ -277,24 +316,24 @@ export function BoardLightingView({ doc, disabled, ui, onUi, board, collapsed = 
               <legend>{name}</legend>
               <label class="tkr-board-property">{`${name} type`}
                 <select aria-label={`${name} type`} value={String(type)} disabled={locked}
-                  onChange={(event) => editLights(setLightType(snapshot, index, Number(event.currentTarget.value) as LightType))}>
+                  onChange={(event) => editLights(setLightType(doc.getSnapshot(), index, Number(event.currentTarget.value) as LightType))}>
                   {([0, 1, 2] as const).map((option) => <option key={option} value={String(option)}>{TYPE_NAMES[option]}</option>)}
                 </select>
               </label>
               {light.nodes.map((node, at) => (
                 <div class="tkr-board-node" key={at}>
-                  {number(`${name} ${NODE_NAMES[type][at] ?? `node ${at + 1}`} X (pixels)`, node.x, (next) => editLights(moveLightNode(snapshot, index, at, { x: next, y: node.y })))}
-                  {number(`${name} ${NODE_NAMES[type][at] ?? `node ${at + 1}`} Y (pixels)`, node.y, (next) => editLights(moveLightNode(snapshot, index, at, { x: node.x, y: next })))}
+                  {(["x", "y"] as const).map((axis) => lightFields.field(`${index}:node:${at}:${axis}`,
+                    `${name} ${NODE_NAMES[type][at] ?? `node ${at + 1}`} ${axis.toUpperCase()} (pixels)`, node[axis], disabled || review !== null))}
                 </div>
               ))}
               {light.colours.map((colour, at) => (
                 <div class="tkr-board-color" key={at}>
-                  {CHANNELS.map(([channel, channelName]) => number(`${name} ${COLOUR_NAMES[type][at] ?? `colour ${at + 1}`} ${channelName}`, colour[channel],
-                    (next) => editLights(setLightColour(snapshot, index, at as 0 | 1, { ...colour, [channel]: next })), -255, 255))}
+                  {CHANNELS.map(([channel, channelName]) => lightFields.field(`${index}:colour:${at}:${channel}`,
+                    `${name} ${COLOUR_NAMES[type][at] ?? `colour ${at + 1}`} ${channelName}`, colour[channel], disabled || review !== null, { minimum: -255, maximum: 255 }))}
                 </div>
               ))}
               <CommandAction command="boardLighting.convertLight" description="Show what converting this light to shading would add. Nothing changes until Apply; Cancel keeps the light as it is." disabled={locked} run={() => startConvert(index)} attributes={{ "data-light-convert": index, "aria-label": `Convert ${name} to shading…`, title: "Shows what converting this light would do. Nothing changes until you press Apply; Cancel keeps the light as it is." }}>Convert to shading…</CommandAction>
-              <CommandAction command="boardLighting.removeLight" description="Remove this light from the board as one undoable edit. Nothing is saved until Save." disabled={locked} run={() => editLights(removeLight(snapshot, index))} attributes={{ "aria-label": `Remove ${name}` }}>Remove</CommandAction>
+              <CommandAction command="boardLighting.removeLight" description="Remove this light from the board as one undoable edit. Nothing is saved until Save." disabled={locked} run={() => { lightFields.drop((key) => Number(key.split(":")[0]) >= index); editLights(removeLight(doc.getSnapshot(), index)); }} attributes={{ "aria-label": `Remove ${name}` }}>Remove</CommandAction>
               {review !== null && review.index === index ? (
                 <div class="tkr-board-light-review" role="group" aria-labelledby={`tkr-light-review-${index}`}
                   onKeyDown={keepKeyInReview}>

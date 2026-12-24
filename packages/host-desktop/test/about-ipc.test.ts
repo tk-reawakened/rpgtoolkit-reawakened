@@ -47,3 +47,31 @@ test("About IPC rejects a spoofed editor URL from another window before calling 
   assert.equal(version.error.code, "permission-denied");
   assert.equal(isTrusted(event), false);
 });
+
+test("help IPC opens a spec URL only for a trusted editor sender", async () => {
+  const trusted = "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/events.md#E-12";
+  const calls: string[] = [];
+  const handlers = createAboutIpcHandlers({
+    isTrusted: (event: string) => event === "editor",
+    getVersion: () => "test-version",
+    openExternal: async (url) => { calls.push(url); },
+  });
+  assert.equal((await handlers.openHelpLink("editor", trusted)).ok, true);
+  assert.equal((await handlers.openHelpLink("other", trusted)).ok, false);
+  assert.equal((await handlers.openHelpLink("editor", "https://github.com/tk-reawakened/rpgtoolkit-reawakened")).ok, false);
+  assert.equal((await handlers.openLink("editor", trusted)).ok, false);
+  assert.equal((await handlers.openHelpLink("editor", ABOUT_LINKS.license)).ok, false);
+  assert.deepEqual(calls, [trusted]);
+});
+
+test("help IPC keeps fixed About destinations and rejects unapproved destinations", async () => {
+  const calls: string[] = [];
+  const handlers = createAboutIpcHandlers({
+    isTrusted: () => true,
+    getVersion: () => "test-version",
+    openExternal: async (url) => { calls.push(url); },
+  });
+  assert.equal((await handlers.openLink("editor", ABOUT_LINKS.license)).ok, true);
+  assert.equal((await handlers.openLink("editor", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/blob/main/docs/spec/engine/events.md")).ok, false);
+  assert.deepEqual(calls, [ABOUT_LINKS.license]);
+});

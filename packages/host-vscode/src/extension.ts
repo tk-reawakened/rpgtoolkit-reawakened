@@ -708,6 +708,12 @@ interface PendingOpen {
  */
 export function registerNewProject(context: vscode.ExtensionContext): void {
   const ui: NewProjectUi = {
+    withProgress: (create) => vscode.window.withProgress(
+      { title: "New project", location: vscode.ProgressLocation.Notification, cancellable: false },
+      (progress) => create(({ label, completed, total }) => {
+        progress.report({ message: total === undefined ? label : `${label} ${completed} of ${total}` });
+      }),
+    ),
     input: (question) => Promise.resolve(vscode.window.showInputBox({
       title: question.title,
       prompt: question.prompt,

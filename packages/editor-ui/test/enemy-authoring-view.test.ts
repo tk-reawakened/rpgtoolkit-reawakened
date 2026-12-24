@@ -87,7 +87,7 @@ async function type(el: HTMLElement, label: string, value: string): Promise<HTML
   const field = input(el, label);
   if (field === null) throw new Error(`No input named ${label}`);
   await act(() => { field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); });
-  await act(() => { field.dispatchEvent(new Event('blur', { bubbles: true })); });
+  await act(() => { field.dispatchEvent(new Event('change', { bubbles: true })); });
   await settle();
   return field;
 }

@@ -66,7 +66,12 @@ export const workspace = {
     async rename() { throw new Error("not used"); },
   },
 };
+export const ProgressLocation = { Notification: 15 };
 export const window = {
+  async withProgress(options, create) {
+    state.calls.push(["progress", options.location, options.title]);
+    return create({ report: ({ message }) => state.calls.push(["progressMessage", message]) });
+  },
   async showInputBox(options) { const answer = state.answers.input.shift(); if (typeof answer === "string") { const problem = options.validateInput?.(answer); if (problem) throw new Error("the answer " + JSON.stringify(answer) + " was refused: " + problem); } return answer; },
   async showQuickPick(rows, options) { state.calls.push(["quickPick", options.title, rows.map((row) => row.id + (row.description === "Not available" ? ":unavailable" : "")), rows.map(({ id, description, detail }) => ({ id, description, detail }))]); const wanted = state.answers.pick.shift(); return wanted === undefined ? undefined : rows.filter((row) => wanted.includes(row.id)); },
   async showOpenDialog(options) { state.calls.push(["openDialog", options.title, options.canSelectFolders, options.canSelectFiles]); const answer = state.answers.folder.shift(); return answer === undefined ? undefined : [Uri.file(answer)]; },
@@ -220,6 +225,11 @@ test("the extension's New project command asks and writes through the workspace 
     ok(programsRow !== undefined);
     match(programsRow!.detail, /^No rights-cleared system programs are shipped beyond the built-in menu and battle/);
     deepEqual(fake.state.calls.find((call) => call[0] === "openDialog"), ["openDialog", "New project: choose the destination folder", true, false]);
+    deepEqual(fake.state.calls.find(([id]) => id === "progress"), ["progress", 15, "New project"]);
+    const messages = fake.state.calls.filter(([id]) => id === "progressMessage").map(([, message]) => message);
+    ok(messages.includes("Creating project folders… 1 of 15"));
+    ok(messages.includes("Importing starter content… 2 of 3"));
+    equal(messages.at(-1), "Saving the main file…");
     for (const name of FOLDERS) ok(fake.folders.has(`/games/quest/${name}`), `${name} exists`);
     ok(fake.files.has("/games/quest/Main/Quest.gam") && fake.files.has("/games/quest/Prg/start.prg") && fake.files.has("/games/quest/Boards/start.brd"));
     ok(fake.files.has("/games/quest/Tiles/starter.tst"), "the checked tile choice writes the starter tileset");

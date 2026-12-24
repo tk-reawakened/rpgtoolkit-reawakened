@@ -45,9 +45,9 @@ export async function runAnimationAuthoringProof(host: AnimationProofHost, expec
   await expect.poll(async () => (await decode()).frames.map((frame) => frame.image)).toEqual(["z.gif", "a.gif"]);
   await expect(editor.getByRole("img", { name: "Animation frame 1 preview" })).toBeVisible();
   await editor.getByLabel("Sound reference", { exact: true }).fill("Sounds/first.wav");
-  await editor.getByLabel("red", { exact: true }).fill("17");
-  await editor.getByLabel("green", { exact: true }).fill("29");
-  await editor.getByLabel("blue", { exact: true }).fill("41");
+  await editor.getByLabel("Red", { exact: true }).fill("17");
+  await editor.getByLabel("Green", { exact: true }).fill("29");
+  await editor.getByLabel("Blue", { exact: true }).fill("41");
   await save();
   await expect.poll(async () => (await decode()).frames[0]).toEqual({ image: "z.gif", transparent: { r: 17, g: 29, b: 41 }, sound: "Sounds/first.wav" });
   await editor.getByLabel("Canvas width", { exact: true }).fill("8");
@@ -71,7 +71,7 @@ export async function runAnimationAuthoringProof(host: AnimationProofHost, expec
   editor = await host.reopen();
   await click("Frame 2: z.gif");
   await expect(editor.getByLabel("Sound reference")).toHaveValue("Sounds/first.wav");
-  await expect(editor.getByLabel("red", { exact: true })).toHaveValue("17");
+  await expect(editor.getByLabel("Red", { exact: true })).toHaveValue("17");
   await click("Play");
   await expect(editor.getByRole("button", { name: "Stop playback", exact: true })).toBeVisible();
   await click("Stop playback");
@@ -142,7 +142,7 @@ export async function runAnimationAuthoringProof(host: AnimationProofHost, expec
   editor = await host.reopen();
   await click("Frame 4: z.gif");
   await expect(editor.getByLabel("Sound reference")).toHaveValue("Sounds/first.wav");
-  await expect(editor.getByLabel("blue", { exact: true })).toHaveValue("41");
+  await expect(editor.getByLabel("Blue", { exact: true })).toHaveValue("41");
   // Direct tile references retain their native 32px size even on a larger canvas.
   await click("Frame 1: proof-first.tbm");
   await editor.getByLabel("Image reference", { exact: true }).fill("village.tst1");

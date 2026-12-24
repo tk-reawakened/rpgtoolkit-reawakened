@@ -8,10 +8,12 @@ import {
   TILE_BITMAP_MIN_TILES,
   TILE_SHADE_MAX,
   TILE_SHADE_MIN,
-  type ApplyResult,
+  createEditTracker,
   type ConflictChoice,
+  type PendingEdits,
   type SaveFailure,
   type TileBitmapCommand,
+  type TileBitmapDocumentSnapshot,
   type TileBitmapPicture,
   type TileShade,
   defineCommands,
@@ -22,6 +24,8 @@ import { CommandButton, CommandScope, useEditorCommands } from "./command-scope.
 import { DocumentConflictGroup, DocumentReadOnlyNote, DocumentSaveState, type DocumentConflictCommands, reloadReason, saveReason } from "./document-status.tsx";
 import { AssetRefreshContext } from "./asset-refresh.ts";
 import type { BrowserSelection } from "./brush.ts";
+import { useNotSavedLine, useOwnPendingEdits, whileFieldsWait } from "./field-drafts.tsx";
+import { usePropertyFields } from "./property-fields.tsx";
 import type { TileBitmapViewDocument } from "./mount.ts";
 import { TilesetBrowser, type TilesetBrowserContext } from "./tileset-browser.tsx";
 import { useDocumentSnapshot } from "./use-document.ts";
@@ -33,14 +37,23 @@ let viewsMade = 0;
 const CELL_PIXELS = 32;
 
 type Tool = "select" | "draw" | "erase";
-type CellField = "tile" | "r" | "g" | "b" | "hue" | "lightness";
-const SHADE_FIELDS: readonly CellField[] = ["r", "g", "b", "hue", "lightness"];
+const CHANNEL_LABELS = { r: "Red", g: "Green", b: "Blue" } as const;
+type Channel = keyof typeof CHANNEL_LABELS;
+
+/** What the bitmap holds for a box: `width`, `height`, or `<column>,<row>:<tile or channel>`. Null outside the bitmap. */
+function storedAt(now: TileBitmapDocumentSnapshot, key: string): string | number | null {
+  if (key === "width" || key === "height") return now[key];
+  const [x, y, part] = key.split(/[,:]/);
+  return tileBitmapCellAt(now, Number(x), Number(y))?.[part as Channel | "tile"] ?? null;
+}
 
 export interface TileBitmapViewProps {
   readonly doc: TileBitmapViewDocument;
   readonly capabilities: Capabilities;
   readonly onEdited: (event: DocumentEdited) => void;
   readonly browser?: TilesetBrowserContext;
+  /** The host's document-scoped registry: a save waits for the boxes and hears their refusal. */
+  readonly pendingEdits?: PendingEdits;
 }
 
 function cellText(tile: string): string {
@@ -99,7 +112,7 @@ const TILE_BITMAP_CONFLICT_COMMAND_IDS: DocumentConflictCommands = {
   cancel: "tileBitmap.cancelConflict",
 };
 
-export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBitmapViewProps) {
+export function TileBitmapView({ doc, capabilities, onEdited, browser, pendingEdits: given }: TileBitmapViewProps) {
   const snapshot = useDocumentSnapshot(doc);
   const assetRevision = useContext(AssetRefreshContext);
   const [ids] = useState(() => {
@@ -108,13 +121,15 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
   });
   const [selected, setSelected] = useState({ x: 0, y: 0 });
   const [tool, setTool] = useState<Tool>("select");
-  // What a person has typed into a field and the document has not yet accepted. A field with no entry shows the
-  // document's own value, so an acknowledged edit, an undo or a reload reaches every field the person is not typing in,
-  // and a different field's answer never replaces text being typed. The cell fields belong to one cell: moving to
-  // another cell shows that cell's values without any effect having to run first.
-  const [typed, setTyped] = useState<{ readonly cell: string; readonly text: Readonly<Partial<Record<CellField, string>>> }>({ cell: "", text: {} });
-  const [typedSize, setTypedSize] = useState<Readonly<Partial<Record<"width" | "height", string>>>>({});
+  // Where the hue picker or the lightness slider stands while it is moved; the bitmap is changed when it is let go.
+  const [sliding, setSliding] = useState<{ readonly cell: string; readonly part: "hue" | "lightness"; readonly text: string } | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [notSaved, setNotSaved] = useState<string | null>(null);
+  const pendingEdits = useOwnPendingEdits(given);
+  useNotSavedLine(pendingEdits, setNotSaved);
+  const submitted = useRef(createEditTracker());
+  const queue = useRef(Promise.resolve());
+  useEffect(() => pendingEdits.register(submitted.current), [pendingEdits]);
   const [picture, setPicture] = useState<TileBitmapPicture | null>(null);
   const [redraws, setRedraws] = useState(0);
   const [showGrid, setShowGrid] = useState(false);
@@ -137,27 +152,6 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
 
   // A refusal stays until the next action: it is cleared where a person moves or acts, not by a re-render.
   const cellKey = `${x},${y}`;
-  const typedHere = typed.cell === cellKey ? typed.text : {};
-  const fieldText = (field: CellField): string => {
-    const typedText = typedHere[field];
-    if (typedText !== undefined) return typedText;
-    if (field === "tile") return current?.tile ?? "";
-    if (field === "hue") return colourOfShade(shade);
-    if (field === "lightness") return String(lightnessOfShade(shade));
-    return String(current?.[field] ?? 0);
-  };
-  const typeInto = (field: CellField, text: string): void => {
-    setTyped((previous) => ({ cell: cellKey, text: { ...(previous.cell === cellKey ? previous.text : {}), [field]: text } }));
-  };
-  /** Forget typed text once the document holds it: only a field still showing exactly what was sent is cleared, so text typed since is kept. */
-  const accepted = (fields: readonly CellField[], sent: Readonly<Partial<Record<CellField, string>>>): void => {
-    setTyped((previous) => {
-      if (previous.cell !== cellKey) return previous;
-      const text = { ...previous.text };
-      for (const field of fields) if (text[field] === sent[field]) delete text[field];
-      return { cell: previous.cell, text };
-    });
-  };
 
   useEffect(() => {
     if (conflict === null) setDismissed(false);
@@ -200,26 +194,32 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
     setSelected({ x: Math.max(0, Math.min(width - 1, x + dx)), y: Math.max(0, Math.min(height - 1, y + dy)) });
   };
 
-  // The last refusal of a run of edits, so a later one that applies does not erase the report.
-  const refused = useRef<string | null>(null);
-  const run = (command: TileBitmapCommand): Promise<boolean> => {
-    const failed = (message: string): boolean => {
-      refused.current = message;
-      setRefusal(message);
-      return false;
-    };
-    const finish = (accepted: ApplyResult): boolean => {
-      if (!accepted.ok) return failed(accepted.rejection.message);
-      setRefusal(null);
-      const edit = doc.getSnapshot().edits.find((entry) => entry.editId === accepted.editId);
-      onEdited({ document: doc.identity.key, editId: accepted.editId, label: edit?.label ?? "Edit the tile bitmap" });
-      return true;
-    };
-    try {
-      return Promise.resolve(doc.apply(command)).then(finish, (error: unknown) => failed(error instanceof Error ? error.message : String(error)));
-    } catch (error) {
-      return Promise.resolve(failed(error instanceof Error ? error.message : String(error)));
-    }
+  /**
+   * Send one edit after those before it, made from the bitmap as it is by then, so a second channel's edit never undoes
+   * the first. No command means the bitmap already holds it. Resolves with the reason it was refused, or null.
+   */
+  const send = (command: () => TileBitmapCommand | null): Promise<string | null> => {
+    const finish = submitted.current.begin();
+    const operation = queue.current.then(async () => {
+      try {
+        const next = command();
+        if (next === null) return null;
+        const answer = await doc.apply(next);
+        if (!answer.ok) return answer.rejection.message;
+        setRefusal(null);
+        const edit = doc.getSnapshot().edits.find((entry) => entry.editId === answer.editId);
+        onEdited({ document: doc.identity.key, editId: answer.editId, label: edit?.label ?? "Edit the tile bitmap" });
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      } finally { finish(); }
+    });
+    queue.current = operation.then(() => undefined);
+    return operation;
+  };
+  const run = async (command: TileBitmapCommand): Promise<void> => {
+    const problem = await send(() => command);
+    if (problem !== null) setRefusal(problem);
   };
 
   /** Apply the current tool to the cell at `(cx, cy)`. A cell that already holds the result is not an error here: the person asked for what is already true. */
@@ -241,124 +241,56 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
     }
   };
 
-  // Shade edits still waiting for the host's answer, one record per cell. The shade the next edit of a cell starts from is
-  // the latest one sent for it (so a second channel's edit never undoes the first, whichever cell was selected in
-  // between), otherwise what the document shows. Every edit raises its cell's count and its own answer lowers it.
-  const sent = useRef(new Map<string, { shade: TileShade; waiting: number }>());
-  const baseShade = (): TileShade => sent.current.get(cellKey)?.shade ?? shade;
-  /** What the shade fields hold now, so an answer clears only what was typed when the edit was sent. */
-  const typedShadeFields = (): Readonly<Partial<Record<CellField, string>>> => {
-    const snapshot: Partial<Record<CellField, string>> = {};
-    for (const field of SHADE_FIELDS) {
-      const text = typedHere[field];
-      if (text !== undefined) snapshot[field] = text;
-    }
-    return snapshot;
-  };
-  const commitShade = (next: TileShade, fields: readonly CellField[], text: Readonly<Partial<Record<CellField, string>>>): Promise<boolean> => {
-    const base = baseShade();
-    if (current === null) return Promise.resolve(true);
-    if (next.r === base.r && next.g === base.g && next.b === base.b) {
-      accepted(fields, text);
-      return Promise.resolve(true);
-    }
-    const key = cellKey;
-    const pending = sent.current.get(key) ?? { shade: base, waiting: 0 };
-    const before = pending.shade;
-    pending.shade = next;
-    pending.waiting += 1;
-    sent.current.set(key, pending);
-    return run({ type: "set-bitmap-shade", x, y, r: next.r, g: next.g, b: next.b }).then((done) => {
-      if (done) accepted(fields, text);
-      else if (pending.shade === next) pending.shade = before;
-      return done;
-    }).finally(() => {
-      pending.waiting -= 1;
-      if (pending.waiting <= 0 && sent.current.get(key) === pending) sent.current.delete(key);
-    });
-  };
-  /** Send the edit of one channel from its field's text, leaving the other two channels as they are. */
-  const commitChannel = (channel: "r" | "g" | "b"): void => {
-    const text = fieldText(channel);
-    const value = text.trim() === "" ? Number.NaN : Number(text);
-    if (!Number.isFinite(value)) {
-      setRefusal(`Each shade is a number from ${TILE_SHADE_MIN} to ${TILE_SHADE_MAX}.`);
-      return;
-    }
-    if (!Number.isInteger(value) || value < TILE_SHADE_MIN || value > TILE_SHADE_MAX) {
-      // Refused here, before it can enter the pending shade that later edits of this cell start from.
-      setRefusal(`Each shade is a whole number from ${TILE_SHADE_MIN} to ${TILE_SHADE_MAX}.`);
-      return;
-    }
-    void commitShade({ ...baseShade(), [channel]: value }, [channel], { [channel]: text });
-  };
-  const commitTile = (): Promise<boolean> => {
-    const text = fieldText("tile");
-    // The live document, not this render: leaving the field may already have applied the value.
-    if (text === (tileBitmapCellAt(doc.getSnapshot(), x, y)?.tile ?? "")) {
-      accepted(["tile"], { tile: text });
-      return Promise.resolve(true);
-    }
-    return run({ type: "set-bitmap-cell", x, y, tile: text }).then((done) => { if (done) accepted(["tile"], { tile: text }); return done; });
-  };
-  const sizeText = (field: "width" | "height"): string => typedSize[field] ?? String(field === "width" ? width : height);
-  const commitSize = (): Promise<boolean> => {
-    const live = doc.getSnapshot();
-    const texts = { width: sizeText("width"), height: sizeText("height") };
-    if (texts.width.trim() === "" || texts.height.trim() === "") {
-      refused.current = `A tile bitmap is ${TILE_BITMAP_MIN_TILES} to ${TILE_BITMAP_MAX_TILES} tiles wide and high, in whole tiles.`;
-      setRefusal(refused.current);
-      return Promise.resolve(false);
-    } else if (Number(texts.width) !== live.width || Number(texts.height) !== live.height) {
-      return run({ type: "set-bitmap-size", width: Number(texts.width), height: Number(texts.height) }).then((done) => {
-        if (!done) return false;
-        setTypedSize((previous) => {
-          const kept: { width?: string; height?: string } = {};
-          if (previous.width !== undefined && previous.width !== texts.width) kept.width = previous.width;
-          if (previous.height !== undefined && previous.height !== texts.height) kept.height = previous.height;
-          return kept;
-        });
-        return true;
-      });
-    } else {
-      setTypedSize({});
-      return Promise.resolve(true);
-    }
-  };
-
-  // What is typed into a field of the shown cell, or the size, and not yet in the document.
-  const unsentSize = (typedSize.width !== undefined && typedSize.width !== String(width)) || (typedSize.height !== undefined && typedSize.height !== String(height));
-  const unsentTile = typedHere.tile !== undefined && typedHere.tile !== (current?.tile ?? "");
-  const unsentShade = (["r", "g", "b"] as const).some((channel) => typedHere[channel] !== undefined && typedHere[channel] !== String(current?.[channel] ?? 0));
-  /** Apply the typed values before a save (Ctrl+S in a field leaves them unapplied). A refused one is reported and not written. */
-  const commitTyped = async (): Promise<void> => {
-    refused.current = null;
-    if (typedSize.width !== undefined || typedSize.height !== undefined) await commitSize();
-    if (typedHere.tile !== undefined) await commitTile();
-    const next = { ...baseShade() };
-    const fields: ("r" | "g" | "b")[] = [];
-    const sentText: Partial<Record<CellField, string>> = {};
-    for (const channel of ["r", "g", "b"] as const) {
-      const text = typedHere[channel];
-      if (text === undefined) continue;
-      const value = text.trim() === "" ? Number.NaN : Number(text);
-      if (!Number.isInteger(value) || value < TILE_SHADE_MIN || value > TILE_SHADE_MAX) {
-        refused.current = `Each shade is a whole number from ${TILE_SHADE_MIN} to ${TILE_SHADE_MAX}.`;
-        continue;
+  const fields = usePropertyFields({
+    pendingEdits,
+    readOnly: readOnly || conflict !== null || snapshot.saving,
+    stored: (key) => storedAt(doc.getSnapshot(), key),
+    problem: (key, value) => {
+      if (typeof value === "string") return null;
+      if (key === "width" || key === "height") {
+        return Number.isInteger(value) && value >= TILE_BITMAP_MIN_TILES && value <= TILE_BITMAP_MAX_TILES ? null
+          : `A tile bitmap is ${TILE_BITMAP_MIN_TILES} to ${TILE_BITMAP_MAX_TILES} tiles wide and high, in whole tiles.`;
       }
-      next[channel] = value;
-      fields.push(channel);
-      sentText[channel] = text;
-    }
-    if (fields.length > 0) await commitShade(next, fields, sentText);
-    if (refused.current !== null) setRefusal(refused.current);
+      return Number.isInteger(value) && value >= TILE_SHADE_MIN && value <= TILE_SHADE_MAX ? null : `Each shade is a whole number from ${TILE_SHADE_MIN} to ${TILE_SHADE_MAX}.`;
+    },
+    send: (key, value) => send(() => {
+      const now = doc.getSnapshot();
+      if (key === "width" || key === "height") return { type: "set-bitmap-size", width: now.width, height: now.height, [key]: value };
+      const [column, row, part] = key.split(/[,:]/);
+      const at = { x: Number(column), y: Number(row) };
+      if (part === "tile") return { type: "set-bitmap-cell", ...at, tile: value as string };
+      const { r = 0, g = 0, b = 0 } = tileBitmapCellAt(now, at.x, at.y) ?? {};
+      return { type: "set-bitmap-shade", ...at, r, g, b, [part!]: value };
+    }),
+    // The box may belong to a cell that is not the selected one, so a refusal names the cell.
+    noun: (key) => {
+      if (key === "width" || key === "height") return key === "width" ? "Width in tiles" : "Height in tiles";
+      const [column, row, part] = key.split(/[,:]/);
+      return `${part === "tile" ? "Tile" : CHANNEL_LABELS[part as Channel]} for column ${Number(column) + 1}, row ${Number(row) + 1}`;
+    },
+  });
+  /** Give the selected cell a whole shade. It replaces all three channels, so text left in their boxes goes. */
+  const setShade = async (next: (now: TileShade) => TileShade): Promise<void> => {
+    fields.drop((key) => key.startsWith(`${cellKey}:`) && !key.endsWith(":tile"));
+    const problem = await send(() => {
+      const { r = 0, g = 0, b = 0 } = tileBitmapCellAt(doc.getSnapshot(), x, y) ?? {};
+      const made = next({ r, g, b });
+      return made.r === r && made.g === g && made.b === b ? null : { type: "set-bitmap-shade", x, y, ...made };
+    });
+    setSliding(null);
+    if (problem !== null) setRefusal(problem);
   };
+  const slidingText = (part: "hue" | "lightness", stored: string): string => sliding !== null && sliding.cell === cellKey && sliding.part === part ? sliding.text : stored;
 
   const resolve = (choice: ConflictChoice): void => {
     setResolving(true);
     setResolveError(null);
     void Promise.resolve()
-      .then(() => doc.resolveConflict(choice))
+      .then(() => whileFieldsWait(pendingEdits, async () => {
+        const answered = await doc.resolveConflict(choice);
+        if (answered.ok && choice === "reload") fields.drop();
+        return answered;
+      }))
       .then(async (result) => {
         if (!result.ok) {
           setResolveError(result.message);
@@ -382,7 +314,7 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
         : `${brush.label} is chosen, but it is not a single tile.`;
 
   const commands = useEditorCommands(TILE_BITMAP_COMMANDS, {
-    canSave: saveReason({ readOnly, saving: savePending || snapshot.saving, conflict: conflict !== null, dirty: snapshot.dirty || unsentSize || unsentTile || unsentShade }),
+    canSave: saveReason({ readOnly, saving: savePending || snapshot.saving, conflict: conflict !== null, dirty: snapshot.dirty || pendingEdits.holdsDraft() }),
     canReviewConflict: conflict !== null && dismissed,
     canKeepConflict: conflict !== null && !dismissed && !resolving && !readOnly,
     canReloadConflict: reloadReason({ conflict: conflict, dismissed: dismissed, busy: resolving, canReload: capabilities.has("conflictReload") }),
@@ -390,19 +322,23 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
     canRemoveShade: !(shade.r === 0 && shade.g === 0 && shade.b === 0),
     save: () => {
       setSavePending(true);
-      void commitTyped().then(() => doc.save()).catch(() => undefined).finally(() => setSavePending(false));
+      setNotSaved(null);
+      // Text still being typed (Ctrl+S keeps focus in its box) goes in first; what the file cannot store stops the save.
+      void pendingEdits.settle("explicit")
+        .then(async (settled) => { if (settled.ok) await doc.save(); else setNotSaved(`Not saved: ${settled.message}`); })
+        .catch(() => undefined).finally(() => setSavePending(false));
     },
     reviewConflict: () => setDismissed(false),
     keepConflict: () => resolve("keep-local"),
     reloadConflict: () => resolve("reload"),
     cancelConflict: () => setDismissed(true),
-    removeShade: () => { void commitShade({ r: 0, g: 0, b: 0 }, SHADE_FIELDS, typedShadeFields()); },
+    removeShade: () => { void setShade(() => ({ r: 0, g: 0, b: 0 })); },
     redraw: () => setRedraws((count) => count + 1),
   });
 
   return (
     <CommandScope commands={commands} as="section" class="tkr-bitmap" aria-label="Tile bitmap">
-      <div class="tkr-bitmap-workspace">
+      <div class="tkr-bitmap-workspace" {...fields.events}>
       <div class="tkr-bitmap-main">
       <div class="tkr-bitmap-header-bar">
         <h2 class="tkr-bitmap-heading">Tile bitmap</h2>
@@ -425,34 +361,8 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
       )}
 
       <div class="tkr-bitmap-row tkr-bitmap-size-row">
-        <label for={`${ids}-width`}>Width in tiles</label>
-        <input
-          id={`${ids}-width`}
-          class="tkr-bitmap-width"
-          type="number"
-          min={TILE_BITMAP_MIN_TILES}
-          max={TILE_BITMAP_MAX_TILES}
-          step={1}
-          value={sizeText("width")}
-          readOnly={readOnly}
-          onInput={(event) => { const text = event.currentTarget.value; setTypedSize((previous) => ({ ...previous, width: text })); }}
-          onChange={() => void commitSize()}
-          onKeyDown={(event) => { if (event.key === "Enter") void commitSize(); }}
-        />
-        <label for={`${ids}-height`}>Height in tiles</label>
-        <input
-          id={`${ids}-height`}
-          class="tkr-bitmap-height"
-          type="number"
-          min={TILE_BITMAP_MIN_TILES}
-          max={TILE_BITMAP_MAX_TILES}
-          step={1}
-          value={sizeText("height")}
-          readOnly={readOnly}
-          onInput={(event) => { const text = event.currentTarget.value; setTypedSize((previous) => ({ ...previous, height: text })); }}
-          onChange={() => void commitSize()}
-          onKeyDown={(event) => { if (event.key === "Enter") void commitSize(); }}
-        />
+        {(["width", "height"] as const).map((side) => fields.field(side, side === "width" ? "Width in tiles" : "Height in tiles", snapshot[side], readOnly || conflict !== null,
+          { stacked: true, minimum: TILE_BITMAP_MIN_TILES, maximum: TILE_BITMAP_MAX_TILES, class: `tkr-bitmap-${side}` }))}
       </div>
 
       <div class="tkr-bitmap-row tkr-bitmap-tools" role="group" aria-label="Tool">
@@ -523,38 +433,15 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
       )}
 
       <div class="tkr-bitmap-row tkr-bitmap-cell-row">
-        <label for={`${ids}-tile`}>
-          Tile for column {x + 1}, row {y + 1}
-        </label>
-        <input
-          id={`${ids}-tile`}
-          class="tkr-bitmap-tile"
-          type="text"
-          value={fieldText("tile")}
-          readOnly={!editable}
-          onInput={(event) => typeInto("tile", event.currentTarget.value)}
-          onChange={() => void commitTile()}
-          onKeyDown={(event) => { if (event.key === "Enter") void commitTile(); }}
-        />
+        {fields.field(`${cellKey}:tile`, `Tile for column ${x + 1}, row ${y + 1}`, current?.tile ?? "", !editable || conflict !== null, { stacked: true, class: "tkr-bitmap-tile" })}
       </div>
 
       <fieldset class="tkr-bitmap-shading" disabled={!editable}>
         <legend>Shading for column {x + 1}, row {y + 1}</legend>
         {(["r", "g", "b"] as const).map((channel) => (
           <span key={channel} class="tkr-bitmap-channel">
-            <label for={`${ids}-shade-${channel}`}>{channel === "r" ? "Red" : channel === "g" ? "Green" : "Blue"}</label>
-            <input
-              id={`${ids}-shade-${channel}`}
-              class={`tkr-bitmap-shade tkr-bitmap-shade-${channel}`}
-              type="number"
-              min={TILE_SHADE_MIN}
-              max={TILE_SHADE_MAX}
-              step={1}
-              value={fieldText(channel)}
-              onInput={(event) => typeInto(channel, event.currentTarget.value)}
-              onChange={() => commitChannel(channel)}
-              onKeyDown={(event) => { if (event.key === "Enter") commitChannel(channel); }}
-            />
+            {fields.field(`${cellKey}:${channel}`, CHANNEL_LABELS[channel], shade[channel], !editable || conflict !== null,
+              { stacked: true, minimum: TILE_SHADE_MIN, maximum: TILE_SHADE_MAX, class: `tkr-bitmap-shade tkr-bitmap-shade-${channel}` })}
           </span>
         ))}
         <span class="tkr-bitmap-channel">
@@ -563,11 +450,11 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
             id={`${ids}-hue`}
             class="tkr-bitmap-hue"
             type="color"
-            value={fieldText("hue")}
-            onInput={(event) => typeInto("hue", event.currentTarget.value)}
+            value={slidingText("hue", colourOfShade(shade))}
+            onInput={(event) => setSliding({ cell: cellKey, part: "hue", text: event.currentTarget.value })}
             onChange={(event) => {
               const picked = shadeOfColour(event.currentTarget.value);
-              if (picked !== null) void commitShade(picked, SHADE_FIELDS, typedShadeFields());
+              if (picked !== null) void setShade(() => picked);
             }}
           />
         </span>
@@ -580,13 +467,14 @@ export function TileBitmapView({ doc, capabilities, onEdited, browser }: TileBit
             min={TILE_SHADE_MIN}
             max={TILE_SHADE_MAX}
             step={1}
-            value={fieldText("lightness")}
-            onInput={(event) => typeInto("lightness", event.currentTarget.value)}
-            onChange={(event) => void commitShade(shadeWithLightness(baseShade(), Number(event.currentTarget.value)), SHADE_FIELDS, typedShadeFields())}
+            value={slidingText("lightness", String(lightnessOfShade(shade)))}
+            onInput={(event) => setSliding({ cell: cellKey, part: "lightness", text: event.currentTarget.value })}
+            onChange={(event) => { const lightness = Number(event.currentTarget.value); void setShade((now) => shadeWithLightness(now, lightness)); }}
           />
         </span>
         <CommandButton command="tileBitmap.removeShade" class="tkr-bitmap-shade-reset">Remove shade</CommandButton>
       </fieldset>
+      {notSaved === null ? null : <p class="tkr-bitmap-error" role="alert">{notSaved}</p>}
       {refusal === null ? null : (
         <p class="tkr-bitmap-error" role="alert">
           The tile bitmap was not changed: {refusal}

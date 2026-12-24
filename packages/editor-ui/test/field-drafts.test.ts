@@ -3,18 +3,20 @@
 import { after, afterEach, before, beforeEach, test } from "node:test";
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { createPendingEdits, type PendingEdits } from "@tk-reawakened/editor-model";
+import { createEditTracker, createPendingEdits, type PendingEdits } from "@tk-reawakened/editor-model";
 import type * as Preact from "preact";
 import type * as Fields from "../dist/field-drafts.js";
 
 let preact: typeof Preact;
 let fields: typeof Fields;
+let watchTypedText: (page: Document) => void;
 let rendering: typeof Preact.options.debounceRendering;
 
 before(async () => {
   GlobalRegistrator.register();
   preact = await import("preact");
   fields = await import("../dist/field-drafts.js");
+  ({ watchTypedText } = await import("../dist/field-undo.js"));
 });
 after(() => GlobalRegistrator.unregister());
 beforeEach(() => {
@@ -53,7 +55,7 @@ interface Form {
 }
 
 /** A form over a plain record that stores a whole size from 1 to 9. */
-function form(readOnly = false): Form {
+function form(readOnly: boolean | (() => boolean) = false): Form {
   const { h, render } = preact;
   let stored: Values = { name: "Rowan", size: 3, round: false };
   const sent: Partial<Values>[] = [];
@@ -66,7 +68,7 @@ function form(readOnly = false): Form {
   function View() {
     const model = fields.useFieldDrafts<Values>({
       pendingEdits: edits,
-      readOnly,
+      readOnly: typeof readOnly === "function" ? readOnly() : readOnly,
       changed: (drafts) => Object.fromEntries(Object.entries(drafts).filter(([key, value]) => !Object.is(stored[key as keyof Values], value))),
       storable: ({ size, ...rest }) => size === undefined || wrong(size) ? rest : { ...rest, size },
       send: async (values) => {
@@ -321,4 +323,52 @@ test("a save beside a refused value gives the document's reason, and asks it onl
   deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "held", message: "Name is taken" }, "with another field typed beside it");
   deepEqual(f.sent, [{ size: 5 }]);
   ok(f.asked() <= 4, `asked ${f.asked()} times`);
+});
+
+test("a save waits for a form shut by another edit, and says so when it stays shut (#5386)", async () => {
+  let shut = true;
+  const f = form(() => shut);
+  type(f.name, "Bryn");
+  const other = createEditTracker();
+  f.edits.register(other);
+  const answered = other.begin();
+  const saving = f.edits.settle("explicit");
+  await settled();
+  deepEqual(f.sent, []);
+  shut = false;
+  f.undoTo({});
+  answered();
+  deepEqual(await saving, { ok: true });
+  deepEqual(f.sent, [{ name: "Bryn" }]);
+  shut = true;
+  f.undoTo({});
+  type(f.name, "Fen");
+  deepEqual(await f.edits.settle("explicit"), { ok: false, kind: "held", message: "the editor is busy with an earlier change or save; try again in a moment" });
+});
+
+test("text typed back to its start does not replace a value changed elsewhere meanwhile (#5386)", async () => {
+  watchTypedText(document);
+  const typed = (text: string): void => {
+    f.name.focus();
+    f.name.dispatchEvent(new InputEvent("beforeinput", { bubbles: true }));
+    type(f.name, text);
+  };
+  const f = form();
+  typed("Rowa");
+  f.undoTo({ name: "Changed in another view" });
+  typed("Rowan");
+  leave(f.name);
+  await settled();
+  deepEqual(f.sent, []);
+  equal(f.stored.name, "Changed in another view");
+  equal(f.name.value, "Changed in another view");
+  // Text the document refused is still a draft when it is typed back to: nothing else holds it.
+  f.refuse("Name is taken");
+  typed("Fen"); leave(f.name);
+  await settled();
+  typed("Fenn");
+  typed("Fen");
+  leave(f.name);
+  await settled();
+  equal(f.name.value, "Fen");
 });

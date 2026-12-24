@@ -121,7 +121,7 @@ test("immediate save settles queued frame metadata without blur and retains edit
   await act(() => { handle = mount(root, { nativeRegionBrushAuthoring: null, document: view, services: host }); });
   try {
     const field = (label: string) => [...root.querySelectorAll("label")].find((entry) => entry.textContent?.trim() === label)?.querySelector("input");
-    const red = field("red"), blue = field("blue"), sound = field("Sound reference"); ok(red); ok(blue); ok(sound);
+    const red = field("Red"), blue = field("Blue"), sound = field("Sound reference"); ok(red); ok(blue); ok(sound);
     await act(() => {
       red.value = "17"; red.dispatchEvent(new Event("input", { bubbles: true }));
       blue.value = "23"; blue.dispatchEvent(new Event("input", { bubbles: true }));
@@ -129,7 +129,7 @@ test("immediate save settles queued frame metadata without blur and retains edit
       button(root, "Save").click();
     });
     await settleUntil(() => release !== undefined);
-    equal(model.getSnapshot().frames[0]!.sound, "");
+    equal(model.getSnapshot().dirty, false, "the first edit still waits for the host, and the save with it");
     await act(() => release!());
     await settleUntil(() => model.getSnapshot().frames[0]!.sound === "step.wav" && !model.getSnapshot().dirty);
     const reopened = await openAnimationDocument(host.fs, IDENTITY); ok(reopened.ok);

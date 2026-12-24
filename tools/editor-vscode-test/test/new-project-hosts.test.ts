@@ -157,11 +157,18 @@ test("injected starter definitions validate and are written by both hosts", asyn
 
   const host = createMemoryPlatformServices();
   const destinationFolder = destination(host);
+  const phases: string[] = [];
   const vscode = await runNewProject({
-    ui: scripted(["Quest", "Quest.gam", ["custom-start-script"]]).ui,
+    ui: {
+      ...scripted(["Quest", "Quest.gam", ["custom-start-script"]]).ui,
+      withProgress: (create) => create(({ label }) => { phases.push(label); }),
+    },
     chooseDestination: destinationFolder.chooseDestination,
     starters: [custom],
   });
+  ok(phases.includes("Creating project folders…"));
+  ok(phases.includes("Importing starter content…"));
+  equal(phases.at(-1), "Saving the main file…");
   ok(vscode.ok, vscode.ok ? "" : vscode.message);
   deepEqual(host.bytesOf("Prg/custom.prg"), new Uint8Array([99]));
   equal(mainOf(host.bytesOf("Main/Quest.gam") ?? null).startupPrg, "custom.prg");
@@ -343,6 +350,8 @@ test("a refused write leaves the wizard open with what was written and pending, 
   control.refuseNames = new Set(["start.prg"]);
   await submit(element);
   match(alerts(element), /Could not write Prg\/start\.prg/);
+  equal(element.querySelector("progress"), null);
+  equal(field(element, "Game name").disabled, false);
   match(alerts(element), /deletes nothing here, because it cannot prove that file is this write's own/);
   match(alerts(element), /Nothing that existed before was changed, and the editor deleted nothing/);
   deepEqual([...element.querySelectorAll(".tkr-new-project-failure li")].map((item) => item.textContent), ["Prg/start.prg", "Main/Quest.gam"]);

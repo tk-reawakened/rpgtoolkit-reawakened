@@ -161,10 +161,16 @@ export function HelpDocument({ title, markdown, invoker, onClose }: HelpDocument
     invoker.current = previousFocus;
   }, [invoker, markdown, title]);
 
+  // The browser sends its own "close" event with a later frame, which can be long after on a window that is not drawn.
+  // The host has been told by then and may be showing another article, which that event must not close.
+  const told = useRef(false);
   const close = (): void => {
     const dialog = dialogRef.current;
     const hasNativeModal = dialog !== null && typeof dialog.showModal === "function";
-    if (dialog?.open && typeof dialog.close === "function") dialog.close();
+    if (dialog?.open && typeof dialog.close === "function") {
+      told.current = true;
+      dialog.close();
+    }
     else dialog?.removeAttribute("open");
     if (!hasNativeModal && invoker.current?.isConnected) invoker.current.focus();
     onClose();
@@ -178,13 +184,14 @@ export function HelpDocument({ title, markdown, invoker, onClose }: HelpDocument
       class="tkr-help-document"
       aria-labelledby="tkr-help-document-title"
       onCancel={(event) => { event.preventDefault(); close(); }}
-      onClose={onClose}
+      onClose={() => { if (told.current) told.current = false; else onClose(); }}
     >
       <CommandScope commands={commands} as="header" class="tkr-help-document-header">
         <h2 id="tkr-help-document-title">{title}</h2>
         <CommandButton command="helpDocument.close" class="tkr-help-document-close" autofocus>Close help</CommandButton>
       </CommandScope>
       <article class="tkr-help-document-body">{renderMarkdown(markdown)}</article>
+      <div class="tkr-help-link-error" role="alert" />
     </dialog>
   );
 }

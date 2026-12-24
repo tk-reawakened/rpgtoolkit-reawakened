@@ -16,6 +16,7 @@ interface ProofWindow extends Window {
   __tkrTestFolder?: FileSystemDirectoryHandle;
   __tkrSlowReadStarted?: boolean;
   __tkrReleaseSlowRead?: () => void;
+  __tkrResumeCreation?: () => void;
   __tkrDeleteTestFile?: (path: string) => Promise<void>;
   __tkrDenyFileRead?: (name: string, successfulReadsAllowed?: number) => void;
   __tkrWriteTestFile?: (path: string, bytes: readonly number[]) => Promise<void>;
@@ -176,7 +177,7 @@ test("a character's name and stats are edited, left and returned to, saved and r
   await page.keyboard.type("-");
   await page.keyboard.press("Tab");
   await expect(health).toHaveAttribute("aria-invalid", "true");
-  await expect(health).toHaveAccessibleDescription(/whole number/);
+  await expect(health).toHaveAccessibleDescription(/Enter a number/);
   await health.focus();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("88");
@@ -396,7 +397,7 @@ test("move references work from the keyboard at a narrow width: names, picker, O
   const file = authoring.getByLabel("Special-move file", { exact: true });
   await slot.selectOption("2");
   await file.fill(long);
-  await authoring.getByRole("button", { name: "Apply special-move slot 2", exact: true }).press("Enter");
+  await file.press("Enter"); // goes in at once; there is no Apply step
 
   // The whole name can be read, selected or not: it wraps inside its row and is not cut off.
   const row = authoring.getByRole("button", { name: "Select special-move slot 2", exact: true });
@@ -436,16 +437,17 @@ test("move references work from the keyboard at a narrow width: names, picker, O
   await expect(picker).toHaveCount(0);
   await expect(choose).toBeFocused();
 
-  // Open follows the applied file, says so, and Return comes back to Open with the draft kept.
+  // Open follows the file the character holds, and says so while another is typed. Return comes back to Open.
   await file.fill("heal.spc");
-  await expect(authoring.getByText("Opens applied file: fireball.spc", { exact: true })).toBeVisible();
+  await expect(authoring.getByText("Opens the current file: fireball.spc", { exact: true })).toBeVisible();
+  await file.fill("fireball.spc");
   const open = authoring.getByRole("button", { name: "Open special-move file", exact: true });
   await open.press("Enter");
   await expect(page.locator(".tkr-battle-data-editor:visible")).toBeVisible();
   await expect(page.getByRole("tab", { name: /fireball\.spc/ })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Return to board", exact: true }).press("Enter");
   await expect(open).toBeFocused();
-  await expect(file).toHaveValue("heal.spc");
+  await expect(file).toHaveValue("fireball.spc");
 
   // Two links followed from one character: each Return goes back to the control its own link was opened with (#5302).
   const moveTab = page.getByRole("tab", { name: /fireball\.spc/ });
@@ -526,7 +528,7 @@ test("moves and equipment are edited beside their summaries, undone, and saved w
   await authoring.getByLabel("Special-move slot", { exact: true }).selectOption("2");
   await authoring.getByLabel("Special-move file", { exact: true }).fill("SpcMove/flare.spc");
   await authoring.getByLabel("Minimum experience", { exact: true }).fill("500");
-  await authoring.getByRole("button", { name: "Apply special-move slot 2", exact: true }).click();
+  await authoring.getByLabel("Minimum experience", { exact: true }).press("Enter");
   await expect(moveList).toContainText("Slot 2: flare.spc");
   await expect(authoring.getByRole("status", { name: "Special-move unlock summary" })).toContainText("experience at least 500");
 
@@ -1003,6 +1005,41 @@ test("BASIC DEMO run setup and packaging recover from Cancel and unsaved work (#
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Testing and packaging your game" })).toBeVisible();
   await capture("demo-help");
+});
+
+test("creator Help works before opening a project and from each workbench topic offline", async ({ page, context }) => {
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.locator("#welcome-help summary").press("Enter");
+  const create = page.getByRole("button", { name: "Create a project", exact: true });
+  await create.press("Enter");
+  const intro = page.getByRole("dialog", { name: "Create a project" });
+  await expect(intro).toContainText("Starter contents");
+  await intro.press("Escape");
+  await expect(create).toBeFocused();
+
+  await page.locator("#open-session").setInputFiles("docs/spec/examples/game/Main/example.gam");
+  await expect(page.getByLabel("Game title")).toBeVisible();
+  await context.setOffline(true);
+  const menu = page.getByRole("button", { name: "Application menu" });
+  for (const [topic, instruction] of [
+    ["Create a project", "Create project"],
+    ["Paint a board", "Choose brush"],
+    ["Characters and townspeople", "Character name"],
+    ["Make and use an item", "Menu HP change"],
+    ["Events and dialogue", "Add Show message"],
+    ["Visible enemy battles", "Activation program"],
+    ["Saving and external file changes", "Save All"],
+    ["Play your saved changes", "Run once"],
+    ["Export and check a game", "Prepare package"],
+  ] as const) {
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Help", exact: true }).click();
+    await page.getByRole("menuitem", { name: topic, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: topic, exact: true });
+    await expect(dialog.getByRole("article")).toContainText(instruction);
+    await dialog.getByRole("button", { name: "Close help" }).press("Enter");
+    await expect(menu).toBeFocused();
+  }
 });
 
 test("browser folder handle and identity survive reload and re-selection", async ({ page }) => {
@@ -1718,7 +1755,7 @@ test("Run hands focus to the current game tab, then leaves it when the creator s
   await expect(frame).not.toBeFocused();
 });
 
-test("browser workbench creates a new project in the chosen folder, copies only the ticked starter contents, and opens its main file", async ({ page }) => {
+test("browser workbench creates a new project in the chosen folder, copies only the ticked starter contents, and opens its main file", async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     window.addEventListener("securitypolicyviolation", (event) => {
       const target = window as ProofWindow;
@@ -1743,7 +1780,62 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await wizard.getByLabel("Default tiles").check();
   await wizard.getByRole("button", { name: "Choose folder…" }).click();
   await expect(wizard.getByRole("status").filter({ hasText: /^TkrTest-/ })).toBeVisible();
-  await wizard.getByRole("button", { name: "Create project" }).click();
+  const submit = wizard.getByRole("button", { name: "Create project" });
+  await page.evaluate(() => (window as ProofWindow).__tkrWriteTestFile!("Font", [1]));
+  await submit.click();
+  await expect(wizard.getByRole("alert")).toContainText("Font is a file");
+  await expect(wizard.getByRole("progressbar")).toHaveCount(0);
+  await expect(submit).toBeEnabled();
+  await expect(wizard.getByLabel("Game name")).toBeFocused();
+  await page.evaluate(() => (window as ProofWindow).__tkrDeleteTestFile!("Font"));
+  // Delay real writes at the storage boundary; no timer or fabricated UI state.
+  await page.evaluate(() => {
+    const pause = () => new Promise<void>((resolve) => {
+      const target = window as ProofWindow;
+      target.__tkrResumeCreation = () => { delete target.__tkrResumeCreation; resolve(); };
+    });
+    const directory = FileSystemDirectoryHandle.prototype.getDirectoryHandle;
+    FileSystemDirectoryHandle.prototype.getDirectoryHandle = async function (name, options) {
+      if (options?.create && name === "Boards") {
+        FileSystemDirectoryHandle.prototype.getDirectoryHandle = directory;
+        await pause();
+      }
+      return directory.call(this, name, options);
+    };
+    const writable = FileSystemFileHandle.prototype.createWritable;
+    FileSystemFileHandle.prototype.createWritable = async function (options) {
+      if (this.name === "start.brd") {
+        FileSystemFileHandle.prototype.createWritable = writable;
+        await pause();
+      }
+      return writable.call(this, options);
+    };
+  });
+  await wizard.getByLabel("Game name").press("Enter");
+  const folders = wizard.getByRole("progressbar", { name: "Creating project folders…" });
+  await expect(folders).toBeInViewport();
+  await expect(folders).toHaveJSProperty("max", 15);
+  const status = wizard.getByRole("status").filter({ hasText: "Creating project folders…" });
+  await expect(status).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(status).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(status).toBeFocused();
+  await expect(submit).toBeDisabled();
+  await expect(wizard.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await expect(wizard.getByLabel("Game name")).toBeDisabled();
+  await page.waitForFunction(() => (window as ProofWindow).__tkrResumeCreation !== undefined);
+  await expect(folders).toHaveJSProperty("value", 1);
+  await expect(status).toContainText("1 of 15");
+  await page.evaluate(() => (window as ProofWindow).__tkrResumeCreation!());
+  const importing = wizard.getByRole("progressbar", { name: "Importing starter content…" });
+  await expect(importing).toBeInViewport();
+  await expect(importing).toHaveJSProperty("value", 1);
+  await expect(importing).toHaveJSProperty("max", 4);
+  await expect(wizard.getByText("1 of 4", { exact: true })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("starter-import.png") });
+  await page.waitForFunction(() => (window as ProofWindow).__tkrResumeCreation !== undefined);
+  await page.evaluate(() => (window as ProofWindow).__tkrResumeCreation!());
   await expect(page.getByLabel("Game title")).toHaveValue("Quest");
   await expect(wizard).toHaveCount(0);
 

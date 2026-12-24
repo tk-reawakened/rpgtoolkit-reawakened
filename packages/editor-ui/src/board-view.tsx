@@ -1403,7 +1403,7 @@ export function BoardView({ doc, capabilities, onEdited, browser, preferences, n
             }}>
             <TilesetBrowser context={browser} presentation="sheet" emptyStatusId={`${ids}-brush-empty`} onPublished={() => setPublicationRevision((revision) => revision + 1)} />
           </div> : null}
-      <BoardLightingView doc={doc} disabled={readOnly} ui={shadeUi} onUi={setShadeUi} board={shadeSubmit} collapsed />
+      <BoardLightingView doc={doc} disabled={readOnly} ui={shadeUi} onUi={setShadeUi} board={shadeSubmit} pendingEdits={pendingEdits} collapsed />
       </aside>
       <div class="tkr-board-canvas-column">
       <div class="tkr-board-picture">
