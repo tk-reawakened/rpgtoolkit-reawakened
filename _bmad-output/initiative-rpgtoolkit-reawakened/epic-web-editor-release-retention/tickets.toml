@@ -106,3 +106,16 @@ after = [5]
 hitl = false
 risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5407", "docs/web-editor-staging.md"]
+
+[[entry]]
+id = 9
+tracker_id = "#5390"
+type = "bug"
+title = "Recover a failed directory sync and support nested private archive creation"
+description = "Preserve immutable tag and digest identity across failed directory syncs and fresh nested archive paths."
+verify = "Inject a sync error, retry identical bytes, restore by digest and reject a changed release. Verify owner-only nested creation and no anonymous retrieval."
+covers = ["WR-1"]
+after = [1]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5390", "docs/web-editor-staging.md"]
