@@ -178,6 +178,34 @@ test("text the file cannot store can be discarded, in a field and in a list (#50
   equal(s.doc.getSnapshot().edits.length, 0, "discarding is not an edit");
 });
 
+test("a checkbox switched back while its first change is still going in ends as last chosen (#5013)", async () => {
+  const host = createMemoryPlatformServices({ files: { [PATH]: exampleMain(9) } });
+  const opened = await openMainDocument(host.fs, identity);
+  if (!opened.ok) throw new Error(JSON.stringify(opened.error));
+  const doc = opened.document;
+  let release = (): void => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const el = document.createElement("div");
+  document.body.append(el);
+  const apply = async (...args: Parameters<MainDocument["apply"]>) => { await gate; return doc.apply(...args); };
+  const slow = new Proxy(doc, {
+    get: (target, name) => {
+      if (name === "apply") return apply;
+      const member: unknown = Reflect.get(target, name, target);
+      return typeof member === "function" ? member.bind(target) : member;
+    },
+  });
+  await act(() => { mount(el, { nativeRegionBrushAuthoring: null, document: slow, services: host }); });
+  const before = doc.getSnapshot().settings.extendToFullScreen;
+  await choose(field(el, "Full screen"), !before);
+  await choose(field(el, "Full screen"), before);
+  // The document answers before the form is drawn again, so the form must compare with the document, not with its last drawing.
+  await act(async () => { release(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  equal(doc.getSnapshot().edits.length, 2);
+  equal(doc.getSnapshot().settings.extendToFullScreen, before);
+  equal(field(el, "Full screen").checked, before);
+});
+
 test("discarding a bad value in a list keeps the list's other changes, and the palette can do it (#5013)", async () => {
   const s = await shown();
   const skill = field(s.el, "Skill level 1");
