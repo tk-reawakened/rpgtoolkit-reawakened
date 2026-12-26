@@ -3,8 +3,8 @@ import { hash } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import {
-  closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync,
-  renameSync, rmSync, writeFileSync,
+  accessSync, closeSync, constants, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
+  readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -37,6 +37,30 @@ function syncTree(directory) {
     if (entry.isDirectory()) syncTree(join(directory, entry.name));
   }
   syncDirectory(directory);
+}
+
+function writable(directory) {
+  try {
+    accessSync(directory, constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Persist the archive's entry and every parent this or an interrupted earlier publish may have created. Those are all ours,
+// so the walk ends after the first directory owned by someone else: it holds the topmost entry we could have added.
+function syncParents(archive) {
+  for (let child = realpathSync(archive), parent = dirname(child); parent !== child; child = parent, parent = dirname(child)) {
+    const foreign = statSync(parent).uid !== process.getuid();
+    try {
+      syncDirectory(parent);
+    } catch (error) {
+      // We created nothing in a directory we may not write, so one we cannot open holds nothing of ours to persist.
+      if (!foreign || !["EACCES", "EPERM"].includes(error.code) || writable(parent)) throw error;
+    }
+    if (foreign) return;
+  }
 }
 
 function checkArchive(archive) {
@@ -79,32 +103,45 @@ function verifyAssets(root, assets, destination) {
   }
 }
 
+function verifyRelease(release, digest, assets) {
+  if (sha256(readFileSync(join(release, "manifest.json"))) !== digest) throw new Error("Damaged release manifest");
+  verifyAssets(join(release, "assets"), assets);
+}
+
 export function publish(root, archive, tag) {
-  if (!existsSync(archive)) {
-    mkdirSync(archive, { mode: 0o700 });
-    syncDirectory(dirname(resolve(archive)));
-  }
+  mkdirSync(archive, { recursive: true, mode: 0o700 });
   checkArchive(archive);
+  // Existence is no proof of durability: an earlier attempt may have created these and then failed to flush them.
+  syncParents(archive);
   const beta = tagParts(tag)[4] !== undefined;
   const label = join(archive, tag);
-  if (existsSync(label)) throw new Error(`Tag already published: ${tag}`);
   const assets = JSON.parse(readFileSync(join(root, "inventory.json"), "utf8"));
   if (beta) requireRecovery(assets);
   const manifest = JSON.stringify({ tag, channel: beta ? "beta" : "staging", assets });
   const digest = sha256(manifest);
   const release = join(archive, digest);
+  if (existsSync(label)) {
+    // A failed last flush leaves the tag bound without returning its digest. The same bytes may finish that publish;
+    // anything else reuses the tag. Neither writes the label or the release.
+    if (sha256(readFileSync(label)) !== digest) throw new Error(`Tag already published: ${tag}`);
+    try {
+      verifyAssets(root, assets);
+      verifyRelease(release, digest, assets);
+    } catch (error) {
+      throw new Error(`Tag already published: ${tag} (${error.message})`);
+    }
+    syncTree(release);
+    syncDirectory(archive);
+    return digest;
+  }
   const upload = mkdtempSync(join(archive, ".upload-"));
   try {
     verifyAssets(root, assets, join(upload, "assets"));
     writeFileSync(join(upload, "manifest.json"), manifest, { mode: 0o400, flush: true });
     syncTree(upload);
     // No tag points at a partial copy. An interrupted publish after rename can resume by digest.
-    if (existsSync(release)) {
-      if (sha256(readFileSync(join(release, "manifest.json"))) !== digest) throw new Error("Damaged release manifest");
-      verifyAssets(join(release, "assets"), assets);
-    } else {
-      renameSync(upload, release);
-    }
+    if (existsSync(release)) verifyRelease(release, digest, assets);
+    else renameSync(upload, release);
     syncDirectory(archive);
     // link is atomic and never overwrites a winning publisher's tag.
     linkSync(join(release, "manifest.json"), label);
@@ -131,15 +168,39 @@ function withdrawalPath(archive, tag) {
   return join(archive, `withdrawn-${tag}.json`);
 }
 
+// The identity admitted under a tag is the release directory publish() hard-linked its label to. The label's content alone
+// is not it: a damaged label hashes to a digest no build ever had. Returns null when neither binding survives.
+function admittedDigest(archive, tag) {
+  const label = join(archive, tag);
+  const tagged = lstatSync(label, { bigint: true });
+  const releases = readdirSync(archive).filter((name) => /^[a-f0-9]{64}$/.test(name));
+  const linked = releases.find((name) => {
+    try {
+      const manifest = lstatSync(join(archive, name, "manifest.json"), { bigint: true });
+      return manifest.ino === tagged.ino && manifest.dev === tagged.dev;
+    } catch {
+      return false; // A damaged neighbour must not stop a withdrawal.
+    }
+  });
+  if (linked) return linked;
+  // A copied archive has no hard links, and a release may have lost its manifest: an intact label still names it.
+  try {
+    const bytes = readFileSync(label);
+    const digest = sha256(bytes);
+    return releases.includes(digest) && JSON.parse(bytes).tag === tag ? digest : null;
+  } catch {
+    return null;
+  }
+}
+
 // The receipt is the switch. Commit the complete record once; a repeat cannot rewrite the audit trail.
-// Identification needs only the immutable label, not intact assets: damaged releases must be stoppable too.
+// Identification needs only the label, not an intact release: damaged releases must be stoppable too.
 export function withdraw(archive, tag, reason) {
   checkArchive(archive);
   tagParts(tag);
   if (!reason?.trim()) throw new Error("Supply a reason for withdrawing the build");
-  const label = readFileSync(join(archive, tag));
-  if (JSON.parse(label).tag !== tag) throw new Error("Staging tag mismatch");
-  const receipt = { tag, digest: sha256(label), operator: userInfo().username, at: new Date().toISOString(), reason: reason.trim() };
+  const digest = admittedDigest(archive, tag);
+  const receipt = { tag, digest, operator: userInfo().username, at: new Date().toISOString(), reason: reason.trim() };
   const temp = mkdtempSync(join(archive, ".withdraw-"));
   try {
     const file = join(temp, "receipt.json");
@@ -161,6 +222,28 @@ export function restore(archive, digest, destination) {
     rmSync(destination, { recursive: true, force: true });
     throw error;
   }
+}
+
+function newest(builds, accepts) {
+  let selected;
+  for (const candidate of builds) if (accepts(candidate) && newer(candidate, selected)) selected = candidate;
+  return selected;
+}
+
+// The receipt's verified identity, for a withdrawn build whose own records can no longer be read.
+function withdrawnDigest(archive, tag) {
+  try {
+    return JSON.parse(readFileSync(withdrawalPath(archive, tag))).digest;
+  } catch {
+    return null;
+  }
+}
+
+function admittedRelease(archive, tag, channel) {
+  const digest = sha256(readFileSync(join(archive, tag)));
+  const release = releaseByDigest(archive, digest);
+  if (release.tag !== tag || release.channel !== channel) throw new Error("Staging tag or channel mismatch");
+  return { digest, root: release.root, assets: release.assets };
 }
 
 function newer(candidate, current, components = candidate.parts.length) {
@@ -232,18 +315,16 @@ function prepareStage(archive, tag, moreTags, withBeta) {
   const withdrawn = (build) => build.blockedAtStartup || hasReceipt(build.record.tag);
   function safe(preferred, builds, minor) {
     if (!preferred || !withdrawn(preferred)) return preferred;
-    let selected;
-    for (const candidate of builds.values()) {
-      if (minor && candidate.record.minor !== minor) continue;
-      if (newer(candidate, selected) && !withdrawn(candidate)) selected = candidate;
-    }
-    return selected;
+    return newest(builds.values(), (candidate) => (!minor || candidate.record.minor === minor) && !withdrawn(candidate));
   }
   const activeStable = () => safe(latestStable, stableBuilds);
   const recoverySource = () => {
     const stable = activeStable();
-    // An expired beta may supply its standalone exporter even without a safe stable. Withdrawn assets never may.
-    return stable && Object.hasOwn(stable.assets, RECOVERY_SCRIPT) ? stable : safe(latestBeta, betaBuilds);
+    if (stable && Object.hasOwn(stable.assets, RECOVERY_SCRIPT)) return stable;
+    // An expired beta may supply its standalone exporter even without a safe stable, and failing that an older stable
+    // that has one. Withdrawn assets never may.
+    return safe(latestBeta, betaBuilds)
+      ?? newest(stableBuilds.values(), (build) => !withdrawn(build) && Object.hasOwn(build.assets, RECOVERY_SCRIPT));
   };
   const activeBeta = () => {
     const build = safe(latestBeta, betaBuilds);
@@ -258,16 +339,24 @@ function prepareStage(archive, tag, moreTags, withBeta) {
     const builds = beta ? betaBuilds : stableBuilds;
     const version = tag.slice(1);
     if (builds.has(version)) throw new Error(`Tag already selected: ${tag}`);
-    const digest = sha256(readFileSync(join(archive, tag)));
-    const { tag: archivedTag, root, assets, channel } = releaseByDigest(archive, digest);
-    if (archivedTag !== tag || channel !== (beta ? "beta" : "staging")) throw new Error("Staging tag or channel mismatch");
-    // Retain verified metadata for refusal pages, Help and beta expiry even when damage prompted withdrawal.
+    const channel = beta ? "beta" : "staging";
     const blockedAtStartup = hasReceipt(tag);
+    let release;
+    try {
+      release = admittedRelease(archive, tag, channel);
+    } catch (error) {
+      // The receipt already refuses this build, so its damaged records must not stop the healthy ones from starting.
+      if (!blockedAtStartup) throw error;
+      console.error(`Withdrawn release ${tag} has unreadable records:`, error.message);
+    }
+    // Without records there is no asset list; such a build refuses every one of its addresses.
+    const { digest, root, assets } = release ?? { digest: withdrawnDigest(archive, tag) };
+    // Retain verified metadata for refusal pages, Help and beta expiry even when damage prompted withdrawal.
     if (!blockedAtStartup) {
       if (beta) requireRecovery(assets);
       verifyAssets(root, assets);
     }
-    if (assets[LAYOUT_MARKER] !== sha256(LAYOUT_CAPABILITY)) {
+    if (assets && assets[LAYOUT_MARKER] !== sha256(LAYOUT_CAPABILITY)) {
       throw new Error("Release does not support version-prefixed staging layout with online launch checks");
     }
 
@@ -276,7 +365,7 @@ function prepareStage(archive, tag, moreTags, withBeta) {
     const record = {
       tag, version, channel, minor, digest, available: !blockedAtStartup,
       editor: prefix + EDITOR_PATH,
-      player: { entry: prefix + PLAYER, script: `${prefix}/${SCRIPT}`, sha256: assets[SCRIPT] },
+      player: { entry: prefix + PLAYER, script: `${prefix}/${SCRIPT}`, sha256: assets?.[SCRIPT] },
       docs: { snapshot: `fixture-${tag}`, href: `/help/${tag}/` },
     };
     const parts = [BigInt(major), BigInt(minorVersion), BigInt(patch)];
@@ -350,7 +439,7 @@ function prepareStage(archive, tag, moreTags, withBeta) {
       if (relative === "release.json") {
         return json(disabled || (beta && retired(build)) ? JSON.stringify({ ...build.record, available: false }) : build.json);
       }
-      if (!Object.hasOwn(build.assets, relative)) return response.writeHead(404).end();
+      if (build.assets && !Object.hasOwn(build.assets, relative)) return response.writeHead(404).end();
       if (disabled) {
         if (path === build.record.editor || path === build.record.player.entry) {
           return unavailable(response, `Editor ${build.record.version}`, stableLink(), beta && recoverySource());

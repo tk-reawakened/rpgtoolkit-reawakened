@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { hash } from "node:crypto";
 import { once } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import fs, { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { publish, restore, stage, stageChannels } from "./staging.mjs";
+import { publish, restore, stage, stageChannels, withdraw } from "./staging.mjs";
 
 const tag = "v1.2.3";
 const player = "apps/browser/player.js";
@@ -17,6 +18,8 @@ const editor = "/tools/browser/editor-web/index.html";
 const entry = "/packages/runner-web/app/index.html";
 const build = (version) => `/builds/${version}`;
 const layoutMarker = '{"assetPrefix":"build-version","onlineLaunch":true}';
+// The mount and the script that fills it; the surrounding download instructions are static text and prove nothing.
+const recoveryControls = /(?=[^]*<section id="beta-recovery"><\/section>)(?=[^]*<script defer src="\/recover\.js"><\/script>)/;
 function fixture(t, { layout = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), "editor-release-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -275,13 +278,16 @@ test("stable builds predating beta recovery remain selectable; a beta must suppl
   assert.equal((await (await fetch(`${older}/release.json`)).json()).version, "1.2.4");
   assert.equal((await fetch(`${retired}/builds/1.2.3-beta.1${editor}`)).status, 410);
   assert.equal(await (await fetch(`${retired}/recover.js`)).text(), "document.querySelector('#beta-recovery').textContent = 'Download project ZIP';");
-  const { withdraw } = await import("./staging.mjs");
   withdraw(archive, "v1.2.3-beta.1", "unsafe beta exporter");
   assert.equal((await fetch(`${retired}/recover.js`)).status, 410);
   assert.throws(() => publish(root, archive, "v1.4.0-beta.1"), /missing .*beta-recovery\.js/);
 });
 
-for (const command of ["serve", "serve-channels"]) test(`${command} prints origin links and promotes further tags over stdin`, { timeout: 1000 }, async (t) => {
+// These start a real Node process and flush several releases to disk: well under 1 s when idle, but over it on a busy CI
+// runner (#5409). The test waits for the process's own lines, so this limit only ends a hang.
+const PROCESS_TIMEOUT = 10_000;
+
+for (const command of ["serve", "serve-channels"]) test(`${command} prints origin links and promotes further tags over stdin`, { timeout: PROCESS_TIMEOUT }, async (t) => {
   const { root, archive } = fixture(t);
   for (const version of ["1.2.3", "1.2.4", "1.3.0"]) publish(root, archive, `v${version}`);
   const cli = fileURLToPath(new URL("./staging.mjs", import.meta.url));
@@ -313,7 +319,6 @@ for (const command of ["serve", "serve-channels"]) test(`${command} prints origi
 });
 
 test("withdraw records a private immutable receipt and blocks exact launch URLs on the next request", async (t) => {
-  const { withdraw } = await import("./staging.mjs");
   const { userInfo } = await import("node:os");
   const { root, archive, out, setAsset } = fixture(t);
   const css = "/tools/browser/editor-web/dist/editor-web.css";
@@ -413,7 +418,6 @@ test("withdraw records a private immutable receipt and blocks exact launch URLs 
 });
 
 test("a damaged withdrawn release retains its refusal and Help without preventing a healthy restart", async (t) => {
-  const { withdraw } = await import("./staging.mjs");
   const { root, archive } = fixture(t);
   const digest = publish(root, archive, tag);
   publish(root, archive, "v1.2.4");
@@ -428,7 +432,6 @@ test("a damaged withdrawn release retains its refusal and Help without preventin
 });
 
 test("withdraw keeps minor pins on their own lines and a new compatible patch restores service", async (t) => {
-  const { withdraw } = await import("./staging.mjs");
   const { root, archive, setAsset } = fixture(t);
   for (const version of ["1.2.2", "1.2.3", "1.3.0"]) publish(root, archive, `v${version}`);
   const { server, promote } = await stage(archive, tag, "v1.3.0", "v1.2.2");
@@ -487,7 +490,6 @@ test("withdraw keeps minor pins on their own lines and a new compatible patch re
 });
 
 test("withdraw is independent by channel and a stable fallback does not revive a retired beta", async (t) => {
-  const { withdraw } = await import("./staging.mjs");
   const { root, archive, setAsset } = fixture(t);
   const firstBeta = "v1.3.0-beta.1";
   const secondBeta = "v1.3.0-beta.2";
@@ -537,7 +539,7 @@ test("withdraw is independent by channel and a stable fallback does not revive a
 
   withdraw(archive, tag, "remaining stable incident");
   assert.equal(await (await fetch(betaOrigin + "/recover.js")).text(), `original ${recovery}`);
-  assert.match(await (await fetch(betaOrigin + first + editor)).text(), /Download|download/);
+  assert.match(await (await fetch(betaOrigin + first + editor)).text(), recoveryControls);
   withdraw(archive, firstBeta, "no safe exporter left");
   assert.doesNotMatch(await (await fetch(betaOrigin + first + editor)).text(), /recover\.js/);
   const unavailableRecovery = await fetch(betaOrigin + "/recover.js");
@@ -546,7 +548,6 @@ test("withdraw is independent by channel and a stable fallback does not revive a
 });
 
 test("withdraw receipts still allow private restoration of a pre-incident-layout build", async (t) => {
-  const { withdraw } = await import("./staging.mjs");
   const { root, archive, out } = fixture(t, { layout: false });
   const digest = publish(root, archive, tag);
   const receipt = withdraw(archive, tag, "old builds cannot enforce an online refusal");
@@ -557,3 +558,163 @@ test("withdraw receipts still allow private restoration of a pre-incident-layout
   assert.equal(existsSync(join(out, "tools/browser/staging-layout.json")), false);
   assert.equal(readFileSync(join(out, player), "utf8"), `original ${player}`);
 });
+
+// Damage the label and its release the ways a failing disk or a careless operator can.
+function rewrite(path, text) {
+  chmodSync(path, 0o600);
+  writeFileSync(path, text);
+}
+const otherBytes = JSON.stringify({ tag: "v1.2.4", channel: "staging", assets: {} });
+for (const [damage, apply, verified] of [
+  ["a label rewritten in place", (archive) => rewrite(join(archive, "v1.2.4"), otherBytes), true],
+  ["a label that no longer parses", (archive) => rewrite(join(archive, "v1.2.4"), "damaged"), true],
+  ["a missing digest manifest", (archive, digest) => rmSync(join(archive, digest, "manifest.json")), true],
+  ["a label replaced by different bytes", (archive) => {
+    rmSync(join(archive, "v1.2.4"));
+    writeFileSync(join(archive, "v1.2.4"), otherBytes);
+  }, false],
+  ["a missing release directory", (archive, digest) => {
+    rmSync(join(archive, digest), { recursive: true });
+  }, false],
+]) test(`withdrawal after ${damage} records only a verified digest and healthy builds still restart`, async (t) => {
+  const { root, archive } = fixture(t);
+  publish(root, archive, tag);
+  const digest = publish(root, archive, "v1.2.4");
+  const running = await listen(t, (await stage(archive, tag, "v1.2.4")).server);
+  apply(archive, digest);
+  await assert.rejects(stage(archive, tag, "v1.2.4"));
+  assert.equal(withdraw(archive, "v1.2.4", "damaged records").digest, verified ? digest : null);
+  t.mock.method(console, "error", () => {});
+  const restarted = await listen(t, (await stage(archive, tag, "v1.2.4")).server);
+  for (const origin of [running, restarted]) {
+    const blocked = build("1.2.4");
+    for (const path of [blocked + editor, blocked + entry, `${blocked}/${player}`]) {
+      assert.equal((await fetch(origin + path)).status, 410, path);
+    }
+    assert.equal((await (await fetch(origin + blocked + "/release.json")).json()).available, false);
+    assert.equal((await fetch(origin + "/help/v1.2.4/")).status, 200);
+    assert.equal((await (await fetch(origin + "/release.json")).json()).tag, tag);
+    assert.equal(await (await fetch(origin + build("1.2.3") + "/" + player)).text(), `original ${player}`);
+  }
+});
+
+test("an older stable exporter serves a beta recovery page when nothing newer can, until it is withdrawn", async (t) => {
+  const { root, archive, setAsset } = fixture(t);
+  const recovery = "tools/browser/beta-recovery.js";
+  const beta = "v1.3.0-beta.1";
+  publish(root, archive, tag);
+  publish(root, archive, beta);
+  setAsset(recovery, "withdrawn exporter");
+  const inventory = join(root, "inventory.json");
+  const assets = JSON.parse(readFileSync(inventory, "utf8"));
+  delete assets[recovery];
+  writeFileSync(inventory, JSON.stringify(assets));
+  publish(root, archive, "v1.2.4");
+  const { betaServer } = await stageChannels(archive, tag, "v1.2.4", beta);
+  const origin = await listen(t, betaServer);
+  const page = async () => (await fetch(origin + build(beta.slice(1)) + editor)).text();
+  withdraw(archive, beta, "unsafe beta");
+  assert.match(await page(), recoveryControls);
+  assert.equal(await (await fetch(origin + "/recover.js")).text(), `original ${recovery}`);
+  withdraw(archive, tag, "unsafe exporter");
+  assert.doesNotMatch(await page(), /recover\.js/);
+  assert.equal((await fetch(origin + "/recover.js")).status, 410);
+});
+
+// Fail one flush of a directory, as a storage fault would, and record which directories were flushed.
+function faultySync(t, directory, ready = () => true) {
+  const flushed = new Set();
+  const flush = fs.fsyncSync;
+  let failed = false;
+  const mock = t.mock.method(fs, "fsyncSync", (fd) => {
+    const { ino } = fs.fstatSync(fd);
+    if (!failed && ino === fs.statSync(directory, { throwIfNoEntry: false })?.ino && ready()) {
+      failed = true;
+      throw Object.assign(new Error("injected EIO"), { code: "EIO" });
+    }
+    flush(fd);
+    flushed.add(ino);
+  });
+  syncBuiltinESMExports();
+  t.after(() => {
+    mock.mock.restore();
+    syncBuiltinESMExports();
+  });
+  return flushed;
+}
+
+test("a nested private archive is created owner-only and a retry persists parents an earlier flush lost", async (t) => {
+  const { root, out } = fixture(t);
+  const parent = join(root, "new");
+  const archive = join(parent, "private");
+  const flushed = faultySync(t, root);
+  assert.throws(() => publish(root, archive, tag), /injected EIO/);
+  assert.equal(flushed.has(statSync(root).ino), false);
+  const digest = publish(root, archive, tag);
+  for (const directory of [root, parent]) assert.equal(flushed.has(statSync(directory).ino), true, directory);
+  for (const directory of [parent, archive]) assert.equal(statSync(directory).mode & 0o777, 0o700, directory);
+  restore(archive, digest, out);
+  assert.equal(readFileSync(join(out, player), "utf8"), `original ${player}`);
+  const origin = await listen(t, (await stage(archive, tag)).server);
+  for (const path of [`/${digest}/manifest.json`, `/new/private/${tag}`]) assert.equal((await fetch(origin + path)).status, 404, path);
+});
+
+test("a tag bound before a failed flush finishes on retry of identical bytes only", (t) => {
+  const { root, archive, out, setAsset } = fixture(t);
+  mkdirSync(archive, { mode: 0o700 });
+  const label = join(archive, tag);
+  const flushed = faultySync(t, archive, () => existsSync(label));
+  assert.throws(() => publish(root, archive, tag), /injected EIO/);
+  const bound = statSync(label).ino;
+  const digest = hash("sha256", readFileSync(label));
+  flushed.clear();
+
+  setAsset(player, "changed build");
+  assert.throws(() => publish(root, archive, tag), /already published/);
+  setAsset(player, `original ${player}`);
+  const archived = join(archive, digest, "assets", player);
+  writeFileSync(archived, "corrupted");
+  assert.throws(() => publish(root, archive, tag), /already published.*Changed asset/);
+  writeFileSync(archived, `original ${player}`);
+  assert.equal(flushed.has(statSync(archive).ino), false);
+
+  assert.equal(publish(root, archive, tag), digest);
+  assert.equal(flushed.has(statSync(archive).ino), true);
+  assert.equal(statSync(label).ino, bound);
+  restore(archive, digest, out);
+  assert.equal(readFileSync(join(out, player), "utf8"), `original ${player}`);
+});
+
+test("a proof's staging server and directory go with a killed worker, but an ordinary stop keeps the directory",
+  { timeout: PROCESS_TIMEOUT }, async (t) => {
+    const { root, archive } = fixture(t);
+    publish(root, archive, tag);
+    const owner = fileURLToPath(new URL("./tests/support/owned-server.mjs", import.meta.url));
+    const command = [owner, root, fileURLToPath(new URL("./staging.mjs", import.meta.url)), "serve", archive, tag];
+
+    const stopped = spawn(process.execPath, command, { stdio: ["pipe", "pipe", "inherit"] });
+    const closed = once(stopped, "close");
+    t.after(() => stopped.kill());
+    await createInterface({ input: stopped.stdout })[Symbol.asyncIterator]().next();
+    stopped.kill();
+    await closed;
+    assert.equal(existsSync(root), true);
+
+    // Stands in for a Playwright worker: it holds the pipe and never reaches any cleanup of its own.
+    const hold = `require("node:child_process").spawn(process.execPath, process.argv.slice(1), { stdio: ["pipe", "inherit", "inherit"] })`;
+    const worker = spawn(process.execPath, ["-e", hold, ...command], { stdio: ["ignore", "pipe", "inherit"], detached: true });
+    t.after(() => {
+      try {
+        process.kill(-worker.pid, "SIGKILL");
+      } catch (error) {
+        if (error.code !== "ESRCH") throw error;
+      }
+    });
+    const lines = createInterface({ input: worker.stdout })[Symbol.asyncIterator]();
+    const { origin } = new URL((await lines.next()).value);
+    worker.kill("SIGKILL");
+    // The pipe ends only when the worker, the owner and the server have all exited.
+    assert.equal((await lines.next()).done, true);
+    assert.equal(existsSync(root), false);
+    await assert.rejects(fetch(origin + "/release.json"));
+  });

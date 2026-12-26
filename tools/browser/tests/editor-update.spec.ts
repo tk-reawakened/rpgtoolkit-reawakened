@@ -18,6 +18,10 @@ const programSource = "// Update safety test\nfunction greet(name) {\n    mwin(n
 const mainFile = Array.from(readFileSync("docs/spec/examples/game/Main/example.gam"));
 const programFile = Array.from(Buffer.from(programSource, "utf8"));
 
+// A worker torn down mid-proof skips `finally`; the owner process notices and collects the listener and its directory.
+const serveStaging = (directory: string, ...args: string[]) => spawn(process.execPath,
+  ["tools/browser/tests/support/owned-server.mjs", directory, "tools/browser/staging.mjs", ...args], { stdio: ["pipe", "pipe", "inherit"] });
+
 // Publish the separate staging snapshot, not the workers replaced by the live update tests.
 test("a tagged minor serves the saved project in its own player and restores by digest", async ({ page, request }) => {
   const temp = mkdtempSync(join(tmpdir(), "editor-stage-"));
@@ -26,7 +30,7 @@ test("a tagged minor serves the saved project in its own player and restores by 
   try {
     const cli = "tools/browser/staging.mjs";
     const digest = execFileSync(process.execPath, [cli, "publish", archive, "v1.2.3"], { encoding: "utf8" }).trim();
-    const server = spawn(process.execPath, [cli, "serve", archive, "v1.2.3"], { stdio: ["ignore", "pipe", "inherit"] });
+    const server = serveStaging(temp, "serve", archive, "v1.2.3");
     const closed = once(server, "close");
     try {
       const lines = createInterface({ input: server.stdout });
@@ -111,7 +115,7 @@ test("an installed release honors online withdrawal without losing browser proje
   try {
     publish("v1.2.3");
     publish("v1.3.0");
-    const server = spawn(process.execPath, [cli, "serve", archive, "v1.3.0", "v1.2.3"], { stdio: ["pipe", "pipe", "inherit"] });
+    const server = serveStaging(archive, "serve", archive, "v1.3.0", "v1.2.3");
     const closed = once(server, "close");
     try {
       const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
@@ -258,7 +262,7 @@ for (const storage of ["folder", "browser storage"] as const) {
     try {
       for (const tag of ["v1.2.3", "v1.2.4"]) execFileSync(process.execPath, [cli, "publish", archive, tag]);
       publishNewMinor(cli, archive);
-      const server = spawn(process.execPath, [cli, "serve", archive, "v1.2.3"], { stdio: ["pipe", "pipe", "inherit"] });
+      const server = serveStaging(archive, "serve", archive, "v1.2.3");
       const closed = once(server, "close");
       try {
         const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
@@ -411,7 +415,7 @@ async function rehearseBeta(run: (links: { stable: string; beta: string; promote
   try {
     publish("v1.2.3");
     publish("v1.3.0-beta.1");
-    const server = spawn(process.execPath, [cli, "serve-channels", archive, "v1.2.3", "v1.3.0-beta.1"], { stdio: ["pipe", "pipe", "inherit"] });
+    const server = serveStaging(archive, "serve-channels", archive, "v1.2.3", "v1.3.0-beta.1");
     const closed = once(server, "close");
     try {
       const lines = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
