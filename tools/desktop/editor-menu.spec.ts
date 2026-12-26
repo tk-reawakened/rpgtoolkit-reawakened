@@ -1007,6 +1007,40 @@ test("a direct top-frame publication reaches the native menu, while an unregiste
   }
 });
 
+test("the menu follows its window's publications while that window has no focus", async () => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-unfocused-")));
+  const project = join(base, "project");
+  mkdirSync(join(project, "Main"), { recursive: true });
+  writeFileSync(join(project, "Main", "game.gam"), bytes("Unfocused publication"));
+  let running: ElectronApplication | null = null;
+  let primaryFailure: unknown;
+  try {
+    const launched = await launchEditor(project, join(base, "user-data"));
+    running = launched.app;
+    const { app, page } = launched;
+    await expect(page.getByLabel("Game title")).toHaveValue("Unfocused publication");
+    await app.evaluate(({ BrowserWindow }) => {
+      // Real focus belongs to whatever else the machine is doing, so answer for it: the window reports none.
+      BrowserWindow.getAllWindows()[0]!.isFocused = () => false;
+    });
+    await page.evaluate(() => {
+      const api = (window as Window & { tkrNativeMenu?: { publish(snapshot: object): void } }).tkrNativeMenu;
+      if (api === undefined) throw new Error("The native menu bridge was not exposed in the editor page.");
+      api.publish({
+        revision: 1_000_000,
+        commands: [{ id: "test.unfocusedPublication", category: "File", label: "Unfocused publication proof", enabled: true, shortcut: null, keys: null }],
+      });
+    });
+    await expect.poll(() => app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.getMenuItemById("tkr:command:test.unfocusedPublication")?.enabled ?? false)).toBe(true);
+  } catch (error) {
+    primaryFailure = error;
+    throw error;
+  } finally {
+    await finishEditor(running, base, primaryFailure);
+  }
+});
+
 test("renderer loss retires stale native commands without reloading the editor", async () => {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "tkr-editor-menu-renderer-loss-")));
   const project = join(base, "project");

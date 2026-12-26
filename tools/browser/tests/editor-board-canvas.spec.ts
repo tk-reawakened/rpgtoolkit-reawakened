@@ -19,7 +19,8 @@ import {
   type Cell,
   type Viewport,
 } from "@tk-reawakened/editor-model";
-import { evaluateStoredRead } from "./support/stored-file.ts";
+import { holdNextWrite } from "./support/hold-write.ts";
+import { evaluateStoredRead, readStoredBytes } from "./support/stored-file.ts";
 import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
 // Story 12.10 in the shipped browser editor page (`tools/browser/editor-web/index.html`): the real `host-web` workbench in Chromium, under the page's strict CSP,
@@ -91,6 +92,16 @@ async function readFolderFile(page: Page, folder: string, path: string): Promise
     return Array.from(new Uint8Array(await found.arrayBuffer()));
   }, { name: folder, file: path });
   return Uint8Array.from(bytes);
+}
+
+/** The size and painted cells of the board on disk, or `null` while it is not yet a whole, readable board. */
+async function storedBoardShape(page: Page, folder: string, path: string): Promise<{ sizeX: number; sizeY: number; sizeL: number; cells: number; painted: number } | null> {
+  const bytes = await readStoredBytes(page, { folderName: folder, path }, { missingAttempts: 1 });
+  if (bytes === null) return null;
+  const parsed = readBoard(new BinaryReader(bytes));
+  if (!parsed.ok) return null;
+  const { sizeX, sizeY, sizeL, tileMatrix } = parsed.value;
+  return { sizeX, sizeY, sizeL, cells: tileMatrix.length, painted: tileMatrix.filter((index) => index !== 0).length };
 }
 
 async function pngPixelHash(page: Page, png: Uint8Array): Promise<string> {
@@ -405,10 +416,18 @@ test("production browser board export downloads the current view and full board 
   await create.getByLabel("Width in tiles").fill("8");
   await create.getByLabel("Height in tiles").fill("8");
   await create.getByLabel("Layers").fill("2");
+  const held = await holdNextWrite(page, "export-proof.brd");
   await create.getByRole("button", { name: "Create board" }).click();
 
-  const canvas = page.locator("canvas.tkr-board-canvas");
+  // The game's tab is still the clean, active one while creation is pending, and the new file is there but empty, so
+  // "saved" alone says nothing about this board (#5394). Wait for its own tab and then for the whole board on disk.
+  await held.reached();
   await expectSaved(page);
+  expect(await readFolderFile(page, folder, "Boards/export-proof.brd")).toHaveLength(0);
+  await held.release();
+  const canvas = page.locator("canvas.tkr-board-canvas");
+  await expect(page.getByRole("tab", { name: "Boards/export-proof.brd", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect.poll(() => storedBoardShape(page, folder, "Boards/export-proof.brd")).toEqual({ sizeX: 8, sizeY: 8, sizeL: 2, cells: 128, painted: 0 });
   const boardBytesBeforeEdit = await readFolderFile(page, folder, "Boards/export-proof.brd");
   await page.locator('[data-browser-reference="village.tst2"] .tkr-tileset-browser-source').click();
   const [canvasWidth, canvasHeight] = await canvas.evaluate((element) => [(element as HTMLCanvasElement).width, (element as HTMLCanvasElement).height]);

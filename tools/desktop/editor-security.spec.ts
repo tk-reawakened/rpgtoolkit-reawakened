@@ -30,7 +30,8 @@ type BridgeResult<T> =
 interface DesktopBridge {
   aboutVersion(): Promise<BridgeResult<string>>;
   openAboutLink(url: string): Promise<BridgeResult<void>>;
-  initialProject(): Promise<{ readonly ok: boolean; readonly value?: { readonly project: { readonly id: string } }; readonly error?: { readonly code: string } } | null>;
+  initialProject(): Promise<{ readonly ok: boolean; readonly value?: { readonly candidateId: string; readonly project: { readonly id: string } }; readonly error?: { readonly code: string } } | null>;
+  discardProjectEntry(request: { readonly candidateId: string }): Promise<{ readonly ok: boolean }>;
   recentProjects(): Promise<{ readonly ok: boolean; readonly value?: readonly { readonly project: { readonly id: string; readonly name: string }; readonly label: string }[]; readonly error?: { readonly code: string } }>;
   reopenProject(request: { readonly projectId: string }): Promise<{ readonly ok: boolean; readonly error?: { readonly code: string } }>;
   fs(request: unknown): Promise<{ readonly ok: boolean; readonly value?: unknown; readonly error?: { readonly code: string } }>;
@@ -130,12 +131,19 @@ test.describe("the desktop editor's process boundary", () => {
         delete state.tkrOriginalShowOpenDialog;
       });
     }
-    projectId = await page.evaluate(async () => {
+    // The open project's own stable ID, asked of the main process, not read back out of the recent list. Activation
+    // records the project before the workbench can show, so the list holds it now or never will (#5263).
+    const opened = await page.evaluate(async () => {
       const globals = globalThis as unknown as { readonly tkrEditor: DesktopBridge };
+      const current = await globals.tkrEditor.initialProject();
+      if (current?.value === undefined) return null;
+      await globals.tkrEditor.discardProjectEntry({ candidateId: current.value.candidateId });
       const recent = await globals.tkrEditor.recentProjects();
-      return recent.ok ? recent.value?.[0]?.project.id ?? "" : "";
+      return { id: current.value.project.id, recent: recent.value?.map(({ project: listed }) => listed.id) ?? recent.error };
     });
+    projectId = opened?.id ?? "";
     expect(projectId).not.toBe("");
+    expect(opened?.recent, "the opened project is in the recent list").toEqual([projectId]);
     await expect.poll(() => app.evaluate(({ Menu }) => ({
       workbenchCommand: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:file.save")?.id ?? null,
       sharedAbout: Menu.getApplicationMenu()?.getMenuItemById("tkr:command:help.about")?.id ?? null,

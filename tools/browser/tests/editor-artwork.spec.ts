@@ -9,6 +9,7 @@ import { BinaryReader, createEmptyBoard, createEmptyCharacter, expandTileToRgba,
 import { readScene as readNativeScene, readTileset as readNativeTileset, writeTileset as writeNativeTileset } from "@tk-reawakened/native-data";
 import { runTracerScene } from "@tk-reawakened/runner-harness";
 import { drawNativeShape } from "@tk-reawakened/editor-vscode-test/native-geometry-fixture";
+import { holdNextWrite } from "./support/hold-write.ts";
 import { evaluateStoredRead, readStoredFile, storedReadAttempt } from "./support/stored-file.ts";
 import { expectSaved, expectUnsaved } from "./support/document-state.ts";
 
@@ -86,6 +87,14 @@ async function storedBytes(page: Page, folderName: string, path: string): Promis
   const bytes = await readStoredFile(() => page.evaluate(storedReadAttempt, { folderName, path }), { missingAttempts: 1 });
   if (bytes === null) throw new Error(`The project file ${path} has not been written yet.`);
   return bytes;
+}
+
+// The read for `expect.poll` while the page may still be replacing the file. Chromium can report a file under replacement
+// as not found (#5360, #5411), which `storedBytes` throws and `expect.poll` does not retry. This answers `null` instead,
+// so the poll asks again within its own timeout, and a file that never appears still fails there. A `.not` poll must say
+// what `null` means, or an absent file would satisfy it.
+function polledBytes(page: Page, folderName: string, path: string): Promise<number[] | null> {
+  return readStoredFile(() => page.evaluate(storedReadAttempt, { folderName, path }), { missingAttempts: 1 });
 }
 
 function decoded(bytes: readonly number[], path: string): readonly number[] {
@@ -182,10 +191,10 @@ async function runWorkbenchCommand(page: Page, label: string): Promise<void> {
 }
 
 /** Read the artwork bytes only after the editor acknowledges the save, so a slow flush cannot read the old revision. */
-async function savedArtwork(page: Page, folder: string): Promise<number[]> {
+async function savedArtwork(page: Page, folder: string): Promise<number[] | null> {
   const tab = page.getByRole("tab", { name: /^Tiles\/art\.tst(?:, unsaved changes)?$/ });
   await expect(tab).toHaveAttribute("aria-label", "Tiles/art.tst");
-  return storedBytes(page, folder, "Tiles/art.tst");
+  return polledBytes(page, folder, "Tiles/art.tst");
 }
 
 /** Press the artwork editor's save only when its document has edits, so the acknowledgment proves that save wrote them. */
@@ -966,7 +975,7 @@ test("actual browser appends a reviewed tile to populated and empty legacy sets"
     await page.keyboard.press("ControlOrMeta+s");
     await expect(tab).toHaveAttribute("aria-label", path);
     await region.getByRole("button", { name: "Cancel", exact: true }).click();
-    await expect.poll(() => storedBytes(page, folder, path)).toEqual(before);
+    await expect.poll(() => polledBytes(page, folder, path)).toEqual(before);
 
     await launcher.click();
     await expect(crop).toBeVisible();
@@ -1081,7 +1090,7 @@ test("actual browser saves an image crop into new and existing tilesets without 
   await slot.fill("1");
   await save.press("Enter");
   const overwritten = changed(changedOutside, changes);
-  await expect.poll(() => storedBytes(page, folder, "Tiles/other.tst")).toEqual(overwritten);
+  await expect.poll(() => polledBytes(page, folder, "Tiles/other.tst")).toEqual(overwritten);
   const beforeDigest = createHash("sha256").update(new Uint8Array(changedOutside)).digest("hex");
   expect(await storedBytes(page, folder, `.tkr-history/contents/${beforeDigest}`)).toEqual(changedOutside);
   expect(await savedArtwork(page, folder)).toEqual(artBytes);
@@ -2000,7 +2009,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   const afterNormalSave = fixture.source.replace("name: Ink,", 'name: "Ink revised",');
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expectSaved(page);
-  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterNormalSave)));
+  await expect.poll(() => polledBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterNormalSave)));
   await expect(editor).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
 
   await firstLayer.getByLabel("Opacity").fill("200");
@@ -2009,7 +2018,7 @@ test("browser artwork saves checkpoint the saved nested source closure and resto
   await page.getByRole("menuitem", { name: "Save All", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Saved 1 file." })).toHaveText("Saved 1 file.");
   const afterSaveAll = afterNormalSave.replace("opacity: 255}", "opacity: 200}");
-  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterSaveAll)));
+  await expect.poll(() => polledBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(afterSaveAll)));
   await expect(editor).not.toContainText(/\b(?:current|fresh(?:ness)?|up[-\s]to[-\s]date)\b/i);
 
   const digestInitial = createHash("sha256").update(new TextEncoder().encode(fixture.source)).digest("hex");
@@ -2103,7 +2112,7 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   await expect(crop.getByLabel("X")).toHaveValue("1");
   await expect(crop.getByLabel("Width")).toHaveValue("1");
   await expect(mappedCrop).toHaveAttribute("width", "2");
-  await expect.poll(() => storedBytes(page, folder, fixture.path))
+  await expect.poll(() => polledBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(fixture.source)));
   await crop.getByRole("button", { name: "Apply crop" }).click();
   await expect(mappedCrop).toHaveAttribute("x", "1");
@@ -2228,7 +2237,7 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   await enclosingCrop.getByLabel("X").focus();
   await command("Save");
   await expectSaved(page);
-  await expect.poll(() => storedBytes(page, folder, fixture.path))
+  await expect.poll(() => polledBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(after)));
   for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
   await editor.getByRole("button", { name: "Edit selected crop", exact: true }).click();
@@ -2242,7 +2251,7 @@ test("browser native artwork edits and reopens per-frame crop geometry without w
   const reopenedCrop = reopened.getByRole("group", { name: "whole crop" }).first();
   await expect(reopenedCrop.getByLabel("X")).toHaveValue("1");
   await expect(reopenedCrop.getByLabel("Width")).toHaveValue("1");
-  await expect.poll(() => storedBytes(page, folder, fixture.path))
+  await expect.poll(() => polledBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(after)));
   const checkpoints = await savedCheckpointGroups(page, folder);
   await frame.selectOption("flash");
@@ -2323,7 +2332,7 @@ test("browser native artwork palette applies and discards only the focused crop"
   const oldRect = "rect: [0, 0, 2, 2]";
   const lastRect = fixture.source.lastIndexOf(oldRect);
   const saved = fixture.source.slice(0, lastRect) + "rect: [1, 0, 1, 2]" + fixture.source.slice(lastRect + oldRect.length);
-  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(saved)));
+  await expect.poll(() => polledBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(saved)));
 
   await first.getByLabel("Width").fill("1");
   await second.getByLabel("Width").fill("2");
@@ -2410,9 +2419,16 @@ test("browser native artwork grows its canvas atomically and preserves source pa
   await crop.getByRole("button", { name: "Discard crop changes", exact: true }).click();
   await expect(crop.getByLabel("Width")).toHaveValue("2");
   await width.focus();
+  const held = await holdNextWrite(page, fixture.path.split("/").at(-1)!);
   await command("Save");
+  // The replacement is held open: the document is not saved and the old manifest is still the file.
+  await held.reached();
+  await expectUnsaved(page);
+  expect(await storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
+  await held.release();
+  await expectSaved(page);
   const saved = fixture.source.replace("canvas: [2, 2]", "canvas: [4, 3]");
-  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(saved)));
+  await expect.poll(() => polledBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(saved)));
   expect(await payloadNames()).toEqual(expectedPayloadNames);
   for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
   await page.screenshot({ path: testInfo.outputPath("native-canvas-growth-wide.png") });
@@ -2453,7 +2469,7 @@ test("browser native artwork close protects unapplied crop drafts", async ({ pag
   await expect(page.getByRole("tab", { name: fixture.path, exact: true })).toHaveCount(0);
   await openFile(page, fixture.path);
   await expect(crop.getByLabel("Width")).toHaveValue("2");
-  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
+  await expect.poll(() => polledBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
 });
 
 test("browser native artwork refuses Save As and close Save while crop drafts remain", async ({ page }) => {
@@ -2482,7 +2498,7 @@ test("browser native artwork refuses Save As and close Save while crop drafts re
   await expect(question).toBeHidden();
   await expect(page.getByRole("tab", { name: `${fixture.path}, unsaved changes`, exact: true })).toBeVisible();
   await expect(crop.getByLabel("Width")).toHaveValue("1");
-  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
+  await expect.poll(() => polledBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(fixture.source)));
 
   await page.getByRole("button", { name: "Application menu" }).click();
   await page.getByRole("menuitem", { name: /Revert to Saved/i }).click();
@@ -2565,7 +2581,7 @@ test("browser native artwork keeps same-ID layer, frame and region names indepen
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const saved = source.replace("name: Ink", 'name: "Layer draft"');
   await expectSaved(page);
-  await expect.poll(() => storedBytes(page, folder, fixture.path))
+  await expect.poll(() => polledBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(saved)));
   for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
   await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
@@ -2575,7 +2591,7 @@ test("browser native artwork keeps same-ID layer, frame and region names indepen
   await expect(reopened.getByRole("region", { name: "Artwork layers" }).getByRole("listitem").first().getByLabel("Name")).toHaveValue("Layer draft");
   await expect(reopened.getByRole("region", { name: "Artwork frames" }).getByRole("listitem").first().getByLabel("Name")).toHaveValue("Still");
   await expect(reopened.getByRole("region", { name: "Artwork regions" }).getByRole("listitem").first().getByLabel("Name")).toHaveValue("Bank");
-  await expect.poll(() => storedBytes(page, folder, fixture.path))
+  await expect.poll(() => polledBytes(page, folder, fixture.path))
     .toEqual(Array.from(new TextEncoder().encode(saved)));
   for (const [path, bytes] of fixture.payloads) expect(await storedBytes(page, folder, path)).toEqual(bytes);
 });
@@ -3171,7 +3187,7 @@ test("browser native artwork previews accepted unsaved pixels and clears failed 
   expect(await savedCheckpointGroups(page, folder)).toEqual([]);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   const saved = source.replace("opacity: 255}", "opacity: 0}").replace("opacity: 192}", "opacity: 0}");
-  await expect.poll(() => storedBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(saved)));
+  await expect.poll(() => polledBytes(page, folder, fixture.path)).toEqual(Array.from(new TextEncoder().encode(saved)));
   await page.getByRole("button", { name: `Close ${fixture.path}`, exact: true }).click();
   await expect(page.getByRole("tab", { name: fixture.path, exact: true })).toHaveCount(0);
   await expect(editor).toHaveCount(0);
@@ -3426,7 +3442,7 @@ retired: {layers: [], frames: [], regions: []}`);
   await expect.poll(() => pixel(0, 0)).toEqual([0, 0, 0, 0]);
   await drawNativeShape(page, expect, "solid", "Managed rail", [[0, 12], [40, 12]]);
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, tilePath)))).toContain("Managed rail");
+  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await polledBytes(page, folder, tilePath) ?? []))).toContain("Managed rail");
   const savedTile = await storedBytes(page, folder, tilePath);
   expect(new TextDecoder().decode(new Uint8Array(savedTile))).toContain(sample);
   expect(new TextDecoder().decode(new Uint8Array(savedTile))).toContain("# Keep the shared artwork reference.");
@@ -3465,7 +3481,7 @@ retired: {layers: [], frames: [], regions: []}`);
   await crop.getByLabel("Width", { exact: true }).fill("38");
   await crop.getByRole("button", { name: "Apply crop", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, roof.fixture.path))))
+  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await polledBytes(page, folder, roof.fixture.path) ?? [])))
     .toContain("rect: [12, 8, 38, 36]");
   await page.getByRole("tab", { name: tilePath, exact: true }).click();
   await expect(pictureFrame).toHaveAttribute("width", "38");
@@ -3597,7 +3613,7 @@ retired: {layers: [], frames: [], regions: []}
 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(tab).toBeVisible();
-  await expect.poll(() => storedBytes(page, folder, path)).not.toEqual(original);
+  await expect.poll(async () => await polledBytes(page, folder, path) ?? original).not.toEqual(original);
   const saved = await storedBytes(page, folder, path);
   await page.getByRole("button", { name: `Close ${path}`, exact: true }).click();
   await expect(tab).toHaveCount(0);
@@ -4164,7 +4180,7 @@ visual: {transparent: {mode: alpha}, sample: {source: ${sourcePath}, frame: stil
   await wide.getByLabel("Point 2 Y", { exact: true }).fill("3");
   await wide.getByRole("button", { name: "Apply shape", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, widePath))))
+  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await polledBytes(page, folder, widePath) ?? [])))
     .toContain("points: [[5000, 1], [5001, 3]]");
 
   await openFile(page, tallPath);
@@ -4210,7 +4226,7 @@ visual: {transparent: {mode: alpha}, sample: {source: ${sourcePath}, frame: stil
   await expect(tall.getByLabel("Point 2 Y", { exact: true })).toHaveValue(String(second.expectedY));
   await tall.getByRole("button", { name: "Apply shape", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, tallPath))))
+  await expect.poll(async () => new TextDecoder().decode(new Uint8Array(await polledBytes(page, folder, tallPath) ?? [])))
     .toContain(`points: [[${first.expectedX}, ${first.expectedY}], [${second.expectedX}, ${second.expectedY}]]`);
   await assertCleanSurface(page, errors, testInfo);
 });
@@ -4509,7 +4525,7 @@ start: {x: 16, y: 31, floor: ground}
   await expect(editor.getByRole("button", { name: "Cell 1, 1: tile Tiles/Roof/cell-2-1.tkrtle", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await authorizeStaleBoardOutput("Boards/brush.brd", beforeNewStamp);
-  await expect.poll(() => storedBytes(page, folder, "Boards/brush.brd")).not.toEqual(beforeNewStamp);
+  await expect.poll(async () => await polledBytes(page, folder, "Boards/brush.brd") ?? beforeNewStamp).not.toEqual(beforeNewStamp);
   const newlyStamped = readNativeScene(new TextDecoder().decode(new Uint8Array(await storedBytes(page, folder, scenePath))));
   if (!newlyStamped.ok) throw new Error("The freshly stamped native scene must decode.");
   expect(newlyStamped.scene.tileOverrides?.filter(({ cell }) => cell[1] === 1).map(({ cell, tile }) => ({ cell, tile: tile.tile }))).toEqual([
