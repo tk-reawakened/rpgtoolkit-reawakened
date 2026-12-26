@@ -1717,7 +1717,7 @@
     },
     {
       "rule": "test-duration",
-      "where": "tools/editor-vscode-test/test/starter-adventure.test.ts:373#Story 33.9/33.10: all 6 boards have random encounters disabled, main declares gameOverPrg, and isolated export boots cleanly",
+      "where": "tools/editor-vscode-test/test/starter-adventure.test.ts#Story 33.9/33.10: all 6 boards have random encounters disabled, main declares gameOverPrg, and isolated export boots cleanly",
       "reason": "Cross-layer acceptance proof that builds the full Demo project, packages it via prepareGamePackage, and boots the isolated archive in startGameSession (observed ~900-1022 ms locally; 3000 ms budget leaves CI headroom). Track optimization in #5133.",
       "budget": 3000,
       "resolution": {
@@ -1726,7 +1726,7 @@
     },
     {
       "rule": "test-duration",
-      "where": "tools/editor-vscode-test/test/starter-adventure.test.ts:430#Story 33.9: Hometown, Destiny, Corner Shop + CallShop, Woodland 3-herb quest & Pendant chest, Save/Load anti-duplication",
+      "where": "tools/editor-vscode-test/test/starter-adventure.test.ts#Story 33.9: Hometown, Destiny, Corner Shop + CallShop, Woodland 3-herb quest & Pendant chest, Save/Load anti-duplication",
       "reason": "Cross-layer acceptance proof playing Story 33.9 end-to-end across home/town/shop/woodland, CallShop, menu equip, and save/load in a second session (observed ~14866 ms locally; 35000 ms budget). Track optimization in #5133.",
       "budget": 35000,
       "resolution": {
@@ -1735,7 +1735,7 @@
     },
     {
       "rule": "test-duration",
-      "where": "tools/editor-vscode-test/test/starter-adventure.test.ts:535#Story 33.10: Run + Win visible encounters, Pip recruitment, Budget Storm + Hotfix, Darren telegraphed Cape Slam, and Scope Creep ending",
+      "where": "tools/editor-vscode-test/test/starter-adventure.test.ts#Story 33.10: Run + Win visible encounters, Pip recruitment, Budget Storm + Hotfix, Darren telegraphed Cape Slam, and Scope Creep ending",
       "reason": "Cross-layer acceptance proof playing Story 33.10 end-to-end across woodland encounters, Pip recruitment, multi-target specials, Darren boss AI, and display-room ending (observed ~23576 ms locally; 50000 ms budget). Track optimization in #5133.",
       "budget": 50000,
       "resolution": {
@@ -1744,7 +1744,7 @@
     },
     {
       "rule": "test-duration",
-      "where": "tools/editor-vscode-test/test/starter-adventure.test.ts:744#Story 33.10: losing all party HP runs game-over.prg explicitly without silent auto-checkpoint",
+      "where": "tools/editor-vscode-test/test/starter-adventure.test.ts#Story 33.10: losing all party HP runs game-over.prg explicitly without silent auto-checkpoint",
       "reason": "Cross-layer acceptance proof walking to a woodland encounter with a real save and letting defeat hand off to Start.gameOverPrg before resetting cleanly (observed ~4479 ms locally; 12000 ms budget). Track optimization in #5133.",
       "budget": 12000,
       "resolution": {
