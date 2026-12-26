@@ -4,7 +4,7 @@ title: "Theme authoring accepts invalid stamp docs and unsupported scenes"
 ticket: bug-theme-authoring-accepts-invalid-stamps
 tracker_id: "#4683"
 remote: https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4683
-status: in-review
+status: done
 ---
 
 # Theme authoring accepts invalid stamp docs and unsupported scenes

@@ -4,7 +4,7 @@ title: "Content pack accepts a missing distributable notice"
 ticket: bug-content-pack-accepts-a-missing-distributable-notice
 tracker_id: "#4580"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4580"
-status: in-review
+status: done
 ---
 
 # Content pack accepts a missing distributable notice

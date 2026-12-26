@@ -4,7 +4,7 @@ title: 'Plant under-vector promotes floor over the player'
 ticket: bug-plant-under-vector-promotes-floor-over-player
 tracker_id: "#4606"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4606"
-status: in-review
+status: done
 ---
 
 # Plant under-vector promotes floor over the player

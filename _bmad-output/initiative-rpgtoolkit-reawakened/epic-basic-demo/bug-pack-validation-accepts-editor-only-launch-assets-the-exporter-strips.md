@@ -4,7 +4,7 @@ title: "Pack validation accepts editor-only launch assets the exporter strips"
 ticket: bug-pack-validation-accepts-editor-only-launch-assets-the-exporter-strips
 tracker_id: "#4644"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4644"
-status: in-review
+status: done
 ---
 
 # Pack validation accepts editor-only launch assets the exporter strips
