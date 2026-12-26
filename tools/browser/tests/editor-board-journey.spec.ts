@@ -714,7 +714,7 @@ test("the real board test saves first, names a refused save, launches a fixed sn
         stopBox: document.querySelector(".tkr-run-control .tkr-run-stop")?.getBoundingClientRect().toJSON() ?? null,
         dialogs: [...document.querySelectorAll('[role="dialog"]')].map((dialog) => dialog.getAttribute("aria-label") ?? dialog.className),
         runStatus: document.querySelector(".tkr-run-pane-status")?.textContent?.slice(0, 300) ?? null,
-      }));
+      })).catch((failure: unknown) => ({ unavailable: String(failure) }));
       throw new Error(`The player stayed after Stop: ${JSON.stringify({ ...seen, pageErrors: errors })}\n${String(error)}`);
     }
   };
