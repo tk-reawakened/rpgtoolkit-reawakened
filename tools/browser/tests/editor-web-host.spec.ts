@@ -1769,8 +1769,9 @@ test("on a short screen a failed New Project keeps its message and paths in view
     for (const name of ["Font", "Plugin"]) await (window as ProofWindow).__tkrWriteTestFile!(name, [1]);
   });
   await wizard.getByLabel("Game name").press("Enter");
-  const failure = wizard.getByRole("alert");
+  const failure = wizard.getByRole("group", { name: /conflicting paths were found/ });
   await expect(failure).toBeFocused();
+  await expect(wizard.getByRole("alert")).toHaveCount(0);
   await expect(failure.getByText("conflicting paths were found")).toBeInViewport({ ratio: 1 });
   for (const path of ["Font", "Plugin"]) await expect(failure.getByRole("listitem").filter({ hasText: path })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath("new-project-failure-short.png") });
@@ -1811,10 +1812,11 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   const submit = wizard.getByRole("button", { name: "Create project" });
   await page.evaluate(() => (window as ProofWindow).__tkrWriteTestFile!("Font", [1]));
   await submit.click();
-  await expect(wizard.getByRole("alert")).toContainText("Font is a file");
+  const failure = wizard.getByRole("group", { name: /Font is a file/ });
+  await expect(failure).toBeVisible();
   await expect(wizard.getByRole("progressbar")).toHaveCount(0);
   await expect(submit).toBeEnabled();
-  await expect(wizard.getByRole("alert")).toBeFocused();
+  await expect(failure).toBeFocused();
   await page.evaluate(() => (window as ProofWindow).__tkrDeleteTestFile!("Font"));
   // A folder that is already there is reused, so neither count includes it (#5408).
   await page.evaluate(async () => { await (window as ProofWindow).__tkrTestFolder!.getDirectoryHandle("Tiles", { create: true }); });

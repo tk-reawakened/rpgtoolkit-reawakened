@@ -186,7 +186,7 @@ test("a failed creation lists what it is about, keeps what was typed and lets th
   await choose(rig);
   await submit(rig);
   equal(rig.created.length, 1);
-  match(alerts(rig).join(" "), /Nothing was written/);
+  match(rig.el.querySelector(".tkr-new-project-failure > p")!.textContent!, /Nothing was written/);
   deepEqual([...rig.el.querySelectorAll(".tkr-new-project-failure li")].map((item) => item.textContent), ["Main/Quest.gam", "Prg/start.prg"]);
   equal(field(rig, "Game name").value, "Quest");
   rig.answer = { ok: true };
@@ -215,6 +215,10 @@ test("a failed write takes the keyboard to its explanation, not back to the name
   });
   const failure = el.querySelector<HTMLElement>(".tkr-new-project-failure");
   ok(failure !== null && document.activeElement === failure, "the failure has the keyboard");
+  // Focus reads it once: a named group, described by its paths, and no live region that would read it again (#5420).
+  const named = (attribute: string): string | null => el.querySelector(`[id="${failure.getAttribute(attribute)}"]`)?.textContent ?? null;
+  deepEqual([failure.getAttribute("role"), named("aria-labelledby"), named("aria-describedby")], ["group", "The write failed.", "Main/Quest.gam"]);
+  equal(el.querySelector('[role="alert"]'), null);
 });
 
 test("Cancel and Escape create nothing", async () => {
@@ -262,6 +266,6 @@ test("rejected folder-picker and create promises are shown and leave the wizard 
     await Promise.resolve();
     await Promise.resolve();
   });
-  match(createEl.querySelector('[role="alert"]')?.textContent ?? "", /Storage unavailable/);
+  match(createEl.querySelector(".tkr-new-project-failure")?.textContent ?? "", /Storage unavailable/);
   equal(createEl.querySelector<HTMLButtonElement>(".tkr-new-project-create")!.disabled, false);
 });

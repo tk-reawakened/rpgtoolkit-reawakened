@@ -67,7 +67,8 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
   const [attempted, setAttempted] = useState(false);
   const [progress, setProgress] = useState<NewProjectProgress | null>(null);
   const busy = progress !== null;
-  const [failure, setFailure] = useState<{ readonly message: string; readonly details: readonly string[] } | null>(null);
+  /** `alert` is for a failure that leaves the keyboard where it is, so only a live region announces it. */
+  const [failure, setFailure] = useState<{ readonly message: string; readonly details: readonly string[]; readonly alert?: boolean } | null>(null);
   const first = useRef<HTMLInputElement>(null);
   const progressBox = useRef<HTMLDivElement>(null);
   const failureBox = useRef<HTMLDivElement>(null);
@@ -105,7 +106,7 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
     setFailure(null);
     void chooseDestination()
       .then((picked) => { if (picked !== null) setDestination(picked); })
-      .catch((error: unknown) => setFailure({ message: error instanceof Error ? error.message : String(error), details: [] }))
+      .catch((error: unknown) => setFailure({ message: error instanceof Error ? error.message : String(error), details: [], alert: true }))
       .finally(() => setChoosing(false));
   };
 
@@ -190,9 +191,11 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         </div>
       )}
       {failure === null ? null : (
-        <div class="tkr-new-project-failure" role="alert" tabIndex={-1} ref={failureBox}>
-          <p>{failure.message}</p>
-          {failure.details.length === 0 ? null : <ul>{failure.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>}
+        // A failed creation takes the keyboard here, which reads the message; a live region would read it twice (#5420).
+        <div class="tkr-new-project-failure" tabIndex={-1} ref={failureBox}
+          {...(failure.alert === true ? { role: "alert" } : { role: "group", "aria-labelledby": `${ids}-failure`, "aria-describedby": failure.details.length === 0 ? undefined : `${ids}-failure-paths` })}>
+          <p id={`${ids}-failure`}>{failure.message}</p>
+          {failure.details.length === 0 ? null : <ul id={`${ids}-failure-paths`}>{failure.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>}
         </div>
       )}
       <div class="tkr-new-project-actions">
