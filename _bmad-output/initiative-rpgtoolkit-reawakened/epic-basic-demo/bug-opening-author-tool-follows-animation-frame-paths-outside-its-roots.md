@@ -4,7 +4,7 @@ title: "Opening author tool follows animation frame paths outside its roots"
 ticket: bug-opening-author-tool-follows-animation-frame-paths-outside-its-roots
 tracker_id: "#4584"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4584"
-status: in-review
+status: done
 ---
 
 # Opening author tool follows animation frame paths outside its roots

@@ -4,7 +4,7 @@ title: "Generated content catalog drift is not gated in editor builds"
 ticket: bug-generated-content-catalog-drift-is-not-gated-in-editor-builds
 tracker_id: "#4579"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4579"
-status: in-review
+status: done
 ---
 
 # Generated content catalog drift is not gated in editor builds

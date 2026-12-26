@@ -4,7 +4,7 @@ title: "Content pack accepts a start-up program the exporter strips"
 ticket: bug-content-pack-accepts-a-start-up-program-the-exporter-strips
 tracker_id: "#4576"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4576"
-status: in-review
+status: done
 ---
 
 # Content pack accepts a start-up program the exporter strips

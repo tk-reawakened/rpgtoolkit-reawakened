@@ -4,7 +4,7 @@ title: "Content installer can write bytes it never hash-verified"
 ticket: bug-content-installer-can-write-bytes-it-never-hash-verified
 tracker_id: "#4586"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4586"
-status: in-review
+status: done
 ---
 
 # Content installer can write bytes it never hash-verified

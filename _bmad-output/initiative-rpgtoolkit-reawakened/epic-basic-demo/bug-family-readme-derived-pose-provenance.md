@@ -2,7 +2,7 @@
 type: bug
 title: "Family README claimed no image inputs for derived Hero/Mum battle poses"
 tracker_id: "#4573"
-status: in-review
+status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4573"
 ---
 

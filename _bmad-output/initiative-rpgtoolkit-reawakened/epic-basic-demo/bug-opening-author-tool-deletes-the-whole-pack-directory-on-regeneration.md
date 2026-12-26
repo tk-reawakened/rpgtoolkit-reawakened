@@ -4,7 +4,7 @@ title: "Opening author tool deletes the whole pack directory on regeneration"
 ticket: bug-opening-author-tool-deletes-the-whole-pack-directory-on-regeneration
 tracker_id: "#4581"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4581"
-status: in-review
+status: done
 ---
 
 # Opening author tool deletes the whole pack directory on regeneration
