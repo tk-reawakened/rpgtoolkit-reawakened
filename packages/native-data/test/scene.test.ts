@@ -9,7 +9,7 @@ import {
   sceneFindings,
   sceneNativeReferences,
   SCENE_CONTRACT,
-  SCENE_VERSION,
+  SCENE_VERSION_PRE2,
   setSceneProperty,
   writeScene,
   type Scene,
@@ -217,7 +217,7 @@ void test("an authored scene reads into the typed model and keeps its source", (
   equal(result.source, AUTHORED);
   const scene = result.scene;
   equal(scene.contract, SCENE_CONTRACT);
-  equal(scene.version, SCENE_VERSION);
+  equal(scene.version, SCENE_VERSION_PRE2, "an authored pre.2 scene still reads");
   deepEqual(scene.tags, ["imported"]);
   deepEqual(scene.metadata, { source: "cottage.brd" });
   equal(scene.name, "Cottage");

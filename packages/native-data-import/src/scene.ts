@@ -211,7 +211,7 @@ export function recoverBoardToScene(board: Board, options: SceneImportOptions): 
   return convertBoard(board, options, true);
 }
 
-/** The scene-only features a `.brd` has no field for (the contract's list U1 to U9), named in a recovery import's notes. */
+/** The scene-only features a `.brd` has no field for (the contract's list U1 to U10), named in a recovery import's notes. */
 const SCENE_ONLY_FEATURES: readonly (readonly [field: string, path: string, message: string])[] = [
   ["U1", "floors[].id", "a floor's id and every floor or toFloor reference: the board numbers layers and has no names for them; recovery names the floors layer-1, layer-2 and so on"],
   ["U2", "id", "a record's id (shading, lights, vectors, triggers, items, images): the board identifies a record by slot index only; any id the scene had cannot be restored"],
@@ -222,6 +222,7 @@ const SCENE_ONLY_FEATURES: readonly (readonly [field: string, path: string, mess
   ["U7", "name", "the scene's display name: the board has no name; its file name is its name"],
   ["U8", "tags, metadata", "the scene's tags and metadata: a .brd has no stamp; recovery writes only tags [imported] and metadata.source"],
   ["U9", "pluginData", "plugin blocks: a plugin block exists only on a native contract document and is not carried into a board"],
+  ["U10", "presentation", "friendly names and descriptions on the scene and its records: the board has no field for them; any the scene had cannot be restored"],
 ];
 
 function convertBoard(board: Board, options: SceneImportOptions, recovery: boolean): SceneImportResult {

@@ -276,3 +276,27 @@ void test("final-cell native stamp keeps the excess palette slot and undoes as o
     [[3, 2], { tile: "Tiles/floor.tkrtle" }],
   ]);
 });
+
+void test("a name edit is an accepted edit that saves through platform-services and undoes", async () => {
+  const host = createMemoryPlatformServices({ files: { [path]: utf8Encode(SOURCE) } });
+  const kind = kindForPath(path);
+  ok(kind !== null);
+  const identity = createDocumentIdentity("memory-project", path);
+  const opened = await kind.open(host.fs, identity);
+  ok(opened.ok, JSON.stringify(opened));
+  const doc = asTerrainSceneDocument(opened.document);
+
+  const applied = doc.apply({ type: "edit-scene-presentation", target: { list: "placedPacks", index: 0 }, presentation: { friendlyName: "Porch lantern" } });
+  ok(applied.ok, JSON.stringify(applied));
+  equal(doc.getSnapshot().scene.placedPacks?.[0]?.presentation?.friendlyName, "Porch lantern");
+  ok((await doc.save()).ok);
+
+  const reopened = await kind.open(host.fs, identity);
+  ok(reopened.ok, JSON.stringify(reopened));
+  const again = asTerrainSceneDocument(reopened.document).getSnapshot();
+  equal(again.text, doc.getSnapshot().text);
+  equal(again.scene.placedPacks?.[0]?.presentation?.friendlyName, "Porch lantern");
+
+  ok(doc.undo().ok);
+  equal(doc.getSnapshot().text, SOURCE);
+});

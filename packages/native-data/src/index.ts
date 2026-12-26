@@ -29,6 +29,7 @@ export {
   type PluginBlockProblemKind,
 } from "./plugin-data.ts";
 export { foldId } from "./fold.ts";
+export { normalizePresentation, PRESENTATION_KEYS, type Presentation } from "./presentation.ts";
 export {
   classifyExtension,
   extensionOf,
@@ -88,7 +89,8 @@ export {
   type GeometryEditResult, type GeometryPoint, type GeometryProblem, type GeometrySolid, type GeometryUnder, type OwnerGeometry,
 } from "./native-asset-geometry.ts";
 export {
-  SCENE_CONTRACT, SCENE_VERSION,
+  SCENE_CONTRACT, SCENE_VERSION, SCENE_VERSION_PRE2, SCENE_NAMED_LISTS, sceneRevision, scenePresentation, setScenePresentation, upgradeSceneText, freshSceneId,
+  type SceneNamedList, type ScenePresentationTarget,
   readScene, writeScene, checkScene, setSceneProperty, setSceneTerrain, setSceneTileOverrides, sceneFindings,
   sceneNativeReferences, sceneCellCount, formatScenePath, formatSceneProblems,
   type Scene, type SceneProblem, type SceneReadResult, type SceneWriteResult,
