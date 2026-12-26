@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "basic-demo-title",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "kind": "library",
   "title": "BASIC DEMO! title screen and music",
   "summary": "The owner's chosen title picture with its rainbow rim and wave animating, a stationary New Game, Continue, Settings and Quit menu, and the chosen title music.",
@@ -100,8 +100,8 @@
     },
     {
       "path": "Prg/title.prg",
-      "bytes": 8746,
-      "sha256": "0ff2c0ac5bd06dcfc1b74f9fdcd84bd964cc89f4af1504aa0e43c74d6a29528e",
+      "bytes": 8784,
+      "sha256": "497c030505ed0a5505313d91899fc663e056de32fc8416eeb9fb2af2f5e318e7",
       "purpose": "The start-up program: the native video and its mix, the live title menu and shared Settings.",
       "source": "title-program"
     }

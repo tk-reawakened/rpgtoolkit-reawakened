@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { decodeTexture } from "@tk-reawakened/core";
+import type { BlobHost } from "@tk-reawakened/runner-web/blob-host";
 import type { LiveSession } from "@tk-reawakened/runner-web/live-session";
 import { bootPublishedPackage } from "@tk-reawakened/editor-vscode-test/package-playback";
 import { createTitleProject, exportTitleProject } from "@tk-reawakened/editor-vscode-test/title-project";
@@ -17,6 +18,7 @@ const STARTUP_BUDGET_MS = 25_000;
 
 type ProofWindow = Window & {
   __session?: LiveSession;
+  __blobHost?: BlobHost;
   __live?: { readonly tick: number; readonly drawHash: string; readonly error?: string };
   __report?: { readonly error?: string };
   titleStartup?: { blocking: string | null; release: () => void };
@@ -618,6 +620,51 @@ test.describe("touch player at 320×240", () => {
     await waitForFocus(page, "Large Cursor");
     expect(await page.evaluate(() => (window as ProofWindow).__session?.engine.settings().preferences.contrast)).toBe("default");
   });
+});
+
+// Over one second because it boots the exported title twice in the shipping player: only there do the player's own save
+// store, Quit's restart and the picker meet.
+test("the player offers a stored save through Continue and refuses one it cannot read without losing it", async ({ page }, info) => {
+  const exported = await exportTitleProject(await createTitleProject());
+  await bootPublishedPackage(page, expect, {
+    archiveName: exported.package.fileName, archive: exported.package.bytes, descriptor: exported.descriptor.bytes,
+  }, "/packages/runner-web/app/index.html?mode=streaming");
+  const continueItem = () => page.evaluate(() => (window as ProofWindow).__session?.engine.accessibilityTree()
+    .flatMap((surface) => surface.children).find((item) => item.label === "Continue"));
+  await waitForTitle(page);
+  expect(await continueItem()).toMatchObject({ value: "no saved game", state: { disabled: true } });
+
+  // A save from a newer engine, in the player's own save store. Quit returns this host to its start, which lists it.
+  const incompatible = '{"schema":{"schema":999}}';
+  expect(await page.evaluate(async (json) => {
+    const proof = window as ProofWindow;
+    return await proof.__blobHost!.write("saves", proof.__session!.gameId, "saved/newer.sav", new TextEncoder().encode(json));
+  }, incompatible)).toBe(true);
+  await page.mouse.click(550, 440); // Quit
+  await expect.poll(async () => (await continueItem())?.state.disabled, { timeout: STARTUP_BUDGET_MS }).toBe(false);
+  await waitForTitle(page);
+  // Listing the candidate loaded nothing: a probe load would have reported the refusal already.
+  expect(await page.evaluate(() => (window as ProofWindow).__session?.diagnostics())).toEqual([]);
+
+  await page.mouse.click(243, 440); // Continue
+  await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()
+    .every((surface) => surface.children.every((item) => item.label !== "Continue")));
+  await page.locator("#screen").press("Enter");
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__session?.diagnostics() ?? []))
+    .toContainEqual(expect.objectContaining({ code: "restore.shape", message: expect.stringContaining("schema version 999 is newer") }));
+  await expect.poll(async () => (await continueItem())?.state.disabled).toBe(false);
+  expect(await page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBeNull();
+  expect(await page.evaluate(async () => {
+    const proof = window as ProofWindow;
+    const bytes = await proof.__blobHost!.read("saves", proof.__session!.gameId, "saved/newer.sav");
+    return bytes === null ? null : new TextDecoder().decode(bytes);
+  })).toBe(incompatible);
+  const refusedPath = info.outputPath("title-refused-save.png");
+  await page.screenshot({ path: refusedPath });
+  await info.attach("title-refused-save", { path: refusedPath, contentType: "image/png" });
+
+  await page.mouse.click(90, 440); // New Game still works.
+  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBe("boards/home.brd");
 });
 
 test("the mobile player's game canvas accepts programmatic focus", async ({ page }) => {

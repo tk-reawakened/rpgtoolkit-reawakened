@@ -434,3 +434,30 @@ test("the exported archive plays the title from its own bytes, carrying the appr
   await newGame(isolated);
   equal(isolated.board(), "boards/home.brd", "the exported title starts the exported Demo");
 });
+
+// Appended last: the duration ledger names this file's other tests by line.
+test("a save from a newer engine is refused and announced, and listing it loads nothing", async () => {
+  const { files, mainPath } = await createDemoWithTitle();
+  const session = await boot(files, mainPath);
+  // Refused on the version alone, before any of the payload is read (docs/spec/formats/save-game.md).
+  const newer = new TextEncoder().encode('{"schema":{"schema":999}}');
+  await session.blobs.write("saves", session.gameId, "saved/newer.sav", newer);
+  await session.advance(5);
+  equal(surfaceItems(session)[1]?.enabled, true, "the candidate is listed, so Continue is offered");
+  equal(session.loadedStateHash(), null, "listing candidates loads nothing");
+  session.press("ArrowRight", "ArrowRight");
+  await session.advance(5);
+  session.press("ENTER", "Enter");
+  await session.advance(20);
+  session.press("ENTER", "Enter");
+  const announced: string[] = [];
+  for (let tick = 0; tick < 12; tick += 1) {
+    await session.advance(1);
+    for (const entry of session.state().ui.a11yAnnouncements ?? []) announced.push(`${entry.politeness}: ${entry.text}`);
+  }
+  deepEqual(announced, ["assertive: That save could not be loaded. Your saves are unchanged."]);
+  equal(session.board(), null);
+  ok(session.diagnostics().some((line) => line.startsWith("restore.shape") && line.includes("newer")), JSON.stringify(session.diagnostics()));
+  deepEqual(await session.blobs.read("saves", session.gameId, "saved/newer.sav"), newer, "the refused save is untouched");
+  equal(surfaceItems(session)[1]?.enabled, true, "the title is still usable");
+});

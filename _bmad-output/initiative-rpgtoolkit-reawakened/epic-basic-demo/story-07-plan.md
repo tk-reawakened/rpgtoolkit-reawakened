@@ -2,7 +2,7 @@
 type: feature
 title: "Implement the extravagant editable title screen"
 ticket: 7
-status: in-progress
+status: done
 risk: high
 ---
 
@@ -28,22 +28,24 @@ The entry's exact `after` list is authoritative. Rebaseline providers before sta
 
 ## Verification approach
 
-Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate. No test or host proof has run for this unimplemented story.
+Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate. The proofs that ran are listed under Delivery.
 
 ## Design authority
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
 
-## Delivery (partial, 2026-12-05)
+## Delivery (2026-12-25)
 
-**Released with a deferred media payload.** The title is the pack [`basic-demo-title`](../../../content/basic-demo/title/pack.json) in `content/`, listed in the release catalog and in `content/payload-index.json`. Its supplied still, animation and MIDI are recorded as CC0 on the owner's 2026-12-06 confirmations (made with his own AI tooling; the MP4 with ChatGPT; the song on Flow Music Plus; applicable terms permit the dedication); the project relies on them and cites only the specific provider statements recorded. The 44 MB MP4 is not in the editor's startup bundle: every host build copies it to `dist/content/` after checking its size and SHA-256, and installation reads it on demand through the existing verified installer ([release manifest](../../../docs/design/basic-demo/release-manifest.md#large-payloads-and-deferred-delivery)). A host with the payload offers the Demo with the title and sets `startupPrg = title.prg`; a host without it offers the plain Demo. The [title contract](../../../docs/design/basic-demo/title-contract.md) holds the derivation, the controls and the remaining gaps.
+The title is the released pack [`basic-demo-title`](../../../content/basic-demo/title/pack.json). The [title contract](../../../docs/design/basic-demo/title-contract.md) is the description of what it does. The gaps recorded here on 2026-12-05 are closed: the owner's movie now plays natively (rainbow, scroller, stars and glints), reduced motion keeps the poster, and Settings uses the shared model. The shipped movie is the 14 MB re-encode the owner approved on 2026-12-14.
 
-Working now, proven: the wizard's ordinary path writes the pack from a disk catalog (hash-verified), the engine composes the still with the animation frame the state reports (zero differing pixels above the button band, rim advancing), the supplied MIDI plays looping at 7359 ticks, New Game reaches `home.brd`, Continue loads a valid save through the stock picker and `Load` and refuses a corrupt one without deleting saves or trapping the title (the title exits immediately on success so the restored board's enter drawing survives; a load marker replaces reliance on `load`'s unusable return), Quit posts exactly one host quit request and leaves the page usable, a pointer release activates New Game, the picker is drawn with the pinned layers hidden, and the ordinary export's bytes replay the title in isolation with the notice and the supplied MIDI and no MP4.
+| Acceptance point | Proof |
+| --- | --- |
+| Upper rainbow matches the approved animation; lower controls live and outside the comparison | `tools/browser/tests/basic-demo-title.spec.ts`: frame at 0:46 against the shipped movie, and that movie against the owner's |
+| Mix through the shipped audio path, gesture-gated; volume | same spec: analyser on the player's audio graph, gain after Quieter, silence before a gesture |
+| Static reduced-motion presentation, shared preference and system preference | same spec |
+| New Game, Continue, Settings, Quit work immediately (web player only, see below) | same spec, and `tools/editor-vscode-test/test/starter-title.test.ts` |
+| Continue disabled without candidates; corrupt and incompatible saves refused, kept, title usable; no probe load | `starter-title.test.ts` (corrupt, newer save version); browser refusal proof in the spec |
+| Settings uses 34.7's model; `a11yPref` read-only | `starter-title.test.ts`: the panel changes the shared preferences and they carry into the game. By inspection, `title.prg` never mentions `a11yPref` |
+| Editable resources; export carries them | `starter-title.test.ts`: the exported archive plays the title from its own bytes |
 
-**Open, and why this is not complete:**
-- **Exact upper rainbow.** Review rejected the threshold overlay: vacated wave pixels below the threshold let the still's arc ghost through. Exactness needs the full footprint opaquely, and full-duration exactness needs all 3695 source frames — 2.6 GB of decoded art (479 MB for the wave band alone), with every host caching each decoded texture. A bounded solution requires runner-level decode-on-demand/eviction and a hundreds-of-MB pack; current 15 fps cycles drift 6.19/255 after the first pass.
-- **Scroller travel, star travel and note-reactive glints** are not carried, for the same per-frame cost; re-rendering them in engine text would substitute the owner's lettering.
-- **Reduced motion** waits on `#1102`/`#1104` (no `a11yPref`, no preference state); the exact change is in the contract.
-- **Settings** waits on 34.7 (`#1104`).
-- **Startup integration** is delivered through the host: `startersWithTitle` replaces the Demo item when the host ships the payload, and the plain catalogue otherwise. The remaining work belongs to the rest of the title's own gaps above.
-- **Rights** are recorded as CC0-1.0 in the pack, resting on the owner's 2026-12-06 confirmations; the record cites only the specific provider statements it lists.
+**Not verified:** the title has been driven in a real browser player (Chromium) only, not in the desktop, Android or iOS players; the walkthroughs of the shipped distributions in 33.16 (#4394) carry that check. No player speaks screen-reader output yet; that bridge belongs to 34.7 (#1104). Whether the mix sounds right is the owner's judgement, not a test's.
