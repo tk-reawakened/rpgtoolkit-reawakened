@@ -1,5 +1,5 @@
 import { asciiLower, writeBoard, type Board } from "@tk-reawakened/core";
-import { checkScene, documentId, type AssetPack, type Scene } from "@tk-reawakened/native-data";
+import { checkScene, documentId, SCENE_NAMED_LISTS, type AssetPack, type Scene } from "@tk-reawakened/native-data";
 import { traceSceneBoundaries } from "./scene-boundary-tracing.ts";
 import { lowerSceneBoard } from "./scene-board-lowering.ts";
 import { lowerScenePackImages } from "./scene-pack-images.ts";
@@ -62,6 +62,13 @@ export async function buildScene(inputs: SceneBuildInputs): Promise<SceneBuildRe
   if (scene.tilePalette?.some((entry) => entry.tile !== undefined)) note("tilePalette", "Native tile links are compiled to legacy tile references and tile geometry.");
   if ((scene.placedPacks?.length ?? 0) > 0) note("placedPacks", "Pack placements are expanded; the board does not retain their provenance.");
   if (scene.name !== undefined) note("name", "The board does not store the scene name.");
+  const named = "The board does not store friendly names or descriptions.";
+  if (scene.presentation !== undefined) note("presentation", named);
+  for (const [list] of SCENE_NAMED_LISTS) {
+    scene[list]?.forEach((record, index) => {
+      if (record.presentation !== undefined) note(`${list}[${index}].presentation`, named);
+    });
+  }
   if (scene.tags !== undefined) note("tags", "The board does not store scene tags.");
   if (scene.metadata !== undefined) note("metadata", "The board does not store scene metadata.");
   for (const plugin of Object.keys(scene.pluginData ?? {})) note(`pluginData.${plugin}`, "The board does not store this plugin block.");

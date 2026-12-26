@@ -604,7 +604,7 @@ export { createFontFile, fontDestinationProblem, fontFileName, suggestFontPath, 
 export type { AssetPack, GeometryPoint, GeometrySolid, GeometryUnder, NativeTile, NativeTileSample, OwnerGeometry } from "@tk-reawakened/native-data";
 export type { Scene, SceneTerrainCellTile } from "@tk-reawakened/native-data";
 export { setSceneTerrain, readScene, setScenePackPlacements } from "@tk-reawakened/native-data";
-export { applyNativeRegionBrushStamp, type NativeRegionBrushStamp, type TerrainSceneCommand, type TerrainSceneDocument } from "./terrain-scene-document.ts";
+export { applyNativeRegionBrushStamp, type NativeRegionBrushStamp, type ScenePresentationCommand, type TerrainSceneCommand, type TerrainSceneDocument } from "./terrain-scene-document.ts";
 export { applyTerrainSceneEdit } from "./terrain-scene-document.ts";
 export {
   copyScenePackPlacement, findTerrainScenePack, moveScenePackPlacement,

@@ -1,5 +1,5 @@
 import { err, ok, utf8Decode, utf8Encode, type Result } from "@tk-reawakened/core";
-import { formatSceneProblems, readScene, setScenePackPlacements, setSceneTerrain, setSceneTileOverrides, type Scene, type SceneEditResult, type ScenePlacedPack } from "@tk-reawakened/native-data";
+import { formatSceneProblems, readScene, SCENE_NAMED_LISTS, setScenePackPlacements, setScenePresentation, setSceneTerrain, setSceneTileOverrides, type Presentation, type Scene, type SceneEditResult, type ScenePlacedPack, type ScenePresentationTarget } from "@tk-reawakened/native-data";
 import { createBinaryDocument, openBinaryDocument, type DocumentCodec, type DocumentSnapshot, type DocumentStorage, type EditorDocument } from "./binary-document.ts";
 import type { DocumentIdentity } from "./identity.ts";
 
@@ -21,7 +21,13 @@ export type NativeRegionBrushStamp = {
   readonly height: number;
   readonly cells: readonly { readonly x: number; readonly y: number; readonly tilePath: string }[];
 };
-export type TerrainSceneCommand = TerrainSceneEditCommand | NativeRegionBrushStamp;
+/** A friendly name and description for the scene (`target: null`) or one element; `null` clears both. */
+export type ScenePresentationCommand = {
+  readonly type: "edit-scene-presentation";
+  readonly target: ScenePresentationTarget;
+  readonly presentation: Presentation | null;
+};
+export type TerrainSceneCommand = TerrainSceneEditCommand | NativeRegionBrushStamp | ScenePresentationCommand;
 type TerrainFields = { readonly text: string; readonly scene: Scene };
 export type TerrainSceneDocument = EditorDocument<DocumentSnapshot<TerrainSceneCommand> & TerrainFields, TerrainSceneCommand>;
 const section = "docs/spec/formats/native-scene.md#resolving-painted-terrain";
@@ -65,6 +71,24 @@ function isStampCommand(value: Record<string, unknown>): value is NativeRegionBr
       && typeof (cell as Record<string, unknown>).tilePath === "string");
 }
 
+const isOptionalText = (value: unknown): boolean => value === undefined || typeof value === "string";
+
+function isPresentationCommand(value: Record<string, unknown>): value is ScenePresentationCommand {
+  if (value.type !== "edit-scene-presentation") return false;
+  const target = value.target as Record<string, unknown> | null | undefined;
+  const text = value.presentation as Record<string, unknown> | null | undefined;
+  return (target === null || (typeof target === "object" && typeof target.list === "string" && SCENE_NAMED_LISTS.some(([list]) => list === target.list) && Number.isSafeInteger(target.index)))
+    && (text === null || (typeof text === "object" && isOptionalText(text.friendlyName) && isOptionalText(text.description)));
+}
+
+function applyCommand(text: string, command: TerrainSceneCommand): SceneEditResult {
+  switch (command.type) {
+    case "stamp-native-region-brush": return applyNativeRegionBrushStamp(text, command);
+    case "edit-scene-presentation": return setScenePresentation(text, command.target, command.presentation);
+    case "edit-scene-terrain": return applyTerrainSceneEdit(text, command);
+  }
+}
+
 function decode(bytes: Uint8Array): Result<TerrainFields> {
   try {
     const text = utf8Decode(bytes);
@@ -81,7 +105,7 @@ export const terrainSceneCodec: DocumentCodec<TerrainFields, TerrainSceneCommand
   write: (model) => ok(utf8Encode(model.text)),
   readOnlyReason: () => null,
   isCommand: (value): value is TerrainSceneCommand => typeof value === "object" && value !== null && !Array.isArray(value)
-    && ("type" in value) && (isStampCommand(value as Record<string, unknown>) || (
+    && ("type" in value) && (isStampCommand(value as Record<string, unknown>) || isPresentationCommand(value as Record<string, unknown>) || (
       value.type === "edit-scene-terrain" && "terrain" in value && typeof value.terrain === "object" && value.terrain !== null
       && (!("placements" in value) || (Array.isArray(value.placements) && value.placements.every((entry) => typeof entry === "object" && entry !== null)))
     )),
@@ -89,9 +113,7 @@ export const terrainSceneCodec: DocumentCodec<TerrainFields, TerrainSceneCommand
     ? { ...command, cells: command.cells.map((cell) => ({ ...cell })) }
     : null,
   apply(model, command) {
-    const result = command.type === "stamp-native-region-brush"
-      ? applyNativeRegionBrushStamp(model.text, command)
-      : applyTerrainSceneEdit(model.text, command);
+    const result = applyCommand(model.text, command);
     if (!result.ok || result.text === model.text) return model;
     const read = readScene(result.text);
     return read.ok ? { scene: read.scene, text: result.text } : model;

@@ -10,7 +10,7 @@ The [connected editor mockup](connected-editor/README.md) is the starting experi
 
 | What the creator edits | Native authoring document | What it owns | Initial runtime bridge |
 |---|---|---|---|
-| The game/project | **`.tkrproj` recommended**, contract `project`; not registered yet | Game settings, entry points, package order, build configuration, Game drawer organization, external-resource presentation | `.gam`, including Reawakened extensions, plus the existing package builder |
+| The game/project | `.tkrproj`, contract `project`; registered for [names and groups only](../spec/formats/native-project.md) | Game settings, entry points, package order, build configuration, Game drawer organization, external-resource presentation | `.gam`, including Reawakened extensions, plus the existing package builder |
 | A place | `.tkrscn`, existing pre-release scene contract | Scene settings, ordered placements and interactions, local identities, tile layers, references to definitions and reusable assets | `.brd` and its generated dependencies |
 | A reusable tileset | `.tkrtile`, existing draft contract; detailed approval pending | Image-source grids, stable tile IDs, tile meaning, collision/walk-behind intent and generation recipes | `.tst`, `.iso` and associated board data where representable |
 | A reusable prop/stamp/backdrop | `.tkrpack`, existing pre-release asset-pack contract | Reusable visual composition, anchors and solid/under vectors | Scene expansion into board records and supported visual assets |

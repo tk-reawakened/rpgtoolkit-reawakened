@@ -1,5 +1,6 @@
 /** Structural terrain fields from docs/spec/formats/native-scene.md#resolving-painted-terrain. */
 import { foldId } from "./fold.ts";
+import type { Presentation } from "./presentation.ts";
 import { extensionOf } from "./registry.ts";
 
 export type SceneTerrainReference = { readonly tileset: string; readonly terrain: string };
@@ -9,6 +10,8 @@ export type SceneTerrainCellTile =
   | { readonly tile?: never; readonly legacy?: never };
 export type SceneTerrainRegion = {
   readonly id: string;
+  readonly presentation?: Presentation;
+  /** `1.0.0-pre.2` only. */
   readonly label?: string;
   readonly floor: string;
   readonly terrain: SceneTerrainReference;
@@ -83,7 +86,7 @@ export function checkSceneTerrainFields(
       const ids = new Map<string, number>();
       regions.forEach((entry: unknown, index: number) => {
         const path: Path = ["terrainRegions", index];
-        if (!mapping(entry, path, ["id", "label", "floor", "terrain", "coverage"], ["id", "floor", "terrain", "coverage"])) return;
+        if (!mapping(entry, path, ["id", "presentation", "label", "floor", "terrain", "coverage"], ["id", "floor", "terrain", "coverage"])) return;
         if (Object.hasOwn(entry, "id")) uniqueId(entry.id, [...path, "id"], ids, index);
         if (Object.hasOwn(entry, "label") && (typeof entry.label !== "string" || entry.label === "")) problem([...path, "label"], "must be non-empty text");
         if (Object.hasOwn(entry, "floor")) floor(entry.floor, [...path, "floor"]);

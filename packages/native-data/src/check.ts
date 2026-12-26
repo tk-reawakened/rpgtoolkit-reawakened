@@ -97,7 +97,8 @@ const RESERVED_KEYS: Readonly<Record<string, readonly string[]>> = {
   tileset: ["name", "expects", "tiles", "terrains", "sources", "isoBlocks", "outputBinding"],
   "asset-pack": ["name", "projection", "grid", "sources", "assets"],
   skin: ["label", "windowImage", "buttonImage"],
-  scene: ["name", "projection", "pixelCoordinates", "size", "floors", "tilePalette", "terrainRegions", "tileOverrides", "shading", "lights", "vectors", "triggers", "items", "images", "placedPacks", "atmosphere", "start", "links", "enterProgram", "battle", "savingDisabled", "threads", "constants", "legacy"],
+  project: ["presentation", "organization", "resourcePresentation"],
+  scene: ["presentation", "name", "projection", "pixelCoordinates", "size", "floors", "tilePalette", "terrainRegions", "tileOverrides", "shading", "lights", "vectors", "triggers", "items", "images", "placedPacks", "atmosphere", "start", "links", "enterProgram", "battle", "savingDisabled", "threads", "constants", "legacy"],
   "artwork-source": ["canvas", "layers", "regions", "frames", "retired"],
 };
 

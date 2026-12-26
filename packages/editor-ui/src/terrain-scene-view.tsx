@@ -465,7 +465,7 @@ export function TerrainSceneView({ scene, assets, onRefreshAssets, onOpenAsset, 
         : <p>Every neighbourhood has a tile.</p>}
     </section> : null}
     <label>Region <select value={selected?.id ?? ""} disabled={disabled} onChange={(event) => { setSelectedId(event.currentTarget.value); setAnchor(null); }}>
-      <option value="">No region selected</option>{regions.filter((region) => region.floor === activeFloor).map((region) => <option key={region.id} value={region.id}>{region.label ?? region.id}</option>)}
+      <option value="">No region selected</option>{regions.filter((region) => region.floor === activeFloor).map((region) => <option key={region.id} value={region.id}>{region.presentation?.friendlyName ?? region.label ?? region.id}</option>)}
     </select></label>
     <label>Manual tile <select data-tkr-manual-tile="true" value={String(tileIndex)} disabled={disabled || assetTiles.length === 0} onChange={(event) => {
       const picked = assetTiles[Number(event.currentTarget.value)];

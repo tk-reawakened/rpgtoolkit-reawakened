@@ -24,7 +24,7 @@ This page decides the scene document and its relation to the `.brd`. It does not
 
 ## Stamp, identity and file name
 
-- **Extension:** `.tkrscn`. **Contract stamp:** `contract: scene`; writers emit `version: 1.0.0-pre.2`. `contract` and `version` are the first two keys; the extension and the stamp's `contract` agree ([file names](native-contracts.md#file-names)).
+- **Extension:** `.tkrscn`. **Contract stamp:** `contract: scene`; writers emit `version: 1.0.0-pre.3`, and a reader also accepts `1.0.0-pre.2` ([names and descriptions](#names-and-descriptions)). `contract` and `version` are the first two keys; the extension and the stamp's `contract` agree ([file names](native-contracts.md#file-names)).
 - **Identity:** the document's project-relative path, extension included, such as `Boards/cottage.tkrscn`, under the shared [identity rules](native-contracts.md#identity). There is **no document-level `id`** (the draft's `id` is dropped). A rename changes the identity and every reference to it.
 - **Build target and where scenes live.** Saving a scene builds one `.brd` in the **same folder with the same stem and the extension `.brd`** (`Boards/cottage.tkrscn` builds `Boards/cottage.brd`) ([ADR 0019](../../adr/0019-tkr-authoring-formats.md), decision 4). The target is derived, not a field, so it cannot disagree with the path. The engine reaches a board only in the project's `Boards\` folder (sub-folders allowed), by its name relative to that folder ([board.md](board.md), [README.md](README.md#paths-inside-files)); a link or a script names the built `.brd` that way, as it always did. A scene is therefore kept **under `Boards/`**, and the editor creates scenes there. A scene anywhere else builds a `.brd` that no link or script can reach: nothing in this contract makes such an output playable, and the project check warns about it ([V21](#validation)). Renaming a scene renames its build target; see [open items](#not-decided-here).
 - **Not shipped.** A distribution package excludes `.tkrscn` ([packaging-and-paths.md](packaging-and-paths.md)); only the built `.brd` ships.
@@ -40,7 +40,8 @@ The top level holds the stamp, the core fields below, and `pluginData`, and **no
 
 | Field | Required | Shape | Meaning |
 |---|---|---|---|
-| `name` | no | text | A display name for people. Not identity; the path is the identity. |
+| `presentation` | no | `{friendlyName, description}` | The scene's friendly name and short description ([names and descriptions](#names-and-descriptions)). Not identity; the path is the identity. |
+| `name` | no | text | `1.0.0-pre.2` only. A display name for people, replaced by `presentation.friendlyName`. |
 | `projection` | yes | `2d`, `iso-stacked` or `iso-rotated` | The board's coordinate system ([board.md coordinates](board.md#coordinates)). |
 | `pixelCoordinates` | no | boolean | The "use pixel coordinates" flag (coordType flag 4). Absent means false. |
 | `size` | yes | `{width, height}` | The board's logical size in tiles. |
@@ -121,7 +122,14 @@ The **definition** is what the board is: `projection`, `size`, `floors` and thei
 
 ## Names and descriptions
 
-**Decided, not yet implemented** ([native-presentation.md](native-presentation.md), [#3183](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3183)). This amendment was taken on 2026-12-25 under the owner's delegation and is not part of the owner's review of this page recorded at the top. The next revision of this contract declares an optional `presentation` on the document and on each shading layer, light, vector, trigger, item placement, image, pack placement and terrain region; requires a local `id` on a record that carries it (`instanceId` for a pack placement); and moves the root `name` and the `label` of a vector or terrain region into `presentation.friendlyName` in one cutover; and adds rows to [what a `.brd` cannot hold](#what-a-brd-cannot-hold) for the dropped `presentation`. Until the reader implements that revision, the tables on this page are what it accepts.
+From `1.0.0-pre.3` the document and its elements carry friendly names and descriptions as [native-presentation.md](native-presentation.md) describes ([#3183](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3183)). That amendment was taken on 2026-12-25 under the owner's delegation and is not part of the owner's review of this page recorded at the top.
+
+- The document, and each shading layer, light, vector, trigger, item placement, image, pack placement and terrain region, accepts an optional `presentation`. A record writes it after its `id` or `instanceId`. The record tables below do not repeat the row.
+- A record that carries `presentation` **must** carry its `id` (`instanceId` for a pack placement).
+- The root `name` and the `label` of a vector or terrain region are gone: their text is `presentation.friendlyName`.
+- A `1.0.0-pre.2` document stays readable and runnable. It accepts `name` and `label` and refuses `presentation`; a `1.0.0-pre.3` document accepts `presentation` and refuses `name` and `label`. No document holds both spellings.
+- Opening a document never rewrites it. The first edit of a name or description in a `1.0.0-pre.2` document upgrades it in the same edit: the version becomes `1.0.0-pre.3`, the root `name` and every vector and terrain `label` become `presentation.friendlyName`, and a vector that had a `label` but no `id` is given one. Nothing else changes. A `name` or `label` written as an alias keeps its text. An edit that would lose a comment, or change a value another place shares through an anchor, is refused and the file is left as written.
+- An id the editor assigns is the record's kind and the smallest free number in its list: `shading-1`, `light-1`, `vector-1`, `trigger-1`, `item-1`, `image-1`.
 
 ## Floors
 
@@ -155,7 +163,7 @@ The closed top-level mapping gains two optional lists immediately after `tilePal
 
 | List | Closed record in writer key order |
 |---|---|
-| `terrainRegions` | Required `id`, optional `label`, required `floor`, `terrain` and `coverage`. `id` is a unique local ID, `label` is non-empty editor text and `floor` names an existing floor. `terrain` has exactly `tileset` (path of a `.tkrtst`) and `terrain` (its local terrain ID). `coverage` has exactly `shape: tile-grid` and `spans`, a possibly empty list of `[x, y, length]` cell spans. |
+| `terrainRegions` | Required `id`, optional `label` (`1.0.0-pre.2` only; see [names and descriptions](#names-and-descriptions)), required `floor`, `terrain` and `coverage`. `id` is a unique local ID, `label` is non-empty editor text and `floor` names an existing floor. `terrain` has exactly `tileset` (path of a `.tkrtst`) and `terrain` (its local terrain ID). `coverage` has exactly `shape: tile-grid` and `spans`, a possibly empty list of `[x, y, length]` cell spans. |
 | `tileOverrides` | Optional unique local `id`, required `floor`, `cell` and `tile`. `floor` names an existing floor; `cell` is `[x, y]`. `tile` is `{tile: <.tkrtle path>}`, `{legacy: <legacy tile reference>}` or `{}`. The empty mapping means deliberately no tile, not a missing override. |
 
 Addresses are zero-based integers on the same effective grid as `tiles`. A span's positive length must stay within its row. Spans are ordered by `y` then `x` without overlap; a reader accepts adjacent spans, and an editor rewriting coverage writes maximal spans. Region order is paint order and is never normalized. An override must be unique by floor and cell. Override order affects nothing; a writer inserting one places it in floor, row and column order.
@@ -233,7 +241,7 @@ Each selected cell contributes the same rectangle or diamond as a generated soli
 | Field | Required | Shape | Meaning |
 |---|---|---|---|
 | `id` | no | local ID | Optional stable name. |
-| `label` | no | text | A human label for the editor. **Not stored in a `.brd`.** Not the script-visible `handle`. |
+| `label` | no | text | `1.0.0-pre.2` only: a human label for the editor, replaced by `presentation.friendlyName`. **Not stored in a `.brd`.** Not the script-visible `handle`. |
 | `floor` or `layer` | one of them | layer reference (the key `layer` is i16) | The layer the vector applies to (field 22). |
 | `type` | yes | `none`, `solid`, `under`, `unidirectional`, `stairs` or `waypoint` | Board types 0, 1, 2, 4, 8 and 16. `unidirectional` is deprecated and not offered by the editor; it is kept so an old board imports. |
 | `closed` | yes | boolean | A closed polygon, or an open polyline. |
@@ -448,6 +456,7 @@ These are the scene features a `.brd` has no field for. Edit them in a `.tkrscn`
 | U7 | `name` | The board has no name; its file name is its name. | Dropped; reported as a note. |
 | U8 | `tags` and `metadata` | A `.brd` has no stamp. | Dropped; reported as a note. |
 | U9 | `pluginData` | A plugin block exists only on a native contract document ([limits](native-contracts.md#limits-of-this-version)). | Not carried; reported as a note naming each plugin id. |
+| U10 | `presentation` on the document or on a record | The board has no field for a friendly name or a description. | Dropped; reported as a note. |
 
 ## Plugin data and placements
 
@@ -494,11 +503,11 @@ A scene that was imported from `cottage.brd` and then extended in the scene edit
 
 ```yaml
 contract: scene
-version: 1.0.0-pre.2
+version: 1.0.0-pre.3
 tags: [imported]
 metadata:
   source: cottage.brd
-name: Cottage
+presentation: {friendlyName: Cottage}
 projection: 2d
 pixelCoordinates: true
 size: {width: 4, height: 3}
@@ -530,7 +539,7 @@ lights:
     colors: [[0, 0, 0], [60, 50, 20]]
 vectors:
   - id: north-wall
-    label: North wall
+    presentation: {friendlyName: North wall}
     floor: ground
     type: solid
     closed: false
@@ -632,7 +641,7 @@ What the build writes for it, so the sample can be checked against the [rows](#d
 | start, ambient, settings | start (64, 80) on layer 1; ambient (−10, −10, 0); `savingDisabled` −1; `allowBattles` −1; skill 2 |
 | reserved values | trigger 0 reserved `keep`; item 0 reserved 7; image 0 reserved 90; item 1 and trigger 1 take the defaults |
 | trailing bytes | `00 01 02` |
-| not carried | `name`, `tags`, `metadata`, every `id` and `label`, `boundarySources`, `pluginData` |
+| not carried | `presentation` (document and records), `name`, `tags`, `metadata`, every `id` and `label`, `boundarySources`, `pluginData` |
 
 ## Disposition of every board field
 
@@ -790,7 +799,7 @@ The draft example of [tkr-authoring.md section 2](tkr-authoring.md#2-scene-docum
 |---|---|
 | `contract`, `version` | Retained as the shared stamp, `scene` and `1.0.0-pre.N`. |
 | `id` | Dropped: the path, extension included, is the identity. |
-| `name` | Retained as an optional display name. |
+| `name` | Retained as an optional display name, spelt `presentation.friendlyName` from `1.0.0-pre.3`. |
 | `projection` | Retained, required, the same three values. |
 | `grid.width`, `grid.height` | Renamed to `size.width` and `size.height`, because `grid` would be read as the stored cell grid, which is larger for `iso-rotated`. |
 | `grid.tileWidth`, `grid.tileHeight` | Dropped: a `.brd` cannot store a tile size other than the projection's, so a scene field for it could not be built. |

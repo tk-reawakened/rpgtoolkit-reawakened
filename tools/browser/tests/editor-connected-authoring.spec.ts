@@ -438,7 +438,7 @@ test("paint, touch up, reshape, save, safely recover and play a native terrain s
   await saveActive.click();
   await expect(review).toContainText("leaves the current scene and board unchanged");
   await review.getByRole("button", { name: "Write recovery scene", exact: true }).click();
-  await expect.poll(async () => new TextDecoder().decode(await bytes(recovered).catch(() => new Uint8Array()))).toMatch(/(^|\n)contract: scene\nversion: 1\.0\.0-pre\.2/);
+  await expect.poll(async () => new TextDecoder().decode(await bytes(recovered).catch(() => new Uint8Array()))).toMatch(/(^|\n)contract: scene\nversion: 1\.0\.0-pre\.3/);
   expect(await bytes(boardPath)).toEqual(outside);
   expect(await bytes(scenePath)).toEqual(savedSource);
 });

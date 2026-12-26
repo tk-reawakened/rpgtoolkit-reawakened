@@ -1,6 +1,6 @@
 # Friendly names, descriptions and Game-drawer groups
 
-**Status: decided contract, not yet implemented.** This is a **Reawakened rule** for the editor's own metadata, not a Toolkit 3.1 behaviour. It publishes Option A of [decision 11.25](../../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-foundation/decision-11.25-editor-metadata-contract.md) ([#3183](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3183)). It sits on the common rules of [native-contracts.md](native-contracts.md).
+**Status: decided contract.** The [scene contract](native-scene.md#names-and-descriptions) implements it from `1.0.0-pre.3`; the [project document](native-project.md) holds the project fields; the other native contracts and the project document's reader are not implemented yet. This is a **Reawakened rule** for the editor's own metadata, not a Toolkit 3.1 behaviour. It publishes Option A of [decision 11.25](../../../_bmad-output/initiative-rpgtoolkit-reawakened/epic-editor-foundation/decision-11.25-editor-metadata-contract.md) ([#3183](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3183)). It sits on the common rules of [native-contracts.md](native-contracts.md).
 
 **How it was decided.** Option A was taken on 2026-12-25 under the owner's delegation, "Use your best recommendations", by the coordinating agent session. The owner has not reviewed this text on its own. It can be revisited. Nothing outside Option A was decided: what the packet left open is [still open](#not-decided-here).
 
@@ -51,7 +51,7 @@ Each annotation has one home: the object that already owns the thing being displ
 | Group name and membership | Project root `organization` | The group's `id`; each member's asset path |
 | Gameplay name, handle, reference, or a description a legacy format already has | The existing field, untouched | Unchanged |
 
-The project root is the project document whose field spellings [#3234](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3234) specifies. Nothing is written to `resourcePresentation` or `organization` before that is published.
+The project root is the [project document](native-project.md), which spells `organization` and `resourcePresentation`.
 
 A legacy file never gains an editor-only field or byte.
 
@@ -122,13 +122,12 @@ The underlying filename or reference stays available, so two equal friendly name
 
 The scene contract has two display-only fields that would compete with `presentation`: the root `name`, and `label` on a vector or a terrain region. They move into `presentation.friendlyName` in **one** pre-release cutover, with no period in which both spellings name the same thing. A terrain region already requires its `id`. A vector that had a `label` but no `id` is given one. Gameplay fields, including a vector's `handle`, are not touched.
 
-The scene page takes this change with the reader that implements it. The project contract's own migration is [#3234](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3234)'s.
+The [scene page](native-scene.md#names-and-descriptions) says how a `1.0.0-pre.2` document is read and upgraded. Migration of a `.gam` into a project document is [#3234](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3234)'s.
 
 An import creates no metadata: only the creator authors it.
 
 ## Not decided here
 
-- The project document's field spellings, its root identity and the row-by-row `.gam` ledger: [#3234](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3234). It must specify them before anything is written to a project root.
+- The rest of the project document, such as the row-by-row `.gam` ledger: [#3234](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3234) ([what the first slice leaves open](native-project.md#not-decided-here)).
 - Description length limits and the wording in the editor: story 11.28 ([#3186](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3186)), within the trimming rule above.
-- What happens when the project document itself cannot be read: the recovery contract belongs with [#3234](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3234).
 - Nested groups and cross-category labels: possible later, not approved work.

@@ -128,3 +128,10 @@ void test("extension and contract mismatch is reported without checking unregist
   deepEqual(checkDocuments([{ path: "walk.tkrxyz", text: "invalid: [\n" }], shipped), []);
 });
 
+
+void test("a project document's own fields cannot be plugin ids", () => {
+  for (const key of ["presentation", "organization", "resourcePresentation"]) {
+    const text = `contract: project\nversion: 1.0.0-pre.1\npluginData: {${key}: {version: 1.0.0, data: {}}}\n`;
+    deepEqual(checkDocuments([{ path: "project.tkrproj", text }], shipped).filter((report) => report.class === "plugin-block").map((report) => report.kind), ["id"], key);
+  }
+});

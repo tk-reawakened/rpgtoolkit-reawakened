@@ -217,7 +217,7 @@ export async function runVscodeNativeSceneProof(page: Page, expect: Expect, work
   await saveNative.click();
   await expect(review).toContainText(recoveryPath);
   await review.getByRole("button", { name: "Write recovery scene", exact: true }).click();
-  await expect.poll(async () => new TextDecoder().decode(await readBacking(recoveryPath).catch(() => new Uint8Array()))).toContain("version: 1.0.0-pre.2");
+  await expect.poll(async () => new TextDecoder().decode(await readBacking(recoveryPath).catch(() => new Uint8Array()))).toContain("version: 1.0.0-pre.3");
   expect(new Uint8Array(await readBacking(boardPath))).toEqual(outside.value);
   expect(await readBacking(NATIVE_SCENE_PROOF_PATH)).toEqual(sourceBeforeRecovery);
   const inputManifestsBefore = await readSceneInputManifests();

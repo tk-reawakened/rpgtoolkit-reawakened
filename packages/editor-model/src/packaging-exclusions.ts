@@ -3,7 +3,7 @@
 
 import { foldPath } from "@tk-reawakened/core";
 
-export const EDITOR_ONLY_EXTENSIONS: ReadonlySet<string> = new Set([".tkrscn", ".tkrtst", ".tkrtle", ".tkrpack"]);
+export const EDITOR_ONLY_EXTENSIONS: ReadonlySet<string> = new Set([".tkrscn", ".tkrtst", ".tkrtle", ".tkrpack", ".tkrproj"]);
 
 /** Whether the produced archive excludes `path` as a file (editor-only type, creator test, script-spec helper or a reserved area). */
 export function exporterExcludesPath(path: string): boolean {
