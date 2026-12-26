@@ -524,3 +524,16 @@ after = [41]
 hitl = false
 risk = "low"
 references = ["docs/editor-features.md#reawakened-rules-for-the-new-project-wizard-story-1110", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5408"]
+
+[[entry]]
+id = 43
+tracker_id = "#5373"
+type = "story"
+title = "Move the Files keyboard onto the already selected row"
+description = "An arrow key that chooses the row already selected must still move the keyboard there, although nothing renders."
+verify = "In Files select b, focus c without choosing it, then press ArrowUp: the keyboard is on b. A Files menu opened after a key that moved nowhere still has the keyboard (#5371)."
+covers = ["CAP-15", "T-02"]
+after = [10]
+hitl = false
+risk = "low"
+references = ["docs/adr/0038-every-editor-action-is-a-registered-command.md", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5373"]

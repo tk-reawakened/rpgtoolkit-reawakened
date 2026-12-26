@@ -195,6 +195,15 @@ test("closed files are checkpointed before they are written; an open editor gets
   deepEqual(environment.groups.map((group) => ({ name: group.name, planned: group.planned, written: group.written })), [{ name: "Format (reviewed)", planned: ["Prg/a.prg"], written: ["Prg/a.prg"] }]);
 });
 
+test("a write in place carries the content it was compared with, so a guarding host can refuse a later replacement (#5404)", async () => {
+  const host = project();
+  const carried: (Uint8Array | undefined)[] = [];
+  const environment = env(host, { fs: { ...host.fs, write: (path, data, before) => { carried.push(before); return host.fs.write(path, data); } } });
+  const review = createScriptReview(environment, await planScriptWorkflow(environment, "format", { kind: "program", path: "Prg/a.prg" }));
+  deepEqual((await review.apply()).failed, []);
+  deepEqual(carried, [bytes("MESSY\r\nline two\r\n")]);
+});
+
 test("cancel writes nothing, records nothing and cannot be undone by a later apply", async () => {
   const host = project();
   const environment = env(host);

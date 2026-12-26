@@ -26,14 +26,18 @@ export interface FileSystemService {
   listProject(projectId: string, path: string): Promise<PlatformResult<readonly DirectoryEntry[]>>;
   statProject(projectId: string, path: string): Promise<PlatformResult<FileStat>>;
   deleteProject(projectId: string, path: string): Promise<PlatformResult<void>>;
-  /** Write only to the identified project; a project mismatch fails without changing either project. */
-  writeProject(projectId: string, path: string, bytes: Uint8Array): Promise<PlatformResult<void>>;
+  /** Write only to the identified project; a project mismatch fails without changing either project. `expected` is as for `write`. */
+  writeProject(projectId: string, path: string, bytes: Uint8Array, expected?: Uint8Array): Promise<PlatformResult<void>>;
   /**
    * Replace the file's content with `bytes`, creating the file (and any missing folder) when it does not exist. The
    * result is `ok` only when the host reports the bytes durably written (ADR 0022 D3.3); a failed write leaves the
    * previous content in place or reports it did not.
+   *
+   * `expected`, when given, is the content the caller last checked at `path`. A host that guards replacement fails the
+   * write when it finds other content, and leaves that content in place; other hosts ignore it. It is not an atomic
+   * conditional write: a writer that arrives after the host's last check is still replaced.
    */
-  write(path: string, bytes: Uint8Array): Promise<PlatformResult<void>>;
+  write(path: string, bytes: Uint8Array, expected?: Uint8Array): Promise<PlatformResult<void>>;
   /**
    * Make the folder `path`, and any missing folder above it, so an empty folder can exist (a new project's reserved
    * folders, story 11.10). It is `ok` when the folder already exists; a file at `path` or at one of its ancestors is
@@ -73,7 +77,7 @@ export function bindProjectFileSystem(
     list: (path) => fs.list(path),
     read: (path) => fs.read(path),
     ...(fs.readLink === undefined ? {} : { readLink: (path: string) => fs.readLink!(path) }),
-    write: (path, bytes) => fs.write(path, bytes),
+    write: (path, bytes, expected) => fs.write(path, bytes, expected),
     createFolder: (path) => fs.createFolder(path),
     stat: (path) => fs.stat(path),
     ...(fs.readPrefix === undefined ? {} : { readPrefix: (path: string, maxBytes: number) => fs.readPrefix!(path, maxBytes) }),
@@ -95,8 +99,8 @@ export function bindProjectFileSystem(
       }
       return fs.readBounded(path, maxBytes, signal);
     },
-    writeProject: (requested, path, bytes) => requested === projectId && isActive()
-      ? fs.write(path, bytes) : unavailable(),
+    writeProject: (requested, path, bytes, expected) => requested === projectId && isActive()
+      ? fs.write(path, bytes, expected) : unavailable(),
   };
 }
 
