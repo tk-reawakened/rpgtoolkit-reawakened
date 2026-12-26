@@ -128,7 +128,7 @@ From `1.0.0-pre.3` the document and its elements carry friendly names and descri
 - A record that carries `presentation` **must** carry its `id` (`instanceId` for a pack placement).
 - The root `name` and the `label` of a vector or terrain region are gone: their text is `presentation.friendlyName`.
 - A `1.0.0-pre.2` document stays readable and runnable. It accepts `name` and `label` and refuses `presentation`; a `1.0.0-pre.3` document accepts `presentation` and refuses `name` and `label`. No document holds both spellings.
-- Opening a document never rewrites it. The first edit of a name or description in a `1.0.0-pre.2` document upgrades it in the same edit: the version becomes `1.0.0-pre.3`, the root `name` and every vector and terrain `label` become `presentation.friendlyName`, and a vector that had a `label` but no `id` is given one. Nothing else changes.
+- Opening a document never rewrites it. The first edit of a name or description in a `1.0.0-pre.2` document upgrades it in the same edit: the version becomes `1.0.0-pre.3`, the root `name` and every vector and terrain `label` become `presentation.friendlyName`, and a vector that had a `label` but no `id` is given one. Nothing else changes. A `name` or `label` written as an alias keeps its text. An edit that would lose a comment, or change a value another place shares through an anchor, is refused and the file is left as written.
 - An id the editor assigns is the record's kind and the smallest free number in its list: `shading-1`, `light-1`, `vector-1`, `trigger-1`, `item-1`, `image-1`.
 
 ## Floors
