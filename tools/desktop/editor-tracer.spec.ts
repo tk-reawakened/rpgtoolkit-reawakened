@@ -200,7 +200,9 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     const title = page.getByLabel("Game title");
     // An open that fails leaves its reason in the status line. Without it this failure says only that the field is missing (#5265).
     await expect(title).toHaveValue("demo").catch(async (error: Error) => {
-      error.message += `\nHost status: ${await page.locator("#host-status").textContent()}\nPage errors: ${problems.join("; ")}`;
+      // Bounded and forgiving: a page that never loaded has no status line, and the original failure must survive.
+      const status = await page.locator("#host-status").textContent({ timeout: 1000 }).catch(() => null);
+      error.message += `\nHost status: ${status}\nPage errors: ${problems.join("; ")}`;
       throw error;
     });
 

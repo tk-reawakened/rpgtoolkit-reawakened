@@ -1548,6 +1548,7 @@ test("actual browser drawing keeps freehand segments, shape anchors and transpar
   await expectPixel(page, canvas, target.x, target.y, blue);
   await saveArtwork(page);
   const saved = await savedArtwork(page, folder);
+  expect(saved).not.toBeNull();
   expect(saved).not.toEqual(artBytes);
   await assertCleanSurface(page, errors, testInfo);
 });
@@ -3059,12 +3060,13 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
     await (await moveBoardCursor(activeBoard, index + 1, index + 1)).press("Space", { timeout: 5000 });
     await expectUnsaved(page);
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    const read = async () => readBoard(new BinaryReader(new Uint8Array(await storedBytes(page, folder, path)), path));
     const expectedRefs = Array<string>(8).fill("");
     expectedRefs[index * 4 + index] = "art.tst1";
     expectedRefs[index * 4 + index + 1] = "art.tst2";
     await expect.poll(async () => {
-      const result = await read();
+      const bytes = await polledBytes(page, folder, path);
+      if (bytes === null) return null;
+      const result = readBoard(new BinaryReader(new Uint8Array(bytes), path));
       if (!result.ok) throw result.error;
       return result.value.tileMatrix.map((ref) => result.value.lut[ref]);
     }).toEqual(expectedRefs);
@@ -3083,7 +3085,9 @@ test("a cross-cell sheet stroke undoes once and renders through saved references
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(main.getByText("Grew roof.tbm to 4 × 1; both legacy files were written.", { exact: true })).toBeVisible();
   await expect.poll(async () => {
-    const result = readTileBitmap(new BinaryReader(new Uint8Array(await storedBytes(page, folder, bitmapPath))));
+    const bytes = await polledBytes(page, folder, bitmapPath);
+    if (bytes === null) return null;
+    const result = readTileBitmap(new BinaryReader(new Uint8Array(bytes)));
     if (!result.ok) throw result.error;
     return [result.value.width, ...[0, 2, 4, 6].map((i) => result.value.cells[i]!.tile)];
   }).toEqual([4, "art.tst1", "art.tst2", "art.tst3", "art.tst4"]);
