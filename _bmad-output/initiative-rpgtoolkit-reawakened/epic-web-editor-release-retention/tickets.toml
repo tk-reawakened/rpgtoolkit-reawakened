@@ -119,3 +119,29 @@ after = [1]
 hitl = false
 risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5390", "docs/web-editor-staging.md"]
+
+[[entry]]
+id = 10
+tracker_id = "#5413"
+type = "bug"
+title = "Ensure interrupted beta browser tests do not leave private staging listeners behind"
+description = "Own each long-running staging server from a supervisor that notices its browser-proof worker dying, so a skipped finally cannot orphan the listener or its private directory."
+verify = "Kill the owning worker after launch: the loopback server exits and the private directory is collected. An ordinary stop keeps the directory, and the browser proofs still pass."
+covers = ["WR-4"]
+after = [4]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5413", "tools/browser/tests/editor-update.spec.ts"]
+
+[[entry]]
+id = 11
+tracker_id = "#5409"
+type = "bug"
+title = "Keep the staging serve CLI test stable on a busy runner"
+description = "The test starts a real process: wait for its own output lines under an explained hang limit instead of a 1 s deadline."
+verify = "The serve and serve-channels CLI tests pass under a loaded CPU."
+covers = ["WR-1"]
+after = [1]
+hitl = false
+risk = "low"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5409", "tools/browser/staging.test.mjs"]
