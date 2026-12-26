@@ -4,7 +4,7 @@ title: "Exporter loses ASCII-only path folding in the shared exclusion predicate
 ticket: bug-exporter-ascii-path-folding
 tracker_id: "#4647"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4647"
-status: in-review
+status: done
 ---
 
 # Exporter loses ASCII-only path folding in the shared exclusion predicate

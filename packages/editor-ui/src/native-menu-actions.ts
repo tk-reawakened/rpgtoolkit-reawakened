@@ -1,6 +1,27 @@
 import type { CommandRegistry, WorkbenchCommand } from "@tk-reawakened/editor-model";
 
 /**
+ * The command bar's copy of a command another registry offers, run through that registry. One copy per offered
+ * command: a bar that rebuilds its own registry, as opening a project does, then binds the same object, and a native
+ * menu click published just before still names it (#5263). A command its source replaced, or one whose fields have
+ * since changed, gets a new copy, so a click from an older menu never retargets it.
+ */
+export function createForwardedCommands(): (source: CommandRegistry, offered: WorkbenchCommand) => WorkbenchCommand {
+  const copies = new WeakMap<WorkbenchCommand, { readonly source: CommandRegistry; readonly copy: WorkbenchCommand }>();
+  return (source, offered) => {
+    const id = offered.id;
+    const copy: WorkbenchCommand = { ...offered, run: () => { source.execute(id); } };
+    const earlier = copies.get(offered);
+    const unchanged = earlier !== undefined && earlier.source === source
+      && (Object.keys(copy) as (keyof WorkbenchCommand)[]).every((field) => field === "run" || earlier.copy[field] === copy[field])
+      && Object.keys(earlier.copy).length === Object.keys(copy).length;
+    if (unchanged) return earlier.copy;
+    copies.set(offered, { source, copy });
+    return copy;
+  };
+}
+
+/**
  * How many recent menu publications a native menu click may name. The host builds its visible menu from the last
  * publication it received, so a click can name a revision the page has already replaced while the newer one is still
  * on its way to the host (#5073).

@@ -4,7 +4,7 @@ title: 'Opening play proof bypasses the production archive reader'
 ticket: bug-opening-play-proof-bypasses-production-archive-reader
 tracker_id: "#4605"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4605"
-status: in-review
+status: done
 ---
 
 # Opening play proof bypasses the production archive reader

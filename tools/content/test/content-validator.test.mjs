@@ -93,7 +93,7 @@ function rebuild(pnpmExit, prefix = "rebuild-") {
   const dir = join(root, "media", "basic-demo", "workbench", "people-creatures");
   mkdirSync(join(dir, "atlases"), { recursive: true });
   cpSync(join(repo, "media", "basic-demo", "workbench", "people-creatures", "rebuild-reviewed-archive.sh"), join(dir, "rebuild-reviewed-archive.sh"));
-  for (const file of ["Bitmap/a.png", "Misc/b.txt", "Chrs/c.chr", "Enemy/d.ene", "manifests/people-creatures.json", "Notices/people-creatures.md", "workbench/people-creatures/atlases/e.png"]) {
+  for (const file of ["Bitmap/a.png", "Misc/b.txt", "Chrs/c.chr", "Enemy/d.ene", "SpcMove/e.spc", "manifests/people-creatures.json", "Notices/people-creatures.md", "workbench/people-creatures/atlases/e.png"]) {
     mkdirSync(dirname(join(root, "media", "basic-demo", file)), { recursive: true });
     writeFileSync(join(root, "media", "basic-demo", file), file);
   }
@@ -123,7 +123,7 @@ function rebuild(pnpmExit, prefix = "rebuild-") {
 test("the reviewed-archive rebuild builds core before its first writer", () => {
   const { run, steps, hashed } = rebuild(0);
   equal(run.status, 0, run.stderr);
-  deepEqual(steps, ["pnpm", "python3", "python3", "python3", "node", "python3"]);
+  deepEqual(steps, ["pnpm", "python3", "python3", "python3", "node", "node", "python3"]);
   ok(hashed, "the hash stub, not a real sha256sum, ran");
   ok(/byte-identical/.test(run.stdout), run.stdout);
 });
@@ -138,6 +138,6 @@ test("the reviewed-archive rebuild stops before any writer when the core build f
 test("the rebuild test treats a legal directory name with spaces, a dollar sign and a backtick as data", () => {
   const { run, steps, hashed } = rebuild(0, "rebuild `echo hacked` $HOME x ");
   equal(run.status, 0, run.stderr);
-  deepEqual(steps, ["pnpm", "python3", "python3", "python3", "node", "python3"]);
+  deepEqual(steps, ["pnpm", "python3", "python3", "python3", "node", "node", "python3"]);
   ok(hashed);
 });

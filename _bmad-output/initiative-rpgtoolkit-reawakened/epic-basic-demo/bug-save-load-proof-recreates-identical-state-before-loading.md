@@ -4,7 +4,7 @@ title: "Save/load proof recreates identical state before loading"
 ticket: bug-save-load-proof-recreates-identical-state-before-loading
 tracker_id: "#4577"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4577"
-status: in-review
+status: done
 ---
 
 # Save/load proof recreates identical state before loading

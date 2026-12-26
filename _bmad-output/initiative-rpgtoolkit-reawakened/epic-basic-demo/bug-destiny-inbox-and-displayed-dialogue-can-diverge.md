@@ -4,7 +4,7 @@ title: 'Destiny inbox text and displayed dialogue can diverge'
 ticket: bug-destiny-inbox-and-displayed-dialogue-can-diverge
 tracker_id: "#4604"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4604"
-status: in-review
+status: done
 ---
 
 # Destiny inbox text and displayed dialogue can diverge

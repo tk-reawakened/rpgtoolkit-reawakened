@@ -74,7 +74,9 @@ export function installNativeMenu(
     if (snapshot.revision <= state.revision) return;
     state.snapshot = snapshot;
     state.revision = snapshot.revision;
-    if (state.window.isFocused() || active === null) {
+    // The window that owns the menu repaints it whether or not it has focus: a menu left on an older publication has its
+    // clicks dropped by the revision check above (#5263).
+    if (active === state || state.window.isFocused() || active === null) {
       active = state;
       render();
     }

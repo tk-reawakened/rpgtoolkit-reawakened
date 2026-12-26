@@ -1219,6 +1219,39 @@ test("updating one context command preserves an unrelated native-menu command", 
 
 
 
+// #5263: the bar rebuilds its own registry when the host passes new commands, as opening a project does.
+test("a native menu click published before the bar rebuilt its registry still runs a context command", async () => {
+  const host = createMemoryPlatformServices({ files: FILES });
+  const source = createCommandRegistry();
+  const runs: string[] = [];
+  const about = { id: "help.about", label: "About", category: "Help" as const, run: () => { runs.push("about"); } };
+  source.register(about);
+  const revisions: number[] = [];
+  let invoke: ((invocation: { readonly id: string; readonly revision: number }) => void) | null = null;
+  const nativeMenu: NonNullable<CommandPaletteProps["nativeMenu"]> = {
+    publish: (snapshot) => { if (snapshot.commands.some(({ id }) => id === "help.about")) revisions.push(snapshot.revision); },
+    onCommand: (listener) => { invoke = listener; return () => { invoke = null; }; },
+  };
+  const el = document.createElement("div");
+  document.body.append(el);
+  shellDisposers.push(() => { render(null, el); el.remove(); });
+  const props: CommandPaletteProps = { layout: createLayoutModel(DEFAULT_WORKBENCH_PANELS), fs: host.fs,
+    projectLayout: { projectFolder: "" }, onOpenPath: () => {}, contextCommands: source, nativeMenu };
+  await act(() => { render(createElement(WorkbenchCommandBar, { ...props, extraCommands: [] }), el); });
+  await settle();
+  const before = revisions.at(-1)!;
+  await act(() => { render(createElement(WorkbenchCommandBar, { ...props, extraCommands: [] }), el); });
+  await settle();
+  ok(revisions.at(-1)! > before, "the rebuilt registry publishes a newer native menu");
+  await act(() => { invoke!({ id: "help.about", revision: before }); });
+  deepEqual(runs, ["about"]);
+
+  source.register({ ...about, run: () => { runs.push("replaced"); } });
+  await settle();
+  await act(() => { invoke!({ id: "help.about", revision: before }); });
+  deepEqual(runs, ["about"], "a command its source replaced is still refused");
+});
+
 test("the native Help menu's About links work while About is open, and nothing else does (#5154)", async () => {
   const runs: string[] = [];
   const registry = createCommandRegistry();

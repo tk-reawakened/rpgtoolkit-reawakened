@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, writeFileSync, type BigIntStats } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
 import { platformError, platformOk, type PlatformResult, type ProjectHandle } from "@tk-reawakened/platform-services";
@@ -16,13 +16,18 @@ export const MAX_RECENT_PROJECTS = 12;
  * This uses Node's native stat fields on each supported OS (including APFS, NTFS and common Linux filesystems), not a
  * platform-specific inode API or a path-derived guess.
  */
-export function projectRootIdentity(root: string): string | null {
+export function projectRootIdentity(
+  root: string,
+  stat: (path: string) => BigIntStats = (path) => lstatSync(path, { bigint: true }),
+): string | null {
   try {
-    const details = lstatSync(root);
-    if (details.isSymbolicLink() || !details.isDirectory()
-      || !Number.isSafeInteger(details.dev) || !Number.isSafeInteger(details.ino) || details.ino === 0
-      || !Number.isFinite(details.birthtimeMs) || details.birthtimeMs <= 0) return null;
-    return createHash("sha256").update(`${details.dev}:${details.ino}:${details.birthtimeMs}`).digest("hex");
+    // Exact integers: an NTFS file ID keeps a reuse count above its low 48 bits, so from the 32nd reuse of a record it
+    // does not fit a Number, and such a folder was silently never remembered (#5263).
+    const details = stat(root);
+    if (details.isSymbolicLink() || !details.isDirectory() || details.ino === 0n || details.birthtimeNs <= 0n) return null;
+    // Spelled as Node's non-bigint `birthtimeMs`, so identities recorded before this stay the same.
+    const birthtimeMs = Number(details.birthtimeNs / 1_000_000_000n) * 1e3 + Number(details.birthtimeNs % 1_000_000_000n) / 1e6;
+    return createHash("sha256").update(`${details.dev}:${details.ino}:${birthtimeMs}`).digest("hex");
   } catch {
     return null;
   }

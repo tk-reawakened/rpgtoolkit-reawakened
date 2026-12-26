@@ -4,7 +4,7 @@ title: "Mum's first interaction repeats the opening exchange"
 ticket: bug-mum-first-interaction-repeats-intro-exchange
 tracker_id: "#4603"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4603"
-status: in-review
+status: done
 ---
 
 # Mum's first interaction repeats the opening exchange

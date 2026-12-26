@@ -21,7 +21,7 @@ import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-docu
 import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
-import { createPublishedNativeMenus, resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
+import { createForwardedCommands, createPublishedNativeMenus, resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
 import type { ProjectSymbol, ProjectSymbolsAnswer } from "./problems-controller.ts";
 
 /** TOOL-14: the project's symbols for the palette's `#` mode, and how to open one. */
@@ -482,6 +482,7 @@ export function WorkbenchCommandBar({
     : "getCommands" in contextCommands ? [contextCommands as CommandRegistry] : contextCommands as readonly CommandRegistry[];
   const contextKey = contextSources.length;
   const contextSourcesRef = useRef(contextSources);
+  const forwardedCommand = useRef(createForwardedCommands());
   const contextBindings = useRef<{
     registry: CommandRegistry | null;
     sources: readonly CommandRegistry[];
@@ -576,7 +577,7 @@ export function WorkbenchCommandBar({
             commands.delete(id);
             continue;
           }
-          const command = { ...sourceCommand, run: () => { source.execute(id); } };
+          const command = forwardedCommand.current(source, sourceCommand);
           commands.set(id, command);
           binding.unregister.set(id, registry.registerMany([command]));
         }
