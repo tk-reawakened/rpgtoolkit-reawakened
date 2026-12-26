@@ -56,8 +56,8 @@ function syncParents(archive) {
     try {
       syncDirectory(parent);
     } catch (error) {
-      // We created nothing in a directory we may not write, so one we cannot open holds nothing of ours to persist.
-      if (!foreign || !["EACCES", "EPERM"].includes(error.code) || writable(parent)) throw error;
+      // We created nothing in a directory we may not write, so one we cannot open or flush holds nothing of ours.
+      if (!foreign || !["EACCES", "EPERM", "EINVAL", "ENOTSUP"].includes(error.code) || writable(parent)) throw error;
     }
     if (foreign) return;
   }
@@ -132,6 +132,9 @@ export function publish(root, archive, tag) {
     }
     syncTree(release);
     syncDirectory(archive);
+    if (lstatSync(withdrawalPath(archive, tag), { throwIfNoEntry: false })) {
+      console.error(`${tag} is withdrawn and stays blocked. Publish a new version to restore service.`);
+    }
     return digest;
   }
   const upload = mkdtempSync(join(archive, ".upload-"));
@@ -169,14 +172,30 @@ function withdrawalPath(archive, tag) {
 }
 
 // The identity admitted under a tag is the release directory publish() hard-linked its label to. The label's content alone
-// is not it: a damaged label hashes to a digest no build ever had. Returns null when neither binding survives.
+// is not it: a damaged label hashes to a digest no build ever had. Returns null when no binding survives.
 function admittedDigest(archive, tag) {
   const label = join(archive, tag);
-  const tagged = lstatSync(label, { bigint: true });
+  const tagged = lstatSync(label, { bigint: true, throwIfNoEntry: false });
   const releases = readdirSync(archive).filter((name) => /^[a-f0-9]{64}$/.test(name));
+  const manifestOf = (digest) => join(archive, digest, "manifest.json");
+  // The digest of a readable manifest for this tag, else null.
+  const naming = (path) => {
+    try {
+      const bytes = readFileSync(path);
+      return JSON.parse(bytes).tag === tag ? sha256(bytes) : null;
+    } catch {
+      return null;
+    }
+  };
+  if (!tagged) {
+    // The label is gone. A release that still names the tag shows it was published, so this is not a mistyped tag.
+    const named = releases.filter((name) => naming(manifestOf(name)) === name);
+    if (!named.length) throw new Error(`Tag not published: ${tag}`);
+    return named.length === 1 ? named[0] : null;
+  }
   const linked = releases.find((name) => {
     try {
-      const manifest = lstatSync(join(archive, name, "manifest.json"), { bigint: true });
+      const manifest = lstatSync(manifestOf(name), { bigint: true });
       return manifest.ino === tagged.ino && manifest.dev === tagged.dev;
     } catch {
       return false; // A damaged neighbour must not stop a withdrawal.
@@ -184,17 +203,12 @@ function admittedDigest(archive, tag) {
   });
   if (linked) return linked;
   // A copied archive has no hard links, and a release may have lost its manifest: an intact label still names it.
-  try {
-    const bytes = readFileSync(label);
-    const digest = sha256(bytes);
-    return releases.includes(digest) && JSON.parse(bytes).tag === tag ? digest : null;
-  } catch {
-    return null;
-  }
+  const digest = naming(label);
+  return releases.includes(digest) ? digest : null;
 }
 
 // The receipt is the switch. Commit the complete record once; a repeat cannot rewrite the audit trail.
-// Identification needs only the label, not an intact release: damaged releases must be stoppable too.
+// Identification needs no intact release: damaged records must be stoppable too.
 export function withdraw(archive, tag, reason) {
   checkArchive(archive);
   tagParts(tag);

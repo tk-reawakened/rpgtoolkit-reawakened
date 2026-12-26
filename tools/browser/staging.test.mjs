@@ -573,6 +573,7 @@ for (const [damage, apply, verified] of [
     rmSync(join(archive, "v1.2.4"));
     writeFileSync(join(archive, "v1.2.4"), otherBytes);
   }, false],
+  ["a deleted label", (archive) => rmSync(join(archive, "v1.2.4")), true],
   ["a missing release directory", (archive, digest) => {
     rmSync(join(archive, digest), { recursive: true });
   }, false],
@@ -681,6 +682,11 @@ test("a tag bound before a failed flush finishes on retry of identical bytes onl
   assert.equal(publish(root, archive, tag), digest);
   assert.equal(flushed.has(statSync(archive).ino), true);
   assert.equal(statSync(label).ino, bound);
+  const warnings = t.mock.method(console, "error", () => {});
+  withdraw(archive, tag, "unsafe build");
+  assert.equal(publish(root, archive, tag), digest);
+  assert.match(warnings.mock.calls[0].arguments[0], /withdrawn and stays blocked/);
+  assert.throws(() => withdraw(archive, "v9.9.9", "mistyped"), /Tag not published/);
   restore(archive, digest, out);
   assert.equal(readFileSync(join(out, player), "utf8"), `original ${player}`);
 });
