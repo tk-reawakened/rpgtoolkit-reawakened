@@ -85,6 +85,8 @@ const submit = async (element: HTMLElement): Promise<void> => {
   await settle(act);
 };
 const alerts = (element: HTMLElement): string => [...element.querySelectorAll('[role="alert"]')].map((node) => node.textContent ?? "").join(" ");
+/** A failed creation is a focused group, not an alert (#5420). */
+const failureText = (element: HTMLElement): string => element.querySelector(".tkr-new-project-failure")?.textContent ?? "";
 
 function folderNames(root: MemoryDirectory): string[] {
   return [...root.children].filter(([, entry]) => entry instanceof MemoryDirectory).map(([name]) => name).sort();
@@ -321,7 +323,7 @@ test("an existing project is never replaced: the wizard lists every conflict, st
   await tick(element, "Start-up program");
   await press(element, ".tkr-new-project-choose");
   await submit(element);
-  match(alerts(element), /conflicting paths were found.*already exists/);
+  match(failureText(element), /conflicting paths were found.*already exists/);
   deepEqual([...element.querySelectorAll(".tkr-new-project-failure li")].map((item) => item.textContent), ["Prg/start.prg", "Main/Quest.gam"]);
   ok(element.querySelector('[role="dialog"]') !== null, "the wizard stays open");
   deepEqual(root.read("Main/Quest.gam"), existing);
@@ -349,11 +351,11 @@ test("a refused write leaves the wizard open with what was written and pending, 
   await press(element, ".tkr-new-project-choose");
   control.refuseNames = new Set(["start.prg"]);
   await submit(element);
-  match(alerts(element), /Could not write Prg\/start\.prg/);
+  match(failureText(element), /Could not write Prg\/start\.prg/);
   equal(element.querySelector("progress"), null);
   equal(field(element, "Game name").disabled, false);
-  match(alerts(element), /deletes nothing here, because it cannot prove that file is this write's own/);
-  match(alerts(element), /Nothing that existed before was changed, and the editor deleted nothing/);
+  match(failureText(element), /deletes nothing here, because it cannot prove that file is this write's own/);
+  match(failureText(element), /Nothing that existed before was changed, and the editor deleted nothing/);
   deepEqual([...element.querySelectorAll(".tkr-new-project-failure li")].map((item) => item.textContent), ["Prg/start.prg", "Main/Quest.gam"]);
   equal(root.read("Main/Quest.gam"), null, "no main file was written");
   deepEqual(root.read("notes.txt"), bystander);
@@ -362,7 +364,7 @@ test("a refused write leaves the wizard open with what was written and pending, 
 
   control.refuseNames = undefined;
   await submit(element);
-  match(alerts(element), /Prg\/start\.prg already exists; the editor refuses existing files/);
+  match(failureText(element), /Prg\/start\.prg already exists; the editor refuses existing files/);
   ok(element.querySelector('[role="dialog"]') !== null, "the wizard stays open");
 
   // The author removes the file it cannot prove it owns, and the same answers then finish the project.

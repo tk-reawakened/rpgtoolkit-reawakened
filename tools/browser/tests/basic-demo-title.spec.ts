@@ -191,6 +191,8 @@ async function audioPlaying() {
 test.use({ viewport: VIEWPORT, deviceScaleFactor: 1, reducedMotion: "no-preference" });
 
 test("the approved clip and mix play beneath the usable draft Demo title", async ({ page }, info) => {
+  // Over the default minute, so a wrong pixel or trim can spend its own poll and report what it drew.
+  test.setTimeout(100_000);
   // Browser integration proof: test the wizard's ordinary export in the shipping player, not a standalone video tag.
   const exported = await exportTitleProject(await createTitleProject());
   await page.setViewportSize({ width: 320, height: 240 });
