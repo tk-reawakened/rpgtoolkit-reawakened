@@ -690,6 +690,35 @@ test("the real board test saves first, names a refused save, launches a fixed sn
     };
   });
 
+  // Stop, and require the player to go. CI has seen it stay (#5416), so that failure says what the click reached and
+  // what the page shows. The listeners only record.
+  const stopRun = async (): Promise<void> => {
+    await page.evaluate(() => {
+      const events: string[] = [];
+      Reflect.set(window, "__tkrStopEvents", events);
+      const record = (event: Event): void => {
+        const hit = event.target instanceof Element ? event.target.closest("button, select, [role=tab]") ?? event.target : null;
+        const name = hit?.getAttribute("data-command") ?? hit?.getAttribute("aria-label") ?? hit?.className;
+        const { clientX, clientY } = event as MouseEvent;
+        events.push(`${event.type} ${hit?.tagName}[${String(name)}] @${clientX},${clientY}`);
+      };
+      for (const type of ["pointerdown", "mouseup", "click"]) document.addEventListener(type, record, true);
+    });
+    await run().getByRole("button", { name: "Stop", exact: true }).click();
+    try {
+      await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+    } catch (error) {
+      const seen = await page.evaluate(() => ({
+        events: Reflect.get(window, "__tkrStopEvents") as string[],
+        runControl: [...document.querySelectorAll(".tkr-run-control > :not(.tkr-picker-overlay)")].map((part) => part.textContent),
+        stopBox: document.querySelector(".tkr-run-control .tkr-run-stop")?.getBoundingClientRect().toJSON() ?? null,
+        dialogs: [...document.querySelectorAll('[role="dialog"]')].map((dialog) => dialog.getAttribute("aria-label") ?? dialog.className),
+        runStatus: document.querySelector(".tkr-run-pane-status")?.textContent?.slice(0, 300) ?? null,
+      })).catch((failure: unknown) => ({ unavailable: String(failure) }));
+      throw new Error(`The player stayed after Stop: ${JSON.stringify({ ...seen, pageErrors: errors })}\n${String(error)}`);
+    }
+  };
+
   await openFile(JOURNEY_BOARD);
   await expect(board()).toBeVisible();
 
@@ -730,8 +759,7 @@ test("the real board test saves first, names a refused save, launches a fixed sn
   await page.keyboard.press("Tab");
   await expectUnsaved(page);
   expect(await describe()).toEqual(first);
-  await run().getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+  await stopRun();
 
   // D8.2: a refused save stops the new run and names the document; the failed launch attaches no player.
   await page.evaluate(() => Reflect.set(window, "__tkrFailSaveName", "journey.brd"));
@@ -752,14 +780,12 @@ test("the real board test saves first, names a refused save, launches a fixed sn
   expect(second.launch).toBe(first.launch);
 
   // The three launches stay distinct: normal Run still starts the game from its start-up, not the board test position.
-  await run().getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+  await stopRun();
   await run().getByRole("combobox", { name: "Run setup", exact: true }).selectOption({ label: "Game start-up" });
   await run().getByRole("button", { name: "Run", exact: true }).click();
   await player();
   expect((await describe()).launch).toBe("Game from its start-up");
-  await run().getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(page.locator('iframe[title="Running game"]')).toHaveCount(0);
+  await stopRun();
 
   expect(errors).toEqual([]);
 });
