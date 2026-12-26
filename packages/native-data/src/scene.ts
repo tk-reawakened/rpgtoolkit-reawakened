@@ -2,7 +2,8 @@
  * The native scene (docs/spec/formats/native-scene.md): the typed model, the reader, the writer,
  * the model check and the in-place edit.
  *
- * Reference reader, writer and editor for contract `scene`, version `1.0.0-pre.2`. It follows the
+ * Reference reader, writer and editor for contract `scene`, version `1.0.0-pre.3`, which also reads
+ * `1.0.0-pre.2`. It follows the
  * conventions of the animation clip, the tileset and the asset pack (`clip.ts`, `tileset.ts`,
  * `asset-pack.ts`): results are `{ ok, ... }` values, problems are located and never repaired, a
  * document that holds a plugin block is only ever written back from its own source, and an edit
@@ -25,13 +26,16 @@ import { formatClipPath, formatClipProblems, type ClipJson, type ClipPath, type 
 import { readDocument } from "./document.ts";
 import { foldId } from "./fold.ts";
 import { validatePluginData } from "./plugin-data.ts";
+import { insertEntry, normalizePresentation, pairOf, pairRange, planPresentation, presentationEntry, presentationProblems, removePair, type Presentation } from "./presentation.ts";
 import { extensionOf, lookupExtension, REGISTRY } from "./registry.ts";
 import { checkSceneTerrainFields, type SceneTerrainCellTile, type SceneTerrainRegion, type SceneTileOverride } from "./scene-terrain.ts";
 import { applySplices, rangeOf, scalarText, type Splice } from "./splice.ts";
 import { parseVersion } from "./version.ts";
 
 export const SCENE_CONTRACT = "scene";
-export const SCENE_VERSION = "1.0.0-pre.2";
+export const SCENE_VERSION = "1.0.0-pre.3";
+/** The older version a reader still accepts: `name` and `label` where pre.3 has `presentation`. */
+export const SCENE_VERSION_PRE2 = "1.0.0-pre.2";
 
 // ---------------------------------------------------------------- model
 
@@ -86,6 +90,7 @@ export type SceneFloor = {
 
 export type SceneShading = SceneLayerRef & {
   readonly id?: string;
+  readonly presentation?: Presentation;
   readonly cells: readonly SceneShadeRun[];
   readonly legacy?: { readonly excessCells?: SceneShadeRun };
 };
@@ -94,6 +99,7 @@ export type SceneLightType = "ellipse" | "gradient" | "clipped-gradient";
 
 export type SceneLight = SceneLayerRef & {
   readonly id?: string;
+  readonly presentation?: Presentation;
   readonly type: SceneLightType;
   readonly nodes: readonly ScenePoint[];
   readonly colors: readonly SceneOffset[];
@@ -103,6 +109,7 @@ export type SceneVectorType = "none" | "solid" | "under" | "unidirectional" | "s
 
 export type SceneVector = SceneLayerRef & {
   readonly id?: string;
+  readonly presentation?: Presentation;
   readonly label?: string;
   readonly type: SceneVectorType;
   readonly closed: boolean;
@@ -115,6 +122,7 @@ export type SceneVector = SceneLayerRef & {
 
 export type SceneTrigger = SceneLayerRef & {
   readonly id?: string;
+  readonly presentation?: Presentation;
   readonly program?: string;
   readonly condition?: SceneCondition;
   readonly afterRun?: SceneVariableValue;
@@ -131,6 +139,7 @@ export type SceneTrigger = SceneLayerRef & {
 
 export type SceneItem = SceneLayerRef & {
   readonly id?: string;
+  readonly presentation?: Presentation;
   readonly item?: string;
   readonly x: number;
   readonly y: number;
@@ -145,6 +154,7 @@ export type SceneItem = SceneLayerRef & {
 
 export type SceneImage = SceneLayerRef & {
   readonly id?: string;
+  readonly presentation?: Presentation;
   readonly source?: string;
   readonly x: number;
   readonly y: number;
@@ -155,6 +165,7 @@ export type SceneImage = SceneLayerRef & {
 
 export type ScenePlacedPack = {
   readonly instanceId: string;
+  readonly presentation?: Presentation;
   readonly pack: string;
   readonly asset: string;
   readonly floor: string;
@@ -189,6 +200,8 @@ export type Scene = {
   readonly version: string;
   readonly tags?: readonly string[];
   readonly metadata?: { readonly [key: string]: SceneJson };
+  readonly presentation?: Presentation;
+  /** `1.0.0-pre.2` only. */
   readonly name?: string;
   readonly projection: SceneProjection;
   readonly pixelCoordinates?: boolean;
@@ -272,9 +285,10 @@ const TILE_REF: Shape = { keys: ["tile", "legacy"], flow: true };
 const BOUNDARY: Shape = { keys: ["walkableTiles", "autoWallCaps"], lists: { walkableTiles: TILE_REF } };
 const FLOOR: Shape = { keys: ["id", "title", "tiles", "boundarySources"], maps: { boundarySources: BOUNDARY } };
 const TERRAIN_REF: Shape = { keys: ["tileset", "terrain"], flow: true };
+const PRESENTATION: Shape = { keys: ["friendlyName", "description"], flow: true };
 const TERRAIN_REGION: Shape = {
-  keys: ["id", "label", "floor", "terrain", "coverage"],
-  maps: { terrain: TERRAIN_REF, coverage: { keys: ["shape", "spans"] } },
+  keys: ["id", "presentation", "label", "floor", "terrain", "coverage"],
+  maps: { presentation: PRESENTATION, terrain: TERRAIN_REF, coverage: { keys: ["shape", "spans"] } },
 };
 const TILE_OVERRIDE: Shape = {
   keys: ["id", "floor", "cell", "tile"],
@@ -285,14 +299,15 @@ const VARIABLE_VALUE: Shape = { keys: ["variable", "value"], flow: true };
 const TRIGGER_ACTIVATION: Shape = { keys: ["keyPress", "repeat", "stopsMovement", "repeatDistance"], flow: true };
 const ITEM_ACTIVATION: Shape = { keys: ["keyPress", "repeat"], flow: true };
 const SHADING: Shape = {
-  keys: ["id", "floor", "layer", "cells", "legacy"],
-  maps: { legacy: { keys: ["excessCells"], flow: true } },
+  keys: ["id", "presentation", "floor", "layer", "cells", "legacy"],
+  maps: { presentation: PRESENTATION, legacy: { keys: ["excessCells"], flow: true } },
 };
-const LIGHT: Shape = { keys: ["id", "floor", "layer", "type", "nodes", "colors"] };
-const VECTOR: Shape = { keys: ["id", "label", "floor", "layer", "type", "closed", "points", "handle", "attributes", "toFloor", "toLayer"] };
+const LIGHT: Shape = { keys: ["id", "presentation", "floor", "layer", "type", "nodes", "colors"], maps: { presentation: PRESENTATION } };
+const VECTOR: Shape = { keys: ["id", "presentation", "label", "floor", "layer", "type", "closed", "points", "handle", "attributes", "toFloor", "toLayer"], maps: { presentation: PRESENTATION } };
 const TRIGGER: Shape = {
-  keys: ["id", "floor", "layer", "program", "condition", "afterRun", "activation", "points", "closed", "legacy"],
+  keys: ["id", "presentation", "floor", "layer", "program", "condition", "afterRun", "activation", "points", "closed", "legacy"],
   maps: {
+    presentation: PRESENTATION,
     condition: CONDITION,
     afterRun: VARIABLE_VALUE,
     activation: TRIGGER_ACTIVATION,
@@ -300,8 +315,9 @@ const TRIGGER: Shape = {
   },
 };
 const ITEM: Shape = {
-  keys: ["id", "floor", "layer", "item", "x", "y", "activationProgram", "multitaskProgram", "condition", "afterRun", "loadCondition", "activation", "legacy"],
+  keys: ["id", "presentation", "floor", "layer", "item", "x", "y", "activationProgram", "multitaskProgram", "condition", "afterRun", "loadCondition", "activation", "legacy"],
   maps: {
+    presentation: PRESENTATION,
     condition: CONDITION,
     afterRun: VARIABLE_VALUE,
     loadCondition: VARIABLE_VALUE,
@@ -310,10 +326,10 @@ const ITEM: Shape = {
   },
 };
 const IMAGE: Shape = {
-  keys: ["id", "floor", "layer", "source", "x", "y", "type", "transparent", "legacy"],
-  maps: { legacy: { keys: ["reserved"], flow: true } },
+  keys: ["id", "presentation", "floor", "layer", "source", "x", "y", "type", "transparent", "legacy"],
+  maps: { presentation: PRESENTATION, legacy: { keys: ["reserved"], flow: true } },
 };
-const PLACED_PACK: Shape = { keys: ["instanceId", "pack", "asset", "floor", "x", "y"] };
+const PLACED_PACK: Shape = { keys: ["instanceId", "presentation", "pack", "asset", "floor", "x", "y"], maps: { presentation: PRESENTATION } };
 const ATMOSPHERE: Shape = {
   keys: ["ambient", "music", "background"],
   maps: { background: { keys: ["image", "type", "color"] } },
@@ -329,6 +345,7 @@ const ROOT: Shape = {
     "version",
     "tags",
     "metadata",
+    "presentation",
     "name",
     "projection",
     "pixelCoordinates",
@@ -355,7 +372,7 @@ const ROOT: Shape = {
     "legacy",
     "pluginData",
   ],
-  maps: { size: SIZE, atmosphere: ATMOSPHERE, start: START, links: LINKS, battle: BATTLE, legacy: LEGACY },
+  maps: { presentation: PRESENTATION, size: SIZE, atmosphere: ATMOSPHERE, start: START, links: LINKS, battle: BATTLE, legacy: LEGACY },
   lists: {
     floors: FLOOR,
     tilePalette: TILE_REF,
@@ -1045,6 +1062,50 @@ function checkLegacy(value: unknown, env: Env, out: Raw[]): void {
   }
 }
 
+/** Which pre-release of the contract a version names, or `null` when this reader knows neither. */
+export function sceneRevision(version: string): 2 | 3 | null {
+  const parsed = parseVersion(version);
+  if (!parsed.ok || parsed.major !== "1" || parsed.minor !== "0" || parsed.patch !== "0") return null;
+  return parsed.pre === "2" ? 2 : parsed.pre === "3" ? 3 : null;
+}
+
+/** The lists whose records can carry `presentation`, with the key that identifies a record. */
+export const SCENE_NAMED_LISTS = [
+  ["shading", "id"], ["lights", "id"], ["vectors", "id"], ["triggers", "id"],
+  ["items", "id"], ["images", "id"], ["placedPacks", "instanceId"], ["terrainRegions", "id"],
+] as const;
+
+export type SceneNamedList = (typeof SCENE_NAMED_LISTS)[number][0];
+
+/**
+ * Friendly names (docs/spec/formats/native-scene.md#names-and-descriptions): `presentation` from
+ * pre.3, `name` and `label` before it, never both spellings, and an id on a named record.
+ */
+function checkNames(value: Record<string, unknown>, revision: 2 | 3 | null, out: Raw[]): void {
+  if (revision === null) return;
+  const one = (mapping: Record<string, unknown>, path: ClipPath, older: "name" | "label" | null): void => {
+    if (older !== null && revision === 3 && Object.hasOwn(mapping, older)) {
+      out.push({ path: [...path, older], message: `is \`presentation.friendlyName\` from ${SCENE_VERSION}` });
+    }
+    if (!Object.hasOwn(mapping, "presentation")) return;
+    if (revision === 2) out.push({ path: [...path, "presentation"], message: `needs version ${SCENE_VERSION}` });
+    else out.push(...presentationProblems(mapping.presentation, [...path, "presentation"]));
+  };
+  one(value, [], "name");
+  for (const [list, idKey] of SCENE_NAMED_LISTS) {
+    const records = value[list];
+    if (!Array.isArray(records)) continue;
+    records.forEach((record: unknown, index) => {
+      if (!isObject(record)) return;
+      const path: ClipPath = [list, index];
+      one(record, path, list === "vectors" || list === "terrainRegions" ? "label" : null);
+      if (revision === 3 && idKey === "id" && list !== "terrainRegions" && Object.hasOwn(record, "presentation") && !Object.hasOwn(record, "id")) {
+        out.push({ path, message: "carries `presentation`, so it needs an `id`" });
+      }
+    });
+  }
+}
+
 /** Every rule of the contract page that needs no file of the project, on the JSON form of a document. */
 function validateValue(value: unknown): Raw[] {
   const out: Raw[] = [];
@@ -1062,10 +1123,11 @@ function validateValue(value: unknown): Raw[] {
     const parsed = typeof version === "string" ? parseVersion(version) : null;
     if (typeof version !== "string") wrongType(["version"], "text in the version form", version, out);
     else if (parsed === null || !parsed.ok) out.push({ path: ["version"], message: parsed !== null && !parsed.ok ? parsed.reason : "is not a version" });
-    else if (parsed.major !== "1" || parsed.minor !== "0" || parsed.patch !== "0" || parsed.pre !== "2") {
-      out.push({ path: ["version"], message: `\`${version}\` is not a version this reader knows; it reads ${SCENE_VERSION} (a \`+build\` suffix is allowed)` });
+    else if (sceneRevision(version) === null) {
+      out.push({ path: ["version"], message: `\`${version}\` is not a version this reader knows; it reads ${SCENE_VERSION} and ${SCENE_VERSION_PRE2} (a \`+build\` suffix is allowed)` });
     }
   }
+  checkNames(value, typeof value.version === "string" ? sceneRevision(value.version) : null, out);
 
   if (Object.hasOwn(value, "tags")) {
     const tags = value.tags;
@@ -1594,6 +1656,139 @@ export function setSceneProperty(text: string, path: ScenePath, value: SceneEdit
     return { ok: false, problems: [{ kind: "edit", path: formatClipPath(path), message: "the edit would change a plugin block, which this writer never changes", line: null }] };
   }
   return { ok: true, text: edited };
+}
+
+// ---------------------------------------------------------------- friendly names
+
+/** The document itself (`null`), or one record by its list and position. */
+export type ScenePresentationTarget = { readonly list: SceneNamedList; readonly index: number } | null;
+
+const ID_KINDS: Record<SceneNamedList, string> = {
+  shading: "shading", lights: "light", vectors: "vector", triggers: "trigger",
+  items: "item", images: "image", placedPacks: "pack", terrainRegions: "terrain",
+};
+
+/** The id an editor gives a record that needs one: its kind and the smallest free number in its list. */
+export function freshSceneId(list: SceneNamedList, records: readonly { readonly id?: string; readonly instanceId?: string }[]): string {
+  const taken = new Set(records.map((record) => record.instanceId ?? record.id));
+  let n = 1;
+  while (taken.has(`${ID_KINDS[list]}-${n}`)) n++;
+  return `${ID_KINDS[list]}-${n}`;
+}
+
+type Named = { readonly presentation?: Presentation; readonly name?: string; readonly label?: string };
+
+/** What a document or record is called in either revision: `presentation`, or the pre.2 `name` or `label`. */
+export function scenePresentation(named: Named): Presentation | null {
+  const older = named.name ?? named.label;
+  return normalizePresentation(named.presentation ?? (older === undefined ? null : { friendlyName: older }));
+}
+
+type SceneRead = Extract<SceneReadResult, { ok: true }>;
+
+const editRefused = (path: string, message: string): SceneEditResult => ({ ok: false, problems: [{ kind: "edit", path, message, line: null }] });
+
+/** The reader's verdict on an edited text, and that the edit left every plugin block alone. */
+function acceptEdit(before: SceneRead, edited: string, where: string): SceneEditResult {
+  const after = readScene(edited);
+  if (!after.ok) return { ok: false, problems: after.problems.map((problem) => ({ ...problem, message: `the edit would leave a document the reader refuses: ${problem.message}` })) };
+  if (after.scene.pluginSource !== before.scene.pluginSource) return editRefused(where, "the edit would change a plugin block, which this writer never changes");
+  return { ok: true, text: edited };
+}
+
+/**
+ * Turn a `1.0.0-pre.2` document into `1.0.0-pre.3` in place: the version, the root `name` and every
+ * vector and terrain `label` become `presentation.friendlyName`, and a named vector gets an id.
+ * Every other byte stays. A pre.3 document is returned unchanged.
+ */
+export function upgradeSceneText(text: string): SceneEditResult {
+  const before = readScene(text);
+  if (!before.ok) return before;
+  if (sceneRevision(before.scene.version) !== 2) return { ok: true, text };
+  const document = parseDocument(text, { version: "1.2", schema: "core" });
+  const root = document.contents;
+  if (!isMap(root)) return editRefused("(document)", "upgrading needs a scene mapping");
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const splices: Splice[] = [];
+
+  const version = pairOf(root, "version")?.value;
+  if (!isScalar(version)) return editRefused("version", "the version is not a plain value, so it cannot be replaced in place");
+  const [versionStart, versionEnd] = rangeOf(version);
+  splices.push({ start: versionStart, end: versionEnd, text: scalarText(SCENE_VERSION, version) });
+
+  /** Replace the `older` pair of a mapping with `presentation`, adding `id` before it when given. */
+  const move = (map: unknown, older: "name" | "label", id: string | null, where: string): SceneEditResult | null => {
+    if (!isMap(map)) return editRefused(where, "the record is shared with another place, so it cannot be upgraded in place");
+    const pair = pairOf(map, older);
+    if (pair === undefined) return null;
+    const value = normalizePresentation({ friendlyName: isScalar(pair.value) ? String(pair.value.value) : "" });
+    if (value === null) {
+      const removal = removePair(text, map, pair);
+      if (removal === null) return editRefused(where, `\`${older}\` cannot be removed in place`);
+      splices.push(removal);
+      return null;
+    }
+    const { start, end } = pairRange(text, pair);
+    const column = start - (text.lastIndexOf("\n", start - 1) + 1);
+    const lead = id === null ? "" : `id: ${id}${map.flow === true ? ", " : `${newline}${" ".repeat(column)}`}`;
+    splices.push({ start, end, text: `${lead}${presentationEntry(value)}` });
+    return null;
+  };
+
+  if (before.scene.name !== undefined) {
+    const refused = move(root, "name", null, "name");
+    if (refused !== null) return refused;
+  }
+  const vectors = [...(before.scene.vectors ?? [])];
+  for (const [index, vector] of vectors.entries()) {
+    if (vector.label === undefined) continue;
+    const id = vector.id === undefined && normalizePresentation({ friendlyName: vector.label }) !== null ? freshSceneId("vectors", vectors) : null;
+    if (id !== null) vectors[index] = { ...vector, id };
+    const refused = move(document.getIn(["vectors", index], true), "label", id, `vectors[${index}]`);
+    if (refused !== null) return refused;
+  }
+  for (const [index, region] of (before.scene.terrainRegions ?? []).entries()) {
+    if (region.label === undefined) continue;
+    const refused = move(document.getIn(["terrainRegions", index], true), "label", null, `terrainRegions[${index}]`);
+    if (refused !== null) return refused;
+  }
+  return acceptEdit(before, applySplices(text, splices), "(document)");
+}
+
+/**
+ * Set or clear the friendly name and description of the scene (`target` null) or of one record, in
+ * place. A record that gets its first name also gets an id. Setting what is already there changes
+ * nothing; any other change to a pre.2 document upgrades it in the same edit.
+ */
+export function setScenePresentation(text: string, target: ScenePresentationTarget, next: Presentation | null): SceneEditResult {
+  const before = readScene(text);
+  if (!before.ok) return before;
+  const where = target === null ? "presentation" : `${target.list}[${target.index}]`;
+  const named = target === null ? before.scene : before.scene[target.list]?.[target.index];
+  if (named === undefined) return editRefused(where, "there is no such element in the scene");
+  const wanted = normalizePresentation(next);
+  const current = scenePresentation(named);
+  if (current?.friendlyName === wanted?.friendlyName && current?.description === wanted?.description) return { ok: true, text };
+
+  const upgraded = upgradeSceneText(text);
+  if (!upgraded.ok) return upgraded;
+  let edited = upgraded.text;
+  if (target !== null && wanted !== null) {
+    const read = readScene(edited);
+    if (!read.ok) return read;
+    const records: readonly { readonly id?: string; readonly instanceId?: string }[] = read.scene[target.list]!;
+    const record = records[target.index]!;
+    if (record.id === undefined && record.instanceId === undefined) {
+      const map: unknown = parseDocument(edited, { version: "1.2", schema: "core" }).getIn([target.list, target.index], true);
+      const splice = isMap(map) ? insertEntry(edited, map, `id: ${freshSceneId(target.list, records)}`, []) : null;
+      if (splice === null) return editRefused(where, "the record is shared with another place, so it cannot be named in place");
+      edited = applySplices(edited, [splice]);
+    }
+  }
+  const plan = planPresentation(edited, target === null ? [] : [target.list, target.index], wanted,
+    target === null ? ["contract", "version", "tags", "metadata"] : ["id", "instanceId"]);
+  if (!plan.ok) return editRefused(where, plan.message);
+  return acceptEdit(before, applySplices(edited, plan.splices), where);
 }
 
 /** Edit only the authored terrain fields; never reprint the rest of the scene. */

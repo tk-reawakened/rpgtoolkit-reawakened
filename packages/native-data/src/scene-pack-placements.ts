@@ -11,7 +11,8 @@
  */
 
 import { isMap, isScalar, isSeq, parseDocument, type Node, type Pair, type YAMLMap, type YAMLSeq } from "yaml";
-import { readScene, setSceneProperty, type SceneEditResult, type ScenePlacedPack } from "./scene.ts";
+import { presentationEntry } from "./presentation.ts";
+import { readScene, scenePresentation, setScenePresentation, setSceneProperty, type SceneEditResult, type ScenePlacedPack } from "./scene.ts";
 import { applySplices, rangeOf, scalarText } from "./splice.ts";
 
 /** The record's keys in the contract's order. */
@@ -24,7 +25,11 @@ type EditError = { readonly error: string };
 
 function samePlacements(left: readonly ScenePlacedPack[], right: readonly ScenePlacedPack[]): boolean {
   return left.length === right.length && left.every((record, index) =>
-    PLACEMENT_KEYS.every((key) => record[key] === right[index]![key]));
+    PLACEMENT_KEYS.every((key) => record[key] === right[index]![key]) && sameName(record, right[index]!));
+}
+
+function sameName(left: ScenePlacedPack, right: ScenePlacedPack): boolean {
+  return left.presentation?.friendlyName === right.presentation?.friendlyName && left.presentation?.description === right.presentation?.description;
 }
 
 /** The 0-based line the offset is on starts here. */
@@ -78,8 +83,10 @@ function placementIdOf(item: Node): string | null {
 
 /** One record as block lines, the first carrying the `- ` of the list bullet. */
 function placementText(record: ScenePlacedPack, indent: string, newline: string): string {
-  return PLACEMENT_KEYS.map((key, index) =>
-    `${index === 0 ? `${indent}- ` : `${indent}  `}${key}: ${scalarText(record[key], null)}`).join(newline);
+  const lines = PLACEMENT_KEYS.map((key) => `${key}: ${scalarText(record[key], null)}`);
+  // The contract writes `presentation` right after the identity.
+  if (record.presentation !== undefined) lines.splice(1, 0, presentationEntry(record.presentation));
+  return lines.map((line, index) => `${index === 0 ? `${indent}- ` : `${indent}  `}${line}`).join(newline);
 }
 
 /** The line a new top-level `placedPacks` key goes before, or `null` when it goes after every existing key. */
@@ -201,6 +208,11 @@ export function setScenePackPlacements(text: string, placements: readonly SceneP
     for (const key of ["pack", "asset", "floor", "x", "y"] as const) {
       if (target[key] === record[key]) continue;
       const result = setSceneProperty(edited, ["placedPacks", index, key], target[key]);
+      if (!result.ok) return result;
+      edited = result.text;
+    }
+    if (!sameName(record, target)) {
+      const result = setScenePresentation(edited, { list: "placedPacks", index }, scenePresentation(target));
       if (!result.ok) return result;
       edited = result.text;
     }
