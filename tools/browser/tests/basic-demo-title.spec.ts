@@ -643,8 +643,8 @@ test("the player offers a stored save through Continue and refuses one it cannot
   await page.mouse.click(550, 440); // Quit
   await expect.poll(async () => (await continueItem())?.state.disabled, { timeout: STARTUP_BUDGET_MS }).toBe(false);
   await waitForTitle(page);
-  // Listing the candidate loaded nothing: the title is still the only thing running.
-  expect(await page.evaluate(() => (window as ProofWindow).__session?.boardKey())).toBeNull();
+  // Listing the candidate loaded nothing: a probe load would have reported the refusal already.
+  expect(await page.evaluate(() => (window as ProofWindow).__session?.diagnostics())).toEqual([]);
 
   await page.mouse.click(243, 440); // Continue
   await page.waitForFunction(() => (window as ProofWindow).__session?.engine.accessibilityTree()

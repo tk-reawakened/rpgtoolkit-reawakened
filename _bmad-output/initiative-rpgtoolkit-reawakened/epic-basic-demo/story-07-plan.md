@@ -28,7 +28,7 @@ The entry's exact `after` list is authoritative. Rebaseline providers before sta
 
 ## Verification approach
 
-Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate. No test or host proof has run for this unimplemented story.
+Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate. The proofs that ran are listed under Delivery.
 
 ## Design authority
 
@@ -43,9 +43,9 @@ The title is the released pack [`basic-demo-title`](../../../content/basic-demo/
 | Upper rainbow matches the approved animation; lower controls live and outside the comparison | `tools/browser/tests/basic-demo-title.spec.ts`: frame at 0:46 against the shipped movie, and that movie against the owner's |
 | Mix through the shipped audio path, gesture-gated; volume | same spec: analyser on the player's audio graph, gain after Quieter, silence before a gesture |
 | Static reduced-motion presentation, shared preference and system preference | same spec |
-| New Game, Continue, Settings, Quit work immediately | same spec, and `tools/editor-vscode-test/test/starter-title.test.ts` |
+| New Game, Continue, Settings, Quit work immediately (web player only, see below) | same spec, and `tools/editor-vscode-test/test/starter-title.test.ts` |
 | Continue disabled without candidates; corrupt and incompatible saves refused, kept, title usable; no probe load | `starter-title.test.ts` (corrupt, newer save version); browser refusal proof in the spec |
-| Settings uses 34.7's model; `a11yPref` read-only | `starter-title.test.ts`: the panel changes the shared preferences and they carry into the game; the program never writes through `a11yPref` |
+| Settings uses 34.7's model; `a11yPref` read-only | `starter-title.test.ts`: the panel changes the shared preferences and they carry into the game. By inspection, `title.prg` never mentions `a11yPref` |
 | Editable resources; export carries them | `starter-title.test.ts`: the exported archive plays the title from its own bytes |
 
-**Not verified:** the title has been driven in a real browser player (Chromium) only, not in the desktop, Android or iOS players. No player speaks screen-reader output yet; that bridge belongs to 34.7 (#1104). Whether the mix sounds right is the owner's judgement, not a test's.
+**Not verified:** the title has been driven in a real browser player (Chromium) only, not in the desktop, Android or iOS players; the walkthroughs of the shipped distributions in 33.16 (#4394) carry that check. No player speaks screen-reader output yet; that bridge belongs to 34.7 (#1104). Whether the mix sounds right is the owner's judgement, not a test's.
