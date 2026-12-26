@@ -4,7 +4,7 @@ title: "BASIC DEMO opening pack is offered as available while its art is marked 
 ticket: bug-basic-demo-opening-pack-is-offered-as-available-while-its-art-is-marked-non
 tracker_id: "#4589"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4589"
-status: done
+status: in-review
 ---
 
 # BASIC DEMO opening pack is offered as available while its art is marked non-release
