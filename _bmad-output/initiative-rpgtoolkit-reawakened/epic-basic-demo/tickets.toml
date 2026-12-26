@@ -840,3 +840,16 @@ after = []
 hitl = false
 risk = "medium"
 references = ["docs/spec/engine/movement-and-collision.md#item-blocked-entry", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5398"]
+
+[[entry]]
+id = 65
+tracker_id = "#4882"
+type = "bug"
+title = "Title player spec: wait for each setting and for the drawn frame"
+description = "Two quick clicks could reach the menu in one tick, which left Large Cursor off and failed a pixel check. Apply one setting at a time and capture until the sampled pixels settle."
+verify = "tools/browser/tests/basic-demo-title.spec.ts passes repeated and CPU-throttled runs; stalling the page across the two clicks reproduces the old failure."
+covers = ["E3", "E5"]
+after = []
+hitl = false
+risk = "low"
+references = ["docs/design/basic-demo/title-contract.md", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4882"]

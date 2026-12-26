@@ -100,6 +100,20 @@ function pixelAt(image: Uint8Array, x: number, y: number): number[] {
   return [...image.subarray(start, start + 3)];
 }
 
+type Sample = readonly [x: number, y: number, rgb: readonly number[]];
+
+/**
+ * Capture until the sampled pixels are the expected ones: a change is drawn on a later frame than the engine applies it.
+ * A screen that stays wrong still fails, showing what it drew, and leaves its last capture at `path`.
+ */
+async function expectPixels(page: Page, path: string, samples: readonly Sample[]): Promise<void> {
+  await expect.poll(async () => {
+    const image = pixels(await page.screenshot({ path }));
+    return samples.map(([x, y]) => ({ x, y, rgb: pixelAt(image, x, y) }));
+    // One capture can outlast the default five seconds on a loaded host.
+  }, { timeout: 25_000 }).toEqual(samples.map(([x, y, rgb]) => ({ x, y, rgb })));
+}
+
 /** Each overlay occupies the same row; the intervening and surrounding source pixels must be unchanged. */
 function expectUncoveredPixels(actual: Uint8Array, expected: Uint8Array, width: number, slots: readonly (typeof BUTTONS)[number][]): void {
   const { y, height } = slots[0]!;
@@ -364,36 +378,33 @@ test("the approved clip and mix play beneath the usable draft Demo title", async
   await expect.poll(() => page.evaluate(() => (window as ProofWindow).titleAudioGain?.gain.value)).toBeCloseTo(0.9, 5);
   await page.mouse.move(200, 83);
   await waitForFocus(page, "Reduce Motion");
-  const ordinary = pixels(await page.screenshot({ path: info.outputPath("live-title-settings.png") }));
-  expect(pixelAt(ordinary, 120, 80)).toEqual([18, 19, 28]);
-  expect(pixelAt(ordinary, 136, 83)).toEqual([31, 33, 45]);
-  expect(pixelAt(ordinary, 200, 72)).toEqual([0, 0, 0]);
+  await expectPixels(page, info.outputPath("live-title-settings.png"), [
+    [120, 80, [18, 19, 28]], [136, 83, [31, 33, 45]], [200, 72, [0, 0, 0]],
+  ]);
 
+  // One click at a time, each applied before the next: the menu keeps only the last of two releases in one tick.
+  const preference = () => page.evaluate(() => (window as ProofWindow).__session!.engine.settings().preferences);
   await page.mouse.click(200, 139); // Large Cursor
+  await expect.poll(async () => (await preference()).largeCursor).toBe(true);
   await page.mouse.click(200, 167); // Focus Scale: 1.5x
-  await expect.poll(() => page.evaluate(() => (window as ProofWindow).__session?.engine.settings().preferences.focusScale)).toBe("1.5x");
+  await expect.poll(async () => (await preference()).focusScale).toBe("1.5x");
   await page.mouse.click(200, 167); // Focus Scale: 2x
+  await expect.poll(async () => (await preference()).focusScale).toBe("2x");
   await page.mouse.click(200, 195); // Contrast
+  await expect.poll(async () => (await preference()).contrast).toBe("high");
   await page.mouse.move(200, 83);
   await waitForFocus(page, "Reduce Motion");
   const settingsPath = info.outputPath("live-title-settings-high-contrast.png");
-  const accessible = pixels(await page.screenshot({ path: settingsPath }));
-  await info.attach("live-title-settings-high-contrast", { path: settingsPath, contentType: "image/png" });
-  expect(pixelAt(accessible, 120, 80)).toEqual([0, 0, 0]);
-  expect(pixelAt(accessible, 136, 83)).toEqual([0, 0, 0]);
-  expect(pixelAt(accessible, 130, 83)).toEqual([255, 255, 255]);
-  expect(pixelAt(accessible, 140, 71)).toEqual([255, 255, 255]);
-  expect([71, 72, 73, 74].map((y) => pixelAt(accessible, 200, y))).toEqual([
-    [255, 216, 77], [255, 216, 77], [0, 0, 0], [0, 0, 0],
+  await expectPixels(page, settingsPath, [
+    [120, 80, [0, 0, 0]], [136, 83, [0, 0, 0]], [130, 83, [255, 255, 255]], [140, 71, [255, 255, 255]],
+    [200, 71, [255, 216, 77]], [200, 72, [255, 216, 77]], [200, 73, [0, 0, 0]], [200, 74, [0, 0, 0]],
   ]);
+  await info.attach("live-title-settings-high-contrast", { path: settingsPath, contentType: "image/png" });
   await page.keyboard.press("Escape");
   await waitForFocus(page, "Settings");
   const menuPath = info.outputPath("high-contrast-title-controls.png");
-  const menu = pixels(await page.screenshot({ path: menuPath }));
+  await expectPixels(page, menuPath, [[322, 440, [255, 255, 255]], [331, 431, [255, 255, 255]], [480, 447, [0, 0, 0]]]);
   await info.attach("high-contrast-title-controls", { path: menuPath, contentType: "image/png" });
-  expect(pixelAt(menu, 322, 440)).toEqual([255, 255, 255]);
-  expect(pixelAt(menu, 331, 431)).toEqual([255, 255, 255]);
-  expect(pixelAt(menu, 480, 447)).toEqual([0, 0, 0]);
 
   await page.keyboard.press("Enter");
   await waitForFocus(page, "Reduce Motion");
@@ -421,11 +432,14 @@ test("the approved clip and mix play beneath the usable draft Demo title", async
   // The shipped movie is a re-encode, so it is close to the owner's picture rather than equal to it: about 2.7 here.
   // Chrome snaps the scaled movie to whole screen pixels, so this catches a trim off by one screen pixel, about two
   // source pixels. `derive.mjs` fixes the exact source rectangle.
-  const owner = pixels(await sourceFrame(page, OWNER_CLIP));
-  let difference = 0;
-  for (let index = 0; index < owner.length; index += 1) difference += Math.abs(owner[index]! - expected[index]!);
-  console.log(`title movie difference from the owner's clip: ${(difference / owner.length).toFixed(3)} per channel`);
-  expect(difference / owner.length).toBeLessThan(3.5);
+  // A loaded host can capture the reference before its seek is drawn, so capture again; a wrong trim stays wrong.
+  await expect.poll(async () => {
+    const owner = pixels(await sourceFrame(page, OWNER_CLIP));
+    let difference = 0;
+    for (let index = 0; index < owner.length; index += 1) difference += Math.abs(owner[index]! - expected[index]!);
+    console.log(`title movie difference from the owner's clip: ${(difference / owner.length).toFixed(3)} per channel`);
+    return difference / owner.length;
+  }, { timeout: 25_000 }).toBeLessThan(3.5);
   expect(await page.screenshot({ clip: CONTINUE_BUTTON })).toEqual(disabledContinue);
   expect(await page.evaluate(() => document.elementFromPoint(320, 150)?.id)).toBe("screen");
 
