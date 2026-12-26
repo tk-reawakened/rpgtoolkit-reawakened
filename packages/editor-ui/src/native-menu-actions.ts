@@ -1,5 +1,28 @@
 import type { CommandRegistry, WorkbenchCommand } from "@tk-reawakened/editor-model";
 
+/** Whether two commands read the same: every field but `run`. */
+function sameFields(left: WorkbenchCommand, right: WorkbenchCommand): boolean {
+  return (Object.keys(right) as (keyof WorkbenchCommand)[]).every((field) => field === "run" || left[field] === right[field])
+    && Object.keys(left).length === Object.keys(right).length;
+}
+
+/**
+ * The command bar's own commands, one object per id for as long as its fields and what it acts on stay the same. A bar
+ * that rebuilds its registry then registers the object it published before, so a native menu click published just
+ * before still names it (#5419). `target` lists everything the command's `run` reaches; when any of it changes the new
+ * object is kept, and a click from an older menu is refused rather than retargeted.
+ */
+export function createKeptCommands(): (command: WorkbenchCommand, target: readonly unknown[]) => WorkbenchCommand {
+  const kept = new Map<string, { readonly command: WorkbenchCommand; readonly target: readonly unknown[] }>();
+  return (command, target) => {
+    const earlier = kept.get(command.id);
+    if (earlier !== undefined && earlier.target.length === target.length
+      && earlier.target.every((value, at) => value === target[at]) && sameFields(earlier.command, command)) return earlier.command;
+    kept.set(command.id, { command, target });
+    return command;
+  };
+}
+
 /**
  * The command bar's copy of a command another registry offers, run through that registry. One copy per offered
  * command: a bar that rebuilds its own registry, as opening a project does, then binds the same object, and a native
@@ -12,10 +35,7 @@ export function createForwardedCommands(): (source: CommandRegistry, offered: Wo
     const id = offered.id;
     const copy: WorkbenchCommand = { ...offered, run: () => { source.execute(id); } };
     const earlier = copies.get(offered);
-    const unchanged = earlier !== undefined && earlier.source === source
-      && (Object.keys(copy) as (keyof WorkbenchCommand)[]).every((field) => field === "run" || earlier.copy[field] === copy[field])
-      && Object.keys(earlier.copy).length === Object.keys(copy).length;
-    if (unchanged) return earlier.copy;
+    if (earlier !== undefined && earlier.source === source && sameFields(earlier.copy, copy)) return earlier.copy;
     copies.set(offered, { source, copy });
     return copy;
   };
