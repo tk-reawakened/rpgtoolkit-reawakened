@@ -29,12 +29,12 @@ version: 1.0.0-pre.1
 presentation: {friendlyName: Brookvale Adventure, description: A small game about a village.}
 organization:
   groups:
-    - id: group-1
+    - id: village-conversations
       category: programs
       name: Village conversations
   membership:
     - asset: Prg/old-man.prg
-      group: group-1
+      group: village-conversations
 resourcePresentation:
   - asset: Prg/old-man.prg
     presentation: {friendlyName: Talk to old man, description: The greeting shared by two villagers.}
@@ -46,7 +46,7 @@ The smallest document is the stamp alone.
 
 The project document is the `.tkrproj` file **directly in the game's project folder**, the folder that holds its type folders (`Boards/`, `Prg/` and the rest; [paths inside files](README.md#paths-inside-files)). The extension is compared with A to Z folded.
 
-- A writer names it `project.tkrproj`. A reader accepts any one file with the extension there.
+- A writer names it `project.tkrproj`. A reader accepts any one file with the extension there. A file named only `.tkrproj` has no name before the extension and is not one.
 - Two or more such files are an error that names them all. None is used and nothing is written.
 - A `.tkrproj` in any other folder is not this game's project document. A workspace with several games has at most one per game folder.
 
@@ -54,7 +54,7 @@ Every `asset` path inside it is relative to that folder.
 
 ## Asset paths
 
-An `asset` is the path of a file in the project folder, extension included, with `/` between parts, such as `Prg/old-man.prg`. It has no leading `/`, no `\`, no empty, `.` or `..` part and no control character. It is compared with only A to Z folded ([identity](native-contracts.md#identity)) and written as the file system spells the file.
+An `asset` is the path of a file in the project folder, with `/` between parts and the file's extension when it has one, such as `Prg/old-man.prg`. It has no leading `/`, no `\`, no `:`, no empty, `.` or `..` part and no control character (U+0000 to U+001F, or U+007F). It is compared with only A to Z folded ([identity](native-contracts.md#identity)) and written as the file system spells the file.
 
 ## `organization`
 
@@ -64,9 +64,9 @@ A mapping with two optional lists, `groups` and `membership`. No other key.
 
 | Key | Meaning |
 |---|---|
-| `id` | A lowercase kebab-case id (`^[a-z0-9]+(-[a-z0-9]+)*$`), unique in the file. The editor uses `group-` and the smallest free number. |
+| `id` | A lowercase kebab-case id (`^[a-z0-9]+(-[a-z0-9]+)*$`), unique in the file. The editor makes it from the group's first name (its ASCII letters and digits, lowercased, other runs as `-`; `group` when nothing is left), adds `-2`, `-3` and so on when it is taken, and keeps it when the group is renamed. |
 | `category` | One Game-drawer category from the table below. |
-| `name` | One line of text, not empty. |
+| `name` | One line of text, not empty or only spaces. |
 
 **A membership** has exactly two keys, `asset` and `group` (a declared group's `id`). An asset appears once, so it has at most one home.
 
@@ -86,6 +86,8 @@ A member may be any file under its category's folder, native documents included:
 
 A list of entries with exactly two keys, `asset` and `presentation`, both required. `presentation` has at least one of `friendlyName` and `description`. An asset appears once.
 
+Here and in the project's own `presentation`, a value that is empty or only spaces is refused, not read as unset.
+
 An entry never names a native document: a path whose extension is in the [native registry](native-contracts.md#the-registry) is an error, because that document owns its own name.
 
 ## Unresolved entries
@@ -104,11 +106,11 @@ Each of these makes the whole document unreadable, with a located problem:
 | A bad or missing [stamp](native-contracts.md#stamp), another contract, or a version this reader does not know | `contract: scene`; `version: 1.0.0` |
 | An unknown key at any closed level | `game: {title: x}`; `name: x`; a group with `colour: red` |
 | A value of the wrong shape | `groups: {}`; `membership: [Prg/a.prg]` |
-| `presentation` that is not the closed mapping of non-empty text | `presentation: Talk`; `presentation: {title: x}`; `friendlyName: ""` |
+| `presentation` that is not the closed mapping of text with something besides spaces | `presentation: Talk`; `presentation: {title: x}`; `friendlyName: " "` |
 | A group without `id`, `category` or `name`, with a bad id, an unknown category or an empty name | `id: Village`; `category: scripts`; `name: " "` |
 | Two groups with one `id` | |
 | A membership naming a group that is not declared | `group: group-9` |
-| An `asset` that is not a [valid path](#asset-paths) | `asset: ../x.prg`; `asset: Prg\a.prg`; `asset: /Prg/a.prg` |
+| An `asset` that is not a [valid path](#asset-paths) | `asset: ../x.prg`; `asset: Prg\a.prg`; `asset: /Prg/a.prg`; `asset: C:/a.prg` |
 | Two memberships, or two `resourcePresentation` entries, for one asset after folding | `Prg/A.prg` and `prg/a.prg` |
 | A `resourcePresentation` entry for a native document | `asset: Boards/town.tkrscn` |
 | A `resourcePresentation` entry with no name and no description | `presentation: {}` |
@@ -118,9 +120,9 @@ Each of these makes the whole document unreadable, with a located problem:
 
 - **Only a creator's own command writes it**: naming, describing or grouping something whose metadata belongs here. Opening a project, importing and building never create or change it.
 - A missing file is created with the stamp and that one change.
-- A change is a [splice](native-contracts.md#preservation) into the text. Comments, order, quoting and line endings elsewhere stay as written.
+- A change is a [splice](native-contracts.md#preservation) into the text. Comments, order, quoting and line endings elsewhere stay as written. A change that would remove a comment, or alter a value shared through an anchor, is refused and the file is left as written.
 - A new group is inserted in ASCII order of `id`; a new membership or presentation entry in ASCII order of the folded `asset`. Existing entries are never reordered. Two branches that add the same thing then add it at the same place, where Git reports a conflict.
-- Clearing a name and description removes the entry; removing the last entry of a list removes the key. Deleting a group removes it and its memberships. The file itself is never deleted by these.
+- Clearing a name and description removes the entry; removing the last entry of a list removes the key, and an `organization` with no list left is removed too. Deleting a group removes it and its memberships. The editor never deletes the file, so undoing the first change leaves the stamp.
 
 ## A damaged or newer file
 

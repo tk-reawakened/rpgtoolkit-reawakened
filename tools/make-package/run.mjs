@@ -28,7 +28,9 @@ import {
   loadPackage,
   writeMainFile,
   writeDistributionPackage,
+  foldPath,
 } from "@tk-reawakened/core";
+import { EDITOR_ONLY_EXTENSIONS } from "@tk-reawakened/editor-model/packaging-exclusions";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -120,7 +122,8 @@ export function makePackage(folder, options = {}) {
   }
   const loaded = loadPackage({ kind: "folder", name: basename(root), entries });
   if (!loaded.ok) throw new Error(`${loaded.error.message} (${loaded.error.rule ?? "folder"})`);
-  const files = loaded.value.files;
+  // Editor-only documents never ship (packaging-and-paths.md#distribution-package).
+  const files = loaded.value.files.filter((file) => ![...EDITOR_ONLY_EXTENSIONS].some((extension) => foldPath(file.path).endsWith(extension)));
   const main = mainFile(files);
   if (main === null) throw new Error("the folder must hold exactly one Main/<game>.gam (main file, AD-6)");
   const mainBytes = files.find((file) => file.path === main)?.bytes;

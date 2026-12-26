@@ -173,3 +173,12 @@ test("the package keeps its own bytes through a file round trip", () => {
   const descriptorOnDisk = JSON.parse(readFileSync(made.descriptorPath, "utf8"));
   deepEqual(checkDescriptor(onDisk, "Tree.tpk", descriptorOnDisk), []);
 });
+
+test("editor-only documents are left out of the package and its game identity", () => {
+  const root = gameTree();
+  const before = makePackage(root, { title: "Tree" });
+  writeFileSync(join(root, "project.tkrproj"), "contract: project\nversion: 1.0.0-pre.1\n");
+  const after = makePackage(root, { title: "Tree", out: before.packagePath });
+  deepEqual(after.manifest.index, before.manifest.index);
+  equal(after.descriptor.gameId, before.descriptor.gameId);
+});

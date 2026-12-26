@@ -13,6 +13,10 @@
       "default": "./dist/index.js"
     },
     "./content-validator": "./src/content-pack.ts",
+    "./packaging-exclusions": {
+      "types": "./dist/packaging-exclusions.d.ts",
+      "default": "./dist/packaging-exclusions.js"
+    },
     "./scene-build": {
       "types": "./dist/scene-build.d.ts",
       "default": "./dist/scene-build.js"

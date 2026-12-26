@@ -349,7 +349,7 @@ A note never fails a run. Whether a host shows an unknown key inside `data` as a
 
 ## Rename
 
-Moving or renaming a native document changes its ID, because [the ID is the path](#identity). A rename tool (`tkr-native-rename`, ticket 27.5 / [#1806](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1806)) changes both in one step:
+Moving or renaming a native document changes its ID, because [the ID is the path](#identity). The command-line tool below does not yet rewrite the `asset` paths of a [project document](native-project.md#not-decided-here). A rename tool (`tkr-native-rename`, ticket 27.5 / [#1806](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1806)) changes both in one step:
 
 1. the document's own location (the file move);
 2. every reference to the old ID in other native documents.
