@@ -21,7 +21,7 @@ import { focusedFieldHelp, HelpDocument, type HelpInvokerRef } from "./help-docu
 import { IconAction } from "./icon-action.tsx";
 import { connectEditorCommands } from "./editor-commands.ts";
 import { useDocumentSnapshot } from "./use-document.ts";
-import { createForwardedCommands, createPublishedNativeMenus, resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
+import { createForwardedCommands, createKeptCommands, createPublishedNativeMenus, resolvePublishedNativeMenuCommand } from "./native-menu-actions.ts";
 import type { ProjectSymbol, ProjectSymbolsAnswer } from "./problems-controller.ts";
 
 /** TOOL-14: the project's symbols for the palette's `#` mode, and how to open one. */
@@ -299,6 +299,7 @@ export function WorkbenchCommandBar({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [menuOpen]);
 
+  const keptCommand = useRef(createKeptCommands());
   const defaultRegistry = useMemo(() => {
     const standard = createWorkbenchCommands({
       layout,
@@ -356,7 +357,7 @@ export function WorkbenchCommandBar({
       description: "Find a function, class or label in any of the game's programs by name, and open it. Lists the declarations each program makes in its own text, matching the typed text anywhere in the name, ignoring case; the same as typing # in the command palette.",
       run: () => openPalette("#"),
     }];
-    return createCommandRegistry([...standard, ...symbolCommands, ...extraCommands,
+    const helpCommands: WorkbenchCommand[] = [
       {
         id: "help.rpgcodeReference",
         category: "Help",
@@ -431,7 +432,13 @@ export function WorkbenchCommandBar({
         label: "What's New",
         run: () => setHelpDocument({ title: "What's New", markdown: WHATS_NEW_MARKDOWN }),
       },
-    ]);
+    ];
+    // What the bar's own commands act on. Only Toggle Tileset also goes through the drawer's handler, which changes
+    // as a board comes to the front. The host's `extraCommands` keep the identity the host gave them.
+    const target = [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, symbols];
+    const keep = (command: WorkbenchCommand): WorkbenchCommand =>
+      keptCommand.current(command, command.id === "view.toggle.tileset" ? [...target, onToggleTileset] : target);
+    return createCommandRegistry([...[...standard, ...symbolCommands].map(keep), ...extraCommands, ...helpCommands.map(keep)]);
   }, [layout, tabs, workspace, onNewBoard, onOpenPreferences, onOpenProject, onToggleTileset, extraCommands, symbols]);
 
   const registry = externalRegistry ?? defaultRegistry;

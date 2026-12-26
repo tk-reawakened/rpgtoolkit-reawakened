@@ -133,3 +133,16 @@ hitl = false
 risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1111", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
 
+
+[[entry]]
+id = 11
+tracker_id = "#5425"
+type = "bug"
+title = "Script menus: two clicks in one tick activate only the second"
+description = "A pointer release records its activation in one slot, so a second release in the same tick replaces the first."
+verify = "A core test queues two clicks on two items for one tick and sees both activations reported in order, or the spec states another rule and the test proves it."
+covers = ["A3"]
+after = []
+hitl = false
+risk = "medium"
+references = ["docs/spec/engine/accessibility.md", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5425"]

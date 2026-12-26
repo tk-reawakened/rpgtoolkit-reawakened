@@ -537,3 +537,16 @@ after = [10]
 hitl = false
 risk = "low"
 references = ["docs/adr/0038-every-editor-action-is-a-registered-command.md", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5373"]
+
+[[entry]]
+id = 44
+tracker_id = "#5420"
+type = "bug"
+title = "New Project: read a failed creation to a screen reader once"
+description = "The failure box was a live region that also took the keyboard. Make it a focused group named by its message and described by its paths; keep the alert for a failure that does not move the keyboard."
+verify = "packages/editor-ui/test/new-project-view.test.ts and the New Project specs in tools/browser/tests/editor-web-host.spec.ts. Hearing it once with a real screen reader is not verified."
+covers = ["CAP-15", "T-04"]
+after = []
+hitl = false
+risk = "low"
+references = ["docs/editor-features.md#reawakened-rules-for-the-new-project-wizard-story-1110", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5420"]

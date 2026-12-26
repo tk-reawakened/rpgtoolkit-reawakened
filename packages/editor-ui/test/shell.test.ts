@@ -1252,6 +1252,44 @@ test("a native menu click published before the bar rebuilt its registry still ru
   deepEqual(runs, ["about"], "a command its source replaced is still refused");
 });
 
+test("a native menu click published before the bar rebuilt its registry still runs the bar's own command, unless its target changed (#5419)", async () => {
+  const host = createMemoryPlatformServices({ files: FILES });
+  const layout = createLayoutModel(DEFAULT_WORKBENCH_PANELS);
+  const revisions: number[] = [];
+  let invoke: ((invocation: { readonly id: string; readonly revision: number }) => void) | null = null;
+  const nativeMenu: NonNullable<CommandPaletteProps["nativeMenu"]> = {
+    publish: (snapshot) => { revisions.push(snapshot.revision); },
+    onCommand: (listener) => { invoke = listener; return () => { invoke = null; }; },
+  };
+  const el = document.createElement("div");
+  document.body.append(el);
+  shellDisposers.push(() => { render(null, el); el.remove(); });
+  const tileset: string[] = [];
+  const first = (): void => { tileset.push("first"); };
+  const show = async (onToggleTileset: () => void): Promise<number> => {
+    await act(() => { render(createElement(WorkbenchCommandBar, { layout, fs: host.fs, projectLayout: { projectFolder: "" },
+      onOpenPath: () => {}, nativeMenu, extraCommands: [], onToggleTileset }), el); });
+    await settle();
+    return revisions.at(-1)!;
+  };
+  const click = async (id: string, revision: number): Promise<void> => { await act(() => { invoke!({ id, revision }); }); };
+  const visible = (): boolean => layout.getPanels().find((panel) => panel.id === "files")!.visible;
+
+  const before = await show(first);
+  ok(await show(first) > before, "the rebuilt registry publishes a newer native menu");
+  const files = visible();
+  await click("view.toggle.files", before);
+  equal(visible(), !files, "a View toggle runs");
+  await click("view.toggle.tileset", before);
+  deepEqual(tileset, ["first"]);
+
+  await show(() => { tileset.push("second"); });
+  await click("view.toggle.tileset", before);
+  deepEqual(tileset, ["first"], "a toggle whose target changed is refused");
+  await click("help.shortcuts", before);
+  ok(el.querySelector(".tkr-command-palette-input"), "Command Shortcuts opens the palette");
+});
+
 test("the native Help menu's About links work while About is open, and nothing else does (#5154)", async () => {
   const runs: string[] = [];
   const registry = createCommandRegistry();
