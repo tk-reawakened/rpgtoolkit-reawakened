@@ -144,3 +144,52 @@ test("a pack placement keeps its name when copied and can be renamed with the li
   equal(renamed, source.replace("Door lamp", "Porch lamp"));
   equal(text(setScenePackPlacements(copied, [lamp!])), source);
 });
+
+test("the upgrade keeps an aliased name and refuses what it would lose", () => {
+  const titled = OLD.replace("name: Cottage   # shown in lists", "metadata: {title: &t Cottage}\nname: *t");
+  deepEqual(scene(text(upgradeSceneText(titled))).presentation, { friendlyName: "Cottage" });
+  const anchored = OLD.replace('label: "North wall, outer"', "label: &w North wall").replace("label: South wall", "label: *w");
+  equal(upgradeSceneText(anchored).ok, false);
+  equal(upgradeSceneText(OLD.replace("name: Cottage   # shown in lists", "name: # keep\n  Cottage")).ok, false);
+});
+
+test("a shared mapping is not renamed through, and clearing never takes a comment with it", () => {
+  const shared = SCENE
+    .replace("  - floor: ground\n    type: solid   # the north edge", "  - id: a\n    presentation: &p {friendlyName: Wall}\n    floor: ground\n    type: solid   # the north edge")
+    .replace("  - id: vector-1\n", "  - id: vector-1\n    presentation: *p\n");
+  equal(setScenePresentation(shared, { list: "vectors", index: 0 }, { friendlyName: "Gate" }).ok, false);
+  const listLine = SCENE.replace("  - id: vector-1\n", "  - presentation: {friendlyName: A}  # keep\n    id: vector-1\n");
+  equal(setScenePresentation(listLine, { list: "vectors", index: 1 }, null).ok, false);
+});
+
+test("a document with a byte order mark can be given a root name", () => {
+  const marked = `\uFEFF${SCENE}`;
+  equal(text(setScenePresentation(marked, null, { friendlyName: "Village" })), marked.replace("version: 1.0.0-pre.3\n", "version: 1.0.0-pre.3\npresentation: {friendlyName: Village}\n"));
+});
+
+test("a terrain region's label becomes its friendly name", () => {
+  const source = `${OLD}terrainRegions:
+  - id: a
+    label: Pond
+    floor: ground
+    terrain: {tileset: Tiles/pond.tkrtst, terrain: water}
+    coverage: {shape: tile-grid, spans: [[0, 0, 1]]}
+`;
+  const [region] = scene(text(upgradeSceneText(source))).terrainRegions!;
+  deepEqual([region!.id, region!.presentation], ["a", { friendlyName: "Pond" }]);
+});
+
+test("the placement list edit stores a name the way the name edit does", () => {
+  const source = `${HEAD}placedPacks:
+  - instanceId: lamp-1
+    pack: packs/props.tkrpack
+    asset: lamp
+    floor: ground
+    x: 0
+    y: 0
+`;
+  const [lamp] = scene(source).placedPacks!;
+  const added = text(setScenePackPlacements(source, [{ ...lamp!, presentation: {} }, { ...lamp!, instanceId: "lamp-2", presentation: { friendlyName: "Porch " } }]));
+  deepEqual(scene(added).placedPacks!.map((record) => record.presentation), [undefined, { friendlyName: "Porch" }]);
+  ok(!added.includes("presentation: {}"));
+});

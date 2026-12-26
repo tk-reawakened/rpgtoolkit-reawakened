@@ -87,21 +87,38 @@ export function holdsCommentOrAnchor(text: string, pair: Pair): boolean {
   return found;
 }
 
-/** Remove one pair of a mapping, taking its own line, or its comma in a flow mapping. */
+/** Whether the value of a pair, or anything inside it, is anchored for another place to share. */
+function holdsAnchor(value: unknown): boolean {
+  let found = (value as { anchor?: unknown }).anchor != null;
+  visit(value as Node, (_key, entry) => {
+    if ((entry as { anchor?: unknown }).anchor != null) found = true;
+  });
+  return found;
+}
+
+/**
+ * Remove one pair of a mapping, taking its own line, or its comma in a flow mapping. `null` when
+ * the removal would have to take a comment or the only key of a list line with it.
+ */
 export function removePair(text: string, map: YAMLMap, pair: Pair): Splice | null {
   const { start, end } = pairRange(text, pair);
   const index = map.items.indexOf(pair);
   const next = map.items[index + 1];
+  // Only spaces, commas and comments lie between a pair and its neighbours, so a `#` there is a comment.
+  const spanning = (from: number, to: number): Splice | null => {
+    const between = from < start ? text.slice(from, start) : text.slice(end, to);
+    return between.includes("#") ? null : { start: from, end: to, text: "" };
+  };
   if (map.flow === true) {
-    if (next !== undefined) return { start, end: rangeOf(next.key as Node)[0], text: "" };
+    if (next !== undefined) return spanning(start, rangeOf(next.key as Node)[0]);
     const previous = map.items[index - 1];
-    return previous === undefined ? { start, end, text: "" } : { start: rangeOf(previous.value as Node)[1], end, text: "" };
+    return previous === undefined ? { start, end, text: "" } : spanning(rangeOf(previous.value as Node)[1], end);
   }
   const lineStart = text.lastIndexOf("\n", start - 1) + 1;
   const newline = text.indexOf("\n", end);
   if (text.slice(lineStart, start).trim() !== "") {
     // The pair follows a `- ` on its line, so the next key moves up to take its place.
-    return next === undefined ? null : { start, end: rangeOf(next.key as Node)[0], text: "" };
+    return next === undefined ? null : spanning(start, rangeOf(next.key as Node)[0]);
   }
   const tail = text.slice(end, newline < 0 ? text.length : newline);
   if (tail.trim() !== "") return { start, end, text: "" };
@@ -122,7 +139,10 @@ export function insertEntry(text: string, map: YAMLMap, entry: string, lead: rea
     return { start: at, end: at, text: `, ${entry}` };
   }
   const firstStart = rangeOf(first.key as Node)[0];
-  const indent = " ".repeat(firstStart - (text.lastIndexOf("\n", firstStart - 1) + 1));
+  let lineStart = text.lastIndexOf("\n", firstStart - 1) + 1;
+  // A byte order mark sits before the first line's first column.
+  if (lineStart === 0 && text.charCodeAt(0) === 0xfeff) lineStart = 1;
+  const indent = " ".repeat(firstStart - lineStart);
   const newline = text.includes("\r\n") ? "\r\n" : "\n";
   if (anchor === undefined) return { start: firstStart, end: firstStart, text: `${entry}${newline}${indent}` };
   const end = pairRange(text, anchor).end;
@@ -152,11 +172,11 @@ export function planPresentation(text: string, target: ClipPath, next: Presentat
     return splice === null ? { ok: false, message: "the element has no entries to place `presentation` beside" } : { ok: true, splices: [splice] };
   }
   const old = pair.value;
-  if (!isMap(old)) return { ok: false, message: "`presentation` is shared or not a mapping here, so it cannot be edited in place" };
+  if (!isMap(old) || holdsAnchor(old)) return { ok: false, message: "`presentation` is shared or not a mapping here, so it cannot be edited in place" };
   if (value === null) {
     if (holdsCommentOrAnchor(text, pair)) return { ok: false, message: "`presentation` holds a comment or an anchor that clearing it would remove; edit the file as text" };
     const splice = removePair(text, map, pair);
-    return splice === null ? { ok: false, message: "`presentation` is the only key on its list line and cannot be removed in place" } : { ok: true, splices: [splice] };
+    return splice === null ? { ok: false, message: "`presentation` cannot be removed in place without losing a comment or emptying its list line; edit the file as text" } : { ok: true, splices: [splice] };
   }
   if (!holdsCommentOrAnchor(text, pair)) {
     const { start, end } = pairRange(text, pair);

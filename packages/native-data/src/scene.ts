@@ -26,7 +26,7 @@ import { formatClipPath, formatClipProblems, type ClipJson, type ClipPath, type 
 import { readDocument } from "./document.ts";
 import { foldId } from "./fold.ts";
 import { validatePluginData } from "./plugin-data.ts";
-import { insertEntry, normalizePresentation, pairOf, pairRange, planPresentation, presentationEntry, presentationProblems, removePair, type Presentation } from "./presentation.ts";
+import { holdsCommentOrAnchor, insertEntry, normalizePresentation, pairOf, pairRange, planPresentation, presentationEntry, presentationProblems, removePair, type Presentation } from "./presentation.ts";
 import { extensionOf, lookupExtension, REGISTRY } from "./registry.ts";
 import { checkSceneTerrainFields, type SceneTerrainCellTile, type SceneTerrainRegion, type SceneTileOverride } from "./scene-terrain.ts";
 import { applySplices, rangeOf, scalarText, type Splice } from "./splice.ts";
@@ -1717,11 +1717,13 @@ export function upgradeSceneText(text: string): SceneEditResult {
   splices.push({ start: versionStart, end: versionEnd, text: scalarText(SCENE_VERSION, version) });
 
   /** Replace the `older` pair of a mapping with `presentation`, adding `id` before it when given. */
-  const move = (map: unknown, older: "name" | "label", id: string | null, where: string): SceneEditResult | null => {
+  const move = (map: unknown, older: "name" | "label", read: string, id: string | null, where: string): SceneEditResult | null => {
     if (!isMap(map)) return editRefused(where, "the record is shared with another place, so it cannot be upgraded in place");
     const pair = pairOf(map, older);
     if (pair === undefined) return null;
-    const value = normalizePresentation({ friendlyName: isScalar(pair.value) ? String(pair.value.value) : "" });
+    if (holdsCommentOrAnchor(text, pair)) return editRefused(where, `\`${older}\` holds a comment or an anchor that upgrading would remove; edit the file as text`);
+    // The reader's value, which is the anchored text when the file writes an alias.
+    const value = normalizePresentation({ friendlyName: read });
     if (value === null) {
       const removal = removePair(text, map, pair);
       if (removal === null) return editRefused(where, `\`${older}\` cannot be removed in place`);
@@ -1736,7 +1738,7 @@ export function upgradeSceneText(text: string): SceneEditResult {
   };
 
   if (before.scene.name !== undefined) {
-    const refused = move(root, "name", null, "name");
+    const refused = move(root, "name", before.scene.name, null, "name");
     if (refused !== null) return refused;
   }
   const vectors = [...(before.scene.vectors ?? [])];
@@ -1744,12 +1746,12 @@ export function upgradeSceneText(text: string): SceneEditResult {
     if (vector.label === undefined) continue;
     const id = vector.id === undefined && normalizePresentation({ friendlyName: vector.label }) !== null ? freshSceneId("vectors", vectors) : null;
     if (id !== null) vectors[index] = { ...vector, id };
-    const refused = move(document.getIn(["vectors", index], true), "label", id, `vectors[${index}]`);
+    const refused = move(document.getIn(["vectors", index], true), "label", vector.label, id, `vectors[${index}]`);
     if (refused !== null) return refused;
   }
   for (const [index, region] of (before.scene.terrainRegions ?? []).entries()) {
     if (region.label === undefined) continue;
-    const refused = move(document.getIn(["terrainRegions", index], true), "label", null, `terrainRegions[${index}]`);
+    const refused = move(document.getIn(["terrainRegions", index], true), "label", region.label, null, `terrainRegions[${index}]`);
     if (refused !== null) return refused;
   }
   return acceptEdit(before, applySplices(text, splices), "(document)");

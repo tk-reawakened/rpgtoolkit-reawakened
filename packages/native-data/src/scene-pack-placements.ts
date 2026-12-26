@@ -11,7 +11,7 @@
  */
 
 import { isMap, isScalar, isSeq, parseDocument, type Node, type Pair, type YAMLMap, type YAMLSeq } from "yaml";
-import { presentationEntry } from "./presentation.ts";
+import { normalizePresentation, presentationEntry } from "./presentation.ts";
 import { readScene, scenePresentation, setScenePresentation, setSceneProperty, type SceneEditResult, type ScenePlacedPack } from "./scene.ts";
 import { applySplices, rangeOf, scalarText } from "./splice.ts";
 
@@ -182,7 +182,12 @@ function refusal(path: string, message: string): SceneEditResult {
  * Moving a record within the list is not an edit this writer makes, because the order is the draw
  * order and a reorder would reprint records it was not asked to change.
  */
-export function setScenePackPlacements(text: string, placements: readonly ScenePlacedPack[]): SceneEditResult {
+export function setScenePackPlacements(text: string, records: readonly ScenePlacedPack[]): SceneEditResult {
+  const placements = records.map((record): ScenePlacedPack => {
+    const { presentation, ...rest } = record;
+    const value = normalizePresentation(presentation);
+    return value === null ? rest : { ...rest, presentation: value };
+  });
   const before = readScene(text);
   if (!before.ok) return before;
   const current = before.scene.placedPacks ?? [];

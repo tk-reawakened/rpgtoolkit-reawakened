@@ -93,6 +93,13 @@ test("a scene builds deterministic board and art with authored slots before gene
   deepEqual(after.value.vectors.slice(0, decoded.value.vectors.length), decoded.value.vectors);
   deepEqual(after.value.images.slice(0, decoded.value.images.length), decoded.value.images);
   equal(after.value.images.length, decoded.value.images.length + 1);
+
+  const named = await buildScene({
+    ...inputs, scene: { ...scene, version: "1.0.0-pre.3", presentation: { friendlyName: "Yard" }, vectors: scene.vectors!.map(({ label: _label, ...vector }) => ({ ...vector, presentation: { friendlyName: "Patrol" } })) },
+  });
+  ok(named.ok);
+  deepEqual(named.notes.map((note) => note.path).filter((path) => path.endsWith("presentation")), ["presentation", "vectors[0].presentation"]);
+  deepEqual(named.outputs.find((output) => output.path === boardOutput.path)?.bytes, boardOutput.bytes);
 });
 
 test("a nested project keeps tilesets, animation frames and PNGs inside its own folders", async () => {
