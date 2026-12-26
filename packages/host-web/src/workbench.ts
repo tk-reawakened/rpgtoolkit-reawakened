@@ -1064,7 +1064,7 @@ export function createWorkbench(project: WebProject, element: HTMLElement, optio
       return;
     }
     const environment: ScriptWorkflowEnvironment = {
-      fs: { ...services.fs, write: (path, bytes) => services.fs.writeProject(project.project.id, path, bytes) },
+      fs: { ...services.fs, write: (path, bytes, expected) => services.fs.writeProject(project.project.id, path, bytes, expected) },
       provider,
       ...(unavailableReason === undefined ? {} : { unavailableReason }),
       history: createWizardHistory(workspace.checkpoints),

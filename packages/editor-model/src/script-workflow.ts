@@ -595,7 +595,8 @@ export function createScriptReview(env: ScriptWorkflowEnvironment, plan: ScriptW
       return { failure: `${entry.destination} was opened in an editor during the apply; it was not written.` };
     }
     if (env.isProjectCurrent?.() === false) return { failure: projectChanged };
-    const written = await env.fs.write(entry.destination, bytes);
+    // The content just compared goes with the write, for a host that refuses a replacement made since (#5404).
+    const written = await env.fs.write(entry.destination, bytes, before ?? undefined);
     if (!written.ok) return { failure: `Could not write ${entry.destination}: ${written.error.message}. ${entry.path} is as it was.` };
     if (groupId !== null && env.history !== null) {
       const receiptFailed = (message: string): ApplyOneResult => ({
