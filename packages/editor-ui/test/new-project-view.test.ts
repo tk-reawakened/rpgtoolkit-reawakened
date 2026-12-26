@@ -195,6 +195,28 @@ test("a failed creation lists what it is about, keeps what was typed and lets th
   equal(rig.el.querySelector(".tkr-new-project-failure"), null, "a new attempt clears the old failure");
 });
 
+test("a failed write takes the keyboard to its explanation, not back to the name (#5408)", async () => {
+  const el = document.createElement("div");
+  document.body.replaceChildren(el);
+  let finish!: (result: { ok: false; message: string; details: readonly string[] }) => void;
+  await act(() => {
+    mountNewProject(el, {
+      chooseDestination: null,
+      onCreate: () => new Promise((resolve) => { finish = resolve; }),
+      onCancel: () => {},
+    });
+  });
+  await type(el.querySelector<HTMLInputElement>('input[type="text"]')!, "Quest");
+  // Its own act, so the busy wizard is drawn before the write fails, as it is in a browser.
+  await act(() => { el.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  await act(async () => {
+    finish({ ok: false, message: "The write failed.", details: ["Main/Quest.gam"] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  const failure = el.querySelector<HTMLElement>(".tkr-new-project-failure");
+  ok(failure !== null && document.activeElement === failure, "the failure has the keyboard");
+});
+
 test("Cancel and Escape create nothing", async () => {
   const rig = await show();
   await type(field(rig, "Game name"), "Quest");

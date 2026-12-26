@@ -1,8 +1,8 @@
-import { deepEqual, equal, notEqual, ok, rejects } from "node:assert/strict";
+import { deepEqual, equal, match, notEqual, ok, rejects } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { mainCodec } from "@tk-reawakened/editor-model";
-import type { DialogQuestion, DialogService } from "@tk-reawakened/platform-services";
+import type { DialogQuestion, DialogService, LanguageService } from "@tk-reawakened/platform-services";
 import { openBetaOriginal } from "../src/index.ts";
 
 type FileNode = { bytes: Uint8Array; writes?: number };
@@ -245,6 +245,42 @@ test("writing unchanged 2.8 bytes to a verified 2.8 destination remains permitte
     project.deactivate();
   } finally { restore(); }
 });
+
+// A language service puts the change-notifying wrapper into the write path, as the browser editor's worker does.
+for (const [label, language] of [["", undefined], [", through the language service's wrapper", {} as LanguageService]] as const) {
+  test(`a same-format replacement after the editor's own check is refused and both versions are kept${label} (#5404)`, async () => {
+    const { root, events } = folder();
+    const restore = usePicker(root, events);
+    try {
+      const project = await openBetaOriginal({ dialogs: dialogs("edit", events), ...(language === undefined ? {} : { language }) });
+      ok(project);
+      const opened = await project.workspace.open("Main/game.gam");
+      ok(opened.ok && opened.document.kind === "main");
+      const file = (root.children.get("Main") as Directory).children.get("game.gam") as FileNode;
+      const other = mainCodec.read(main9, "Main/game.gam");
+      ok(other.ok);
+      const external = mainCodec.write({ ...other.value, gameTitle: "Another editor" });
+      ok(external.ok);
+      equal(mainCodec.formatVersionInBytes?.(external.value), "2.9");
+      const fs = project.services.fs;
+      const writeProject = fs.writeProject;
+      // The document model has compared and kept the saved revision by the time it asks for the write.
+      fs.writeProject = (...args) => { file.bytes = external.value.slice(); return writeProject(...args); };
+      ok(opened.document.apply({ type: "set-game-title", title: "Unsaved edit" }).ok);
+      const saved = await opened.document.save();
+      ok(!saved.ok);
+      match(saved.failure.message, /changed while this edit was being saved/);
+      deepEqual(file.bytes, external.value);
+      equal(file.writes, undefined, "no writer was opened");
+      ok(opened.document.getSnapshot().dirty, "the edit is still unsaved");
+      fs.writeProject = writeProject;
+      const again = await opened.document.save();
+      ok(!again.ok);
+      equal(again.failure.kind, "conflict", "the next save asks which version to keep");
+      deepEqual(file.bytes, external.value);
+    } finally { restore(); }
+  });
+}
 
 test("saving refuses an externally upgraded destination and preserves its bytes", async () => {
   const { root, events } = folder(main8);

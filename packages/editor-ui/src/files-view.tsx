@@ -89,8 +89,10 @@ export function FilesView({ tree, onOpened, onImportBoard, onUseAsGameSoundFont 
   }, [rows]);
 
   const select = (path: string): void => {
-    // Selecting the same row draws nothing, so the request would wait and take the keyboard from a menu opened next.
+    // Selecting the same row draws nothing, so the keyboard moves to it now (#5373). A request left for the next render
+    // would wait, and take the keyboard from a menu opened next (#5371).
     focusRow.current = path !== selected;
+    if (!focusRow.current) list.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
     setSelected(path);
   };
   const run = (action: () => Promise<unknown>): void => {

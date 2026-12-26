@@ -1755,6 +1755,34 @@ test("Run hands focus to the current game tab, then leaves it when the creator s
   await expect(frame).not.toBeFocused();
 });
 
+test("on a short screen a failed New Project keeps its message and paths in view and retries from the keyboard", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 800, height: 360 });
+  await installFolderPicker(page, []);
+  await page.goto("/tools/browser/editor-web/index.html");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "__tkrPickerReady"))).toBe(true);
+  await page.getByRole("button", { name: "New project…" }).click();
+  const wizard = page.getByRole("dialog", { name: "New project" });
+  await wizard.getByLabel("Game name").fill("Quest");
+  await wizard.getByRole("button", { name: "Choose folder…" }).click();
+  await expect(wizard.getByRole("status").filter({ hasText: /^TkrTest-/ })).toBeVisible();
+  await page.evaluate(async () => {
+    for (const name of ["Font", "Plugin"]) await (window as ProofWindow).__tkrWriteTestFile!(name, [1]);
+  });
+  await wizard.getByLabel("Game name").press("Enter");
+  const failure = wizard.getByRole("alert");
+  await expect(failure).toBeFocused();
+  await expect(failure.getByText("conflicting paths were found")).toBeInViewport({ ratio: 1 });
+  for (const path of ["Font", "Plugin"]) await expect(failure.getByRole("listitem").filter({ hasText: path })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: testInfo.outputPath("new-project-failure-short.png") });
+  await page.evaluate(async () => {
+    for (const name of ["Font", "Plugin"]) await (window as ProofWindow).__tkrDeleteTestFile!(name);
+  });
+  await page.keyboard.press("Tab");
+  await expect(wizard.getByRole("button", { name: "Create project" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Game title")).toHaveValue("Quest");
+});
+
 test("browser workbench creates a new project in the chosen folder, copies only the ticked starter contents, and opens its main file", async ({ page }, testInfo) => {
   await page.addInitScript(() => {
     window.addEventListener("securitypolicyviolation", (event) => {
@@ -1786,8 +1814,10 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await expect(wizard.getByRole("alert")).toContainText("Font is a file");
   await expect(wizard.getByRole("progressbar")).toHaveCount(0);
   await expect(submit).toBeEnabled();
-  await expect(wizard.getByLabel("Game name")).toBeFocused();
+  await expect(wizard.getByRole("alert")).toBeFocused();
   await page.evaluate(() => (window as ProofWindow).__tkrDeleteTestFile!("Font"));
+  // A folder that is already there is reused, so neither count includes it (#5408).
+  await page.evaluate(async () => { await (window as ProofWindow).__tkrTestFolder!.getDirectoryHandle("Tiles", { create: true }); });
   // Delay real writes at the storage boundary; no timer or fabricated UI state.
   await page.evaluate(() => {
     const pause = () => new Promise<void>((resolve) => {
@@ -1796,7 +1826,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
     });
     const directory = FileSystemDirectoryHandle.prototype.getDirectoryHandle;
     FileSystemDirectoryHandle.prototype.getDirectoryHandle = async function (name, options) {
-      if (options?.create && name === "Boards") {
+      if (options?.create && name === "Chrs") {
         FileSystemDirectoryHandle.prototype.getDirectoryHandle = directory;
         await pause();
       }
@@ -1814,7 +1844,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await wizard.getByLabel("Game name").press("Enter");
   const folders = wizard.getByRole("progressbar", { name: "Creating project folders…" });
   await expect(folders).toBeInViewport();
-  await expect(folders).toHaveJSProperty("max", 15);
+  await expect(folders).toHaveJSProperty("max", 14);
   const status = wizard.getByRole("status").filter({ hasText: "Creating project folders…" });
   await expect(status).toBeFocused();
   await page.keyboard.press("Tab");
@@ -1826,7 +1856,7 @@ test("browser workbench creates a new project in the chosen folder, copies only 
   await expect(wizard.getByLabel("Game name")).toBeDisabled();
   await page.waitForFunction(() => (window as ProofWindow).__tkrResumeCreation !== undefined);
   await expect(folders).toHaveJSProperty("value", 1);
-  await expect(status).toContainText("1 of 15");
+  await expect(status).toContainText("1 of 14");
   await page.evaluate(() => (window as ProofWindow).__tkrResumeCreation!());
   const importing = wizard.getByRole("progressbar", { name: "Importing starter content…" });
   await expect(importing).toBeInViewport();

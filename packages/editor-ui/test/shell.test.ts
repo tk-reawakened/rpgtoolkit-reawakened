@@ -402,6 +402,16 @@ test("a Files menu opened after a key that moved nowhere still has the keyboard 
   ok(item !== null && document.activeElement === item, "the first menu item has the keyboard, not the row");
 });
 
+test("an arrow key onto the selected Files row moves the keyboard there (#5373)", async () => {
+  const s = await setup();
+  const rows = (): HTMLElement[] => [...s.el.querySelectorAll<HTMLElement>('.tkr-files-tree [role="treeitem"]')];
+  await click(rows()[0]!);
+  // A press dragged off a row focuses it without choosing it.
+  await act(() => { rows()[1]!.focus(); });
+  await key(rows()[1]!, "ArrowUp");
+  ok(document.activeElement === rows()[0], "the selected row has the keyboard");
+});
+
 test("rename and delete work from F2 and Delete and from the row's right-click menu, refuse an open document, and delete asks", async () => {
   const s = await setup();
   await click(row(s.el, "Boards"));
