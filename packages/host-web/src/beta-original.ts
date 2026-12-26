@@ -116,7 +116,7 @@ function originalFiles(root: FileSystemDirectoryHandle, projectId: string, verif
     delete: structuralWriteRefused,
     rename: structuralWriteRefused,
     readBounded: (path, maxBytes, signal) => files.readProjectBounded(projectId, path, maxBytes, signal),
-    async write(path, bytes) {
+    async write(path, bytes, expected) {
       const target = verified.get(path);
       // A new file could be an upgrade copy; bytes alone do not tell it apart from ordinary creation.
       if (target === undefined) return structuralWriteRefused();
@@ -133,6 +133,9 @@ function originalFiles(root: FileSystemDirectoryHandle, projectId: string, verif
         const previous = await readBoundedWebProjectFile(root, path, MAX_DOCUMENT_BYTES);
         requireVersion(previous);
         requireVersion(bytes);
+        const changed = "The destination changed while this edit was being saved.";
+        // Another writer can replace the file between the editor's own check and this first read (#5404).
+        if (expected !== undefined && !sameBytes(previous, expected)) throw new Error(changed);
         let parent = root;
         const parts = path.split("/");
         for (const segment of parts.slice(0, -1)) parent = await parent.getDirectoryHandle(segment);
@@ -145,7 +148,7 @@ function originalFiles(root: FileSystemDirectoryHandle, projectId: string, verif
         // Bytes are staged, not committed. Catch replacement during the permission/writable/stream steps too.
         await exactTarget(root, projectId, path);
         const current = await readBoundedWebProjectFile(root, path, MAX_DOCUMENT_BYTES);
-        if (!sameBytes(current, previous)) throw new Error("The destination changed while this edit was being saved.");
+        if (!sameBytes(current, previous)) throw new Error(changed);
         requireCurrent();
         await writable.close();
         return platformOk(undefined);

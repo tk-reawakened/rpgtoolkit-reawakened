@@ -214,7 +214,7 @@ export function notifyOnChange(fs: Omit<FileSystemService, "readProject" | "writ
   };
   return {
     ...fs,
-    write: (path, bytes) => after(fs.write(path, bytes), path),
+    write: (path, bytes, expected) => after(fs.write(path, bytes, expected), path),
     delete: (path) => after(fs.delete(path), path),
     rename: (from, to) => after(fs.rename(from, to), from, to),
   };

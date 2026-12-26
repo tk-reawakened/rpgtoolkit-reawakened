@@ -70,8 +70,21 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
   const [failure, setFailure] = useState<{ readonly message: string; readonly details: readonly string[] } | null>(null);
   const first = useRef<HTMLInputElement>(null);
   const progressBox = useRef<HTMLDivElement>(null);
+  const failureBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    (busy ? progressBox.current : first.current)?.focus();
+    if (busy) {
+      progressBox.current?.focus();
+      return;
+    }
+    const failed = failureBox.current;
+    if (failed === null) {
+      first.current?.focus();
+      return;
+    }
+    // A failed creation takes the keyboard to its explanation, so a short window keeps the message and its paths in view;
+    // focusing the name again would scroll them away (#5408). Create is the next Tab stop.
+    failed.focus({ preventScroll: true });
+    failed.scrollIntoView({ block: "start" });
   }, [busy]);
 
   const settings: NewProjectSettings = { gameName: name, mainFile, starters: chosen };
@@ -177,7 +190,7 @@ export function NewProjectView({ starters = STARTER_DEFINITIONS, chooseDestinati
         </div>
       )}
       {failure === null ? null : (
-        <div class="tkr-new-project-failure" role="alert">
+        <div class="tkr-new-project-failure" role="alert" tabIndex={-1} ref={failureBox}>
           <p>{failure.message}</p>
           {failure.details.length === 0 ? null : <ul>{failure.details.map((detail) => <li key={detail}>{detail}</li>)}</ul>}
         </div>

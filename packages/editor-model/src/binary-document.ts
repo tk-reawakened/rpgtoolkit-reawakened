@@ -846,7 +846,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
     }
     let written: PlatformResult<void>;
     try {
-      written = await storage.writeProject(target.projectId, destination, bytes);
+      written = await storage.writeProject(target.projectId, destination, bytes, previous.bytes ?? undefined);
     } catch (thrown) {
       const reason = thrown instanceof Error ? thrown.message : String(thrown);
       return { ok: false, failure: { document: destination, kind: "write", code: null, message: `Could not save ${destination}: ${reason}` } };
@@ -919,7 +919,7 @@ export class BinaryDocument<Model, Command, Fields extends object = Record<never
       }
       let written: PlatformResult<void>;
       try {
-        written = await this.#storage.writeProject(this.identity.projectId, path, bytes);
+        written = await this.#storage.writeProject(this.identity.projectId, path, bytes, onDisk.bytes ?? undefined);
       } catch (thrown) {
         // A host that throws or rejects instead of answering is a failed write like any other (ADR 0022 D3.3).
         return this.#failWrite(path, bytes, null, thrown instanceof Error ? thrown.message : String(thrown));

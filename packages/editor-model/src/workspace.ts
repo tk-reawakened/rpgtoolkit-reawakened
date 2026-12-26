@@ -315,7 +315,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
   }>();
   const documentStorage: DocumentStorage = {
     readProject: fs.readProject.bind(fs),
-    async writeProject(targetProject, path, bytes) {
+    async writeProject(targetProject, path, bytes, expected) {
       const key = createDocumentIdentity(projectId, path).key;
       const pending = targetProject === projectId ? pendingCuration.get(key) : undefined;
       if (pending !== undefined) {
@@ -354,14 +354,14 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
         if (!isExactSave()) return platformError("io-error", `${path} changed while its curation save was being validated.`);
         authority.used = true;
         try {
-          const written = await fs.writeProject(targetProject, path, bytes);
+          const written = await fs.writeProject(targetProject, path, bytes, expected);
           authority.written = written.ok;
           return written;
         } finally {
           if (curationSaveAuthority.get(key) === authority) curationSaveAuthority.delete(key);
         }
       }
-      return fs.writeProject(targetProject, path, bytes);
+      return fs.writeProject(targetProject, path, bytes, expected);
     },
     history: sink,
   };
@@ -374,9 +374,9 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
     // Save As can await destination history before actual I/O. Never write around a pending source that appeared then.
     return document.saveAs({
       ...documentStorage,
-      writeProject(project, path, bytes) {
+      writeProject(project, path, bytes, expected) {
         const latestRefusal = copyRefusal(document);
-        return latestRefusal === null ? documentStorage.writeProject(project, path, bytes) : Promise.resolve(platformError("io-error", latestRefusal));
+        return latestRefusal === null ? documentStorage.writeProject(project, path, bytes, expected) : Promise.resolve(platformError("io-error", latestRefusal));
       },
     }, target);
   };
@@ -831,7 +831,7 @@ export function createDocumentWorkspace(options: WorkspaceOptions): DocumentWork
       const invalid = await context.validateBeforeWrite?.();
       if (invalid !== null && invalid !== undefined) return { ok: false, message: invalid };
       if (!isCurrent()) return projectChanged();
-      const written = await fs.writeProject(projectId, path, bytes);
+      const written = await fs.writeProject(projectId, path, bytes, context.expected ?? undefined);
       if (!written.ok) return { ok: false, message: written.error.message };
       try {
         const recorded = await historyStore.recordSave(path, bytes, "manual", context.groupId);
