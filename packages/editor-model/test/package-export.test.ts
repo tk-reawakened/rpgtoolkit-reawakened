@@ -40,6 +40,7 @@ function authoredFiles(startupPrg = "start.prg", initBoard = "start.brd", script
     "Notes/editor.tkrscn": utf8Encode("editor scene outside the game's Boards folder"),
     "Tiles/editor.tkrTst": utf8Encode("editor tiles"),
     "Packs/editor.tkrpack": utf8Encode("editor package"),
+    "project.TKRPROJ": utf8Encode("contract: project\nversion: 1.0.0-pre.1\n"),
     ".tkr-history/snapshot.bin": utf8Encode("history"),
     ".TKR-Tests/Boards/wall.brd": utf8Encode("fixture board"),
     ".TKR-Tests/Prg/helper.prg": utf8Encode("fixture helper"),
@@ -65,7 +66,7 @@ test("preflight creates a readable playable TPK and exact sibling install descri
   ok(prepared.excludedFiles.some((path) => path.startsWith(".tkr-history/progress/")));
 
   deepEqual([...prepared.includedFiles].sort(), ["Boards/start.brd", "Main/demo.gam", "Media/Prg/script-spec/startup.prg", "Prg/script-spec-extra/startup.prg", "Prg/start.prg"]);
-  for (const path of ["Main/other.gam", "Saved/save.sav", "Prg/smoke.spec.prg", "Prg/visual-fixtures.spec.prg", "Prg/Script-Spec/startup.prg", "Notes/editor.tkrscn", "Tiles/editor.tkrTst", "Packs/editor.tkrpack", ".tkr/launch.json", ".tkr/editor-settings.json", ".TKR-Tests/Boards/wall.brd", ".TKR-Tests/Prg/helper.prg", ".TKR-Tests/Prg/visual-fixtures.spec.prg"]) {
+  for (const path of ["Main/other.gam", "Saved/save.sav", "Prg/smoke.spec.prg", "Prg/visual-fixtures.spec.prg", "Prg/Script-Spec/startup.prg", "Notes/editor.tkrscn", "Tiles/editor.tkrTst", "Packs/editor.tkrpack", "project.TKRPROJ", ".tkr/launch.json", ".tkr/editor-settings.json", ".TKR-Tests/Boards/wall.brd", ".TKR-Tests/Prg/helper.prg", ".TKR-Tests/Prg/visual-fixtures.spec.prg"]) {
     ok(prepared.excludedFiles.includes(path), `${path} should be reported as excluded`);
   }
 

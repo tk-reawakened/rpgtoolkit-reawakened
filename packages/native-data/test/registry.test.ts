@@ -15,6 +15,7 @@ void test("the shipped registry holds the documented native contracts, and passe
     { extension: ".tkrpack", contract: "asset-pack" },
     { extension: ".tkrscn", contract: "scene" },
     { extension: ".tkrskin", contract: "skin" },
+    { extension: ".tkrproj", contract: "project" },
   ]);
   validateRegistry(REGISTRY);
 });

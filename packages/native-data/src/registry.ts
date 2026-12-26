@@ -33,6 +33,7 @@ export const REGISTRY: Registry = [
   { extension: ".tkrpack", contract: "asset-pack" },
   { extension: ".tkrscn", contract: "scene" },
   { extension: ".tkrskin", contract: "skin" },
+  { extension: ".tkrproj", contract: "project" },
 ];
 
 /** The form of every registered extension: `.tkr` and three or more lowercase ASCII letters. */
