@@ -36,7 +36,7 @@ The **[graphics design](native-graphics-authoring.md)** explains why a tileset i
 
 The recommended common authoring field is `presentation`, containing `friendlyName` and `description`. It is a closed, declared field of each applicable contract, not a plugin namespace and not the reserved, inert `metadata` stamp field. An unset friendly name uses the documented fallback; it never changes identity.
 
-**This is a proposed pre-release contract amendment, not a field accepted by current readers.** Existing display-only `name` fields must be accounted for and migrated into the chosen presentation shape in one contract cutover, without retaining two competing name fields. Existing character names, item descriptions, variable handles and any other game-visible strings keep their gameplay meaning. A friendly-name edit must not rewrite them.
+**This amendment is now [decided](../spec/formats/native-presentation.md) under the owner's delegation, but current readers do not accept the field yet.** Existing display-only `name` fields must be accounted for and migrated into the chosen presentation shape in one contract cutover, without retaining two competing name fields. Existing character names, item descriptions, variable handles and any other game-visible strings keep their gameplay meaning. A friendly-name edit must not rewrite them.
 
 Recommended display fallback: explicit friendly name; otherwise that kind's declared existing display/game name if non-empty; otherwise the filename. Contained elements fall back to their local kind and ID, not a mutable array index. The full filename/path remains available to disambiguate equal friendly names. The contract must define whitespace/empty handling and clearing before the UI writes these fields.
 
@@ -109,7 +109,7 @@ The generated runtime `.gam` may contain existing Reawakened extensions. Produci
 
 ### Organization and resource lifecycle
 
-Recommend flat groups within each existing asset category first: one optional home per asset. Deleting a group returns its members to ungrouped, never deletes assets. This is a design recommendation, not a claim that the earlier discussion settled nesting. Cross-category labels remain a permitted later view, not scheduled scope.
+Groups are flat within each existing asset category: one optional home per asset. Deleting a group returns its members to ungrouped and never deletes assets ([native-presentation.md](../spec/formats/native-presentation.md#groups), decided 2026-12-25 under the owner's delegation). Cross-category labels remain a permitted later view, not scheduled scope.
 
 The asset inventory is derived from files and declared references; group membership is not an exhaustive asset manifest. An externally added file remains visible without an entry. Missing/ambiguous membership or presentation targets are reported and retained as unresolved data rather than attached to another file. A supported rename updates known project references through the same reviewed rename operation; an external rename is not inferred from a matching friendly name.
 

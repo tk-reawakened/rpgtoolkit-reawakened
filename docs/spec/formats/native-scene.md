@@ -119,6 +119,10 @@ The **definition** is what the board is: `projection`, `size`, `floors` and thei
 3. **Triggers belong to the definition.** A trigger is a region of this board that runs a named program; it is not a placement of anything, so it is listed with the definition.
 4. **The first cut refers to legacy item files.** When the actor contract exists, an item placement gains a sibling reference to an actor document and the contract is revised before 1.0.0 ([scope](#scope)).
 
+## Names and descriptions
+
+**Decided, not yet implemented** ([native-presentation.md](native-presentation.md), [#3183](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3183)). This amendment was taken on 2026-12-25 under the owner's delegation and is not part of the owner's review of this page recorded at the top. The next revision of this contract declares an optional `presentation` on the document and on each shading layer, light, vector, trigger, item placement, image, pack placement and terrain region; requires a local `id` on a record that carries it (`instanceId` for a pack placement); and moves the root `name` and the `label` of a vector or terrain region into `presentation.friendlyName` in one cutover; and adds rows to [what a `.brd` cannot hold](#what-a-brd-cannot-hold) for the dropped `presentation`. Until the reader implements that revision, the tables on this page are what it accepts.
+
 ## Floors
 
 `floors` is a non-empty ordered list; **the first entry is layer 1**, the second layer 2, and so on, up to the board's `sizeL`. A floor is a mapping:

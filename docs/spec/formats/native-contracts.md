@@ -125,6 +125,10 @@ The `.tkrskin` extension is the native skin document's unique registry spelling.
 
 A plugin block is not a document and has no extension, so a plugin that attaches data to a native document needs no row here. Only a contract that is a document of its own does ([block or document](#block-or-document)).
 
+## Names and descriptions
+
+A document and the elements inside it can carry an optional friendly name and short description in a closed core field, `presentation`. Its shape, ownership, identity rules and display order are in [native-presentation.md](native-presentation.md). A contract accepts the field once its own page declares it.
+
 ## Identity
 
 A document's **ID** is its path within the project, **extension included**: the ID of an animation clip is `clips/walk.tkranm`. The ID is authored (a person or the editor chose the path) and stable (it changes only through an explicit rename that updates every reference). Other documents refer to a document by its ID.
