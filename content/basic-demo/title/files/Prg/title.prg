@@ -79,6 +79,7 @@ while (done == 0)
                 end()
             }
             note = "That save could not be loaded. Your saves are unchanged."
+            a11yAnnounce(note, true)
         }
         continueEnabled = titleHasSave()
         redraw = 1

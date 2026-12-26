@@ -23,7 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..", "..");
 export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR ? resolve(process.env.TKR_CONTENT_PACK_DIR) : join(repoRoot, "content", "basic-demo", "title");
 export const PACK_ID = "basic-demo-title";
-export const PACK_VERSION = "1.1.0";
+export const PACK_VERSION = "1.1.1";
 
 const SUPPLIED = "docs/design/basic-demo-title";
 const input = (name) => `${SUPPLIED}/${INPUTS[name].file} (SHA-256 ${INPUTS[name].sha256})`;
