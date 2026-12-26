@@ -44,8 +44,8 @@ Each annotation has one home: the object that already owns the thing being displ
 
 | Displayed thing | Where its `presentation` lives | Identity |
 |---|---|---|
-| Native document (scene, character, item, enemy, animation, tileset, pack, project, and any later kind) | `presentation` on that document | The document's project-relative path |
-| Element inside a scene: shading layer, light, vector, trigger, item placement, image, pack placement | `presentation` inside that element's record | The record's local `id` (`instanceId` for a pack placement) |
+| Native document (scene, character, item, enemy, animation, tileset, pack, project) | `presentation` on that document | The document's project-relative path |
+| Element inside a scene: shading layer, light, vector, trigger, item placement, image, pack placement, terrain region | `presentation` inside that element's record | The record's local `id` (`instanceId` for a pack placement) |
 | Board placement, region or interaction | The scene record that represents it | That record's local `id` |
 | Program, standalone media file or legacy asset shown in the Game drawer | Project root `resourcePresentation`, keyed by the asset's project-relative path | The asset path |
 | Group name and membership | Project root `organization` | The group's `id`; each member's asset path |
@@ -86,11 +86,11 @@ A legacy file never gains an editor-only field or byte.
 | External edit that keeps the record | The name stays. |
 | External edit that removes the record | The name goes with it. |
 | External edit that changes the `id` | Treated as a removal and an addition; the old annotation is not reattached. |
-| Duplicate or malformed ids | A checker error; nothing is attached. |
+| Duplicate or malformed ids | A reader error; nothing is attached. |
 | Editing a legacy `.brd` directly | No annotation is possible: derived labels only, until an explicit **Import as Scene** creates native records with ids. |
-| Build or export | `presentation` and `id` are not written into a `.brd`, and each is reported as a dropped note ([what a `.brd` cannot hold](native-scene.md#what-a-brd-cannot-hold)). The scene stays the source. |
+| Build or export | `presentation` and `id` are not written into a `.brd`, and each is reported as a dropped note ([what a `.brd` cannot hold](native-scene.md#what-a-brd-cannot-hold), which gains a row for each in the revision that adds the field). The scene stays the source. |
 
-A project with no metadata, or with unreadable or stale metadata, still opens and runs. The problem is reported and authored data is neither lost nor rewritten.
+A project with no metadata, or with stale metadata (an entry that no longer resolves), still opens and runs. The problem is reported and authored data is neither lost nor rewritten. A malformed `presentation` inside a native document is a reader error, like any other malformed field of a closed contract.
 
 ## Which name is shown
 
@@ -130,4 +130,5 @@ An import creates no metadata: only the creator authors it.
 
 - The project document's field spellings, its root identity and the row-by-row `.gam` ledger: [#3234](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3234). It must specify them before anything is written to a project root.
 - Description length limits and the wording in the editor: story 11.28 ([#3186](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3186)), within the trimming rule above.
+- What happens when the project document itself cannot be read: the recovery contract belongs with [#3234](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3234).
 - Nested groups and cross-category labels: possible later, not approved work.

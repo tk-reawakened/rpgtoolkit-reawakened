@@ -121,7 +121,7 @@ The **definition** is what the board is: `projection`, `size`, `floors` and thei
 
 ## Names and descriptions
 
-**Decided, not yet implemented** ([native-presentation.md](native-presentation.md), [#3183](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3183)). The next revision of this contract declares an optional `presentation` on the document and on each shading layer, light, vector, trigger, item placement, image and pack placement; requires a local `id` on a record that carries it (`instanceId` for a pack placement); and moves the root `name` and the `label` of a vector or terrain region into `presentation.friendlyName` in one cutover. Until the reader implements that revision, the tables on this page are what it accepts.
+**Decided, not yet implemented** ([native-presentation.md](native-presentation.md), [#3183](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3183)). This amendment was taken on 2026-12-25 under the owner's delegation and is not part of the owner's review of this page recorded at the top. The next revision of this contract declares an optional `presentation` on the document and on each shading layer, light, vector, trigger, item placement, image, pack placement and terrain region; requires a local `id` on a record that carries it (`instanceId` for a pack placement); and moves the root `name` and the `label` of a vector or terrain region into `presentation.friendlyName` in one cutover; and adds rows to [what a `.brd` cannot hold](#what-a-brd-cannot-hold) for the dropped `presentation`. Until the reader implements that revision, the tables on this page are what it accepts.
 
 ## Floors
 

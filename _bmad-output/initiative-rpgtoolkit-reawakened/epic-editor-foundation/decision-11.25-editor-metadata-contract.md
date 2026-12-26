@@ -168,6 +168,8 @@ Rules common to both:
 
 **Acceptance statement for 30.8:** "A scene element annotated through 30.8 stores `presentation` in its own record under a required local `id`; the name follows a move/reorder, disappears with a delete, is never keyed by slot, and a legacy board gains no field until an explicit Import as Scene."
 
+**Correction made on publication:** the storage matrix in section 1 did not list terrain regions, but section 6 moves their `label` into `presentation.friendlyName`. The published page lists terrain regions among the elements that carry `presentation`.
+
 ## What this packet deliberately leaves open
 
 - The exact `.tkrproj` field spellings, root identity and row-by-row `.gam` ledger: **27.16 (#3234)**, which must specify them before 11.26/11.27 write a project root.
