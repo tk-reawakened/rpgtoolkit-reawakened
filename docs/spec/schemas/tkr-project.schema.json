@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tk-reawakened/rpgtoolkit-reawakened/docs/spec/schemas/tkr-project.schema.json",
+  "title": "Project document (project 1.0.0-pre.1)",
+  "description": "Structure of a .tkrproj file. The reader also checks unique group ids, declared group references, one entry per asset after A to Z folding, and that no presentation entry names a native document (docs/spec/formats/native-project.md).",
+  "type": "object",
+  "required": ["contract", "version"],
+  "additionalProperties": false,
+  "properties": {
+    "contract": { "const": "project" },
+    "version": { "type": "string", "pattern": "^1\\.0\\.0-pre\\.1(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$" },
+    "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "metadata": { "type": "object" },
+    "presentation": { "$ref": "#/$defs/presentation" },
+    "organization": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "groups": { "type": "array", "items": { "$ref": "#/$defs/group" } },
+        "membership": { "type": "array", "items": { "$ref": "#/$defs/membership" } }
+      }
+    },
+    "resourcePresentation": { "type": "array", "items": { "$ref": "#/$defs/resource" } },
+    "pluginData": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*(?:\\.[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*)*$",
+        "not": { "enum": ["contract", "version", "tags", "metadata", "pluginData", "presentation", "organization", "resourcePresentation"] }
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "data"],
+        "properties": {
+          "version": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)(?:-pre\\.(?:0|[1-9][0-9]*))?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$" },
+          "data": { "type": "object" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "presentation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "friendlyName": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 }
+      }
+    },
+    "asset": {
+      "type": "string",
+      "pattern": "^(?!\\.{1,2}(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f]+)*$"
+    },
+    "localId": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "category", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/localId" },
+        "category": { "enum": ["tiles", "boards", "characters", "items", "enemies", "specialMoves", "statusEffects", "backgrounds", "animations", "bitmaps", "media", "programs", "fonts", "plugins"] },
+        "name": { "type": "string", "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$" }
+      }
+    },
+    "membership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset", "group"],
+      "properties": {
+        "asset": { "$ref": "#/$defs/asset" },
+        "group": { "$ref": "#/$defs/localId" }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asset", "presentation"],
+      "properties": {
+        "asset": { "$ref": "#/$defs/asset" },
+        "presentation": { "allOf": [{ "$ref": "#/$defs/presentation" }], "type": "object", "minProperties": 1 }
+      }
+    }
+  }
+}

@@ -120,6 +120,7 @@ An extension that is registered below (each one starts with `tkr`) marks a nativ
 | `.tkrpack` | `asset-pack` | [native-asset-pack.md](native-asset-pack.md) |
 | `.tkrscn` | `scene` | [native-scene.md](native-scene.md) |
 | `.tkrskin` | `skin` | [native-skin.md](native-skin.md) |
+| `.tkrproj` | `project` | [native-project.md](native-project.md) |
 
 The `.tkrskin` extension is the native skin document's unique registry spelling. Artwork source is registered here and in `packages/native-data` under `.tkrart`. A contract is added here and in `packages/native-data` in the same change that writes its page. A test fails when the code's registry and this table differ.
 
