@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, type BigIntStats } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -80,6 +81,30 @@ test("filesystem identity detects a replacement directory at the same path", () 
     }
   } finally {
     rmSync(profile, { recursive: true, force: true });
+  }
+});
+
+test("a folder whose file ID does not fit a Number is still remembered, exactly", () => {
+  // NTFS: the record's reuse count sits above bit 48, so these two neighbouring records round to the same Number.
+  const folder = (ino: bigint): BigIntStats => ({
+    dev: 7n, ino, birthtimeNs: 1_700_000_000_123_456_700n, isSymbolicLink: () => false, isDirectory: () => true,
+  }) as BigIntStats;
+  const first = (40n << 48n) + 1000n;
+  assert.equal(Number(first), Number(first + 1n));
+  const identity = projectRootIdentity("unused", () => folder(first));
+  assert.match(identity ?? "", /^[a-f0-9]{64}$/);
+  assert.notEqual(projectRootIdentity("unused", () => folder(first + 1n)), identity);
+});
+
+test("an identity recorded from Number stats is unchanged", () => {
+  const root = mkdtempSync(join(tmpdir(), "tkr-root-identity-kept-"));
+  try {
+    const details = lstatSync(root);
+    const identity = projectRootIdentity(root);
+    if (identity === null || !Number.isSafeInteger(details.ino)) return; // Nothing could have been recorded here.
+    assert.equal(identity, createHash("sha256").update(`${details.dev}:${details.ino}:${details.birthtimeMs}`).digest("hex"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

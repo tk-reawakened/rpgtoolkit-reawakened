@@ -198,7 +198,13 @@ test("the shared workbench shows its panels, draws a board, and guards unsaved w
     page.on("pageerror", (error) => problems.push(error.message));
     page.on("console", (message) => { if (message.type() === "error") problems.push(message.text()); });
     const title = page.getByLabel("Game title");
-    await expect(title).toHaveValue("demo");
+    // An open that fails leaves its reason in the status line. Without it this failure says only that the field is missing (#5265).
+    await expect(title).toHaveValue("demo").catch(async (error: Error) => {
+      // Bounded and forgiving: a page that never loaded has no status line, and the original failure must survive.
+      const status = await page.locator("#host-status").textContent({ timeout: 1000 }).catch(() => null);
+      error.message += `\nHost status: ${status}\nPage errors: ${problems.join("; ")}`;
+      throw error;
+    });
 
     // Both side panels are the browser editor's own.
     await expect(page.getByRole("complementary", { name: "Game", exact: true })).toBeVisible();
