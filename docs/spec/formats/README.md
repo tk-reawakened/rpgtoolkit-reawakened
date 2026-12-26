@@ -22,7 +22,7 @@ Every RPG Toolkit 3 game is a folder of small binary files plus RPGCode text, al
 | Project layout, PAK archive, standalone EXE | folder, `.tpk`, `.exe` | — | [packaging-and-paths.md](packaging-and-paths.md) |
 | **Native authoring formats** (scenes, tile recipes, scene asset packs) | `.tkrscn`, `.tkrtst`, `.tkrpack` (YAML) | `Boards\` (scene); project-relative (tile recipe, pack) | [tkr-authoring.md](tkr-authoring.md) ([ADR 0019](../../adr/0019-tkr-authoring-formats.md)). Draft, pre-release; not in the [native registry](native-contracts.md#the-registry) until each contract page is written |
 | **Legacy files** (Toolkit 1-2 text, older 3.0 binary versions, conversion) | various | — | [legacy/](legacy/README.md) |
-| **Native documents** (stamp, per-contract versions, path identity, plugin data) | contract-defined | — | [native-contracts.md](native-contracts.md) |
+| **Native documents** (stamp, per-contract versions, path identity, plugin data) | contract-defined | — | [native-contracts.md](native-contracts.md); friendly names, descriptions and groups in [native-presentation.md](native-presentation.md) |
 | **Native animation clip** (`animation-clip`, pre-release `1.0.0-pre.1`) | contract-defined | — | [native-animation-clip.md](native-animation-clip.md) |
 | **Native skin** (`skin`, pre-release `1.0.0-pre.1`) | `.tkrskin` | project-relative | [native-skin.md](native-skin.md) |
 | **Native artwork source** (`artwork-source`, pre-release `1.0.0-pre.1` and `1.0.0-pre.2`) | `.tkrart` (registered) | project-relative | [Native source and editable kitbash recipes](native-artwork-source.md), [PNG and JSON Hash interchange](artwork-interchange.md) |

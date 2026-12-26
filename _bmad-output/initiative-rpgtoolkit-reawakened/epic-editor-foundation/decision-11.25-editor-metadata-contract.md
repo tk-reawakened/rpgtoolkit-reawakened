@@ -3,14 +3,15 @@ type: decision
 ticket: 11.25
 tracker_id: "#3183"
 epic: epic-editor-foundation
-status: proposed
+status: decided
 created: '2026-12-11'
-owner_decision: pending
+decided: '2026-12-25'
+owner_decision: delegated
 ---
 
 # Decision 11.25 — the project-shared editor metadata contract
 
-**Status: proposed for the owner's ruling. Nothing here is approved or implemented.** This packet decides storage, identity, lifecycle, fallback and group rules only. It does not add a field to a reader, write `.brd` bytes or unblock 30.8 by itself.
+**Status: Option A taken on 2026-12-25 under the owner's delegation, "Use your best recommendations", by the coordinating agent session. The owner has not reviewed this packet on its own, and the decision can be revisited.** The published contract is [native-presentation.md](../../../docs/spec/formats/native-presentation.md); nothing is implemented by this packet. This packet decides storage, identity, lifecycle, fallback and group rules only. It does not add a field to a reader, write `.brd` bytes or unblock 30.8 by itself.
 
 ## The decision, in one sentence
 
@@ -182,11 +183,11 @@ Rules common to both:
 
 ## Approval
 
-- [ ] Option A approved as the storage and ownership contract.
-- [ ] Contained elements require a local `id` whenever they carry `presentation`; copies get a fresh id and keep the text.
-- [ ] Lifecycle, external-change and ambiguity rules approved as written.
-- [ ] Display precedence approved as written.
-- [ ] Flat per-category groups approved; deleting a group returns members to ungrouped and never deletes assets.
-- [ ] The pre-1.0 migration of root `name` and vector/terrain `label` into `presentation.friendlyName` approved as one cutover with no dual name fields.
+- [x] Option A approved as the storage and ownership contract.
+- [x] Contained elements require a local `id` whenever they carry `presentation`; copies get a fresh id and keep the text.
+- [x] Lifecycle, external-change and ambiguity rules approved as written.
+- [x] Display precedence approved as written.
+- [x] Flat per-category groups approved; deleting a group returns members to ungrouped and never deletes assets.
+- [x] The pre-1.0 migration of root `name` and vector/terrain `label` into `presentation.friendlyName` approved as one cutover with no dual name fields.
 
-Owner: ______________________  Date: ____________  Ruling: ☐ approved  ☐ approved with changes  ☐ rejected
+Ruling: approved as written, under the owner's delegation ("Use your best recommendations"). Date: 2026-12-25. Taken by: the coordinating agent session, not by the owner in person. Open to revision.
