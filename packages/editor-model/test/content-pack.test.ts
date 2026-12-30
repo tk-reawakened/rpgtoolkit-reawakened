@@ -43,6 +43,10 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..")
 const opening = BUNDLED_CATALOG.packs.find((pack) => pack.manifest.id === "basic-demo-opening");
 if (opening === undefined) throw new Error("the built editor must embed the opening pack");
 const OPENING = opening;
+// Exercise the installer independently of the release gate; this is not an approval of the pack.
+const INSTALLER_TEST_DEFINITIONS = STARTER_DEFINITIONS.map((item) => item.id === "basic-demo"
+  ? packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "basic-demo", excludes: ["start-program", "start-board", "start-character"] })
+  : item);
 
 function manifest(overrides: Record<string, unknown> = {}): string {
   // `start` names files, so a case that replaces `files` drops it unless it supplies its own.
@@ -257,9 +261,9 @@ test("an item whose dependency has a deferred file is unavailable without a payl
   equal(withReader.unavailable, null, "a reader on the dependency makes the theme available");
 });
 
-test("planning a Demo project is a pure preview even before any verification ran", () => {
-  // A fresh process must be able to plan BASIC DEMO: verification is an installation step, not a planning precondition.
-  const planned = planNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] });
+test("planning the installer fixture is a pure preview even before any verification ran", () => {
+  // Verification is an installation step, not a planning precondition.
+  const planned = planNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] }, INSTALLER_TEST_DEFINITIONS);
   ok(planned.ok, planned.ok ? "" : planned.problems.map((problem) => problem.message).join(" "));
   if (planned.ok) equal(planned.plan.files.at(-1)?.role, "main");
 });
@@ -565,18 +569,25 @@ test("the editor ships exactly the committed content: every embedded file is its
   equal(createHash("sha256").update(readFileSync(onDiskVideo)).digest("hex"), video.sha256, "the host asset source is the pack's committed bytes");
 });
 
-test("the Demo item is exclusive with the plain items it replaces, and the wizard says what it writes", () => {
+test("the unapproved Demo is unavailable and a request for it writes nothing", async () => {
   const demo = STARTER_DEFINITIONS.find((definition) => definition.id === "basic-demo");
-  ok(demo !== undefined && demo.unavailable === null);
-  if (demo === undefined) return;
-  deepEqual([...(demo.excludes ?? [])], ["start-program", "start-board", "start-character"]);
-  match(demo.writes, new RegExp(`^${OPENING.manifest.files.length} files \\((?:\\d+ KB|[\\d.]+ MB)\\) in Bitmap`));
-  match(demo.writes, /first board home\.brd, first character rowan\.tem, no start-up program, game-over program game-over\.prg, the built-in menu and battle, packages stock_battle, stock_menu, game_menu, random battles disabled/);
-  match(demo.provenance, /CC0-1\.0 and MIT/);
-  match(demo.provenance, /Draft content: some art is a placeholder study and some source terms are not verified/);
-  equal(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo", "start-board"] }).length, 1);
-  match(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo", "start-board"] })[0]!.message, /cannot be chosen together with Empty start board/);
-  equal(validateNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] }).length, 0);
+  ok(demo !== undefined);
+  match(demo.unavailable ?? "", /artwork is reviewed.*Hero and Mum source terms are verified/);
+  equal(demo.writes, "Nothing.");
+  equal(demo.contribute, null);
+  const host = createMemoryPlatformServices({ files: {} });
+  let writes = 0;
+  const storage = {
+    ...host.fs,
+    write: (...args: Parameters<typeof host.fs.write>) => { writes++; return host.fs.write(...args); },
+    createFolder: (...args: Parameters<typeof host.fs.createFolder>) => { writes++; return host.fs.createFolder(...args); },
+  };
+  const result = await createNewProject(storage, { gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] });
+  equal(writes, 0);
+  ok(!result.ok);
+  if (!result.ok) match(result.message, /not available/);
+  equal(host.bytesOf("Main/Demo.gam"), undefined);
+  equal(host.bytesOf("Boards/home.brd"), undefined);
 });
 
 test("the extras show their CC0 provenance and an uncleared pack still warns before installation", () => {
@@ -592,7 +603,7 @@ test("the extras show their CC0 provenance and an uncleared pack still warns bef
 
 test("creating the Demo writes its board, character and items, sets the start in the main file, and leaves Blank empty", async () => {
   const host = createMemoryPlatformServices({ files: {} });
-  const created = await createNewProject(host.fs, { gameName: "BASIC DEMO", mainFile: "Demo.gam", starters: ["basic-demo"] });
+  const created = await createNewProject(host.fs, { gameName: "BASIC DEMO", mainFile: "Demo.gam", starters: ["basic-demo"] }, INSTALLER_TEST_DEFINITIONS);
   ok(created.ok, created.ok ? "" : created.message);
   if (!created.ok) return;
   equal(created.written.length, OPENING.manifest.files.length + 1);
@@ -659,7 +670,7 @@ test("the contents summary before writing is the plan's own numbers, and the pla
   const contribution = contentContribution(planned.plan, checked.files);
   deepEqual(contribution.files.map((file) => file.path), planned.plan.files.map((file) => file.path));
   deepEqual(contribution.main, { initBoard: "home.brd", initChar: "rowan.tem", startupPrg: "", menuPlugin: "tk3menu.dll", fightPlugin: "tk3fight.dll", gameOverPrg: "game-over.prg", fightingDisabled: 1, packagePlugins: ["stock_battle", "stock_menu", "game_menu"] });
-  const project = planNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] });
+  const project = planNewProject({ gameName: "Demo", mainFile: "Demo.gam", starters: ["basic-demo"] }, INSTALLER_TEST_DEFINITIONS);
   ok(project.ok);
   if (project.ok) deepEqual(project.plan.files.at(-1)?.role, "main", "the main file is still written last");
   const unavailable = packStarter({ release: "test", packs: [] }, "absent", { id: "absent", excludes: [] });

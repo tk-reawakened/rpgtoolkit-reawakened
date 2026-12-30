@@ -10,6 +10,8 @@ Every piece of starter content ships as a **pack**: a folder of ordinary project
 
 Why one shared installer: the Demo, the asset families and the theme all need the same checks (hashes, licences, collisions). If each lived in its own host code, they would drift apart and a creator could get different safety from each. This page fixes the boundary so the family stories supply data and never a second installer.
 
+The BASIC DEMO opening pack remains in the bundled catalog, but New Project lists it as unavailable and writes nothing when it is requested. Its artwork still needs review and the Hero and Mum source terms are not verified; being bundled does not establish approval or rights clearance.
+
 ## Where the files live
 
 - A pack's sources are committed under `content/<group>/<pack-name>/`: `pack.json` and a `files/` folder laid out exactly as the files will appear in a project (`files/Boards/home.brd` is written as `Boards/home.brd`).

@@ -919,10 +919,19 @@ test("browser workbench opens registered assets and packages a project through t
   expect(outputWasCreated).toBe(false);
 });
 
-test("BASIC DEMO run setup and packaging recover from Cancel and unsaved work (#5272)", async ({ page }, testInfo) => {
+test("New Project explains why the BASIC DEMO is unavailable", async ({ page }) => {
+  await page.goto("/tools/browser/editor-web/index.html");
+  await page.getByRole("button", { name: "New project…" }).click();
+  const wizard = page.getByRole("dialog", { name: "New project" });
+  await expect(wizard.getByLabel("BASIC DEMO! adventure")).toBeDisabled();
+  await wizard.locator('summary[aria-describedby$="-starter-basic-demo-label"]').click();
+  await expect(wizard).toContainText("Hero and Mum source terms are verified");
+});
+
+test("run setup and packaging recover from Cancel and unsaved work (#5272)", async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: "dark" });
+  await installFolderPicker(page, sampleProjectFiles());
   await page.addInitScript(() => {
-    Reflect.deleteProperty(window, "showDirectoryPicker");
     // Hold the write of the setup file until the test releases it.
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => { release = resolve; });
@@ -934,11 +943,8 @@ test("BASIC DEMO run setup and packaging recover from Cancel and unsaved work (#
     };
   });
   await page.goto("/tools/browser/editor-web/index.html");
-  await page.getByRole("button", { name: "New project…" }).press("Enter");
-  const wizard = page.getByRole("dialog", { name: "New project" });
-  await wizard.getByLabel("Game name").fill("Brookvale");
-  await wizard.getByLabel("BASIC DEMO! adventure").check();
-  await wizard.getByRole("button", { name: "Create project" }).press("Enter");
+  await waitForFolderPicker(page);
+  await page.getByRole("button", { name: "Open project folder" }).click();
   const title = page.getByLabel("Game title");
   await expect(title).toBeVisible({ timeout: 20_000 });
   const capture = async (name: string): Promise<void> => {
@@ -990,7 +996,7 @@ test("BASIC DEMO run setup and packaging recover from Cancel and unsaved work (#
   await expect(panel.locator(".tkr-files-package-result")).toHaveCount(0);
   await capture("demo-refused");
   await panel.getByRole("button", { name: "Close", exact: true }).press("Enter");
-  await title.press("ControlOrMeta+s");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("tab", { name: /\.gam/ })).not.toContainText("•");
   await open();
   await panel.getByRole("button", { name: "Prepare package", exact: true }).press("Enter");

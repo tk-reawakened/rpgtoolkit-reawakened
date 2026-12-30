@@ -12,7 +12,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
-import { STARTER_DEFINITIONS, createNewProject } from "@tk-reawakened/editor-model";
+import { createNewProject } from "@tk-reawakened/editor-model";
+import { DEMO_INSTALLER_FIXTURE as STARTER_DEFINITIONS } from "../demo-installer-fixture.ts";
 import { startGameSession, type GameSession } from "@tk-reawakened/runner-harness";
 import { newSave, shown as shownOn, tap as tapOn, type PhoneItem } from "./demo-phone.ts";
 

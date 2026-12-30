@@ -6,10 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BinaryReader, readMainFile, writeMainFile } from "@tk-reawakened/core";
-import { createBundledCatalog, createDocumentWorkspace, createNewProject, prepareGamePackage, startersWithTitle, type BundledDeferred } from "@tk-reawakened/editor-model";
+import { createBundledCatalog, createDocumentWorkspace, createNewProject, prepareGamePackage, type BundledDeferred } from "@tk-reawakened/editor-model";
 import { platformOk } from "@tk-reawakened/platform-services";
 import { createMemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { copyPayloads } from "@tk-reawakened/content-tools/payloads";
+import { demoFixtureWithTitle } from "./demo-installer-fixture.ts";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -20,10 +21,9 @@ export interface TitleProject {
 }
 
 /**
- * Compose the real starter exactly as a host does: copy the release's deferred payload with the same copier the browser
- * and VS Code builds use, read it through `readDeferred`, and let `startersWithTitle` join the title to the Demo. This is
- * the integration proof for the deferred path, so it reads the real MP4 once; the unit tests cover the refusal paths
- * with small fixtures.
+ * Exercise the installer with a test-only Demo fixture while the release gate is closed: copy the deferred payload with
+ * the same copier hosts use, read it through `readDeferred`, and join the title to the Demo. This integration proof reads
+ * the real MP4 once; the unit tests cover the refusal paths with small fixtures.
  */
 export async function createTitleProject(): Promise<TitleProject> {
   const payloadRoot = mkdtempSync(join(tmpdir(), "tkr-title-payload-"));
@@ -36,7 +36,7 @@ export async function createTitleProject(): Promise<TitleProject> {
         return undefined;
       }
     };
-    const starters = startersWithTitle(createBundledCatalog(readPayload));
+    const starters = demoFixtureWithTitle(createBundledCatalog(readPayload));
     const host = createMemoryPlatformServices({ files: {} });
     const created = await createNewProject(host.fs, { gameName: "BASIC DEMO", mainFile: "Demo.gam", starters: ["basic-demo"] }, starters);
     if (!created.ok) throw new Error(created.message);

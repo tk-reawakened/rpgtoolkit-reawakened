@@ -20,4 +20,4 @@ Independent review of draft PR #4561 at 5da4a10a4 vs 14fd5f8cc.
 
 ## Acceptance gate
 
-Keep this open until PR #4561 is reviewed and merged and the focused tests named above pass. This unlisted leaf carries the existing GitHub tracker id; it does not create another issue or edit the shared ticket index.
+PR #4561 was closed without merging; its replacement #4750 merged the opening pack. Keep this open until the unavailable gate is reviewed and merged and the focused tests named above pass. This unlisted leaf carries the existing GitHub tracker id; it does not create another issue or edit the shared ticket index.

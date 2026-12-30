@@ -13,6 +13,8 @@ import { bindProjectFileSystem, platformError } from "@tk-reawakened/platform-se
 import {
   STARTER_DEFINITIONS,
   STARTER_ITEMS,
+  BUNDLED_CATALOG,
+  packStarter,
   parsePackManifest,
   startersWithTitle,
   createDocumentWorkspace,
@@ -39,6 +41,10 @@ import {
 const PACK_ITEMS = ["basic-demo", "people-creatures-extras", "music"];
 const AVAILABLE = STARTER_ITEMS.filter((item) => item.unavailable === null && !PACK_ITEMS.includes(item.id)).map((item) => item.id);
 const settings = (overrides: Partial<NewProjectSettings> = {}): NewProjectSettings => ({ gameName: "My Quest", mainFile: "MyQuest.gam", starters: [], ...overrides });
+// Exercise pack installation independently of the release gate, without claiming its art is approved.
+const INSTALLER_TEST_DEFINITIONS = STARTER_DEFINITIONS.map((item) => item.id === "basic-demo"
+  ? packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "basic-demo", excludes: ["start-program", "start-board", "start-character"] })
+  : item);
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 type PackFile = { readonly path: string; readonly bytes: number; readonly sha256: string };
 /** Read a pack's own file list and bytes from disk, independently of the starter contribution being tested. */
@@ -101,7 +107,7 @@ test("the optional extras pack is selectable, installs its whole manifest, and i
   }
   const demo = createMemoryPlatformServices({ files: {} });
   const progress: NewProjectProgress[] = [];
-  const demoCreated = await createNewProject(demo.fs, settings({ starters: ["basic-demo"] }), undefined, undefined, (phase) => progress.push(phase));
+  const demoCreated = await createNewProject(demo.fs, settings({ starters: ["basic-demo"] }), INSTALLER_TEST_DEFINITIONS, undefined, (phase) => progress.push(phase));
   ok(demoCreated.ok, demoCreated.ok ? "" : demoCreated.message);
   const demoPack = diskPack(join(repoRoot, "content", "basic-demo", "opening"));
   if (demoCreated.ok) assertInstalled(demo, demoCreated.written, demoPack);
@@ -109,7 +115,7 @@ test("the optional extras pack is selectable, installs its whole manifest, and i
   deepEqual(imports.map(({ completed, total }) => [completed, total]), demoPack.files.map((_, i) => [i, demoPack.files.length]));
   equal(progress.at(-1)?.label, "Saving the main file…");
   const both = createMemoryPlatformServices({ files: {} });
-  const bothCreated = await createNewProject(both.fs, settings({ starters: ["basic-demo", "people-creatures-extras"] }));
+  const bothCreated = await createNewProject(both.fs, settings({ starters: ["basic-demo", "people-creatures-extras"] }), INSTALLER_TEST_DEFINITIONS);
   ok(bothCreated.ok, bothCreated.ok ? "" : bothCreated.message);
   if (bothCreated.ok) {
     deepEqual(bothCreated.written.slice().sort(), [...demoPack.files, ...extras.files].map((file) => file.path).concat("Main/MyQuest.gam").sort(), "Demo and extras together install both manifests and nothing else");
@@ -163,7 +169,7 @@ test("the music and sound effects pack is selectable, installs its whole manifes
   const demo = diskPack(join(repoRoot, "content", "basic-demo", "opening"));
   const extras = diskPack(join(repoRoot, "content", "library", "people-creatures-extras"));
   const all = createMemoryPlatformServices({ files: {} });
-  const allCreated = await createNewProject(all.fs, settings({ starters: ["basic-demo", "people-creatures-extras", "music"] }));
+  const allCreated = await createNewProject(all.fs, settings({ starters: ["basic-demo", "people-creatures-extras", "music"] }), INSTALLER_TEST_DEFINITIONS);
   ok(allCreated.ok, allCreated.ok ? "" : allCreated.message);
   if (!allCreated.ok) return;
   deepEqual(allCreated.written.slice().sort(), [...demo.files, ...extras.files, ...audio.files].map((file) => file.path).concat("Main/MyQuest.gam").sort(), "the three packs install their manifests and nothing else");
@@ -173,7 +179,7 @@ test("the music and sound effects pack is selectable, installs its whole manifes
     if (actual !== undefined) equal(createHash("sha256").update(actual).digest("hex"), file.sha256, `${file.path} combined hash`);
   }
   const demoOnly = createMemoryPlatformServices({ files: {} });
-  ok((await createNewProject(demoOnly.fs, settings({ starters: ["basic-demo"] }))).ok);
+  ok((await createNewProject(demoOnly.fs, settings({ starters: ["basic-demo"] }), INSTALLER_TEST_DEFINITIONS)).ok);
   deepEqual(mainOf(all.bytesOf("Main/MyQuest.gam")), mainOf(demoOnly.bytesOf("Main/MyQuest.gam")), "adding the audio leaves the Demo's main file exactly as it was");
 
   // Beside the plain items: they keep their place and their references.
@@ -761,7 +767,7 @@ test("an interrupted browser write leaves an empty file; all files from the fail
 
 
 
-test("a host payload lets the Demo carry the title, verified before anything is written", async () => {
+test("a host payload supplies the title pack, verified before anything is written", async () => {
   const program = { path: "Prg/title.prg", bytes: utf8Encode("END\n") };
   const notice = { path: "Notices/basic-demo-title.md", bytes: utf8Encode("# title\n") };
   const entry = (file: { path: string; bytes: Uint8Array }) => ({ path: file.path, bytes: file.bytes.byteLength, sha256: createHash("sha256").update(file.bytes).digest("hex"), purpose: "the title program", source: "authored" });
@@ -781,40 +787,42 @@ test("a host payload lets the Demo carry the title, verified before anything is 
     readDeferred: async (path) => { reads += 1; return path === program.path ? program.bytes : undefined; },
   };
   const catalog: ContentCatalog = { release: "test", packs: [title] };
-  const starters = startersWithTitle(catalog);
-  // Planning stays pure before verification: embedded files plan, the deferred program waits for the verified install.
-  const preview = planNewProject(settings({ starters: ["basic-demo"] }), starters);
+  const starter = packStarter(catalog, "basic-demo-title", { id: "title", excludes: [], main: { startupPrg: "title.prg" } });
+  const starters = [starter];
+  const preview = planNewProject(settings({ starters: ["title"] }), starters);
   ok(preview.ok, preview.ok ? "" : preview.problems.map((problem) => problem.message).join(" "));
   if (preview.ok) {
     const plannedPaths = preview.plan.files.filter((file) => file.role === "starter").map((file) => file.path);
-    ok(plannedPaths.includes(notice.path), "the title's embedded files plan");
-    ok(plannedPaths.includes("Boards/home.brd"), "the Demo's own board plans");
-    ok(!plannedPaths.includes(program.path), "the deferred program is not invented at plan time");
-    deepEqual(preview.plan.deferred, [program.path], "the plan names the deferred path instead of pretending it is written");
+    ok(plannedPaths.includes(notice.path));
+    ok(!plannedPaths.includes(program.path));
+    deepEqual(preview.plan.deferred, [program.path]);
     equal(preview.plan.files.at(-1)?.role, "main");
   }
-  const demo = starters.find((item) => item.id === "basic-demo");
-  ok(demo !== undefined && demo.unavailable === null && demo.contribute !== null, "the Demo item carries the title");
-  match(demo?.label ?? "", /title screen/);
+  equal(starter.unavailable, null);
   const host = createMemoryPlatformServices({ files: {} });
-  const created = await createNewProject(host.fs, settings({ starters: ["basic-demo"] }), starters);
+  const created = await createNewProject(host.fs, settings({ starters: ["title"] }), starters);
   ok(created.ok, created.ok ? "" : created.message);
   if (!created.ok) return;
-  deepEqual(host.bytesOf(program.path), program.bytes, "the verified payload bytes become the project's title program");
+  deepEqual(host.bytesOf(program.path), program.bytes);
   deepEqual(host.bytesOf(notice.path), notice.bytes);
-  equal(mainOf(host.bytesOf(created.mainPath)).startupPrg, "title.prg", "the title is the start-up program");
-  ok(created.written.includes("Boards/home.brd"), "the Demo's own files are still installed");
-  equal(reads, 1, "the payload is read once, by verification");
+  equal(mainOf(host.bytesOf(created.mainPath)).startupPrg, "title.prg");
+  equal(reads, 1);
 
-  // A catalog without a payload reader cannot offer the combination and keeps the plain Demo. Omit the optional reader
-  // rather than assigning undefined, which exactOptionalPropertyTypes refuses.
   const noReader = { manifest: title.manifest, read: (path: string) => title.read(path), deferred: new Set([program.path]) };
-  const plain = startersWithTitle({ release: "test", packs: [noReader] });
-  equal(plain.find((item) => item.id === "basic-demo")?.label.includes("title screen"), false);
-  const withoutReader = createMemoryPlatformServices({ files: {} });
-  const failed = await createNewProject(withoutReader.fs, settings({ starters: ["basic-demo"] }), startersWithTitle({ release: "test", packs: [noReader] }));
-  ok(failed.ok, "the plain Demo still creates a project");
-  equal(failed.ok ? mainOf(withoutReader.bytesOf(failed.mainPath)).startupPrg : "unexpected", "");
+  const unavailable = packStarter({ release: "test", packs: [noReader] }, "basic-demo-title", { id: "title", excludes: [] });
+  match(unavailable.unavailable ?? "", /host does not provide/);
+});
+
+test("a host payload does not make the unapproved Demo available", async () => {
+  const starters = startersWithTitle(BUNDLED_CATALOG);
+  const demo = starters.find((item) => item.id === "basic-demo");
+  ok(demo !== undefined);
+  match(demo.unavailable ?? "", /Hero and Mum source terms/);
+  equal(demo.contribute, null);
+  const host = createMemoryPlatformServices({ files: {} });
+  const refused = await createNewProject(host.fs, settings({ starters: ["basic-demo"] }), starters);
+  ok(!refused.ok && refused.reason === "invalid");
+  equal(host.bytesOf("Main/MyQuest.gam"), undefined);
 });
 
 test("a deferred contribution that was never verified is refused and cannot hide a path conflict", async () => {

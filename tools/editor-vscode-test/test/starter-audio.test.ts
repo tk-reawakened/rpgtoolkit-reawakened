@@ -13,7 +13,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-reawakened/platform-services/testing";
 import { BinaryReader, decodeMidi, decodeWav, readMainFile, writeMainFile, type AudioTrackState } from "@tk-reawakened/core";
-import { STARTER_DEFINITIONS, createNewProject } from "@tk-reawakened/editor-model";
+import { createNewProject } from "@tk-reawakened/editor-model";
+import { DEMO_INSTALLER_FIXTURE as STARTER_DEFINITIONS } from "../demo-installer-fixture.ts";
 import { startGameSession } from "@tk-reawakened/runner-harness";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");

@@ -199,8 +199,13 @@ export const STARTER_DEFINITIONS: readonly StarterDefinition[] = [
   },
   // The music and sound effects change no main-file field, so they combine with every other item, the Demo included.
   packStarter(BUNDLED_CATALOG, "starter-audio", { id: "music", excludes: [] }),
-  // The Demo sets the first board, first character and start-up program itself, so it replaces the three plain items.
-  packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "basic-demo", excludes: ["start-program", "start-board", "start-character"] }),
+  // The Demo cannot be offered until the Hero and Mum source terms and the artwork have been approved.
+  {
+    ...packStarter(BUNDLED_CATALOG, "basic-demo-opening", { id: "basic-demo", excludes: ["start-program", "start-board", "start-character"] }),
+    writes: "Nothing.",
+    unavailable: "BASIC DEMO! is not available until its artwork is reviewed and the Hero and Mum source terms are verified.",
+    contribute: null,
+  },
   // Optional extras: unchecked by default; independent of the exclusive Demo item.
   packStarter(BUNDLED_CATALOG, "people-creatures-extras", { id: "people-creatures-extras", excludes: [] }),
 ];
@@ -215,7 +220,7 @@ export const STARTER_ITEMS: readonly StarterItem[] = STARTER_DEFINITIONS.map(({ 
  */
 export function demoWithTitleStarter(catalog: ContentCatalog): StarterDefinition | null {
   const demo = STARTER_DEFINITIONS.find((item) => item.id === "basic-demo");
-  if (demo === undefined || demo.contribute === null) return null;
+  if (demo === undefined || demo.unavailable !== null || demo.contribute === null) return null;
   const title = packStarter(catalog, "basic-demo-title", { id: "basic-demo-title", excludes: [], main: { startupPrg: "title.prg" } });
   if (title.unavailable !== null || title.contribute === null) return null;
   return {

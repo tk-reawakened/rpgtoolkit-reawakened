@@ -18,7 +18,6 @@ import { createMemoryPlatformServices, type MemoryPlatformServices } from "@tk-r
 import { platformOk } from "@tk-reawakened/platform-services";
 import { BinaryReader, loadPackage, readDistributionManifest, readMainFile, utf8Decode } from "@tk-reawakened/core";
 import {
-  STARTER_DEFINITIONS,
   createDocumentWorkspace,
   createNewProject,
   prepareGamePackage,
@@ -27,6 +26,7 @@ import {
 } from "@tk-reawakened/editor-model";
 import { startGameSession, type GameSession, type SaveLoadBlobHost } from "@tk-reawakened/runner-harness";
 import { loadAtThePhone, saveAtThePhone, unequipAtThePhone } from "./demo-phone.ts";
+import { DEMO_INSTALLER_FIXTURE as STARTER_DEFINITIONS } from "../demo-installer-fixture.ts";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const PACK = join(repoRoot, "content", "basic-demo", "opening", "files");
