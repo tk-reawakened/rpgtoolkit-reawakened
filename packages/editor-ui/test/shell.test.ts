@@ -83,6 +83,7 @@ interface Setup {
 }
 interface ShellOverrides {
   readonly names?: boolean;
+  readonly onNameRead?: () => void;
   readonly launcher?: Launcher;
   readonly projectLayoutForPath?: (path: string | null) => { readonly projectFolder: string };
   readonly projectLayout?: { readonly projectFolder: string };
@@ -160,6 +161,13 @@ async function setup(
       },
     };
   });
+  const names = createAssetPresentations({ projectId: "memory-project", fs: { ...host.fs, readProject: (...args) => {
+    overrides.onNameRead?.();
+    return host.fs.readProject(...args);
+  } }, workspace, show: async (path) => {
+    const result = await tree.open(path);
+    if (result.ok && result.via === "document") tabs.open(result.document);
+  }, document: workspace.document });
   let disposeShell = (): void => {};
   await act(() => {
     const shellHandle = mountShell(el, {
@@ -197,10 +205,7 @@ async function setup(
           if (result.ok && result.via === "document") tabs.open(result.document);
         });
       },
-      ...(overrides.names === true ? { presentations: createAssetPresentations({ projectId: "memory-project", fs: host.fs, workspace, show: async (path) => {
-        const result = await tree.open(path);
-        if (result.ok && result.via === "document") tabs.open(result.document);
-      }, document: workspace.document }) } : {}),
+      ...(overrides.names === true ? { presentations: names } : {}),
       onPackage: packageAction,
       onDownload: async (artifact) => {
         downloadCalls.push(artifact.fileName);
@@ -511,6 +516,26 @@ test("the Game panel groups files by what they are, offers only files with an ed
   equal(document.activeElement?.getAttribute("aria-label"), "Misc/readme.txt, no editor for this file yet", "arrow keys move on through the groups");
   await key(document.activeElement ?? s.el, "ArrowDown");
   equal(document.activeElement?.getAttribute("aria-label"), "Misc/readme.txt, no editor for this file yet", "and stop at the last file");
+});
+
+test("tab selection does not reread Game names, but opening a tab does (#5434)", async () => {
+  let reads = 0;
+  const files = { ...FILES, ...Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`Chrs/${i}.tem`, exampleCharacter()])) };
+  const s = await setup(["folderWrite"], files, { names: true, onNameRead: () => { reads += 1; } });
+  await act(() => { s.layout.show("game"); });
+  await settle();
+  await act(() => { s.tabs.openView({ key: "one", title: "One", kind: "run", close: () => {} }); });
+  await settle();
+  const afterFirst = reads;
+  await act(() => { s.tabs.openView({ key: "two", title: "Two", kind: "run", close: () => {} }); });
+  await settle();
+  ok(reads >= afterFirst + 20, "a new tab refreshes the list");
+  const afterSecond = reads;
+  for (const tab of ["one", "two", "one", "two"]) {
+    await act(() => { s.tabs.activate(tab); });
+    await settle();
+  }
+  equal(reads, afterSecond, "unrelated tab publishes incur zero name reads");
 });
 
 test("a friendly name is set, shown beside the file name, described and cleared from the Game list with the keyboard (#3186)", async () => {

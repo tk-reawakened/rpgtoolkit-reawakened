@@ -550,3 +550,16 @@ after = []
 hitl = false
 risk = "low"
 references = ["docs/editor-features.md#reawakened-rules-for-the-new-project-wizard-story-1110", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5420"]
+
+[[entry]]
+id = 45
+tracker_id = "#5434"
+type = "bug"
+title = "Resolve Game list review follow-ups"
+description = "Recheck the Game list review findings against current behavior and fix verified defects without changing the name storage contract."
+verify = "Count name reads across unrelated tab publishes and a real tab addition; verify scene name saves, dialog focus and palette focus against the current implementation. Record any remaining findings on the issue."
+covers = ["CAP-15", "T-02"]
+after = [28]
+hitl = false
+risk = "low"
+references = ["docs/editor-features.md#t-02", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5434"]

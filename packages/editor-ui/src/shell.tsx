@@ -231,6 +231,7 @@ const NEW_MENU = ["file.new.board", "file.new.animation", "file.new.program", "f
 export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath, mainForPath, browserContextForPath, browserCurationPortForPath, fs, projectName, workspace, outputLog, commands, nativeMenu, extraCommands, contextCommands, menuIconUrl, onOpened, onOpenPath, onImportBoard, onUseAsGameSoundFont, presentations, onPackage, onDownload, onEditorElement, onSplitEditorElement, onInspectorElement, onCharacterInspectorElement, onToggleBoardInspector, splitState, onSelectSplitDocument, onEditorFocus, onNewBoard, onNewAnimation, onRecovery, onDownloadProject, onNewProgram, onNewFont, onNewAnimatedTile, onOpenPreferences, browser, version, launcher, creatorTests, problems, main, runSetups, runMemory, onRun, visits, onReturnFromVisit }: ShellProps) {
   // The Game panel reads the project again whenever a tab opens or closes, as well as when the host says files changed.
   const tabsSnapshot = useDocumentSnapshot(tabs);
+  const projectVersion = useMemo(() => [version, tabsSnapshot.tabs.length], [version, tabsSnapshot.tabs.length]);
   const splitPane = useDocumentSnapshot(splitState ?? EMPTY_SPLIT_PANE);
   const visitSnapshot = useDocumentSnapshot(visits ?? EMPTY_VISITS);
   const canReturnFromVisit = onReturnFromVisit !== undefined && visitSnapshot.canReturn;
@@ -436,7 +437,7 @@ export function Shell({ layout, tabs, tree, projectLayout, projectLayoutForPath,
       }
       panels={{
         files: <FilesView tree={tree} onOpened={onOpened} {...(onImportBoard === undefined ? {} : { onImportBoard })} {...(onUseAsGameSoundFont === undefined ? {} : { onUseAsGameSoundFont })} layout={activeLayout} {...(presentations === undefined ? {} : { names: presentations })} />,
-        game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={[version, tabsSnapshot.tabs.length]} openPath={openFile} collapseRequests={collapseGame} collapseAnswered={collapseGameAnswered} onCommands={setGameCommands} {...(presentations === undefined ? {} : { names: presentations })} />,
+        game: <GameView fs={fs} layout={activeLayout} onOpen={onOpenPath} version={projectVersion} openPath={openFile} collapseRequests={collapseGame} collapseAnswered={collapseGameAnswered} onCommands={setGameCommands} {...(presentations === undefined ? {} : { names: presentations })} />,
         ...(browserForShelf === undefined ? {} : { tileset: shelfOwnsInspector ? null : <TilesetBrowser key={browserKey} context={browserForShelf} /> }),
         ...(creatorTests === undefined ? {} : { tests: <TestsView controller={creatorTests} /> }),
         ...(workspace === undefined || historyPanel === undefined ? {} : { history: <DocumentHistoryView workspace={workspace} files={historyPanel.files} activePath={active} {...(historyPanel.scm === undefined ? {} : { scm: historyPanel.scm })} {...(historyPanel.projectName === undefined ? {} : { projectName: historyPanel.projectName })} openCurationReview={historyPanel.openCurationReview ?? null} {...(historyPanel.mountPreview === undefined ? {} : { mountPreview: historyPanel.mountPreview })} {...(historyPanel.offer === undefined ? {} : { offerIgnore: historyPanel.offer.isEnabled, onNeverOfferIgnore: historyPanel.offer.onNever })} /> }),
