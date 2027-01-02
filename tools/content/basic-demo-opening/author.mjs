@@ -65,7 +65,8 @@ export const PACK_DIRECTORY = process.env.TKR_CONTENT_PACK_DIR
 const ART = join(repoRoot, "media", "basic-demo");
 
 export const PACK_ID = "basic-demo-opening";
-export const PACK_VERSION = "2.1.1";
+export const PACK_VERSION = "2.1.2";
+const MUM_POSE = "workbench/people-creatures/proof/candidate-mum-yoga";
 const HOME_MUSIC = "home.mid";
 const LIBRARY_AUDIO = join(repoRoot, "content", "library", "starter-audio");
 const LIBRARY_CUE = "Media/music/interior.mid";
@@ -183,6 +184,15 @@ const SOURCES = [
     terms: "Jensen confirmed the supplied Hero and Mum artwork is CC0 (media/basic-demo/README.md). The generating provider, account and applicable terms for the corrected sheets were not recorded. The separately documented Mum study used OpenAI image generation; that does not establish which tools produced the corrected sheets.",
     inputs: ["media/basic-demo/Misc/characters/hero", "media/basic-demo/Misc/characters/mum", "media/basic-demo/Bitmap/characters"],
     modifications: "None. Only the clips and frames for Rowan and Mum world movement are included at their opening-contract paths.",
+    licence: "cc0-art",
+  },
+  {
+    id: "mum-mat-pose",
+    method: "ai-assisted",
+    tool: "OpenAI image generation (gpt-image), derive-frames.py and candidate-mum-yoga.mjs",
+    terms: "OpenAI Terms of Use (2026-01-01), Ownership of content: the user owns the output, which may not be unique. https://openai.com/policies/terms-of-use/",
+    inputs: ["media/basic-demo/Bitmap/characters/mum/atlas.png", "media/basic-demo/Bitmap/characters/hero/atlas.png at 0e8e8f3ec96a9e4334fda203262c1dd7f53e5f35", `media/basic-demo/${MUM_POSE}/provenance.json`],
+    modifications: "Additional tree pose for the mat only. Reduced source-v2.png to a 53 px figure with premultiplied Lanczos and binary alpha. No changes to supplied artwork.",
     licence: "cc0-art",
   },
   {
@@ -344,6 +354,10 @@ export function buildOpening() {
 
   for (const [path, bytes] of buildAllScenes(reader)) map.set(path, bytes);
   for (const [path, bytes] of buildBattleAndCastData(ART, reader)) map.set(path, bytes);
+  for (const path of ["Misc/characters/mum/yoga-tree.anm", "Bitmap/characters/mum/yoga-tree-01.png"]) {
+    map.set(path, readContained(ART, `${MUM_POSE}/project/${path}`));
+    extraPurposes.set(path, ["Mum's tree pose on the yoga mat.", "mum-mat-pose"]);
+  }
   for (const [path, src, purpose] of PROGRAM_ENTRIES) {
     map.set(path, text(src));
     extraPurposes.set(path, [purpose, "authored-programs"]);

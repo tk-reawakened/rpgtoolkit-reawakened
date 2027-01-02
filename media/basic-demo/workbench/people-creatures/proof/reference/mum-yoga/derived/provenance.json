@@ -18,6 +18,7 @@
     },
     {
       "path": "media/basic-demo/Bitmap/characters/hero/atlas.png",
+      "revision": "0e8e8f3ec96a9e4334fda203262c1dd7f53e5f35",
       "sha256": "dbb6eb9da2d9c5a32a620ddc3bf18778da10221741b66234a9028c86b833cf20",
       "bytes": 43408
     }
@@ -91,8 +92,8 @@
       0,
       255
     ],
-    "scale": 0.0441,
-    "note": "Derived by derive-frames.py: flood-keyed background, one shared premultiplied-Lanczos factor to a 53 px body, binary alpha, baseline 62; then manual cleanup (hands separated, raised boot outlined) on the derived cel only.",
+    "scale": 0.0439,
+    "note": "Derived by derive-frames.py from source-v2.png with --body-height 53 --cell 32x64: flood-keyed background, premultiplied Lanczos, binary alpha, baseline 62. No manual retouching.",
     "sha256": "d25716e56976b6865a809831c6e64946d0b9dbf32c3cce5616d79072c64ef272",
     "bytes": 2953,
     "preCleanup": [

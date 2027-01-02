@@ -905,3 +905,16 @@ after = [8]
 hitl = false
 risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5452", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4386"]
+
+[[entry]]
+id = 70
+tracker_id = "#5508"
+type = "bug"
+title = "Opening generator changes battlefield PNG bytes without changing a pixel"
+description = "Different deflate implementations can change the two generated backdrop hashes even when every RGBA pixel is identical."
+verify = "Generate both backdrops byte-identically across supported authoring hosts, preserve decoded pixels and prove a changed pixel still fails verification."
+covers = ["E6"]
+after = []
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5508", "docs/design/basic-demo/release-manifest.md"]

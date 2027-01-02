@@ -10,7 +10,7 @@ Why the content is this small: it is the first slice that has to travel the whol
 
 ## The pack
 
-The opening is the pack `basic-demo-opening` (kind `demo`, version `1.1.0`) described by the [release manifest](release-manifest.md). It writes these project files:
+The opening is part of `basic-demo-opening` (kind `demo`, version `2.1.2`) described by the [release manifest](release-manifest.md). Its home scene uses these project files:
 
 | Path | What it is |
 |---|---|
@@ -22,7 +22,8 @@ The opening is the pack `basic-demo-opening` (kind `demo`, version `1.1.0`) desc
 | `Item/mum.itm` | Mum as a board sprite; her activation program is `mum.prg`. |
 | `Prg/home-enter.prg`, `Prg/mum.prg` | The opening and Mum's conversation, as plain editable programs. |
 | `Media/music/home.mid` | The room's music: the starter library's quiet-interior cue (`Media/music/interior.mid` in the `starter-audio` pack), byte for byte. |
-| `Misc/characters/hero/*.anm`, `Misc/characters/mum/*.anm`, `Bitmap/characters/**/*.png` | The Hero and Mum clips and frames, unchanged from the archived artwork. |
+| `Misc/characters/hero/*.anm`, `Misc/characters/mum/*.anm`, `Bitmap/characters/**/*.png` | The supplied movement clips and frames for Hero and Mum stay byte-identical. |
+| `Misc/characters/mum/yoga-tree.anm`, `Bitmap/characters/mum/yoga-tree-01.png` | Additional [tree pose](../../../media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/README.md) for Mum on the mat only. Turning to speak does not change her pose. The “Warrior Two” joke stays as written. |
 | `Notices/basic-demo-opening.md` | The licence and provenance notice that travels with the game. |
 
 The main file the wizard writes sets `initBoard = home.brd`, `initChar = rowan.tem`, no start-up program, the built-in menu and battle, and the **global random-battle disable flag on**. The creator's own game name is kept as the game title.

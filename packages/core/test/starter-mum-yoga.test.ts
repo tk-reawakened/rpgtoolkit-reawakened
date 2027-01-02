@@ -1,6 +1,6 @@
 // The Mum yoga-pose candidate (GitHub #4602): an additional pose for the BASIC DEMO opening, staged for the mat only.
 // It must resolve as an ordinary world-animation reference, stay out of every battle stance, and leave the supplied
-// Mum frames and clips byte-identical. Candidate art under proof/; nothing here is wired into a project yet.
+// Mum frames and clips byte-identical.
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -75,8 +75,6 @@ test("the yoga pose is battle-free and not referenced by any starter actor", () 
   for (const actor of actors) {
     ok(!containsAscii(bytes(actor.path), "yoga-tree"), `${actor.path} must not reference the mat pose`);
   }
-  // The battle stances of the supplied Mum are not present in a .tem (the Demo supplies her actor); the clip itself is
-  // filed outside Misc/battle, which is the battle-free guarantee this candidate can make before the opening wires it.
 });
 
 test("supplied Mum artwork and clips are byte-identical to the recorded hashes", () => {

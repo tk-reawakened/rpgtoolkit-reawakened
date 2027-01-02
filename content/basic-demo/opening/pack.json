@@ -2,7 +2,7 @@
   "schema": "tkr.content-pack",
   "schemaVersion": 1,
   "id": "basic-demo-opening",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "kind": "demo",
   "title": "BASIC DEMO! adventure",
   "summary": "Playable six-board adventure across home, hometown, shop, woodland, rival clubhouse, and display room with Pip, visible battles, specials, gear, quests, music, and defeat handler.",
@@ -59,6 +59,19 @@
         "media/basic-demo/Bitmap/characters"
       ],
       "modifications": "None. Only the clips and frames for Rowan and Mum world movement are included at their opening-contract paths.",
+      "licence": "cc0-art"
+    },
+    {
+      "id": "mum-mat-pose",
+      "method": "ai-assisted",
+      "tool": "OpenAI image generation (gpt-image), derive-frames.py and candidate-mum-yoga.mjs",
+      "terms": "OpenAI Terms of Use (2026-01-01), Ownership of content: the user owns the output, which may not be unique. https://openai.com/policies/terms-of-use/",
+      "inputs": [
+        "media/basic-demo/Bitmap/characters/mum/atlas.png",
+        "media/basic-demo/Bitmap/characters/hero/atlas.png at 0e8e8f3ec96a9e4334fda203262c1dd7f53e5f35",
+        "media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/provenance.json"
+      ],
+      "modifications": "Additional tree pose for the mat only. Reduced source-v2.png to a 53 px figure with premultiplied Lanczos and binary alpha. No changes to supplied artwork.",
       "licence": "cc0-art"
     },
     {
@@ -343,16 +356,23 @@
       "source": "hero-mum-archive"
     },
     {
+      "path": "Bitmap/characters/mum/yoga-tree-01.png",
+      "bytes": 2953,
+      "sha256": "d25716e56976b6865a809831c6e64946d0b9dbf32c3cce5616d79072c64ef272",
+      "purpose": "Mum's tree pose on the yoga mat.",
+      "source": "mum-mat-pose"
+    },
+    {
       "path": "Bitmap/demo/battle-clubhouse.png",
-      "bytes": 89493,
-      "sha256": "b71c75d94a6000a899e4dc712754bf7df3b20c9df49f7992cb8764a48b83e1f2",
+      "bytes": 89820,
+      "sha256": "dbd84c67c0049dad164329dfd37c97b73040bcdea61475a2d507ba3dfc69004d",
       "purpose": "Clubhouse boss battle backdrop composed from library interiors.",
       "source": "library-scenery-composed"
     },
     {
       "path": "Bitmap/demo/battle-woodland.png",
-      "bytes": 48120,
-      "sha256": "a47a2e4dc00fd6cd2544ff75a40bfe23381212ca54065e10a34df1001115928e",
+      "bytes": 48265,
+      "sha256": "8dafab5a5816e5d17e1b1d0753cbd6bf9d2a9e043b32d4a61b44242d975f9164",
       "purpose": "Woodland battle backdrop composed from library nature and terrain.",
       "source": "library-scenery-composed"
     },
@@ -2017,8 +2037,8 @@
     },
     {
       "path": "Item/mum.itm",
-      "bytes": 516,
-      "sha256": "cd96d61b575d6c6382dba14a244bb50adde68c342965faabd990894d33ab47cf",
+      "bytes": 513,
+      "sha256": "31db20c52deca31a748dd4fd6d21f016d1172e69aefe9321e19025254403236b",
       "purpose": "Authored game item, sprite, or enemy definition.",
       "source": "authored-data"
     },
@@ -2294,6 +2314,13 @@
       "sha256": "61cbf8d3ab375a4fe3e2f09ca700f6891003db6a8d8f82e1b41f82fd3562266d",
       "purpose": "Hero or Mum clip from the archived artwork.",
       "source": "hero-mum-archive"
+    },
+    {
+      "path": "Misc/characters/mum/yoga-tree.anm",
+      "bytes": 75,
+      "sha256": "466278771b5e218f34356df731faf18f6a35880c7a34733ce302f171025c802b",
+      "purpose": "Mum's tree pose on the yoga mat.",
+      "source": "mum-mat-pose"
     },
     {
       "path": "Misc/demo/battle/bat/defend.anm",
@@ -2920,8 +2947,8 @@
     },
     {
       "path": "Notices/basic-demo-opening.md",
-      "bytes": 6116,
-      "sha256": "c66bd20805e74a58d5a5da0f93736313ae5e090ae6c676f31bfb2f63cfcde692",
+      "bytes": 6816,
+      "sha256": "ea49ce8a6f12cb41a100d256744b3086ee437f7bc73eaf1e995cc0eacfb9d042",
       "purpose": "Licence and provenance notice that travels with the game.",
       "source": "authored-programs"
     },

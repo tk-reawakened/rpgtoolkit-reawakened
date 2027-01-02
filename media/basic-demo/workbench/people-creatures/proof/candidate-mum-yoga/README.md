@@ -1,8 +1,7 @@
 # Candidate: Mum yoga tree pose (additional art for the opening's mat)
 
 One additional yoga pose for **Mum**, generated from her supplied sheet and staged as a world animation for the mat in
-the BASIC DEMO opening (GitHub #4602). It does **not** replace or edit any supplied Mum frame or clip. Candidate until
-independent visual and provenance review; not wired into a project yet.
+the BASIC DEMO opening (GitHub #4602). It does **not** replace or edit any supplied Mum frame or clip.
 
 ## Why this pose
 
@@ -55,7 +54,7 @@ hash and this derivation; `mum-yoga-32x64-4x.png` is regenerated from the cel.
   baseline with 53 px body and binary alpha, the pose is battle-free and unreferenced by starter actors, and every
   supplied Mum file matches `supplied-mum-hashes.json` byte for byte.
 
-## Wiring (not in this slice)
+## In the opening
 
-The opening story places the pose on the mat through its item and checks it in the home scene; this candidate supplies
-the art, the clip and the guard test only.
+Only `Item/mum.itm` on the home board uses this pose. The [opening at game scale](home.png) shows the
+pose on the mat in the exported game. The supplied movement clips are still available to creators.

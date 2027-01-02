@@ -2,7 +2,7 @@
 type: bug
 title: "Mum yoga candidate: no real opening mat-scene proof yet"
 tracker_id: "#4658"
-status: blocked
+status: in-review
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4658"
 ---
 
@@ -10,11 +10,11 @@ remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4658"
 
 ## Symptom and evidence
 
-The candidate is proven only in a 1x/8x plate. The opening content (`Boards/home.brd`, `Item/mum.itm`, `Prg/mum.prg`) lives on `feat/4380-starter-opening`; cross-branch copies are prohibited and wiring waits for the reviewed candidate on main.
+The comparison plate alone did not show the pose in the game. Both the opening and the pose are now on main. See the [exported home board at 640×480](../../../media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/home.png).
 
 ## Acceptance
 
-After merge, StarterOpening wires the staged `yoga-tree.anm` + frame on the mat and captures the home board at 640x480 with the pose visible and Mum's clips byte-identical. Blocked on that integration, not on art production.
+The mat item uses `yoga-tree.anm` when still and when turning. The installed Demo must retain all supplied Mum clips and individual frames byte for byte.
 
 ## Status and ownership
 
