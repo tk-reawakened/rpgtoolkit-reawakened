@@ -11,7 +11,7 @@ import { triggerPhaseRegistration } from "../src/triggers/runtime.ts";
 import { resetUiForProgramStart } from "../src/save/sections/ui.ts";
 import { resolveManifestPlugins } from "../src/engine/boot.ts";
 import { ensureScriptScreen, SCRIPT_SCREEN, surfaceBytesEncodedForDiagnostics } from "../src/raster/surfaces.ts";
-import { snapshot } from "../src/save/snapshot.ts";
+import { restoreGameState, snapshot } from "../src/save/snapshot.ts";
 
 function boardBytes(board: Board): Uint8Array {
   const encoded = writeBoard(board);
@@ -274,6 +274,244 @@ test("ordinary pointer down and up activates an enabled button slot once", () =>
   if (state === undefined) throw new Error("expected captured game state");
   equal(state.input.keys.filter((key) => key.action === "slot:primary").length, 1);
   equal(state.input.pendingActions.filter((action) => action === "confirm").length, 1);
+});
+test("same-tick author surface activations are delivered in order on successive script passes", () => {
+  const capture = captureState();
+  const source = [
+    'uiBegin("title", "menu", 0, 0, 16, 16)',
+    'uiItem("First")',
+    'uiItem("Second")',
+    'uiEnd()',
+    'sleep(1)',
+    'first = uiActivated()',
+    'sleep(1)',
+    'second = uiActivated()',
+    'end()',
+  ].join("\n");
+  const engine = programEngine(source, [capture.registration]);
+  const replay = programEngine(source, []);
+  engine.advance(1, []);
+  replay.advance(1, []);
+  const clicks = [
+    { tick: 1, event: { kind: "pointer" as const, x: 5, y: 3, buttons: 1 } },
+    { tick: 1, event: { kind: "pointer" as const, x: 5, y: 3, buttons: 0 } },
+    { tick: 1, event: { kind: "pointer" as const, x: 5, y: 12, buttons: 1 } },
+    { tick: 1, event: { kind: "pointer" as const, x: 5, y: 12, buttons: 0 } },
+  ];
+  equal(engine.advance(1, clicks).stateHash, replay.advance(1, clicks).stateHash);
+  const first = capture.state();
+  if (first === undefined) throw new Error("expected captured game state");
+  equal(first.vm.globals.first, 0);
+  const restored = restoreGameState(snapshot(first));
+  deepEqual(restored.ui.surfaceActivationQueue.map((claim) => claim.index), [1]);
+  equal(engine.advance(1, []).stateHash, replay.advance(1, []).stateHash);
+  const second = capture.state();
+  if (second === undefined) throw new Error("expected captured game state");
+  equal(second.vm.globals.second, 1);
+});
+test("same-tick repeated keyboard and controller confirms retain both activations", () => {
+  for (const kind of ["key", "gamepad"] as const) {
+    const capture = captureState();
+    const engine = programEngine([
+      'uiBegin("title", "menu", 0, 0, 16, 16)',
+      'uiItem("First")',
+      'uiEnd()',
+      'sleep(1)',
+      'first = uiActivated()',
+      'sleep(1)',
+      'second = uiActivated()',
+      'end()',
+    ].join("\n"), [capture.registration]);
+    engine.advance(1, []);
+    if (kind === "key") {
+      engine.advance(1, [true, false, true, false].map((down) => ({
+        tick: 1, event: { kind: "key" as const, name: "ENTER", code: "Enter", char: null, down },
+      })));
+    } else {
+      engine.advance(1, [1, 0, 1, 0].map((buttons) => ({
+        tick: 1, event: { kind: "gamepad" as const, device: 0, connected: true, axes: { x: 0, y: 0 }, buttons },
+      })));
+    }
+    engine.advance(1, []);
+    const state = capture.state();
+    if (state === undefined) throw new Error("expected captured game state");
+    equal(state.vm.globals.first, 0, kind);
+    equal(state.vm.globals.second, 0, kind);
+  }
+});
+test("queued surface confirmations do not hide an unrelated key from the script", () => {
+  const capture = captureState();
+  const engine = programEngine([
+    'uiBegin("title", "menu", 0, 0, 16, 16)',
+    'uiItem("First")',
+    'uiEnd()',
+    'sleep(1)',
+    'first = uiActivated()',
+    'other = Get()',
+    'sleep(1)',
+    'second = uiActivated()',
+    'end()',
+  ].join("\n"), [capture.registration]);
+  engine.advance(1, []);
+  engine.advance(1, [
+    ...[true, false, true, false].map((down) => ({
+      tick: 1, event: { kind: "key" as const, name: "ENTER", code: "Enter", char: null, down },
+    })),
+    { tick: 1, event: { kind: "key", name: "A", code: "KeyA", char: "a", down: true } },
+  ]);
+  engine.advance(1, []);
+  const state = capture.state();
+  if (state === undefined) throw new Error("expected captured game state");
+  equal(state.vm.globals.first, 0);
+  equal(state.vm.globals.other, "A");
+  equal(state.vm.globals.second, 0);
+});
+test("a queued activation cannot activate a replacement menu", () => {
+  const capture = captureState();
+  const engine = programEngine([
+    'uiBegin("old", "menu", 0, 0, 16, 16)', 'uiItem("First")', 'uiItem("Second")', 'uiEnd()',
+    'sleep(1)', 'first = uiActivated()',
+    'uiBegin("new", "menu", 0, 0, 16, 16)', 'uiItem("New first")', 'uiItem("New second")', 'uiEnd()',
+    'sleep(1)', 'second = uiActivated()', 'end()',
+  ].join("\n"), [capture.registration]);
+  engine.advance(1, []);
+  engine.advance(1, [
+    { tick: 1, event: { kind: "pointer", x: 5, y: 3, buttons: 1 } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 3, buttons: 0 } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 12, buttons: 1 } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 12, buttons: 0 } },
+  ]);
+  engine.advance(1, []);
+  const state = capture.state();
+  if (state === undefined) throw new Error("expected captured game state");
+  equal(state.vm.globals.first, 0);
+  equal(state.vm.globals.second, -1);
+});
+test("a queued activation follows its item when the same menu is reordered", () => {
+  const capture = captureState();
+  const engine = programEngine([
+    'uiBegin("old", "menu", 0, 0, 16, 16)', 'uiItem("First", { id: "first" })', 'uiItem("Second", { id: "second" })', 'uiEnd()',
+    'sleep(1)', 'first = uiActivated()',
+    'uiBegin("old", "menu", 0, 0, 16, 16)', 'uiItem("Second", { id: "second" })', 'uiItem("First", { id: "first" })', 'uiEnd()',
+    'sleep(1)', 'second = uiActivated()', 'end()',
+  ].join("\n"), [capture.registration]);
+  engine.advance(1, []);
+  engine.advance(1, [
+    { tick: 1, event: { kind: "pointer", x: 5, y: 3, buttons: 1 } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 3, buttons: 0 } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 12, buttons: 1 } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 12, buttons: 0 } },
+  ]);
+  engine.advance(1, []);
+  const state = capture.state();
+  if (state === undefined) throw new Error("expected captured game state");
+  equal(state.vm.globals.first, 0);
+  equal(state.vm.globals.second, 0);
+});
+test("mixed controller and pointer activations retain input order and selection", () => {
+  const capture = captureState();
+  const engine = programEngine([
+    'uiBegin("title", "menu", 0, 0, 16, 16)', 'uiItem("First")', 'uiItem("Second")', 'uiEnd()',
+    'sleep(1)', 'first = uiActivated()', 'sleep(1)', 'second = uiActivated()', 'end()',
+  ].join("\n"), [capture.registration]);
+  engine.advance(1, []);
+  engine.advance(1, [
+    { tick: 1, event: { kind: "gamepad", device: 0, connected: true, axes: { x: 0, y: 0 }, buttons: 1 } },
+    { tick: 1, event: { kind: "gamepad", device: 0, connected: true, axes: { x: 0, y: 0 }, buttons: 0 } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 12, buttons: 1 } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 12, buttons: 0 } },
+  ]);
+  engine.advance(1, []);
+  const state = capture.state();
+  if (state === undefined) throw new Error("expected captured game state");
+  equal(state.vm.globals.first, 0);
+  equal(state.vm.globals.second, 1);
+});
+test("a promoted surface confirmation cannot also be read by Get", () => {
+  const capture = captureState();
+  const engine = programEngine([
+    'uiBegin("title", "menu", 0, 0, 16, 16)', 'uiItem("First")', 'uiEnd()',
+    'sleep(1)', 'first = uiActivated()', 'sleep(1)', 'other = Get()', 'second = uiActivated()', 'end()',
+  ].join("\n"), [capture.registration]);
+  engine.advance(1, []);
+  engine.advance(1, [
+    ...[true, false, true, false].map((down) => ({
+      tick: 1, event: { kind: "key" as const, name: "ENTER", code: "Enter", char: null, down },
+    })),
+    { tick: 1, event: { kind: "key", name: "A", code: "KeyA", char: "a", down: true } },
+  ]);
+  engine.advance(1, []);
+  const state = capture.state();
+  if (state === undefined) throw new Error("expected captured game state");
+  equal(state.vm.globals.first, 0);
+  equal(state.vm.globals.other, "A");
+  equal(state.vm.globals.second, 0);
+});
+test("host-only observations preserve controller batch boundaries before the tick", () => {
+  for (const split of [0, 1, 2]) {
+    const capture = captureState();
+    const engine = programEngine([
+      'uiBegin("title", "menu", 0, 0, 16, 16)', 'uiItem("First")', 'uiItem("Second")', 'uiEnd()',
+      'sleep(1)', 'selected = uiActivated()', 'end()',
+    ].join("\n"), [capture.registration]);
+    engine.advance(1, []);
+    const navigation = { tick: 1, event: { kind: "host.gamepads" as const, devices: [{ device: 1, axes: { x: 0, y: 0 }, buttons: 1 << 13 }] } };
+    const features = { tick: 1, event: { kind: "host.features" as const, features: { touch: false, pointer: "fine" as const, keyboard: true, gamepad: true, haptics: false, orientation: "landscape" as const } } };
+    const confirm = { tick: 1, event: { kind: "host.gamepads" as const, devices: [
+      { device: 0, axes: { x: 0, y: 0 }, buttons: 1 },
+      { device: 1, axes: { x: 0, y: 0 }, buttons: 1 << 13 },
+    ] } };
+    if (split === 2) {
+      engine.advance(0, [navigation]);
+      engine.advance(0, [features]);
+      engine.advance(1, [confirm]);
+    } else if (split === 1) {
+      engine.advance(0, [navigation]);
+      engine.advance(1, [features, confirm]);
+    } else {
+      engine.advance(1, [navigation, features, confirm]);
+    }
+    const state = capture.state();
+    if (state === undefined) throw new Error("expected captured game state");
+    equal(state.vm.globals.selected, 1, `split=${split}`);
+  }
+});
+test("a staged controller confirmation survives focus loss before the tick", () => {
+  const capture = captureState();
+  const engine = programEngine([
+    'uiBegin("title", "menu", 0, 0, 16, 16)', 'uiItem("First")', 'uiEnd()',
+    'sleep(1)', 'selected = uiActivated()', 'end()',
+  ].join("\n"), [capture.registration]);
+  engine.advance(1, []);
+  const paused = engine.advance(1, [
+    { tick: 1, event: { kind: "host.gamepads", devices: [{ device: 0, axes: { x: 0, y: 0 }, buttons: 1 }] } },
+    { tick: 1, event: { kind: "focus", state: "lost" } },
+  ]);
+  equal(paused.ticksRun, 0);
+  engine.advance(0, [{ tick: 1, event: { kind: "focus", state: "gained" } }]);
+  engine.advance(1, []);
+  const state = capture.state();
+  if (state === undefined) throw new Error("expected captured game state");
+  equal(state.vm.globals.selected, 0);
+});
+test("a controller snapshot is routed before a later pointer click", () => {
+  const capture = captureState();
+  const engine = programEngine([
+    'uiBegin("title", "menu", 0, 0, 16, 16)', 'uiItem("First")', 'uiItem("Second")', 'uiEnd()',
+    'sleep(1)', 'first = uiActivated()', 'sleep(1)', 'second = uiActivated()', 'end()',
+  ].join("\n"), [capture.registration]);
+  engine.advance(1, []);
+  engine.advance(1, [
+    { tick: 1, event: { kind: "host.gamepads", devices: [{ device: 0, axes: { x: 0, y: 0 }, buttons: 1 }] } },
+    { tick: 1, event: { kind: "host.gamepads", devices: [{ device: 0, axes: { x: 0, y: 0 }, buttons: 0 }] } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 12, buttons: 1 } },
+    { tick: 1, event: { kind: "pointer", x: 5, y: 12, buttons: 0 } },
+  ]);
+  engine.advance(1, []);
+  const state = capture.state();
+  if (state === undefined) throw new Error("expected captured game state");
+  equal(state.vm.globals.first, 0);
+  equal(state.vm.globals.second, 1);
 });
 test("same-tick gamepad confirm transitions activate the published author surface", () => {
   const capture = captureState();

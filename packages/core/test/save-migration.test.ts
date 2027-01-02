@@ -586,7 +586,7 @@ test("UI schema 8 migration preserves the pending result marker and author modal
   };
 
   const restored = restoreGameState(JSON.stringify(raw));
-  equal(restored.schema.ui, 10);
+  equal(restored.schema.ui, SCHEMA_VERSIONS.ui);
   equal(restored.ui.surfaceResultsPending, true);
   equal(restored.ui.modal?.modalId, 5);
   equal(restored.ui.nextModalId, 6);
@@ -607,10 +607,31 @@ test("UI schema 8 migration preserves the pending result marker and author modal
   schema8BeforePendingMarker.ui.version = 8;
   delete schema8BeforePendingMarker.ui.surfaceResultsPending;
   const migratedOld8 = restoreGameState(JSON.stringify(schema8BeforePendingMarker));
-  equal(migratedOld8.schema.ui, 10);
+  equal(migratedOld8.schema.ui, SCHEMA_VERSIONS.ui);
   equal(migratedOld8.ui.surfaceResultsPending, false);
 });
 
+test("UI schema 10 migrates the activation queue and schema 11 validates it", () => {
+  const state = createGameState({ seed: 11 });
+  const previous = JSON.parse(snapshot(state)) as { schema: { ui: number }; ui: Record<string, unknown> };
+  previous.schema.ui = 10;
+  delete previous.ui.surfaceActivationQueue;
+  const migrated = restoreGameState(JSON.stringify(previous));
+  deepEqual(migrated.ui.surfaceActivationQueue, []);
+
+  migrated.ui.surfaceActivationQueue.push({
+    owner: 7, surfaceId: "title", itemId: "second", index: 1, action: null, inputSeq: null, cancelled: false,
+  });
+  const saved = snapshot(migrated);
+  deepEqual(restoreGameState(saved).ui.surfaceActivationQueue, migrated.ui.surfaceActivationQueue);
+  const invalid = JSON.parse(saved) as { ui: Record<string, unknown> };
+  invalid.ui.surfaceActivationQueue = [null];
+  throws(() => restoreGameState(JSON.stringify(invalid)), /surfaceActivationQueue/);
+  for (const inputSeq of [0, -1]) {
+    invalid.ui.surfaceActivationQueue = [{ ...migrated.ui.surfaceActivationQueue[0], inputSeq }];
+    throws(() => restoreGameState(JSON.stringify(invalid)), /surfaceActivationQueue/);
+  }
+});
 test("UI schema 9 migration populates default preferences and v10 round-trips and validates", () => {
   const state = createGameState({ seed: 10 });
   const rawV9 = JSON.parse(snapshot(state)) as {
@@ -621,7 +642,7 @@ test("UI schema 9 migration populates default preferences and v10 round-trips an
   delete rawV9.ui.preferences;
 
   const migrated = restoreGameState(JSON.stringify(rawV9));
-  equal(migrated.schema.ui, 10);
+  equal(migrated.schema.ui, SCHEMA_VERSIONS.ui);
   deepEqual(migrated.ui.preferences, {
     reduceMotion: false,
     musicVolume: 100,

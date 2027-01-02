@@ -3,28 +3,28 @@
   "programs": [
     {
       "id": "zelda",
-      "finalHash": "68ad5fbbb3894b69",
+      "finalHash": "cd2c7496a185e55c",
       "ticks": [
-        "e8f515042b692e6b",
-        "23a223d9018c5d90",
-        "166b3189cc097b16",
-        "596ea7820f1f6c78",
-        "7264ec1fc79ace37",
-        "fb63cb4108f7c3b2",
-        "68ad5fbbb3894b69"
+        "00e67e7a1f11601a",
+        "90f20ba446a47c3d",
+        "10a853ba08196ab3",
+        "24d68d7b714cf995",
+        "ace7c3e853e06382",
+        "18cc30f1a7d9d5d3",
+        "cd2c7496a185e55c"
       ]
     },
     {
       "id": "ff",
-      "finalHash": "f829d1228a6a9ef6",
+      "finalHash": "55e5d808689d2d6b",
       "ticks": [
-        "397f619b7382c731",
-        "83ca887fe85d89e0",
-        "1a37da6e4cb53102",
-        "f9fb019622f48b40",
-        "745fc9f394b4027e",
-        "f073393dd966c6a0",
-        "f829d1228a6a9ef6"
+        "9302bbb8045dc52c",
+        "770970ae79e034f3",
+        "401f4a37156a3d63",
+        "caf9228ae08d2833",
+        "3edebdd096968edf",
+        "419d1b5c43b23871",
+        "55e5d808689d2d6b"
       ]
     }
   ]

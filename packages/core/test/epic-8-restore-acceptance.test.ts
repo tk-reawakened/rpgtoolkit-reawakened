@@ -387,6 +387,36 @@ test("focused Load preserves mixed source edges, live capabilities, and the rest
   }
   throw new Error("expected the real load request");
 });
+test("a queued menu activation survives a real save and load continuation", () => {
+  const source = boot("end()\n");
+  run(source, null, 20);
+  const state = source.state();
+  ok(state !== null);
+  startThread(state.vm, {
+    ref: { kind: "inline", text: [
+      'uiBegin("title", "menu", 0, 0, 16, 16)', 'uiItem("First")', 'uiItem("Second")', 'uiEnd()',
+      'sleep(1)', 'first = uiActivated()', 'sleep(1)', 'second = uiActivated()', 'end()',
+    ].join("\n"), ir: IR_VERSION },
+    kind: "board", owner: "script",
+  });
+  const published = source.engine.advance(1, []);
+  source.engine.advance(1, [
+    { tick: published.tickAfter, event: { kind: "pointer", x: 5, y: 3, buttons: 1 } },
+    { tick: published.tickAfter, event: { kind: "pointer", x: 5, y: 3, buttons: 0 } },
+    { tick: published.tickAfter, event: { kind: "pointer", x: 5, y: 12, buttons: 1 } },
+    { tick: published.tickAfter, event: { kind: "pointer", x: 5, y: 12, buttons: 0 } },
+  ]);
+  equal(globals(source)["first"], 0);
+  equal(state.ui.surfaceActivationQueue.length, 1);
+  const saved = encoder.encode(snapshotGameSave(state));
+  source.engine.advance(1, []);
+  equal(globals(source)["second"], 1);
+
+  const restored = boot('Load("slot")\nend()\n');
+  run(restored, saved, 40);
+  equal(globals(restored)["first"], 0);
+  equal(globals(restored)["second"], 1);
+});
 test("restored open-tick input routing preserves saved UI results without repeating tick effects", () => {
   const source = boot("end()\n");
   run(source, null, 20);

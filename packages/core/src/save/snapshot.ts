@@ -756,6 +756,15 @@ function migrateUi(record: Record<string, unknown>, schema: Record<string, unkno
     if (!Array.isArray(current.authorMarginSurfaces)) current.authorMarginSurfaces = [];
   }
   const currentUi = record.ui as Record<string, unknown>;
+  if (!Array.isArray(currentUi.surfaceActivationQueue) || currentUi.surfaceActivationQueue.some((claim: unknown) => {
+    if (typeof claim !== "object" || claim === null || Array.isArray(claim)) return true;
+    const value = claim as Record<string, unknown>;
+    return !Number.isSafeInteger(value.owner) || typeof value.surfaceId !== "string" || typeof value.itemId !== "string" ||
+      !Number.isSafeInteger(value.index) || (value.action !== null && typeof value.action !== "string") ||
+      (value.inputSeq !== null && (!Number.isSafeInteger(value.inputSeq) || (value.inputSeq as number) < 1)) || typeof value.cancelled !== "boolean";
+  })) {
+    shapeError("the snapshot's UI surfaceActivationQueue must be an array of claims");
+  }
   for (const key of ["surfaceActivated", "surfacePointerClaim"] as const) {
     const claim = currentUi[key];
     if (claim !== null && (typeof claim !== "object" || Array.isArray(claim) || typeof (claim as Record<string, unknown>).cancelled !== "boolean")) shapeError(`the snapshot's UI ${key} must be null or an object with boolean \`cancelled\``);

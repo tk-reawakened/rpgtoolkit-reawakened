@@ -9,7 +9,7 @@ import type { AssetKey, SurfaceId } from "../../ports/keys.ts";
 import type { Arg, BuiltinDoc, BuiltinSpec, ParamSpec } from "../builtins.ts";
 import { ScriptError } from "../errors.ts";
 import type { CommandEffect, CommandResult, CommandView, PluginDefinition } from "../plugin.ts";
-import type { UiSection } from "../../save/sections/ui.ts";
+import type { UiActionClaim, UiSection } from "../../save/sections/ui.ts";
 import { createUiSection } from "../../save/sections/ui.ts";
 import type { SurfacesSection } from "../../save/sections/surfaces.ts";
 import { findObject, isDictionary } from "../objects.ts";
@@ -552,6 +552,23 @@ export function applyUiEffect(
       ui.surfaceSelection[selectionKey] = selection;
       const surface = { id: builder.id, owner, role: builder.role, bounds: builder.bounds, items, selection, publishedTick: state.time?.tick ?? 0 };
       ui.actionSurfaces = [...ui.actionSurfaces.filter((candidate) => candidate.owner !== owner), surface];
+      const retarget = (claim: UiActionClaim): UiActionClaim | null => {
+        if (claim.owner !== owner) return claim;
+        const index = claim.surfaceId === surface.id ? items.findIndex((item) => item.id === claim.itemId && item.enabled) : -1;
+        if (index >= 0) return { ...claim, index };
+        if (claim.inputSeq !== null && state.engine !== undefined) {
+          const claims = state.engine.claims ??= [];
+          if (!claims.includes(claim.inputSeq)) claims.push(claim.inputSeq);
+          const uiClaims = state.engine.uiClaims ??= [];
+          if (!uiClaims.includes(claim.inputSeq)) uiClaims.push(claim.inputSeq);
+        }
+        return null;
+      };
+      if (ui.surfaceActivated !== null) ui.surfaceActivated = retarget(ui.surfaceActivated);
+      ui.surfaceActivationQueue = ui.surfaceActivationQueue.flatMap((claim) => {
+        const current = retarget(claim);
+        return current === null ? [] : [current];
+      });
       return;
     }
     case "uifocus": {

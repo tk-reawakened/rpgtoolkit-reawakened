@@ -4776,6 +4776,10 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     applySemanticActionEdge(state.input, claim.action, false, source);
     return state.input.nextSeq > inputSeq ? inputSeq : null;
   }
+  function queueAuthorSurfaceActivation(claim: UiActionClaim): void {
+    if (state.ui.surfaceActivated === null) state.ui.surfaceActivated = claim;
+    else state.ui.surfaceActivationQueue.push(claim);
+  }
   function routeAuthorSurfaceAction(action: string, down: boolean, inputSeq: number | null = null): void {
     if (!down || state.ui.modal !== null) return;
     const surfaces = state.ui.actionSurfaces ?? [];
@@ -4789,7 +4793,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
     }
     if (action === "confirm") {
       const item = surface.items[surface.selection];
-      if (item?.enabled) state.ui.surfaceActivated = { owner: surface.owner, surfaceId: surface.id, itemId: item.id, index: surface.selection, action: null, inputSeq, cancelled: false, };
+      if (item?.enabled) queueAuthorSurfaceActivation({ owner: surface.owner, surfaceId: surface.id, itemId: item.id, index: surface.selection, action: null, inputSeq, cancelled: false });
       return;
     }
     if (action !== "up" && action !== "down" && action !== "left" && action !== "right") return;
@@ -4884,7 +4888,7 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       state.input.nextSeq = nextSeq;
       state.input.pressedButtonSlot = null;
       setPointerMovementSuppressed(state.input, false);
-      if (!pressed.cancelled && target?.owner === pressed.owner && target.surfaceId === pressed.surfaceId && target.itemId === pressed.itemId) { const inputSeq = dispatchAuthorSurfaceAction(pressed); state.ui.surfaceActivated = { ...pressed, inputSeq }; }
+      if (!pressed.cancelled && target?.owner === pressed.owner && target.surfaceId === pressed.surfaceId && target.itemId === pressed.itemId) { const inputSeq = dispatchAuthorSurfaceAction(pressed); queueAuthorSurfaceActivation({ ...pressed, inputSeq }); }
       return;
     }
     if (target !== null) {
@@ -4912,6 +4916,9 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
   function applyQueuedInputRecords(consumed: InputRecord[]): void {
     const records = takeQueuedInputs(state.time.tick);
     for (const record of records) {
+      if (record.event.kind !== "gamepad" && record.event.kind !== "host.gamepads" && state.input.pendingGamepads.length > 0) {
+        processPendingGamepadEvents();
+      }
       if (record.event.kind === "host.display" && state.input.pendingPointerUps.length > 0) {
         routePointerUpActivations(state);
       }
@@ -4960,7 +4967,8 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         delete state.engine.uiClaims;
         delete state.ui.a11yAnnouncements;
         if (!state.ui.surfaceResultsPending) {
-          state.ui.surfaceActivated = null;
+          state.ui.surfaceActivated = state.ui.surfaceActivationQueue.shift() ?? null;
+          if (state.ui.surfaceActivated?.inputSeq != null) state.engine.uiClaims = [state.ui.surfaceActivated.inputSeq];
           state.ui.surfaceCancelled = false;
           state.ui.surfaceCancelledSeq = null;
           state.ui.surfaceCancelledOwner = null;
@@ -4979,10 +4987,11 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
       }
       case "waits": {
         // Retain pending surface keys for the same tick's trigger arbitration, while claims still hide them from reads.
-        const pendingSurfaceSeqs = [state.ui.surfaceActivated?.inputSeq, state.ui.surfaceCancelledSeq];
+        const pendingSurfaceSeqs = [state.ui.surfaceActivated?.inputSeq, ...state.ui.surfaceActivationQueue.map((claim) => claim.inputSeq), state.ui.surfaceCancelledSeq];
         // `get()` and `clearBuffer()` claims made during threads are pruned before rebuilding waits-phase claims.
         pruneClaimed(state.input, (state.engine.claims ?? []).filter((seq) => !pendingSurfaceSeqs.includes(seq)));
-        state.engine.claims = [];
+        state.engine.claims = [...(state.engine.uiClaims ?? []), ...state.ui.surfaceActivationQueue.flatMap((claim) => claim.inputSeq === null ? [] : [claim.inputSeq])];
+        if (state.engine.claims.length > 0) state.engine.uiClaims = [...state.engine.claims];
         const videoBefore = state.engine.video;
         runWaitsPhase(state.vm, phaseView(), defaultWaitPoll, (seq, discardBefore) => {
           const claims = state.engine.claims ??= [];
@@ -5181,13 +5190,16 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         if (state.engine.video?.reqId === record.event.reqId) state.engine.video = { ...state.engine.video, ended: true };
         consumed.push(record);
       } else if (record.event.kind === "focus") {
-        if (record.event.state === "lost" && deferred.length > 0 && state.engine.openTick === undefined) {
+        if (record.event.state === "lost" && (deferred.length > 0 || state.input.pendingGamepads.length > 0) && state.engine.openTick === undefined) {
           const priorActivation = state.ui.surfaceActivated;
           const priorCancellation = state.ui.surfaceCancelled;
           const priorCancellationSeq = state.ui.surfaceCancelledSeq;
           const priorCancellationOwner = state.ui.surfaceCancelledOwner;
           for (let at = 0; at < deferred.length;) {
             const earlier = deferred[at]!;
+            if (earlier.event.kind !== "gamepad" && earlier.event.kind !== "host.gamepads" && state.input.pendingGamepads.length > 0) {
+              processPendingGamepadEvents();
+            }
             if (applyHostStateEvent(earlier.event)) {
               consumed.push(earlier);
               deferred.splice(at, 1);
@@ -5210,7 +5222,8 @@ export function createEngine(init: EngineInit): WithProjectFonts<Engine | OnRequ
         consumed.push(record);
       } else if (!inputFocused && hasPointerRecord && (record.event.kind === "host.display" || record.event.kind === "pointer")) {
         deferred.push(record);
-      } else if (hasPointerRecord || deferred.length > 0) {
+      } else if (hasPointerRecord || deferred.length > 0 ||
+          (state.input.pendingGamepads.length > 0 && record.event.kind !== "gamepad" && record.event.kind !== "host.gamepads")) {
         deferred.push(record);
       } else if (applyHostStateEvent(record.event)) {
         consumed.push(record);

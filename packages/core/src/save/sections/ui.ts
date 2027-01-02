@@ -4,7 +4,7 @@ import type { DrawCommand, FontRef, Rgb } from "../../ports/draw.ts";
 import type { AccessibilityRole } from "../../ports/accessibility.ts";
 import type { SurfaceId } from "../../ports/keys.ts";
 
-export const UI_SCHEMA_VERSION = 10;
+export const UI_SCHEMA_VERSION = 11;
 
 export type UiFocusScale = "1x" | "1.5x" | "2x";
 export type UiContrast = "default" | "high";
@@ -202,6 +202,7 @@ export type UiSection = {
   surfaceBuilders: UiSurfaceBuilder[];
   surfaceSelection: { [surface: string]: number };
   surfaceActivated: UiActionClaim | null;
+  surfaceActivationQueue: UiActionClaim[];
   surfaceCancelled: boolean;
   surfaceCancelledSeq: number | null;
   surfaceCancelledOwner: number | null;
@@ -261,6 +262,7 @@ export function createUiSection(): UiSection {
     surfaceBuilders: [],
     surfaceSelection: {},
     surfaceActivated: null,
+    surfaceActivationQueue: [],
     surfaceCancelled: false,
     surfaceCancelledSeq: null,
     surfaceCancelledOwner: null,
@@ -289,6 +291,7 @@ export function resetUiForProgramStart(ui: UiSection, releaseSurface: (id: Surfa
   ui.surfaceBuilders = [];
   ui.surfaceSelection = {};
   ui.surfaceActivated = null;
+  ui.surfaceActivationQueue = [];
   ui.surfaceCancelled = false;
   ui.surfaceCancelledSeq = null;
   ui.surfaceCancelledOwner = null;
