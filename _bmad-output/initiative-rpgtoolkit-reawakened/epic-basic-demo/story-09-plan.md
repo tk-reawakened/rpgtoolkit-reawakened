@@ -46,7 +46,7 @@ At `792e1adb0`, Chromium 156 played the wizard's title-enabled export from `crea
 3. Return the three herbs for two potions. The phone's Items screen showed six Health Potions, one Packed Lunch, one pendant, no herbs and 30 gold.
 4. Save as `herbs`, reload the page and choose Continue → herbs. The player returned to the shop. Activating the shopkeeper gave no second reward. Back in Woodland, moving onto each of the four pickup positions and pressing Space gave no new pickup. The phone showed the same counts and gold.
 
-The walkthrough used keyboard movement and activation and pointer selection on the phone. `tools/editor-vscode-test/test/starter-adventure.test.ts:410` independently checks the inventory changes, the pendant's equipment slot before saving, the restored quest state and the absence of all four pickup sprites on return.
+The walkthrough used keyboard movement and activation and pointer selection on the phone. `tools/editor-vscode-test/test/starter-adventure.test.ts:410` independently checks the inventory changes, the pendant's equipment slot and completion flag before saving. After loading, it checks the return to the shop, no second reward on reactivation and the absence of all four pickup sprites in Woodland.
 
 ## Design authority
 
