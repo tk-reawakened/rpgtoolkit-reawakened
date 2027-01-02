@@ -2,7 +2,7 @@
 type: feature
 title: "Open and export the first portable demo scene"
 ticket: 2
-status: done
+status: in-review
 risk: high
 ---
 
@@ -34,7 +34,9 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
 
-## Acceptance at `792e1adb0`
+## Portable opening checks at `792e1adb0`
+
+The opening remains in review. Mum is standing on the mat in her idle animation, not holding the [required yoga pose](../../../docs/design/basic-demo/opening-contract.md#the-opening-sequence). The pose is staged separately (#4602); #4658 requires a capture of it in the real opening and a check that the supplied clips are unchanged.
 
 The [browser-editor walkthrough](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4380#issuecomment-8111906398) confirmed that changing Mum's dialogue survives reopening the project. The [owner's CC0 clarification](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4589#issuecomment-8221429008) and #5502 resolve the remaining notice question. This does not infer the missing generation details or approve the visual direction (#4562).
 
