@@ -144,11 +144,13 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   /** The text now coming in is what the box held on arrival. */
   const broughtBack = useRef(false);
   const afterDiscard = useRef<(() => void) | null>(null);
+  const draftVersion = useRef(0);
 
   const sendWaiting = useRef((): void => { if (typingIn.current === null) commitNow.current(); });
   const commitNow = useRef<() => void>(() => undefined);
 
   const publish = (next: Partial<Values>): void => {
+    if (Object.keys(next).length > 0) draftVersion.current += 1;
     latest.current = next;
     setDrafts(next);
     for (const heard of listeners.get(rulesNow.current.pendingEdits) ?? []) heard();
@@ -242,6 +244,7 @@ export function useFieldDrafts<Values extends object>(rules: FieldDraftRules<Val
   useLayoutEffect(() => pendingEdits.register({
     busy: () => submitted.current.busy(),
     holdsDraft: holds,
+    draftRevision: () => draftVersion.current,
     // Asked once `idle` has sent everything the document can take, so what is left is what it cannot.
     refusal: (reason) => {
       if ((reason !== "explicit" && reason !== "guard" && reason !== "package-preflight") || !holds()) return null;

@@ -1666,3 +1666,88 @@ test("checkpoint restore rechecks a real native pixel accepted during its final 
   deepEqual(host.bytesOf(ART_PATH), original);
   pixel.authoring.dispose();
 });
+
+test("revert does not discard a field draft typed while the backing-file read is pending (#5491)", HELD, async () => {
+  const original = exampleMain(9);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original }, capabilities: [] });
+  let releaseRead!: () => void;
+  let readStarted!: () => void;
+  const readPending = new Promise<void>((resolve) => { readStarted = resolve; });
+  let delayNextRead = false;
+  const fs = {
+    ...host.fs,
+    async readProject(projectId: string, path: string) {
+      if (delayNextRead && path === PATH) {
+        delayNextRead = false;
+        readStarted();
+        await new Promise<void>((resolve) => { releaseRead = resolve; });
+      }
+      return host.fs.readProject(projectId, path);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: identity.projectId, services: { ...host, fs } });
+  const opened = await workspace.open(PATH);
+  ok(opened.ok);
+  const doc = opened.document;
+  const { state, work } = draftView(false);
+  workspace.pendingEdits(doc).register(work);
+
+  delayNextRead = true;
+  const reverting = workspace.revert(doc);
+  await readPending;
+  // User types an invalid draft (e.g. "-1") while Revert's backing-file read is still in flight.
+  state.holds = true;
+  releaseRead();
+
+  const outcome = await reverting;
+  ok(!outcome.ok, "revert must not silently succeed while discarding a newer field draft");
+  equal(outcome.reason, "failed");
+  ok(!state.heard.includes("revert"), "newer field draft typed during revert read must not be cleared");
+  equal(state.holds, true);
+});
+
+test("revert does not discard a newer draft revision typed over an older draft while the backing-file read is pending (#5491)", HELD, async () => {
+  const original = exampleMain(9);
+  const host = createMemoryPlatformServices({ files: { [PATH]: original }, capabilities: [] });
+  let releaseRead!: () => void;
+  let readStarted!: () => void;
+  const readPending = new Promise<void>((resolve) => { readStarted = resolve; });
+  let delayNextRead = false;
+  const fs = {
+    ...host.fs,
+    async readProject(projectId: string, path: string) {
+      if (delayNextRead && path === PATH) {
+        delayNextRead = false;
+        readStarted();
+        await new Promise<void>((resolve) => { releaseRead = resolve; });
+      }
+      return host.fs.readProject(projectId, path);
+    },
+  };
+  const workspace = createDocumentWorkspace({ projectId: identity.projectId, services: { ...host, fs } });
+  const opened = await workspace.open(PATH);
+  ok(opened.ok);
+  const doc = opened.document;
+  let revision = 1;
+  const heard: string[] = [];
+  const work: PendingEditWork = {
+    busy: () => false,
+    idle: async (reason) => { heard.push(reason ?? "none"); },
+    holdsDraft: () => true,
+    draftRevision: () => revision,
+  };
+  workspace.pendingEdits(doc).register(work);
+  host.answerQuestions("revert");
+
+  delayNextRead = true;
+  const reverting = workspace.revert(doc);
+  await readPending;
+  // User replaces the old draft with newer text while the backing-file read is pending.
+  revision += 1;
+  releaseRead();
+
+  const outcome = await reverting;
+  ok(!outcome.ok, "revert must not silently discard a newer draft revision");
+  equal(outcome.reason, "failed");
+  ok(!heard.includes("revert"), "newer draft revision must not be cleared");
+});
