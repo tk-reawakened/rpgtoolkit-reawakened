@@ -4,7 +4,7 @@ title: 'Missing Mum yoga-pose art for the opening'
 ticket: bug-mum-yoga-pose-art-is-missing
 tracker_id: "#4602"
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4602"
-status: in-review
+status: done
 ---
 
 # Missing Mum yoga-pose art for the opening
@@ -21,4 +21,4 @@ Do not replace Mum's supplied design. Add reference-conditioned pose art with re
 
 A pose reference resolves in the opening and Mum's existing clips remain byte-identical; art review remains the release gate.
 
-The opening and artwork landed separately. #4658 tracks their integration and game-scale proof. The wider art review stays with #4562.
+#5509 integrated the mat item and [game-scale proof](bug-mum-yoga-mat-scene-proof.md) without replacing supplied artwork. The wider art review stays with #4562.

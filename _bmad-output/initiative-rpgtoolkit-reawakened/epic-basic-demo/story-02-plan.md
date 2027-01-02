@@ -2,7 +2,7 @@
 type: feature
 title: "Open and export the first portable demo scene"
 ticket: 2
-status: in-review
+status: done
 risk: high
 ---
 
@@ -28,15 +28,15 @@ The entry's exact `after` list is authoritative. Rebaseline providers before sta
 
 ## Verification approach
 
-Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate. No test or host proof has run for this unimplemented story.
+Use focused tests of the changed behaviour and callers, authored data from the contract, and paced real-host proofs for changed UI. Every new test stays under the one-second rule or records the required exception. For high-risk file/state changes, independent review and failure-path host proof are the additional gate.
 
 ## Design authority
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
 
-## Portable opening checks at `792e1adb0`
+## Portable opening accepted at `97b1a942d`
 
-The opening remains in review. Mum is standing on the mat in her idle animation, not holding the [required yoga pose](../../../docs/design/basic-demo/opening-contract.md#the-opening-sequence). The pose is staged separately (#4602); #4658 requires a capture of it in the real opening and a check that the supplied clips are unchanged.
+[PR #5509](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/5509) resolved the remaining [opening sequence](../../../docs/design/basic-demo/opening-contract.md#the-opening-sequence) gap. The [640×480 player capture](../../../media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/home.png) shows Mum balancing on the mat. The installed-project test in `packages/editor-model/test/content-pack.test.ts` checks both animation sets, including diagonal turns, resolves the frame and verifies the 24 supplied clips and frames against their original hashes.
 
 The [browser-editor walkthrough](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4380#issuecomment-8111906398) confirmed that changing Mum's dialogue survives reopening the project. The [owner's CC0 clarification](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4589#issuecomment-8221429008) and #5502 resolve the remaining notice question. This does not infer the missing generation details or approve the visual direction (#4562).
 

@@ -2,7 +2,7 @@
 type: bug
 title: "Mum yoga candidate: no real opening mat-scene proof yet"
 tracker_id: "#4658"
-status: in-review
+status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4658"
 ---
 
@@ -18,4 +18,4 @@ The mat item uses `yoga-tree.anm` when still and when turning. The installed Dem
 
 ## Status and ownership
 
-Tracked by GitHub issue #4658; do not create another issue. Unlisted BMad leaf: no entry in the shared `tickets.toml`. Keep open until verified and merged. Supplied owner art is not replaced or edited.
+#4658 closed by #5509. The exported game showed all 769 opaque pixels of the pose at entry and after the idle delay.

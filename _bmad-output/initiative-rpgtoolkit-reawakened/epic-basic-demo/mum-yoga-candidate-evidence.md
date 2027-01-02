@@ -11,11 +11,8 @@ hands and outlined boot alongside the supplied south frame.
 ## Acceptance
 
 A test asserts the item/battle-free pose reference resolves and the supplied Mum clips and frames remain byte-identical.
-The opening wires the pose on the mat only and passes independent visual/provenance review. Candidate until then; no
-ownership or clearance beyond the recorded evidence is claimed.
+Independent game-scale and provenance review preceded integration. No ownership or clearance beyond the recorded evidence is claimed.
 
 ## Status and ownership
 
-Tracked by GitHub issue #4602; do not create another issue. Unlisted BMad leaf: no entry in the shared `tickets.toml`.
-Keep open until the candidate is independently reviewed, wired by the opening story, and merged. Supplied owner art is
-never replaced or edited.
+#5509 closed #4602, #4656, #4657 and #4658. See the [exported home board](../../../media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/home.png).

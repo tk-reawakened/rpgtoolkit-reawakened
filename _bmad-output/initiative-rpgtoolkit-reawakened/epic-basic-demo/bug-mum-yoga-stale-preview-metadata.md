@@ -2,7 +2,7 @@
 type: bug
 title: "Mum yoga candidate: 4x preview and derivation JSON are stale pre-cleanup artifacts"
 tracker_id: "#4656"
-status: in-review
+status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4656"
 ---
 
@@ -18,4 +18,4 @@ Preview and JSON are regenerated from the exact staged PNG (binary alpha; Lanczo
 
 ## Status and ownership
 
-Tracked by GitHub issue #4656; do not create another issue. Unlisted BMad leaf: no entry in the shared `tickets.toml`. Keep open until verified and merged. Supplied owner art is not replaced or edited.
+#4656 closed by #5509. The [recorded derivation](mum-yoga-candidate-evidence.md) reproduces the cel and preview byte for byte. `packages/core/test/starter-mum-yoga.test.ts` checks their alpha sets and the staged frame hash.
