@@ -34,6 +34,21 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 
 Jensen authorized autonomous recommendations, design decisions, publication and reviewed merges during inception. No creative approval checkpoint is pending; unavailable credentials, reuse rights or genuinely unsupported provider contracts remain explicit blockers, not permission for a fallback.
 
+## Portable opening checks at `792e1adb0`
+
+The opening remains in review. Mum is standing on the mat in her idle animation, not holding the [required yoga pose](../../../docs/design/basic-demo/opening-contract.md#the-opening-sequence). The pose is staged separately (#4602); #4658 requires a capture of it in the real opening and a check that the supplied clips are unchanged.
+
+The [browser-editor walkthrough](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4380#issuecomment-8111906398) confirmed that changing Mum's dialogue survives reopening the project. The [owner's CC0 clarification](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4589#issuecomment-8221429008) and #5502 resolve the remaining notice question. This does not infer the missing generation details or approve the visual direction (#4562).
+
+| Opening contract | Evidence in `tools/editor-vscode-test/test/starter-opening.test.ts` |
+| --- | --- |
+| Saved edit, gear, Destiny messages and objective | Lines 134–181 reopen the project and check the edited dialogue, equipped slots and exact records. |
+| Portable game | Lines 184–224 load the export's own manifest and play the edited archive with its notice, without the source project. |
+| Restore and no duplicate lunch | Lines 227–323 load a named phone save over different live state and check equipment, messages, objective and repeat conversation. |
+| Blank | The final test requires only the main file, with no Demo startup, board or character. |
+
+The bundled opening also played from the title in the browser player (see the [town walkthrough](story-09-plan.md#browser-player-walkthrough)). The following implementation notes describe the earlier draft, not the current release status.
+
 ## Implementation record
 
 - Worktree `/private/tmp/tkr-4380-starter-opening`, branch `feat/4380-starter-opening`, based on origin/main `14fd5f8cc`.
