@@ -35,7 +35,18 @@ Use focused tests of the changed behaviour and callers, authored data from the c
 - Spec/contracts: [docs/design/basic-demo/adventure-contract.md](../../../docs/design/basic-demo/adventure-contract.md), [docs/design/basic-demo/release-manifest.md](../../../docs/design/basic-demo/release-manifest.md), [docs/spec/formats/packaging-and-paths.md](../../../docs/spec/formats/packaging-and-paths.md).
 - Authored under `tools/content/basic-demo-opening/` (`author.mjs`, `compose.mjs`, `scenes.mjs`, `programs.mjs`, `battle-data.mjs`, `fs-safe.mjs`) and generated into `content/basic-demo/opening/files/` (`home.brd`, `town.brd`, `shop.brd`, `woodland.brd`, `clubhouse.brd`, `display-room.brd`, `home-interior.tst`, `demo-interiors.tst`, `demo-exteriors.tst`, Destiny/Villager/Shopkeeper dialogues, `CallShop`, 3 herb pickups + one-time exchange, Pendant chest).
 - Verified end-to-end via `tools/editor-vscode-test/test/starter-adventure.test.ts` (including save/load and revisit anti-duplication) and `packages/editor-model/test/content-pack.test.ts`; fast-test exceptions logged under `#5133` in `tools/guardrails/exceptions.json`.
-- Remaining upstream dependency: Story `33.8` (`#4386`, in-game phone menu UI) — existing `phone_msg_*` / `quest_main_*` variables are already populated ready for `33.8`.
+- The phone (#4386) shipped in #5449. Visual and listening sign-off remain with the owner (#4562, #4384); this story stays in review.
+
+## Browser player walkthrough
+
+At `792e1adb0`, Chromium 156 played the wizard's title-enabled export from `createTitleProject` and `exportTitleProject` in `tools/editor-vscode-test/title-project.ts`. Serve the archive and its sibling descriptor with the built browser player, then open `packages/runner-web/app/index.html?package=apps/browser/BASIC-DEMO.tpk&mode=whole` on a fresh origin. Archive SHA-256: `df7ba6c3f7b9d5355238a9b37068bf7cb393e86d01b718376e92893507c33f4c`.
+
+1. From New Game, advance the opening, talk to Mum for one Packed Lunch, leave by the south door and speak to the villager and Destiny in town.
+2. Accept the shopkeeper's request, buy one Health Potion for 20 GP and go east to Woodland. Collect Moonleaf, the pendant chest, Redcap and Sunbell. Each pickup shows its message over the map.
+3. Return the three herbs for two potions. The phone's Items screen showed six Health Potions, one Packed Lunch, one pendant, no herbs and 30 gold.
+4. Save as `herbs`, reload the page and choose Continue → herbs. The player returned to the shop. Talking to the shopkeeper again went straight to the shop without another reward. Return to Woodland and walk onto all four pickup positions: nothing was collected again and the phone showed the same counts and gold.
+
+The walkthrough used keyboard movement and activation and pointer selection on the phone. `tools/editor-vscode-test/test/starter-adventure.test.ts:410` independently checks the inventory changes, equipment, saved state and absence of the four pickup sprites on return.
 
 ## Design authority
 
