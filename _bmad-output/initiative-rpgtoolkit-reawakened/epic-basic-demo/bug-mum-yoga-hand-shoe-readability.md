@@ -2,7 +2,7 @@
 type: bug
 title: "Mum yoga candidate: clasped hands merge and raised shoe blends at 1x"
 tracker_id: "#4657"
-status: in-review
+status: done
 remote: "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4657"
 ---
 
@@ -18,4 +18,4 @@ Targeted cleanup on the new addition makes two hands and the raised boot disting
 
 ## Status and ownership
 
-Tracked by GitHub issue #4657; do not create another issue. Unlisted BMad leaf: no entry in the shared `tickets.toml`. Keep open until verified and merged. Supplied owner art is not replaced or edited.
+#4657 closed by #5509. The [reviewed second pose](mum-yoga-candidate-evidence.md) already has the dark seam and boot outline at 1×. No manual repaint was needed.
