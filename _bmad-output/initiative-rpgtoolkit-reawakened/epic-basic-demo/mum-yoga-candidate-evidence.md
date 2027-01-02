@@ -1,22 +1,12 @@
 # Mum yoga candidate: evidence note (not a BMad leaf)
 
-This note records the candidate supplied for #4602. It is **not** a ticket and carries no `tracker_id`; the canonical
-BMad mapping for #4602 is StarterOpening's leaf
-`_bmad-output/initiative-rpgtoolkit-reawakened/epic-basic-demo/bug-mum-yoga-pose-art-is-missing.md` (type bug,
-tracker_id "#4602") on branch `feat/4380-starter-opening`. Keeping one carrier avoids a duplicate tracker identity when
-the branches integrate.
+[Missing mat pose](bug-mum-yoga-pose-art-is-missing.md) tracks #4602. The original opening reused the supplied idle animations.
 
-# Opening says Mum is doing yoga but no yoga-pose art exists
-
-## Symptom and evidence
-
-The opening has Mum doing yoga, but no yoga-pose art exists; `Item/mum.itm` reuses the archived idle animations. Found by
-OpeningGameReview (agent://OpeningGameReview) on the BASIC DEMO opening. Mum's supplied art must not be replaced.
-
-Candidate fix on PR #4558: `media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/` supplies a
-reference-guided tree pose derived from her supplied sheet (indices: source `01a246bf`, Lanczos to 32×64 at 53 px body,
-manual speck/leg-band cleanup, binary alpha), a staged `Misc/characters/mum/yoga-tree.anm` + frame, provenance with
-input/output hashes and terms, and a 1×/8× side-by-side plate.
+The [adopted pose](../../../media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/README.md) comes from
+`source-v2.png` (session `01a246c9`), not the earlier pose that needed manual cleanup. `derive-frames.py` with
+`--body-height 53 --cell 32x64` reproduces both the staged frame and the 4× preview byte for byte. The [comparison
+plate](../../../media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/plate.png) shows the separate
+hands and outlined boot alongside the supplied south frame.
 
 ## Acceptance
 

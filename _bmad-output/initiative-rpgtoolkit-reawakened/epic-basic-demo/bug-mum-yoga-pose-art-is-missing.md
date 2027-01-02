@@ -21,4 +21,4 @@ Do not replace Mum's supplied design. Add reference-conditioned pose art with re
 
 A pose reference resolves in the opening and Mum's existing clips remain byte-identical; art review remains the release gate.
 
-Keep open until PR #4561 is merged; this unlisted leaf carries the existing tracker id.
+The opening and artwork landed separately. #4658 tracks their integration and game-scale proof. The wider art review stays with #4562.

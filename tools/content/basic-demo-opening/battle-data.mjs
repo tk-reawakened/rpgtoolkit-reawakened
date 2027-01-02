@@ -451,10 +451,10 @@ export function buildBattleAndCastData(artRoot, reader) {
   // NPCs & visible encounter sprites
   files.set("Item/mum.itm", npcOrEncounterItem({
     name: "Mum",
-    description: "Holding Warrior Two on her yoga mat.",
+    description: "Balancing on one leg on her yoga mat.",
     activationProgram: "mum.prg",
-    movementAnimations: sides("characters/mum", "idle"),
-    idleAnimations: sides("characters/mum", "idle"),
+    movementAnimations: singleStance("characters/mum/yoga-tree.anm"),
+    idleAnimations: singleStance("characters/mum/yoga-tree.anm"),
   }));
   files.set("Item/destiny.itm", npcOrEncounterItem({
     name: "Destiny",

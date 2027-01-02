@@ -519,7 +519,7 @@ test("the editor ships exactly the committed content: every embedded file is its
     ok(bytes !== undefined, file.path);
     deepEqual(Buffer.from(bytes ?? new Uint8Array()), readFileSync(join(directory, "files", file.path)), `${file.path} is the committed file`);
   }
-  const catalog = JSON.parse(readFileSync(join(repoRoot, "content", "catalog.json"), "utf8")) as { packs: { id: string; version: string; manifestSha256: string }[] };
+  const catalog = JSON.parse(readFileSync(join(repoRoot, "content", "catalog.json"), "utf8")) as { release: string; packs: { id: string; version: string; manifestSha256: string }[] };
   deepEqual(catalog.packs.map((entry) => entry.id), BUNDLED_CATALOG.packs.map((pack) => pack.manifest.id));
   const contentRoot = join(repoRoot, "content");
   const manifests = readdirSync(contentRoot, { withFileTypes: true })
@@ -543,7 +543,7 @@ test("the editor ships exactly the committed content: every embedded file is its
     equal(entry.manifestSha256, createHash("sha256").update(text).digest("hex"), `${entry.id} catalog hash`);
     equal(BUNDLED_CATALOG.packs[index]?.manifest.version, entry.version, `${entry.id} catalog version`);
   }
-  equal(BUNDLED_CATALOG.release, "basic-demo-0.9.0");
+  equal(BUNDLED_CATALOG.release, catalog.release);
   ok(utf8Decode(OPENING.read(`Notices/${OPENING.manifest.id}.md`) ?? new Uint8Array()).includes("Permission is hereby granted"), "the notice carries the full MIT text");
   deepEqual(Buffer.from(decodeBase64("aGVsbG8gd29ybGQ=")), Buffer.from("hello world"));
   deepEqual(Buffer.from(decodeBase64("")), Buffer.from(""));
@@ -644,6 +644,23 @@ test("creating the Demo writes its board, character and items, sets the start in
       "bookcase-low Footprint", "counter-kitchen-sink Footprint", "fridge-green Footprint",
     ]);
     deepEqual(board.value.vectors.filter((vector) => vector.type === 2).map((vector) => vector.handle), [], "no under-vector promotes floor over a sprite (#4606)");
+  }
+  const mum = readItem(new BinaryReader(host.bytesOf("Item/mum.itm") ?? new Uint8Array()));
+  ok(mum.ok);
+  const pose = "characters/mum/yoga-tree.anm";
+  for (const directions of [mum.value.movementAnimations, mum.value.idleAnimations]) {
+    deepEqual(directions.slice(0, 4), [pose, pose, pose, pose], "Mum holds her pose even when turning to talk");
+  }
+  const clip = readAnimation(new BinaryReader(host.bytesOf(`Misc/${pose}`) ?? new Uint8Array()));
+  ok(clip.ok);
+  const frame = clip.value.frames[0]?.image;
+  equal(frame, "characters/mum/yoga-tree-01.png");
+  const proof = join(repoRoot, "media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga");
+  deepEqual(host.bytesOf(`Bitmap/${frame}`), new Uint8Array(readFileSync(join(proof, "mum-yoga-32x64.png"))));
+  const supplied = JSON.parse(readFileSync(join(proof, "supplied-mum-hashes.json"), "utf8")) as Record<string, string>;
+  for (const [path, digest] of Object.entries(supplied)) {
+    if (path.endsWith("/atlas.png")) continue; // Only the individual frames and clips ship.
+    equal(createHash("sha256").update(host.bytesOf(path) ?? new Uint8Array()).digest("hex"), digest, path);
   }
   const character = readCharacter(new BinaryReader(host.bytesOf("Chrs/rowan.tem") ?? new Uint8Array(), "Chrs/rowan.tem"));
   ok(character.ok);

@@ -17,6 +17,10 @@ This notice travels with the files of the `basic-demo-opening` pack. It is copie
 - **hero-mum-archive** (imported, licence cc0-art): None. Only the clips and frames for Rowan and Mum world movement are included at their opening-contract paths.
   - Terms: Jensen confirmed the supplied Hero and Mum artwork is CC0 (media/basic-demo/README.md). The generating provider, account and applicable terms for the corrected sheets were not recorded. The separately documented Mum study used OpenAI image generation; that does not establish which tools produced the corrected sheets.
   - Inputs: media/basic-demo/Misc/characters/hero, media/basic-demo/Misc/characters/mum, media/basic-demo/Bitmap/characters
+- **mum-mat-pose** (ai-assisted, licence cc0-art): Additional tree pose for the mat only. Reduced source-v2.png to a 53 px figure with premultiplied Lanczos and binary alpha. No changes to supplied artwork.
+  - Tool: OpenAI image generation (gpt-image), derive-frames.py and candidate-mum-yoga.mjs
+  - Terms: OpenAI Terms of Use (2026-01-01), Ownership of content: the user owns the output, which may not be unique. https://openai.com/policies/terms-of-use/
+  - Inputs: media/basic-demo/Bitmap/characters/mum/atlas.png, media/basic-demo/Bitmap/characters/hero/atlas.png at 0e8e8f3ec96a9e4334fda203262c1dd7f53e5f35, media/basic-demo/workbench/people-creatures/proof/candidate-mum-yoga/provenance.json
 - **cast-creature-art** (imported, licence cc0-art): Placed under demo/ namespaces with frame references updated so library packs never collide with the Demo.
   - Tool: Copied from media/basic-demo (CC0-1.0 project artwork; see media/basic-demo/workbench/people-creatures/README.md for per-asset generation records).
   - Terms: Dedicated CC0-1.0 to the extent the project holds rights in it, per owner direction (2026-12-06 / 2026-12-07).
