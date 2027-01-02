@@ -22,6 +22,8 @@ Before implementation, rebaseline the issue's historical wording against the cur
 
 ## Provider handoff
 
+At `792e1adb0`, [#3287](https://github.com/tk-reawakened/rpgtoolkit-reawakened/pull/3287) already preserves bound and unbound legacy names, and `packages/core/test/input.test.ts` covers held-key repeats and registry restore. Do not reimplement those slices. `packages/core/src/ports/input.ts` still requires a runner-supplied `name` rather than `vk`, and `legacyKeyName` in `packages/core/src/input/input.ts` still falls back to that name. The existing [#3286](https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3286) owns the protocol and replay work needed for the [E-110 naming rule](../../../docs/spec/engine/display-input-audio.md#reawakened-key-name). That protocol version is not the input save section version. Its delivery alone does not prove action parity or unblock stock battle navigation (#1101).
+
 Dependencies and shared-surface ordering are recorded in tickets.toml; existing issue IDs and native parent #1097 are preserved.
 
 ## Imported status

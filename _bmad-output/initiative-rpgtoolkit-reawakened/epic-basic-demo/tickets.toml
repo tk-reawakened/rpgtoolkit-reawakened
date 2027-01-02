@@ -892,3 +892,16 @@ after = []
 hitl = false
 risk = "medium"
 references = ["media/basic-demo/README.md", "docs/design/basic-demo/release-manifest.md", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5497"]
+
+[[entry]]
+id = 69
+tracker_id = "#5452"
+type = "bug"
+title = "BASIC DEMO phone: save names and proof gaps"
+description = "Explain invalid names before saving in both menus. Avoid blank or overflowing phone rows and status notes. Allow a controller-only player to create a save without losing cancellation."
+verify = "Cover invalid, whitespace and long names, controller-only creation, keyboard navigation, failed loads and boards that disallow saving. Prove the phone helper restores the selected save rather than merely closing the dialog."
+covers = ["E2"]
+after = [8]
+hitl = false
+risk = "medium"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/5452", "https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/4386"]
