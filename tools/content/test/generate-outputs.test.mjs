@@ -54,6 +54,19 @@ function stale() {
   return f;
 }
 
+test("recovery directories are excluded from catalog scans", () => {
+  const root = mkdtempSync(join(scratch, "recovery-"));
+  for (const path of [".opening-stage-group/pack", "basic-demo/.opening-stage-pack"]) {
+    const dir = join(root, "content", path);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "pack.json"), "not a pack");
+  }
+  mkdirSync(join(root, "packages", "editor-model", "src"), { recursive: true });
+  const result = run(root);
+  equal(result.status, 0, result.stderr);
+  deepEqual(JSON.parse(readFileSync(join(root, "content", "catalog.json"), "utf8")).packs, []);
+});
+ 
 test("a normal regenerate writes its outputs, leaves no temporary files, and passes --check", () => {
   const f = fixture();
   const write = run(f.root);

@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { accessSync, closeSync, constants, existsSync, fchmodSync, fstatSync, lstatSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { acquireContentLock } from "./lock.mjs";
 // The validator is the model's own source, so it can never be an older build than the browser bundle that ships it (the
 // browser bundles the model from source), and it needs no `tsc -b` of the editor model. Its import closure holds no
 // generated content: the generator must be able to replace a generated bundle that the current validator rejects, so the
@@ -68,9 +69,9 @@ function safeFile(root, path) {
 function packDirectories() {
   const found = [];
   for (const group of readdirSync(contentRoot, { withFileTypes: true })) {
-    if (!group.isDirectory()) continue;
+    if (!group.isDirectory() || group.name.startsWith(".opening-stage-")) continue;
     for (const pack of readdirSync(join(contentRoot, group.name), { withFileTypes: true })) {
-      if (pack.isDirectory() && existsSync(join(contentRoot, group.name, pack.name, "pack.json"))) found.push(join(contentRoot, group.name, pack.name));
+      if (pack.isDirectory() && !pack.name.startsWith(".opening-stage-") && existsSync(join(contentRoot, group.name, pack.name, "pack.json"))) found.push(join(contentRoot, group.name, pack.name));
     }
   }
   return found.sort();
@@ -266,36 +267,8 @@ function digestOf(path) {
   return sha256(readFileSync(path));
 }
 
-/** Acquire an exclusive lock; if initialization fails, remove only the lock file created by this attempt. */
-export function acquireOutputLock(path = `${catalogPath}.generate.lock`, ops = { openSync, writeFileSync, closeSync, fstatSync, lstatSync, unlinkSync, readFileSync }) {
-  let descriptor;
-  let identity;
-  try {
-    descriptor = ops.openSync(path, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
-    const stat = ops.fstatSync(descriptor, { bigint: true });
-    identity = { dev: stat.dev, ino: stat.ino };
-    ops.writeFileSync(descriptor, String(process.pid));
-    ops.closeSync(descriptor);
-    descriptor = undefined;
-  } catch (error) {
-    if (descriptor !== undefined) {
-      try { ops.closeSync(descriptor); } catch { /* preserve initialization failure */ }
-      try {
-        const current = ops.lstatSync(path, { bigint: true });
-        if (identity && current.dev === identity.dev && current.ino === identity.ino) ops.unlinkSync(path);
-      } catch { /* initialization failure is primary; do not remove an unidentified path */ }
-    }
-    if (error?.code === "EEXIST") throw new Error(`content:generate is already running or left a lock at ${path}`);
-    throw error;
-  }
-  return () => {
-    try {
-      const current = ops.lstatSync(path, { bigint: true });
-      if (current.dev === identity.dev && current.ino === identity.ino && ops.readFileSync(path, "utf8") === String(process.pid)) ops.unlinkSync(path);
-    } catch (error) {
-      if (error?.code !== "ENOENT") throw error;
-    }
-  };
+export function acquireOutputLock(path = `${catalogPath}.generate.lock`, ops) {
+  return acquireContentLock(path, ops);
 }
 
 /**
@@ -478,7 +451,7 @@ function main(argv) {
   assertOutputSafe(root, catalogPath, { write: !checking });
   assertOutputSafe(root, modulePath, { write: !checking });
   assertOutputSafe(root, payloadIndexPath, { write: !checking });
-  const releaseLock = checking ? null : acquireOutputLock();
+  const releaseLock = acquireOutputLock();
   try {
     if (!checking) {
       assertOutputSafe(root, catalogPath, { write: true });

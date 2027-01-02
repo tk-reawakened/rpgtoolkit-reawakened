@@ -12,6 +12,9 @@ dist-webview
 /.dependency-cruiser.mjs
 /tsconfig.depcruise.json
 
+# Opening-pack recovery directories contain retained user data, not generated content to commit.
+.opening-stage-*/
+ 
 # Build output and caches
 build/
 coverage/
