@@ -30,6 +30,19 @@ risk = "medium"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1100", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
 
 [[entry]]
+id = 12
+tracker_id = "#3286"
+type = "story"
+title = "Input: v3 key record, ordered actions and replay-version protocol"
+description = "Finish the protocol split from #1091. Derive script names in core from code, char and vk, preserve all ordered actions on the original surface and retain version-scoped v1/v2 replay behaviour."
+verify = "Cover virtual-key collisions, supplementary characters, unnamed releases, action-only triggers and multi-action presses with focused regressions. Frozen recordings retain both their expected menu state and their existing hashes."
+covers = ["A1"]
+after = [1, 2]
+hitl = false
+risk = "high"
+references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/3286", "docs/spec/engine/display-input-audio.md#reawakened-key-name", "docs/spec/engine/display-input-audio.md#act-4"]
+
+[[entry]]
 id = 3
 tracker_id = "#1099"
 type = "story"
@@ -37,7 +50,7 @@ title = "Core: device-independent action layer and input save schema v3"
 description = "Deliver deterministic device-independent actions and compatible saved input state alongside the unchanged legacy key queue."
 verify = "Action-only and equivalent key-driven runs agree, mid-action restore agrees, and unbound legacy keys still reach wait/get without consuming action events."
 covers = ["A1"]
-after = [1, 2]
+after = [1, 2, 12]
 hitl = false
 risk = "high"
 references = ["https://github.com/tk-reawakened/rpgtoolkit-reawakened/issues/1099", "docs/spec/engine/accessibility.md", "docs/adr/0017-input-actions-devices-and-accessibility.md"]
