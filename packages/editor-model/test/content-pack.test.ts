@@ -650,7 +650,7 @@ test("creating the Demo writes its board, character and items, sets the start in
   const pose = "characters/mum/yoga-tree.anm";
   for (const directions of [mum.value.movementAnimations, mum.value.idleAnimations]) {
     ok(directions, "Mum needs both initial and idle animations");
-    deepEqual(directions.slice(0, 4), [pose, pose, pose, pose], "Mum holds her pose even when turning to talk");
+    deepEqual(directions, [pose, pose, pose, pose, "", "", "", ""], "diagonal turns fall back to the same mat pose");
   }
   const clip = readAnimation(new BinaryReader(host.bytesOf(`Misc/${pose}`) ?? new Uint8Array()));
   ok(clip.ok);
